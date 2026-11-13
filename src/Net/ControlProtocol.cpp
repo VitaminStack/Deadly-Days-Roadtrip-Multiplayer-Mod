@@ -27,6 +27,13 @@ std::pair<std::string_view, std::string_view> SplitWord(std::string_view Text)
     return {Text.substr(0, End), Trim(Text.substr(End))};
 }
 
+// Ganze Zahl von 0 bis Max, ohne Vorzeichen und Rest.
+bool ParseNumber(std::string_view Text, int32_t Max, int32_t& Value)
+{
+    const auto [End, Code] = std::from_chars(Text.data(), Text.data() + Text.size(), Value);
+    return !Text.empty() && Code == std::errc() && End == Text.data() + Text.size() && Value >= 0 && Value <= Max;
+}
+
 std::nullopt_t Fail(std::string* Error, std::string_view Message)
 {
     if (Error)
@@ -125,6 +132,48 @@ std::optional<Command> ParseCommand(std::string_view Line, std::string* Error)
             return Result;
         }
         return Fail(Error, "lobby kennt create, join, invite, leave und mode");
+    }
+    if (Word == "run")
+    {
+        const auto [Action, Argument] = SplitWord(Rest);
+        if (Action == "node")
+        {
+            if (!ParseNumber(Argument, 999, Result.X))
+                return Fail(Error, "run node braucht einen Knotenindex");
+            Result.Kind = CommandKind::RunNode;
+            return Result;
+        }
+        if (!Argument.empty())
+            return Fail(Error, "run state, start, continue und confirm haben keine Argumente");
+        if (Action.empty() || Action == "state")
+            Result.Kind = CommandKind::RunState;
+        else if (Action == "start")
+            Result.Kind = CommandKind::RunStart;
+        else if (Action == "continue")
+            Result.Kind = CommandKind::RunContinue;
+        else if (Action == "confirm")
+            Result.Kind = CommandKind::RunConfirm;
+        else
+            return Fail(Error, "run kennt state, start, node, continue und confirm");
+        return Result;
+    }
+    if (Word == "ui")
+    {
+        const auto [Action, Argument] = SplitWord(Rest);
+        if (Action == "buttons" && Argument.empty())
+        {
+            Result.Kind = CommandKind::UiButtons;
+            return Result;
+        }
+        if (Action == "press")
+        {
+            const auto [X, Y] = SplitWord(Argument);
+            if (!ParseNumber(X, 16384, Result.X) || !ParseNumber(Y, 16384, Result.Y))
+                return Fail(Error, "ui press braucht x und y");
+            Result.Kind = CommandKind::UiPress;
+            return Result;
+        }
+        return Fail(Error, "ui kennt buttons und press <x> <y>");
     }
     return Fail(Error, "unbekannter Befehl");
 }

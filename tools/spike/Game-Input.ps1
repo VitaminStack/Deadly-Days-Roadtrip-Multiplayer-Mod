@@ -1,20 +1,32 @@
-# Bedient nur die Testinstanzen (Client2 und Client3 mit Start-Session.ps1 -Clients): Bild aus dem Spielfenster, Klick oder Taste. Andere Fenster werden weder gelesen noch angefasst.
+# Bild und Farbprobe aus den Fenstern der Testinstanzen (Client2 und Client3 mit Start-Session.ps1 -Clients), ohne Maus, Tastatur
+# und Fensterfokus anzufassen. Andere Fenster werden weder gelesen noch angefasst.
 #   Game-Input.ps1 Host shot [datei.png]     Bild des Fensterinhalts, ohne Bildschirmaufnahme des Desktops
+#   Game-Input.ps1 Host pixel <x> <y>        Farbe eines Punkts im Fensterinhalt als RRGGBB
+# Gesperrt, weil sie Maus, Tastatur und Vordergrundfenster des Nutzers uebernehmen (test-ohne-eingabe):
 #   Game-Input.ps1 Host click <x> <y>        Klick in Fensterkoordinaten (800 x 450)
 #   Game-Input.ps1 Host key <taste> [sek]    Taste druecken oder halten, etwa A, Esc, Enter oder einen VK-Code
-#   Game-Input.ps1 Host pixel <x> <y>        Farbe eines Punkts im Fensterinhalt als RRGGBB
 #   Game-Input.ps1 Host drag <x> <y> <ziel-x> <ziel-y>  Inventargegenstand ablegen
 #   Game-Input.ps1 Host hold <x> <y> [left|right] [sek]  Maustaste halten, im Lager links reparieren, rechts verkaufen
-# Klick und Taste holen das Fenster kurz nach vorn und bewegen die Maus, waehrenddessen nicht selbst tippen.
+# Stattdessen den Testkanal der Mod nehmen (Sitzung mit -Mod): Invoke-RunFlow in Common.ps1, also 'run start', 'run node <n>',
+# 'run continue', 'run confirm' und fuer jeden anderen Spielknopf 'ui buttons' und 'ui press <x> <y>', siehe docs\TESTING.md.
+# Nur mit -AllowRealInput laufen click, key, drag und hold wie frueher: Fenster nach vorn, echte Maus und Tastatur. Das darf ein
+# Agent nur nach ausdruecklicher Zusage des Nutzers fuer genau diesen Schritt setzen, nie von sich aus und nie in einem anderen Skript.
 param(
     [Parameter(Mandatory)][ValidateSet('Host', 'Client', 'Client2', 'Client3')][string]$Role,
     [Parameter(Mandatory)][ValidateSet('shot', 'click', 'key', 'pixel', 'drag', 'hold')][string]$Action,
     [string]$Arg1,
     [string]$Arg2,
     [string]$Arg3,
-    [string]$Arg4
+    [string]$Arg4,
+    # Erlaubt click, key, drag und hold mit echter Maus, Tastatur und Fensterwechsel. Nur nach Rueckfrage beim Nutzer.
+    [switch]$AllowRealInput
 )
 $ErrorActionPreference = 'Stop'
+if ($Action -in 'click', 'key', 'drag', 'hold' -and -not $AllowRealInput) {
+    throw ("Game-Input.ps1 ${Action}: echte Eingabe ist gesperrt, sie uebernimmt Maus, Tastatur und Vordergrundfenster des Nutzers. " +
+        "Testkanal der Mod nehmen (Sitzung mit -Mod; 'run start', 'run node <n>', 'run continue', 'run confirm', 'ui press <x> <y>', " +
+        "siehe docs\TESTING.md). Nur nach ausdruecklicher Zusage des Nutzers: -AllowRealInput.")
+}
 . (Join-Path $PSScriptRoot 'Common.ps1')
 Add-Type -ReferencedAssemblies System.Drawing @"
 using System; using System.Drawing; using System.Runtime.InteropServices; using System.Threading;
@@ -41,11 +53,12 @@ public static class SpikeInput {
         if (Client.Right == 800 && Client.Bottom == 450) return;
         RECT Outer; GetWindowRect(Window, out Outer);
         int Width = 800 + (Outer.Right - Outer.Left) - Client.Right, Height = 450 + (Outer.Bottom - Outer.Top) - Client.Bottom;
-        SetWindowPos(Window, IntPtr.Zero, 0, 0, Width, Height, 0x2 | 0x4);
+        // SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE: Groesse setzen, ohne das Fenster nach vorn zu holen.
+        SetWindowPos(Window, IntPtr.Zero, 0, 0, Width, Height, 0x2 | 0x4 | 0x10);
         Thread.Sleep(1000);
     }
 
-    // Windows erlaubt den Fensterwechsel nur nach einer Tastatureingabe, Alt reicht dafuer.
+    // Nur mit -AllowRealInput. Windows erlaubt den Fensterwechsel nur nach einer Tastatureingabe, Alt reicht dafuer.
     public static void Focus(IntPtr Window) {
         if (IsIconic(Window)) ShowWindow(Window, 9);
         Fit(Window);

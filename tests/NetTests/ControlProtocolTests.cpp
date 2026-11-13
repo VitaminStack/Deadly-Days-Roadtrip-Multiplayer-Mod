@@ -49,6 +49,35 @@ TEST_CASE("Testkanal: Befehle werden zerlegt")
     CHECK(Travel->Text == "/Game/Maps/DDDynamic_Map");
 }
 
+TEST_CASE("Testkanal: Spielablauf ohne Eingabegeraete")
+{
+    CHECK(ParseCommand("run")->Kind == CommandKind::RunState);
+    CHECK(ParseCommand("run state")->Kind == CommandKind::RunState);
+    CHECK(ParseCommand("run start")->Kind == CommandKind::RunStart);
+    CHECK(ParseCommand("run continue")->Kind == CommandKind::RunContinue);
+    CHECK(ParseCommand("run confirm")->Kind == CommandKind::RunConfirm);
+    const auto Node = ParseCommand("run node 7");
+    REQUIRE(Node);
+    CHECK(Node->Kind == CommandKind::RunNode);
+    CHECK(Node->X == 7);
+    CHECK(ParseCommand("ui buttons")->Kind == CommandKind::UiButtons);
+    const auto Press = ParseCommand("ui press 398 417");
+    REQUIRE(Press);
+    CHECK(Press->Kind == CommandKind::UiPress);
+    CHECK(Press->X == 398);
+    CHECK(Press->Y == 417);
+
+    CHECK(ErrorOf("run node") == "run node braucht einen Knotenindex");
+    CHECK(ErrorOf("run node -1") == "run node braucht einen Knotenindex");
+    CHECK(ErrorOf("run node 1 2") == "run node braucht einen Knotenindex");
+    CHECK(ErrorOf("run start now") == "run state, start, continue und confirm haben keine Argumente");
+    CHECK(ErrorOf("run walk") == "run kennt state, start, node, continue und confirm");
+    CHECK(ErrorOf("ui press 10") == "ui press braucht x und y");
+    CHECK(ErrorOf("ui press 10 x") == "ui press braucht x und y");
+    CHECK(ErrorOf("ui press 10 20 30") == "ui press braucht x und y");
+    CHECK(ErrorOf("ui click 1 2") == "ui kennt buttons und press <x> <y>");
+}
+
 TEST_CASE("Testkanal: ungültige Anfragen werden abgelehnt")
 {
     CHECK(ErrorOf("") == "leere Anfrage");

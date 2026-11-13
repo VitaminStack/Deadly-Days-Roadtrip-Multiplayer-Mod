@@ -1,5 +1,6 @@
 # Fester Routenlauf fuer Tests ueber mehrere Tage: gleicher Seed, gleiche Knoten, nach jedem Kartenwechsel check_round.py.
-# Startet in der MetaBase einer laufenden Sitzung, mit -Start vorher ueber Start-Session.ps1. Nie die Exe von Hand starten.
+# Startet in der MetaBase einer laufenden Sitzung mit -Mod, mit -Start vorher ueber Start-Session.ps1 -Mod -Tunnel Lobby.
+# Nie die Exe von Hand starten. Knoten und Rundenende laufen ueber den Testkanal der Mod, ohne Maus, Tastatur und Fensterfokus.
 #   Run-Route.ps1 [-Days 4] [-Seed 20795] [-Start] [-StayLast] [-NetProfile Internet]
 # -NetProfile startet mit -Start eine Sitzung mit Mod und Lobby und simulierter Latenz, siehe Start-Session.ps1.
 # Ergebnis unter research\local\session\runs\<zeit>\: checks.jsonl, Bilder beider Fenster waehrend und nach dem Laden.
@@ -34,13 +35,14 @@ if ($Days -gt $Nodes.Count) { throw "Nur $($Nodes.Count) Knoten bekannt, -Nodes 
 # -Restart ersetzt nur eine laufende Sitzung dieses Ordners, fremde bleiben unberuehrt.
 if ($NetProfile -and -not $Start) { throw '-NetProfile gilt nur mit -Start. Laufende Sitzung: Profil steht in session.json.' }
 if ($NoSpike -and -not $Start) { throw '-NoSpike gilt nur mit -Start. Laufende Sitzung: steht in session.json.' }
-if ($Start -and ($NetProfile -or $NoSpike)) {
+# Immer mit Mod und Lobby: Knotenwahl und Rundenende laufen ueber den Testkanal der Mod, echte Klicks sind gesperrt.
+if ($Start) {
     $Options = @{ Restart = $true; Mod = $true; Tunnel = 'Lobby'; Brief = $true; NoSpike = [bool]$NoSpike }
     if ($NetProfile) { $Options.NetProfile = $NetProfile }
     if ($Godmode) { $Options.Godmode = $true }
     & (Join-Path $PSScriptRoot 'Start-Session.ps1') @Options | Out-Host
 }
-elseif ($Start) { & (Join-Path $PSScriptRoot 'Start-Session.ps1') -Restart | Select-Object -Last 1 }
+Assert-RunFlow 'Run-Route.ps1'
 $Session = Get-Session
 $WithSpike = Test-SessionSpike
 # Ohne Spike gibt es kein !finish, der Lauf endet also in der ersten Mission.
@@ -119,20 +121,18 @@ else { & (Join-Path $PSScriptRoot 'Start-Run.ps1') | Out-Null }
 Copy-Item (Join-Path $script:SessionDir 'route.png') (Join-Path $RunDir 'route-1.png') -ErrorAction SilentlyContinue
 
 for ($Day = 1; $Day -le $Days; $Day++) {
-    # Vor dem Klick starten, damit load_seconds ab dem Klick zaehlt; die World wechselt in unter einer Sekunde.
+    # Vor der Knotenwahl starten, damit load_seconds ab der Wahl zaehlt; die World wechselt in unter einer Sekunde.
     $Pending = Start-Check "tag$Day" @('--wait', '--settle', $Settle)
     if ($WithSpike) {
         $X, $Y = $Nodes[$Day - 1] -split ','
-        & $GameInput Host click $X $Y
+        Select-RouteNode $Session.Host $X $Y | Out-Null
     }
     elseif (-not (Test-HostInMission)) {
-        # Zufalls-Seed: Die Knoten fuer Tag 1 liegen in der linken Spalte, ihre Hoehe wechselt je Run. Ein Klick daneben tut nichts.
-        foreach ($Y in 113, 163, 213, 263, 313, 363) {
-            & $GameInput Host click 62 $Y
-            Start-Sleep -Seconds 2
-            if (-not (Test-RouteMap)) { break }
-        }
-        if (Test-RouteMap) { throw 'Kein Knoten fuer Tag 1 gefunden, siehe Bild der Routenkarte.' }
+        # Zufalls-Seed: Die Knoten fuer Tag 1 liegen in der linken Spalte, ihre Hoehe wechselt je Run. Der erste waehlbare zaehlt.
+        $Node = @((Get-RunState $Session.Host).nodes | Where-Object { $_.enabled } | Sort-Object x, y) | Select-Object -First 1
+        if (-not $Node) { throw 'Kein waehlbarer Knoten fuer Tag 1, siehe Bild der Routenkarte.' }
+        $Reply = Invoke-RunFlow $Session.Host "run node $($Node.i)"
+        if (-not $Reply.ok) { throw "Knoten fuer Tag 1 nicht gewaehlt: $($Reply.error)" }
     }
     # Bilder waehrend des Ladens, um seltsames Laden spaeter nachvollziehen zu koennen.
     $Elapsed = 0

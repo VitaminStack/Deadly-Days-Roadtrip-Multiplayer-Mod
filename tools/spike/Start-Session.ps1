@@ -173,7 +173,8 @@ function Start-Instance([string]$Name, [int]$X, [int]$Y = 0, [int]$ClientPort = 
     if ($Mod) { $Arguments += '-ddcoop_control' }
     # Beide Instanzen laufen unter einem Konto, der Client kommt nur ueber 127.0.0.1. Das erlaubt der Host nur im Testmodus.
     if ($Tunnel -eq 'Lobby' -and $Role -eq 'Both' -and $Name -eq 'host') { $Arguments += '-ddcoop_localtest' }
-    Start-Process $Exe -PassThru -ArgumentList $Arguments
+    # Ohne Aktivierung starten, damit das Spielfenster dem Nutzer nicht den Fokus nimmt.
+    Start-GameProcess $Exe $Arguments
 }
 # Wartet auf eine Zeile im Log der Mod, liefert sie oder $null.
 function Wait-ModLog([int]$ProcessId, [string]$Pattern, [int]$TimeoutSeconds) {

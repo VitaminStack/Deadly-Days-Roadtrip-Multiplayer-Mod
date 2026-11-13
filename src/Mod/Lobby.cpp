@@ -13,6 +13,7 @@
 #include "Game/DayView.h"
 #include "Game/GameThread.h"
 #include "Game/Patches.h"
+#include "Game/TestFlow.h"
 #include "Game/WorldAdapter.h"
 #include "Net/CoopMode.h"
 #include "Net/Protocol.h"
@@ -368,6 +369,19 @@ std::string Execute(const Net::Control::Command& Command)
         const std::string Text = Command.Kind == CommandKind::Travel ? Net::Control::TravelConsoleCommand(Command.Text) : Command.Text;
         Core::Log::Info("Testkanal: Konsole '{}'", Text);
         return Done(Game::ExecuteConsoleCommand(std::wstring(Text.begin(), Text.end())), "Konsole oder Welt nicht erreichbar");
+    }
+    // Spielablauf ohne Eingabegeraete (test-ohne-eingabe), braucht keine Steam-Sitzung.
+    const auto Flow = [](const Game::FlowResult& Result) { return Result.Ok ? Net::Control::OkReply(Result.Text) : Net::Control::ErrorReply(Result.Text); };
+    switch (Command.Kind)
+    {
+    case CommandKind::RunState: return Flow(Game::FlowState());
+    case CommandKind::RunStart: return Flow(Game::FlowStartRun());
+    case CommandKind::RunNode: return Flow(Game::FlowChooseNode(Command.X));
+    case CommandKind::RunContinue: return Flow(Game::FlowContinue());
+    case CommandKind::RunConfirm: return Flow(Game::FlowConfirm());
+    case CommandKind::UiButtons: return Flow(Game::FlowButtons());
+    case CommandKind::UiPress: return Flow(Game::FlowPress(Command.X, Command.Y));
+    default: break;
     }
     if (!Lobby.Session)
         return Net::Control::ErrorReply("Steam noch nicht bereit");

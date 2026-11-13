@@ -1,6 +1,15 @@
-# Holt das Fenster einer Instanz nach vorn, sonst gehen Tastatur und Maus ins falsche Programm.
-param([Parameter(Mandatory)][ValidateSet('Host', 'Client')][string]$Role)
+# Holt das Fenster einer Instanz nach vorn. Gesperrt (test-ohne-eingabe): Das nimmt dem Nutzer den Fensterfokus und erzeugt
+# einen Alt-Tastendruck. Tests brauchen kein Fenster im Vordergrund, sie laufen ueber den Testkanal der Mod (docs\TESTING.md).
+# Nur mit -AllowRealInput und nur nach ausdruecklicher Zusage des Nutzers fuer genau diesen Schritt.
+param(
+    [Parameter(Mandatory)][ValidateSet('Host', 'Client')][string]$Role,
+    [switch]$AllowRealInput
+)
 $ErrorActionPreference = 'Stop'
+if (-not $AllowRealInput) {
+    throw ('Focus-Window.ps1: gesperrt, es nimmt dem Nutzer den Fensterfokus und erzeugt einen Tastendruck. Tests laufen ueber den ' +
+        'Testkanal der Mod, siehe docs\TESTING.md. Nur nach ausdruecklicher Zusage des Nutzers: -AllowRealInput.')
+}
 . (Join-Path $PSScriptRoot 'Common.ps1')
 Add-Type @"
 using System; using System.Runtime.InteropServices;
