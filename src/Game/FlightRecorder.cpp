@@ -140,6 +140,7 @@ struct Recorder
     int32_t LastCount = -1, LastMissing = 0, Ping = INT_MIN;
     int CameraCalls = 0;
     bool Host = false;
+    uintptr_t World = 0;
     double LastTickMs = -1, SelfMs = 0;
     EventBudget Budget;
     Summary Stats;
@@ -201,6 +202,21 @@ void Follow(Track& State, Point Now, const Limits& Limit, double Ms, int Index, 
     default:
         break;
     }
+}
+
+// Jede Welt hat ihre eigene Serverzeit ab 0 und eigene Figuren. Beim Wechsel eine W-Zeile, Spuren und Plätze neu.
+void FollowWorld(double Ms)
+{
+    auto& Rec = R();
+    const uintptr_t Now = Patches::CurrentWorld();
+    if (Now == Rec.World)
+        return;
+    Rec.World = Now;
+    Rec.Figures = {};
+    Rec.View = {};
+    Rec.LastCount = -1;
+    Rec.LastMissing = 0;
+    Row("W,{:.2f},{}\n", Ms, Now ? Memory::NameOf(Now) : std::string("keine"));
 }
 
 std::optional<double> ServerSeconds(const Layout& L)
@@ -307,6 +323,7 @@ void Tick()
     const int Calls = Rec.CameraCalls;
     Rec.CameraCalls = 0;
     const auto& L = Fields();
+    FollowWorld(Start);
     if (IsGap(Interval))
     {
         ++Rec.Stats.Gaps;
@@ -355,6 +372,7 @@ void Start(const std::filesystem::path& Directory)
     Row("# E,ms,kind,slot,value,detail\n");
     Row("# M,ms,mark\n");
     Row("# P,ms,ping_ms\n");
+    Row("# W,ms,world\n");
     Rec.Stats.StartMs = 0;
     Rec.Running = true;
     std::thread(WriterLoop).detach();
@@ -369,6 +387,7 @@ void OnCameraPlayers(uintptr_t Camera, bool Host, const uintptr_t* Pawns, int32_
         return;
     const double Start = NowMs();
     const auto& L = Fields();
+    FollowWorld(Start);
     Rec.Host = Host;
     ++Rec.CameraCalls;
     const int32_t Shown = Pawns ? Count : 0;

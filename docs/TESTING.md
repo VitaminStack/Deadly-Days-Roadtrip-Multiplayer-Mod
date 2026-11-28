@@ -553,6 +553,9 @@ Jede Seite schreibt `DDCoop/logs/ddcoop-<pid>.rec.csv` (Zeilen je Typ, Zeit `ms`
 - `H` je Aufruf des Kamera-Hooks (`CameraPatches.cpp`, beide Seiten): Ort der Kamera, Zahl der Figuren in der Kamera-Liste und in
   der `PlayerArray`, Ort jeder Figur. Der Hook läuft je Frame, nicht je Takt.
 - `F` je Takt und Figur: Netzrolle und Geschwindigkeit. `M` F9-Marke, `P` Ping bei Änderung.
+- `W` Weltwechsel mit Name der Welt. Die Serverzeit beginnt in jeder Welt neu, die Auswertung vergleicht beide Seiten nur innerhalb
+  derselben Welt (Name und wievielte ihrer Art). Die Serverzeit des Clients läuft der des Hosts um etwa die halbe Ping-Zeit nach;
+  für die Reihenfolge im Millisekundenbereich reicht sie nicht.
 - `E` Ereignisse nach `Game/FlightRecorderPolicy.h`: `back`/`large` (Figur springt zurück oder weit), `view_back`/`view_large`
   (Kamera), `gap` (Takt über 60 ms), `missing` (Spieler in der `PlayerArray` ohne Figur), `set`, `pawn`, `base` (Wechsel der
   Kamera-Liste, der Figur, der Unterlage). Ereignisse stehen auch im Log (`Flugschreiber: Ereignis …`, höchstens 30 je Minute),

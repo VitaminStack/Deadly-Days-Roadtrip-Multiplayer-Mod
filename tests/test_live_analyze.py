@@ -49,6 +49,25 @@ class LiveAnalyzeTests(unittest.TestCase):
         self.assertIn("back", window.split("\n\n", 1)[0])
         self.assertNotIn("view_back", window.split("\n\n", 1)[0])
 
+    def test_compares_sides_only_within_the_same_world(self):
+        def two_worlds(pid, host, rows):
+            lines = [HEADER.format(pid=pid), "W,0.00,MetaBase\n"]
+            for i in range(200):  # MetaBase: Serverzeit 0 bis 3,2 s
+                lines.append(f"T,{i * 16.0:.2f},{i * 0.016:.4f},16.00,1,{1 if host else 0},0.0300\n")
+            lines.append("W,4000.00,Mission\n")
+            for i in range(200):  # Mission: Serverzeit beginnt wieder bei 0
+                lines.append(f"T,{4000 + i * 16.0:.2f},{i * 0.016:.4f},16.00,1,{1 if host else 0},0.0300\n")
+            return "".join(lines + rows)
+
+        host = self.write("ddcoop-1.rec.csv", two_worlds(1, True, ["M,6000.00,1\n"]))  # Mission, Serverzeit 2 s
+        client = self.write("ddcoop-2.rec.csv", two_worlds(2, False, [
+            "E,1500.00,back,1,200.0,\n",   # MetaBase, Serverzeit 1,5 s: andere Welt, gehoert nicht zur Marke
+            "E,5000.00,large,1,300.0,\n",  # Mission, Serverzeit 1 s
+        ]))
+        window = analyze([host, client]).split("Marke 1", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("large", window)
+        self.assertNotIn("back", window)
+
     def test_reports_takt_and_camera_calls(self):
         path = self.write("ddcoop-1.rec.csv", recording(1, True, 0, ["E,500.00,gap,-1,80.0,\n", "P,10.00,120\n"]))
         text = analyze([path])

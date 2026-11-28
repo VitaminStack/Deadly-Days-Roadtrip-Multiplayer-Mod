@@ -2,14 +2,14 @@
 
   py tools/live_analyze.py <Datei oder Ordner> [...] [--out summary.txt]
 
-Liest jede ddcoop-<pid>.rec.csv (in Ordnern rekursiv), legt alle Seiten ueber die Serverzeit (T-Zeilen) auf eine Achse und
+Liest jede ddcoop-<pid>.rec.csv (in Ordnern rekursiv), legt alle Seiten je Welt (W-Zeilen) ueber die Serverzeit auf eine Achse und
 nennt je Seite Takt, Kamera-Aufrufe, eigene Messzeit und Ping, dann alle Auffaelligkeiten und zu jeder F9-Marke die
 Ereignisse beider Seiten kurz davor. Format der Zeilen: src/Game/FlightRecorder.cpp, Abschnitt Flugschreiber in docs/TESTING.md.
 """
 from __future__ import annotations
 
 import argparse
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,13 +33,26 @@ class Event:
 
 
 @dataclass
+class Segment:
+    """Eine Welt auf einer Seite. Die Serverzeit beginnt je Welt neu, darum gilt sie nur innerhalb des Segments."""
+    start_ms: float
+    world: str
+    nth: int
+    clock: list[tuple[float, float]] = field(default_factory=list)  # (ms, server_s)
+
+    @property
+    def key(self) -> tuple[str, int]:
+        return (self.world, self.nth)
+
+
+@dataclass
 class Side:
     path: Path
     pid: str = "?"
     start_utc: str = "?"
     host_ticks: int = 0
     client_ticks: int = 0
-    clock: list[tuple[float, float]] = field(default_factory=list)  # (ms, server_s)
+    segments: list[Segment] = field(default_factory=lambda: [Segment(float("-inf"), "?", 1)])
     calls: Counter = field(default_factory=Counter)
     intervals: list[float] = field(default_factory=list)
     self_ms: list[float] = field(default_factory=list)
@@ -56,6 +69,10 @@ class Side:
     def name(self) -> str:
         return f"{self.role} (pid {self.pid})"
 
+    @property
+    def has_clock(self) -> bool:
+        return any(segment.clock for segment in self.segments)
+
 
 def load_recording(path: Path) -> Side:
     side = Side(Path(path))
@@ -69,9 +86,13 @@ def load_recording(path: Path) -> Side:
             parts = line.rstrip("\r\n").split(",")
             try:
                 kind, ms = parts[0], float(parts[1])
-                if kind == "T":
+                if kind == "W":
+                    world = ",".join(parts[2:])
+                    nth = 1 + sum(1 for segment in side.segments if segment.world == world)
+                    side.segments.append(Segment(ms, world, nth))
+                elif kind == "T":
                     if parts[2]:
-                        side.clock.append((ms, float(parts[2])))
+                        side.segments[-1].clock.append((ms, float(parts[2])))
                     side.intervals.append(float(parts[3]))
                     side.calls[int(parts[4])] += 1
                     if parts[5] == "1":
@@ -92,9 +113,14 @@ def load_recording(path: Path) -> Side:
     return side
 
 
+def segment_at(side: Side, ms: float) -> Segment:
+    starts = [segment.start_ms for segment in side.segments]
+    return side.segments[max(0, bisect_right(starts, ms) - 1)]
+
+
 def to_server(side: Side, ms: float) -> float | None:
-    """Lokale Zeit einer Seite auf die Serverzeit, linear zwischen den zwei naechsten T-Zeilen."""
-    clock = side.clock
+    """Lokale Zeit einer Seite auf die Serverzeit ihrer Welt, linear zwischen den zwei naechsten T-Zeilen."""
+    clock = segment_at(side, ms).clock
     if not clock:
         return None
     index = bisect_left(clock, (ms, float("-inf")))
@@ -128,16 +154,24 @@ def side_lines(side: Side) -> list[str]:
         lines.append(f"  Kamera-Aufrufe je Takt: {calls}")
         lines.append(f"  eigene Zeit je Takt: Mittel {sum(side.self_ms) / ticks:.3f} ms, hoechstens {max(side.self_ms):.3f} ms")
         lines.append(f"  Takt-Abstand: hoechstens {max(side.intervals):.1f} ms")
-    if not side.clock:
+    if not side.has_clock:
         lines.append("  ohne Serverzeit: diese Seite laesst sich nicht mit der anderen abgleichen")
+    worlds = [f"{segment.world} ({segment.nth}.)" for segment in side.segments[1:]]
+    if worlds:
+        lines.append("  Welten: " + ", ".join(worlds))
     if side.pings:
         lines.append(f"  Ping {min(side.pings)} bis {max(side.pings)} ms")
     return lines
 
 
+def world_name(key: tuple[str, int]) -> str:
+    return f"{key[0]} ({key[1]}.)"
+
+
 def event_line(side: Side, event: Event) -> str:
     detail = f" {event.detail}" if event.detail else ""
-    return (f"  {fmt_server(to_server(side, event.ms))} {side.role}: {event.kind} Platz {event.slot} "
+    world = world_name(segment_at(side, event.ms).key)
+    return (f"  {world} {fmt_server(to_server(side, event.ms))} {side.role}: {event.kind} Platz {event.slot} "
             f"Wert {event.value:.0f}{detail}")
 
 
@@ -146,21 +180,26 @@ def analyze(paths) -> str:
     out = [f"Flugschreiber: {len(sides)} Aufzeichnung(en)", ""]
     for side in sides:
         out.extend(side_lines(side))
-    timeline = sorted(((to_server(side, event.ms) or 0.0, side, event) for side in sides for event in side.events),
-                      key=lambda item: item[0])
-    anomalies = [(t, side, event) for t, side, event in timeline if event.kind not in INFO_KINDS]
-    counts = Counter(f"{side.role} {event.kind}" for _, side, event in anomalies)
+    # Welten in der Reihenfolge des Hosts, dann was nur eine andere Seite kennt.
+    order: dict[tuple[str, int], int] = {}
+    for side in sorted(sides, key=lambda s: s.role != "Host"):
+        for segment in side.segments:
+            order.setdefault(segment.key, len(order))
+    timeline = sorted(((segment_at(side, event.ms).key, to_server(side, event.ms), side, event)
+                       for side in sides for event in side.events),
+                      key=lambda item: (order[item[0]], item[1] if item[1] is not None else float("-inf")))
+    counts = Counter(f"{side.role} {event.kind}" for _, _, side, event in timeline if event.kind not in INFO_KINDS)
     out.extend(["", "Auffaelligkeiten: " + (", ".join(f"{key} ×{n}" for key, n in sorted(counts.items())) or "keine")])
     for side in sides:
         for ms, number in side.marks:
-            at = to_server(side, ms)
-            out.extend(["", f"Marke {number} ({side.name}, {fmt_server(at)}), Ereignisse {MARK_BEFORE_S:.0f} s davor bis "
-                            f"{MARK_AFTER_S:.0f} s danach:"])
-            window = [event_line(s, e) for t, s, e in timeline
-                      if at is not None and at - MARK_BEFORE_S <= t <= at + MARK_AFTER_S]
+            world, at = segment_at(side, ms).key, to_server(side, ms)
+            out.extend(["", f"Marke {number} ({side.name}, {world_name(world)}, {fmt_server(at)}), Ereignisse "
+                            f"{MARK_BEFORE_S:.0f} s davor bis {MARK_AFTER_S:.0f} s danach:"])
+            window = [event_line(s, e) for key, t, s, e in timeline
+                      if key == world and at is not None and t is not None and at - MARK_BEFORE_S <= t <= at + MARK_AFTER_S]
             out.extend(window or ["  keine"])
-    out.extend(["", "Alle Ereignisse nach Serverzeit:"])
-    out.extend([event_line(side, event) for _, side, event in timeline] or ["  keine"])
+    out.extend(["", "Alle Ereignisse je Welt nach Serverzeit:"])
+    out.extend([event_line(side, event) for _, _, side, event in timeline] or ["  keine"])
     return "\n".join(out) + "\n"
 
 
