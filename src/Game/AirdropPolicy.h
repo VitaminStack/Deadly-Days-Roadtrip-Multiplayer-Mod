@@ -17,11 +17,27 @@ constexpr bool MapCrateNeedsReplication(bool IsCrate, bool IsRewardChest, uint8_
     return IsHost && IsCrate && !IsRewardChest && ActorRole == 3 && !Replicates;
 }
 
-// Der Öffnungszustand `bIsOpened` repliziert nicht. Der Client setzt ihn an seiner replizierten Kopie (Rolle Simulated oder
-// Autonomous) nur nach dem Host und nur über `Crate.SetIsOpened`, nie über `OpenCrate`; so entsteht beim Client kein Inhalt.
-constexpr bool MapCrateShowOpened(bool HostOpened, bool LocalOpened, uint8_t ActorRole)
+// Der Öffnungszustand `bIsOpened` repliziert nicht. Der Client öffnet seine replizierte Kopie (Rolle Simulated oder Autonomous)
+// nur nach dem Host und nie über `OpenCrate`, so entsteht beim Client kein Inhalt. Hat er sie vorher geschlossen gesehen, spielt
+// er Deckel-Animation (`OnPlayCrateOpenImpl`, ruft `SpawnLoot` nur mit Autorität) und Ton; sonst nur `SetIsOpened` ohne Animation.
+enum class MapCrateOpen : uint8_t
 {
-    return HostOpened && !LocalOpened && (ActorRole == 1 || ActorRole == 2);
+    None,
+    Snap, // schon offen angetroffen: SetIsOpened
+    Play  // live geöffnet: Animation, Ton, Zustand
+};
+constexpr MapCrateOpen MapCrateOpenAction(bool& SeenClosed, bool HostOpened, bool LocalOpened, uint8_t ActorRole)
+{
+    if (ActorRole != 1 && ActorRole != 2)
+        return MapCrateOpen::None;
+    if (!HostOpened)
+    {
+        SeenClosed = SeenClosed || !LocalOpened;
+        return MapCrateOpen::None;
+    }
+    if (LocalOpened)
+        return MapCrateOpen::None;
+    return SeenClosed ? MapCrateOpen::Play : MapCrateOpen::Snap;
 }
 
 // opt-airdrop-sound: Landesound der Kiste beim Client. Der Blueprint des Hosts spielt `PlaceAirdrop` 2,5 s nach dem Erscheinen

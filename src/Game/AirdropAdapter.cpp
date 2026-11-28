@@ -9,11 +9,13 @@
 #include "Core/Log.h"
 #include "Game/AirdropPolicy.h"
 #include "Game/FmodSound.h"
+#include "Game/InventoryEditPlan.h"
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
 
 #ifdef DDCOOP_WITH_SDK
 #pragma warning(push, 0)
@@ -52,7 +54,51 @@ bool MapCrate(uintptr_t Actor)
     return Level && Flags && !(*Flags & 0x30) && !(*Flags & 0x18000) && Memory::ReadPointer(Actor + Offsets::UObject::Outer) == Level &&
            Objects::IsA(Actor, "Crate") && !Objects::IsA(Actor, "RewardChest");
 }
-bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params = nullptr)
+bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params = nullptr);
+
+// client-truhe-fehlt: Felder der Kartenkisten per Reflexion.
+constexpr Reflection::FieldSpec CrateOpenSound{"/Script/DDSurvivors", "Crate", "OpenSoundEvent", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec ActorChildren{"/Script/Engine", "Actor", "Children", "ArrayProperty", 16};
+constexpr Reflection::FieldSpec LootSpotRarity{"/Script/DDSurvivors", "LootSpot", "HighestContainedVisualRarity", "ObjectProperty", 8};
+constexpr const char* CrateBlueprint = "BP_MAIN_lootbox2_C"; // Elternklasse aller BP_INST_loot*-Varianten
+
+// Host: Seltenheit, die die Kiste zeigt. Sie steht an ihrem Child Actor BP_ChestLootSpot_C (ALootSpot); 0 = keine.
+uint32_t MapCrateRarity(uintptr_t Crate)
+{
+    const auto Children = Reflection::Property(ActorChildren);
+    const auto Rarity = Reflection::Property(LootSpotRarity);
+    if (!Children || !Rarity)
+        return 0;
+    const uintptr_t Data = Memory::ReadPointer(Crate + Children->Offset).value_or(0);
+    const int32_t Count = Memory::Read<int32_t>(Crate + Children->Offset + 8).value_or(0);
+    for (int32_t i = 0; Data && i < Count && i < 16; ++i)
+        if (const uintptr_t Child = Memory::ReadPointer(Data + i * sizeof(uintptr_t)).value_or(0); Child && Objects::IsA(Child, "LootSpot"))
+            if (const uintptr_t Value = Memory::ReadPointer(Child + Rarity->Offset).value_or(0); Value && Objects::IsA(Value, "Rarity"))
+                return InventoryEdit::NameHash(Memory::NameOf(Value));
+    return 0;
+}
+
+// Client: URarity zum Namens-Hash. Die Assets sind auf beiden Seiten geladen; bei einem Fehltreffer höchstens alle 30 s neu suchen.
+uintptr_t RarityByHash(uint32_t Hash)
+{
+    static std::map<uint32_t, uintptr_t> Known;
+    static auto NextScan = std::chrono::steady_clock::time_point{};
+    auto Found = Known.find(Hash);
+    if (Found != Known.end() && Objects::IsA(Found->second, "Rarity") && InventoryEdit::NameHash(Memory::NameOf(Found->second)) == Hash)
+        return Found->second;
+    if (std::chrono::steady_clock::now() < NextScan)
+        return 0;
+    NextScan = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    Known.clear();
+    for (int32_t i = 0, Count = Objects::Count(); i < Count; ++i)
+        if (const uintptr_t Object = Objects::At(i); Object && !(Memory::Read<uint32_t>(Object + Offsets::UObject::Flags).value_or(0x10) & 0x30) &&
+            Objects::IsA(Object, "Rarity"))
+            Known[InventoryEdit::NameHash(Memory::NameOf(Object))] = Object;
+    Found = Known.find(Hash);
+    return Found != Known.end() ? Found->second : 0;
+}
+
+bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params)
 {
     if (!Object)
         return false;
@@ -154,7 +200,10 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
             const auto Opened = Memory::Read<uint8_t>(Entry.Object + 0x2A8);
             if (!Opened || Values.size() >= 64)
                 return std::nullopt;
-            Values.push_back(AirdropView{Entry.Guid, *Opened != 0, false});
+            AirdropView Value{Entry.Guid, *Opened != 0};
+            Value.MapCrate = true;
+            Value.Rarity = MapCrateRarity(Entry.Object);
+            Values.push_back(Value);
             continue;
         }
         if (!Airdrop(Entry.Object))
@@ -184,6 +233,36 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
     return Values;
 }
 
+namespace
+{
+// client-truhe-fehlt, Client: Kopie einer Kartenkiste nach dem Bild des Hosts. Nie OpenCrate; den Inhalt erzeugt und bucht der Host.
+void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, bool& SeenClosed, uint32_t& AppliedRarity)
+{
+    const bool Blueprint = Objects::IsA(Crate, CrateBlueprint);
+    if (Value.Rarity && Value.Rarity != AppliedRarity && Blueprint)
+        if (uintptr_t Rarity = RarityByHash(Value.Rarity); Rarity && Call(Crate, CrateBlueprint, "SetMapLootContainedRarity", &Rarity))
+        {
+            AppliedRarity = Value.Rarity;
+            Core::Log::Info("Kartenkiste: Seltenheit {} vom Host übernommen", Memory::NameOf(Rarity));
+        }
+    const auto Action = MapCrateOpenAction(SeenClosed, Value.Opened, Memory::Read<uint8_t>(Crate + 0x2A8).value_or(1) != 0,
+                                           Memory::Read<uint8_t>(Crate + 0x168).value_or(3));
+    if (Action == MapCrateOpen::Play && Blueprint)
+    {
+        // Deckel-Animation wie beim Host; der Blueprint ruft SpawnLoot nur mit Autorität. Dann der Ton, den beim Host OpenCrate startet.
+        uintptr_t Character = 0;
+        Call(Crate, CrateBlueprint, "OnPlayCrateOpenImpl", &Character);
+        const auto Sound = Reflection::Property(CrateOpenSound);
+        const bool Played = Sound && FmodSound::PlayAtActor(Crate, Memory::ReadPointer(Crate + Sound->Offset).value_or(0));
+        const uint8_t Opened = 1; // nur der Zustand; SetIsOpened würde die laufende Animation ans Ende setzen
+        Memory::WriteBytes(Crate + 0x2A8, &Opened, 1);
+        Core::Log::Info("Kartenkiste: vom Host geöffnet, Kopie des Clients öffnet mit Animation, Ton {}", Played ? "gespielt" : "fehlt");
+    }
+    else if (Action != MapCrateOpen::None && Call(Crate, "Crate", "SetIsOpened"))
+        Core::Log::Info("Kartenkiste: schon offen angetroffen, Kopie des Clients zeigt sie offen");
+}
+}
+
 unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t LocalGeneration)
 {
     if (!Ready(NetRole::Client) || Values.size() > 64 || !LocalGeneration)
@@ -194,10 +273,14 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
     static uint64_t Generation = 0;
     static std::set<uint64_t> Controlled;
     static std::map<uint64_t, AirdropLanding> Landings;
+    static std::map<uint64_t, bool> CratesSeenClosed;
+    static std::map<uint64_t, uint32_t> CrateRarities;
     if (Generation != LocalGeneration)
     {
         Controlled.clear();
         Landings.clear();
+        CratesSeenClosed.clear();
+        CrateRarities.clear();
         Generation = LocalGeneration;
     }
     std::set<uint64_t> Present;
@@ -221,11 +304,7 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
         {
             if (Entry.Guid == Value.Guid && MapCrate(Entry.Object))
             {
-                // client-truhe-fehlt: Kopie nur als offen zeigen, nie OpenCrate; Inhalt kommt repliziert vom Host.
-                if (MapCrateShowOpened(Value.Opened, Memory::Read<uint8_t>(Entry.Object + 0x2A8).value_or(1) != 0,
-                                       Memory::Read<uint8_t>(Entry.Object + 0x168).value_or(3)) &&
-                    Call(Entry.Object, "Crate", "SetIsOpened"))
-                    Core::Log::Info("Kartenkiste: vom Host geöffnet, Kopie des Clients zeigt sie offen");
+                ShowMapCrate(Entry.Object, Value, CratesSeenClosed[Value.Guid], CrateRarities[Value.Guid]);
                 ++Shown;
                 break;
             }

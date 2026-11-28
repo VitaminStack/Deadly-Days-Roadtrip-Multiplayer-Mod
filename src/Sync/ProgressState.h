@@ -44,7 +44,9 @@ inline bool Valid(const State& Value)
     for (const auto& Crate : Value.Airdrops)
         if (!Crate.Guid || Crate.Guid > 0x3FFFFFFFFFFFFFull || !Guids.insert(Crate.Guid).second ||
             !std::isfinite(Crate.Position) || Crate.Position < 0 || Crate.Position >= 36000 ||
-            (!Crate.HasAnimation && (Crate.Position != 0 || Crate.Playing)))
+            (!Crate.HasAnimation && (Crate.Position != 0 || Crate.Playing)) ||
+            // client-truhe-fehlt: Kartenkisten nur mit Öffnung und Seltenheit, die Seltenheit gibt es nur an ihnen.
+            (Crate.MapCrate ? (Crate.Ready || Crate.HasAnimation || Crate.Hidden) : Crate.Rarity != 0))
             return false;
     return Value.ClientRun && Value.Nonce && Value.StateGuid && Value.Day >= 0 && Value.Day <= 100000 && Value.Level >= 1 && Value.Level <= 100000 &&
            std::isfinite(Value.Fraction) && Value.Fraction >= 0 && Value.Fraction <= 1 && !Value.Map.empty() && Value.Map.size() <= 128 &&
@@ -69,8 +71,8 @@ inline std::vector<uint8_t> Encode(const State& Value)
     {
         Put(Out, Crate.Guid, 8);
         Put(Out, (Crate.Opened ? 1u : 0u) | (Crate.Ready ? 2u : 0u) | (Crate.HasAnimation ? 4u : 0u) | (Crate.Playing ? 8u : 0u) |
-            (Crate.Hidden ? 16u : 0u), 1);
-        Put(Out, std::bit_cast<uint32_t>(Crate.Position), 4);
+            (Crate.Hidden ? 16u : 0u) | (Crate.MapCrate ? 32u : 0u), 1);
+        Put(Out, Crate.MapCrate ? Crate.Rarity : std::bit_cast<uint32_t>(Crate.Position), 4);
     }
     return Out;
 }
@@ -88,10 +90,12 @@ inline std::optional<State> Decode(std::span<const uint8_t> In)
     for (size_t At = Tail + 2; At < In.size(); At += 13)
     {
         const uint8_t Flags = In[At + 8];
-        if (Flags & 0xE0)
+        if (Flags & 0xC0)
             return std::nullopt;
+        const uint32_t Tail4 = static_cast<uint32_t>(Get(In, At + 9, 4));
+        const bool MapCrate = (Flags & 32) != 0;
         Value.Airdrops.push_back({Get(In, At, 8), bool(Flags & 1), bool(Flags & 2), bool(Flags & 4), bool(Flags & 8),
-            std::bit_cast<float>(static_cast<uint32_t>(Get(In, At + 9, 4))), bool(Flags & 16)});
+            MapCrate ? 0.f : std::bit_cast<float>(Tail4), bool(Flags & 16), MapCrate, MapCrate ? Tail4 : 0u});
     }
     return Valid(Value) ? std::optional(Value) : std::nullopt;
 }
