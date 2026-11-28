@@ -250,6 +250,12 @@ beim Client weit von der Host-Figur wegstellen, beide stehen sonst am selben Ort
 Power-up an die Figur (Index im PlayerArray, die Client-Figur war 1), beim Client löst `!shop powerup try 0` den eigenen Slot aus wie die
 Taste. `py tools/spike/powerups.py <host-pid> <client-pid>` zeigt Leben, Regeneration, Loot-Radius und Slots; der Staubsauger wirkt nur 5 s.
 
+**Dash ohne Eingaben** (gemessen am 28.11.2026 auf `26786272`, `opt-dash-aufprall`): `!shop dash <x> <y>` dodgt die eigene Figur wie die
+Leertaste, beim Client mit Meldung an den Host. In der Mission gilt (1, 0) als Welt +Y und (0, 1) als +X, ein Dash reicht rund 1000 Einheiten.
+Vor ein Objekt stellen mit `!shop to <x> <y> 100`, rund 500 Einheiten davor; ohne Höhe behält die Figur ihre eigene und kann über einem Loch
+fallen. Beide Figuren nah beieinander halten: Die Kamera ist gemeinsam, und ein Bruch außerhalb des Bildes bleibt nativ stumm. Gezählt
+wird mit `!fx`, `!fx events BP_PowerUpCrate_C` und `!fx stack destruct` in beiden Instanzen.
+
 Den Run-Stand eines Testordners liest `py tools/spike/run_save.py <UserDir>\Saved\SaveGames_DDCoop\SaveSlot_DDR_0.sav`.
 
 ### Mensch und Skript zusammen
