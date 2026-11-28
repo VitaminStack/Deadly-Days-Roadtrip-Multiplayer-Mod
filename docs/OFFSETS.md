@@ -736,43 +736,20 @@ Build `26495302`, Disassembly und SDK, im Spieltest vom 10.11.2026 belegt.
 | `UCharacterSelectionManager` | `CharacterDefinitions` `0x58`, `SelectedCharacters` (`TMap<int32, Def*>`) `0x68`, `SelectedCharacterID` `0xB8` |
 | Spielerindex des Appliers | vfunc `+0x330` von `Pawn.Controller.Player`, ohne LocalPlayer Index 0 |
 
-## Warnanzeigen der Gegner (`opt-gegner-indikatoren`)
+## Warnanzeigen der Gegner (`opt-gegner-indikatoren`, `gegner-warnkreise-client`)
 
-Build `26495302`, Disassembly der Exec-Thunks (`UFunction::ExecFunction` `+0xD8`) und SDK. Im Spieltest vom 11.11.2026 belegt, siehe
-[Warnanzeigen der Gegner](archive/GAME_ANALYSIS.md#warnanzeigen-der-gegner-beim-client-opt-gegner-indikatoren).
-
-| Stelle | Wert |
-|---|---|
-| `UEnemyAttackAbility::SpawnCircleTelegraph` | `0x58908C0(Ability, System, const FVector*, Delay, Lifetime, Size, AutoDestroy, Pool, Attached)`, Thunk `0x56EDBE0`, Prolog `48 8B C4 48 89 58 08 48 89 70 18 57`; direkte Aufrufer `0x586ADCB`, `0x586AE86`, `0x58914BA` |
-| `UTackleAbilityExecution::ActivateLineTelegraph` | `0x58A3DB0(Execution)`, Thunk `0x57AF280` (`jmp`), Prolog `48 89 5C 24 08 57 48 83 EC 70`; nur aus Blueprints |
-| `UTackleAbilityExecution::CalculateLineTelegraphEndPoint` | `0x58A9D30(Execution, const FVector*, Percentage)`, Thunk `0x57AFC40`, Prolog `40 53 48 81 EC D0 00 00 00` |
-| `UTackleAbilityExecution::EndTackle` | `0x58B1130(Execution, bool)`, Thunk `0x57B0950`, Prolog `40 53 57 48 83 EC 38` |
-| `UTackleAbilityExecution::ExecuteTackle` | `0x58B1F40(Execution, float)`, Thunk `0x57B09E0`, Prolog `48 89 5C 24 10 57 48 83 EC 60`; blendet zuerst `LineTelegraph` aus (vfunc `+0xAD0`) |
-| `UEnemyAttackAbility` | `SizeVariableName` `0x440`, `LifetimeVariableName` `0x448`, `DelayVariableName` `0x450` (FName), `CachedTelegraphAttachComponent` `0x468` |
-| `UTackleAbilityExecution` | `SwitchTelegraphColorPercentage` `0x108`, `LockTelegraphColor` `0x10C`, `DefaultTelegraphColor` `0x11C`, `LastTargetingPercentage` `0x208`, `LineTelegraph` `0x238`; ohne Reflexion: `0x268` (gesetzt: kein Endpunkt), `0x26A` (Farbe gewechselt), Niagara-Parameternamen `0x398` (Endpunkt), `0x3A0` (Farbe), `0x3A8` (Breite) |
-| `UActorComponent` | `OwnerPrivate` `0xA8` (ohne Reflexion), `bIsActive` `0x9A` Bit 4 |
-| `AProjectile` | `OptionalProjectileTelegraph` `0x378` |
-| `UNiagaraComponent` | `Asset` `0x580`; vfunc `+0xA78` setzt einen Float-Parameter (wie `SetVariableFloat`) |
-| `NiagaraFunctionLibrary.SpawnSystemAtLocation` | Parameter 0x68 Byte, Ort `0x10`, Rotation `0x28`, Skala `0x40`, `bAutoDestroy` `0x58`, Rückgabe `0x60` |
-
-Anzeigen aus der Niagara-Bibliothek (`gegner-warnkreise-client`), Build `26786272`, Disassembly der Exec-Thunks am 28.11.2026, im
-Spieltest belegt, siehe [Fallakte](faelle/gegner-warnkreise-client.md).
+Build `26786272`, Disassembly der Exec-Thunks (`UFunction::ExecFunction` `+0xD8`), im Spieltest belegt ([Fallakte](faelle/gegner-warnkreise-client.md)). Prüfbytes in `PatchSignatures.inc`.
 
 | Stelle | Wert |
 |---|---|
-| Thunk `NiagaraFunctionLibrary.SpawnSystemAtLocation` | `0x4A502E0(Context, FFrame&, Result)`, enthält die Implementierung selbst; Prolog `48 8B C4 48 89 58 08 55 56 57 41 54` |
-| Thunk `NiagaraFunctionLibrary.SpawnSystemAttached` | `0x4A50940(Context, FFrame&, Result)`, ruft `0x4A4AB80(System, AttachTo, FName, const FVector*, const FRotator*, const FVector* Scale, LocationType, AutoDestroy, Pool, AutoActivate, PreCull)`; Prolog `48 89 5C 24 08 55 56 57 41 56 41 57` |
-| Native `SpawnSystemAtLocation` | `0x4A4A6A0(WorldContext, System, const FVector*, const FRotator*, const FVector* Scale, AutoDestroy, AutoActivate, Pool, PreCull)`, 20 direkte Aufrufer, darunter `SpawnCircleTelegraph` (`0x5891BF7`); Prolog `48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55` |
-| Native `SpawnSystemAttached` ohne Skala | `0x4A4AE80`, ruft `0x4A4AB80`; von der Mod nicht benutzt |
-| `UNiagaraComponent` vfunc `+0xA78` | `0x4940F90`, springt nach `SetVariableFloat` `0x4941A90` |
-| `FFrame` | `Object` `+0x18` (aufrufendes Blueprint-Objekt), `Code` `+0x20` |
-| `UNiagaraComponent::SetVariableFloat` | `0x4941A90(Component, FName, float in xmm2)`, aus den Thunks `0x494DAF0` und `0x494C0C0` (`SetNiagaraVariableFloat`); Prolog `48 89 5C 24 10 57 48 83 EC 60 48 8B DA` |
-| `UNiagaraComponent::SetVariableInt` | `0x4941B90(Component, FName, int32)`, Thunk `0x494DBC0`; Prolog `48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 50` |
-| `UNiagaraComponent::SetVariableLinearColor` | `0x4941C90(Component, FName, const FLinearColor*)`, Thunk `0x494DC90`; Prolog `48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 60` |
-| `UNiagaraComponent::SetVariablePosition` | `0x49420C0(Component, FName, const FVector*)`, Thunk `0x494E050`; Prolog `48 89 5C 24 08 48 89 74 24 18 48 89 54 24 10 57` |
-| `UNiagaraComponent::SetVariableVec3` | `0x49425C0(Component, FName, const FVector*)`, Thunk `0x494E860`; Prolog `48 89 5C 24 18 48 89 54 24 10 55 56 57` |
-| `NiagaraFunctionLibrary.SpawnSystemAttached` | Parameter 0x58 Byte: System `0x00`, Komponente `0x08`, Socket `0x10`, Ort `0x18`, Rotation `0x30`, `LocationType` `0x48`, `bAutoDestroy` `0x49`, `bAutoActivate` `0x4A`, Pool `0x4B`, `bPreCullCheck` `0x4C`, Rückgabe `0x50` |
-| `UEnemyType` | `AttackAbilitiesWithoutWeights` `0x1D8` (je 0x80), `AttackAbilitiesWithWeights` `0x1E8` (je 0x88), Klasse als weicher Verweis ab `+0x58` |
+| `SpawnCircleTelegraph` | `0x5891B00(Ability, System, const FVector*, Delay, Lifetime, Size, AutoDestroy, Pool, Attached)`, ruft `0x4A4A6A0` |
+| `UTackleAbilityExecution` | `ActivateLineTelegraph` `0x58A5090`, `CalculateLineTelegraphEndPoint` `0x58AB000(Exec, const FVector*, float)`, `EndTackle` `0x58B25E0`, `ExecuteTackle` `0x58B33B0` (blendet über vfunc `+0xAD0` aus); `LineTelegraph` `0x238`, ohne Reflexion `0x268` (kein Endpunkt) |
+| `UEnemyAttackAbility` | Parameternamen (FName) `0x440`, `0x448`, `0x450` |
+| `UActorComponent` | `OwnerPrivate` `0xA8` (ohne Reflexion); `bIsActive` ist ein Bitfeld, darum `IsActive()` |
+| Thunks `NiagaraFunctionLibrary` | `SpawnSystemAtLocation` `0x4A502E0` (Implementierung eingebettet), `SpawnSystemAttached` `0x4A50940` (ruft `0x4A4AB80`), je `(Context, FFrame&, Result)`; `FFrame::Object` `+0x18` |
+| Natives `SpawnSystemAtLocation` | `0x4A4A6A0(WorldContext, System, const FVector*, const FRotator*, const FVector*, …)`, 20 Aufrufer; der Stampfer übergibt die Welt |
+| `UNiagaraComponent::SetVariable*` | Float `0x4941A90` (float in `xmm2`, auch vfunc `+0xA78` über `0x4940F90`), Int `0x4941B90`, LinearColor `0x4941C90`, Position `0x49420C0`, Vec3 `0x49425C0`; Wert ab Farbe als Zeiger |
+| `UEnemyType` | Fähigkeiten `0x1D8` (je 0x80), gewichtet `0x1E8` (je 0x88), Klasse als weicher Verweis `+0x58` |
 
 ## Boss-Parzelle (`endboss-spawn`)
 
