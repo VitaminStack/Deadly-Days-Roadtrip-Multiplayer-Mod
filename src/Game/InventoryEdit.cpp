@@ -957,8 +957,11 @@ void RecordUpgrade(const std::vector<uintptr_t>& Inputs, uintptr_t Output, uintp
         Hashes.push_back(DataHashOf(Input));
     Session.Upgrades.push_back(
         {Inputs, Output, Data ? Memory::NameOf(Data) : std::string{}, Rarity ? Memory::NameOf(Rarity) : std::string{}, std::move(Hashes)});
-    Core::Log::Info("Inventar lokal: Aufwertung {} lokal, {} Eingaben, Ausgabe {} {}", Session.Upgrades.size(), Inputs.size(), Session.Upgrades.back().Data,
-                    Session.Upgrades.back().Rarity);
+    // lager-rezepte-client: Ohne Seltenheit im Aufruf (Werkbank, Rezept ohne Vorgabe) wählt das Spiel sie selbst; das Log nennt beide.
+    const uintptr_t Given = Pointer(Output + ItemRarity);
+    Core::Log::Info("Inventar lokal: Aufwertung {} lokal, {} Eingaben, Ausgabe {} {} (Spiel gab {})", Session.Upgrades.size(), Inputs.size(),
+                    Session.Upgrades.back().Data, Session.Upgrades.back().Rarity.empty() ? "ohne Seltenheit" : Session.Upgrades.back().Rarity,
+                    Given ? Memory::NameOf(Given) : std::string("keine"));
     // opt-airdrop-edit-ungueltig, Nutzerentscheidung 13.11.2026: Liegt eine Eingabe nach UpgradeItems noch im Inventar (im Live-Test
     // am Abend des 13.11. rund 2,5 Minuten als Klon sichtbar), geht sie sofort lokal hinaus, nicht erst beim Bestätigen.
     if (const size_t Removed = RemoveConsumedInputs())

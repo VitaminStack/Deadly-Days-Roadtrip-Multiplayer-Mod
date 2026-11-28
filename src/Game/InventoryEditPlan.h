@@ -22,7 +22,7 @@ inline constexpr uint16_t ChoiceSource = 0xFFFF; // Source der gewählten Belohn
 inline constexpr size_t MaxItems = 96, MaxItemTiles = 32, MaxNewSlots = 64;
 // werkbank-client: Ausgabe der k-ten Aufwertung hat Source UpgradeSourceBase + k. Ausgangs-Items liegen darunter.
 inline constexpr uint16_t UpgradeSourceBase = 0xFF00;
-inline constexpr size_t MaxUpgrades = 8, MaxUpgradeInputs = 4, MaxObjectName = 120;
+inline constexpr size_t MaxUpgradeInputs = 4, MaxObjectName = 120;
 // ERemoveItemContext: GeneralRemove 0, ReturnedToRewards 1, SoldForScrap 2, UsedAsIngredient 3 (lager-handel-client).
 inline constexpr uint8_t SoldForScrap = 2, MaxRemoveContext = 3;
 
@@ -57,6 +57,12 @@ constexpr bool IsPurchaseSource(uint16_t Source)
 // opt-kopierladen: Die k-te Kopie im Kopierladen hat Source CopySourceBase + k, unter den Käufen. Items des Ausgangsbilds liegen darunter.
 inline constexpr uint16_t CopySourceBase = 0xFD00;
 inline constexpr size_t MaxCopies = 8;
+
+// lager-rezepte-client: Höchstzahl der Aufwertungen eines Edits. Bis Mod-Version 24 waren es 8; im Live-Test am 28.11.2026 verwarf der
+// Client damit eine Bearbeitung mit 9 Aufwertungen ganz. Jede Aufwertung verbraucht mindestens zwei Eingaben und legt ein Item an, verbraucht
+// also netto mindestens ein Item aus Ausgangsbild, Wahl, Käufen oder Kopien. Mehr als deren Summe kann ein gültiger Edit nicht haben, die
+// Grenze greift also nie vor den anderen.
+inline constexpr size_t MaxUpgrades = MaxItems + MaxPurchases + MaxCopies;
 
 constexpr uint16_t CopySource(size_t K)
 {
@@ -524,7 +530,9 @@ struct Recipe
 };
 
 // Passt die Aufwertung zu einem Rezept? Jede benötigte Zutat braucht eine eigene Eingabe mit denselben Daten und, falls
-// vorgegeben, derselben Seltenheit. Ohne Seltenheit im Rezept muss die Ausgabe die Seltenheit einer Eingabe haben.
+// vorgegeben, derselben Seltenheit. Gibt das Rezept eine Seltenheit vor, muss die Ausgabe sie haben. Ohne Vorgabe ruft die Werkbank
+// UpgradeItems ohne Seltenheit (lager-rezepte-client, Minigun im Live-Test am 28.11.2026): Die Ausgabe hat dann Seltenheit 0, und der Host
+// ruft UpgradeItems ebenso ohne Seltenheit, das Spiel entscheidet bei beiden gleich. Eine genannte Seltenheit muss die einer Eingabe sein.
 inline bool IsRecipe(const std::vector<Recipe>& Recipes, const std::vector<ItemKind>& Inputs, ItemKind Output)
 {
     if (Inputs.empty() || Inputs.size() > MaxUpgradeInputs || !Output.Data)
@@ -534,7 +542,8 @@ inline bool IsRecipe(const std::vector<Recipe>& Recipes, const std::vector<ItemK
         if (Candidate.Output.Data != Output.Data || Candidate.Required.size() != Inputs.size())
             continue;
         if (Candidate.Output.Rarity ? Candidate.Output.Rarity != Output.Rarity
-                                    : std::none_of(Inputs.begin(), Inputs.end(), [&](const ItemKind& In) { return In.Rarity == Output.Rarity; }))
+                                    : Output.Rarity &&
+                                          std::none_of(Inputs.begin(), Inputs.end(), [&](const ItemKind& In) { return In.Rarity == Output.Rarity; }))
             continue;
         std::vector<size_t> Order(Inputs.size());
         for (size_t i = 0; i < Order.size(); ++i)

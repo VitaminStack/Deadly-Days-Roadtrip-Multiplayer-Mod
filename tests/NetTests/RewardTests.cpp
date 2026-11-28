@@ -199,6 +199,50 @@ TEST_CASE("Inventory edit carries upgrades with inputs, names and output")
     CHECK_FALSE(DecodeEdit(BadInputs));
 }
 
+TEST_CASE("lager-rezepte-client: der größte gültige Edit mit Aufwertungen passt in eine Nachricht")
+{
+    // Kette über alle 96 Ausgangs-Items und 16 Käufe, Namen in voller Länge, die letzte Ausgabe mit 32 Feldern: 111 Aufwertungen. Mehr
+    // Aufwertungen lässt Malformed mit Aufwertungen aus zwei Eingaben nicht zu.
+    using namespace Game::InventoryEdit;
+    const std::string Name(MaxObjectName, 'x');
+    Edit Value;
+    Value.Id = 5;
+    std::vector<uint16_t> Sources;
+    for (uint16_t i = 0; i < MaxItems; ++i)
+    {
+        Value.Items.push_back({i, NameHash(Name), false, 3, false, false, 0, {}, {}});
+        Sources.push_back(i);
+    }
+    for (size_t K = 0; K < MaxPurchases; ++K)
+    {
+        Value.Purchases.push_back({Name, Name, 10, {PurchaseSource(K), NameHash(Name), false, 3, false, false, 0, {}, {}}});
+        Sources.push_back(PurchaseSource(K));
+    }
+    for (size_t K = 0; K + 1 < Sources.size(); ++K)
+    {
+        Upgrade Next;
+        Next.Inputs = {K == 0 ? Sources[0] : UpgradeSource(K - 1), Sources[K + 1]};
+        Next.Data = Name;
+        Next.Rarity = Name;
+        Next.Output = {UpgradeSource(K), NameHash(Name), false, 3, false, false, 0, {}, {}};
+        Value.Upgrades.push_back(std::move(Next));
+    }
+    auto& Last = Value.Upgrades.back().Output;
+    Last.Present = true;
+    Last.RemoveContext = 0;
+    Last.InBackpack = true;
+    for (int32_t t = 0; t < static_cast<int32_t>(MaxItemTiles); ++t)
+        Last.Tiles.push_back({t, 0});
+    REQUIRE(Value.Upgrades.size() == 111);
+    REQUIRE(Malformed(Value) == nullptr);
+    const auto Bytes = Encode(Value);
+    REQUIRE_FALSE(Bytes.empty());
+    CHECK(Bytes.size() <= MaxEditPayload);
+    const auto Back = DecodeEdit(Bytes);
+    REQUIRE(Back);
+    CHECK(*Back == Value);
+}
+
 TEST_CASE("Rarities round-trip and reject malformed payloads")
 {
     Rarities Value;
