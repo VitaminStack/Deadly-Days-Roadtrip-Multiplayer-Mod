@@ -231,8 +231,8 @@ auf ein gleiches Item noch zu einem Rezept der Werkbank passt. Eine leere Selten
 der Host ruft `UpgradeItems` dann ebenfalls ohne Seltenheit.
 
 Mod-Version 25 (`lager-rezepte-client`), weil ein Host mit Version 24 jeden Edit mit mehr als 8 Aufwertungen als ungültig verwirft. Die
-Grenze 120 ist die Summe der Grenzen für Items (96), Käufe (16) und Kopien (8): Jede Aufwertung verbraucht netto mindestens ein Item
-davon, mehr Aufwertungen kann ein gültiger Edit nicht haben. Ein Edit, dessen Nutzlast über 64 KiB minus 26 Byte Kopf läge, geht nicht
+Grenze 120 ist die Summe der Grenzen für Items (96), Käufe (16) und Kopien (8): Ablegen und jedes Rezept des Spiels brauchen mindestens
+zwei Eingaben, jede Aufwertung verbraucht also netto mindestens ein Item davon. Ein Edit, dessen Nutzlast über 64 KiB minus 26 Byte Kopf läge, geht nicht
 hinaus; der Client nimmt die Bearbeitung dann zurück wie nach einer Ablehnung.
 
 `0x308` Seltenheiten, Host an Client: Anzahl (1, höchstens 96), je Item Platz in `MyItems` des Clientinventars (2), Prüfsumme des

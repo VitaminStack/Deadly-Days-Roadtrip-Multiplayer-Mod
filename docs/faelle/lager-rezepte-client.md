@@ -43,8 +43,9 @@ Mit dem Stand von main (Mod-Version 24) genau wie im Live-Test:
 - `IsRecipe`: Ein Rezept ohne Vorgabe passt auch zu einer Ausgabe ohne Seltenheit. Der Host ruft `UpgradeItems` dann ebenfalls ohne
   Seltenheit, das Spiel entscheidet bei beiden. Zutaten prüft er wie bisher nach Daten und, falls vorgegeben, Seltenheit; Rezepte mit
   Vorgabe brauchen weiter genau diese Seltenheit.
-- `MaxUpgrades` ist jetzt die Summe der Grenzen für Items, Käufe und Kopien (120). Jede Aufwertung hat mindestens zwei Eingaben und legt
-  ein Item an, verbraucht also netto mindestens eine dieser Quellen; die Grenze greift damit nie vor den anderen. Neue Grenze im Format,
+- `MaxUpgrades` ist jetzt die Summe der Grenzen für Items, Käufe und Kopien (120). Ablegen braucht zwei Eingaben, jedes Rezept des
+  Spiels zwei oder drei; jede Aufwertung des Spiels verbraucht also netto mindestens eine dieser Quellen, die Grenze greift nie vor den
+  anderen. Neue Grenze im Format,
   darum [Mod-Version 25](../CONTROL_PROTOCOL.md#aufwerten-und-seltenheiten-mod-kompatibilität-7).
 - Ein Edit, der nicht in eine Kontrollnachricht passt, geht nicht mehr endlos erneut hinaus: `SendEdit` nimmt ihn lokal zurück wie nach
   einer Ablehnung. Der größte gültige Edit (111 Aufwertungen, volle Namen, 32 Felder) passt laut Unit-Test hinein.
@@ -54,8 +55,8 @@ Mit dem Stand von main (Mod-Version 24) genau wie im Live-Test:
 ## Nachweis
 
 Am 28.11.2026 auf einem PC, Stand dieses Branches (Mod-Version 25), ein einziger Lager-Edit des Clients mit **29 Aufwertungen**: alle
-**20 Rezepte** der Werkbank (darunter Minigun, Dynamit, Flammenwerfer, Megaschrotflinte, die verkettete Pizza zum Pizzawerfer) und neun
-Ablegen-Aufwertungen von Messern, auch verkettet. Host: 20 × „geprüft (Rezept)“, 9 × „geprüft (Ablegen)“,
+**20 Rezepte** der Werkbank (darunter Minigun, Dynamit, Flammenwerfer, Megaschrotflinte) und neun Ablegen-Aufwertungen von Messern,
+auch verkettet. Die Zutaten der Rezepte waren gegebene Items; der Pizzawerfer nahm die gegebene Pizza, nicht die im selben Edit gebackene. Host: 20 × „geprüft (Rezept)“, 9 × „geprüft (Ablegen)“,
 `Edit … übernommen, 21 Items, 0 neue Felder, 29 Aufwertungen, … vollständig=true`.
 
 Die Seltenheit, die das Spiel ohne Vorgabe wählte, war bei Host und Client für jede Ausgabe gleich:
@@ -72,20 +73,27 @@ Danach `Get-Status.ps1 -Inventory`: vollständig, gleich. Nach einer Reise des H
 beim Client als Liste aus Daten und Seltenheit: 33 Items, gleich. Wiedereintritt (`Test-Rejoin.ps1 -Rounds 1`): Karte nach 0,6 s, der
 Host stellte die 33 Items samt Seltenheiten wieder her, gleich. Beitritt beim Sitzungsstart unverändert. Kein Absturz.
 
-**Nicht geprüft:** zwei PCs (Bestätigungstest), das Rezept-Panel von Hand. `!shop craft` ruft `UpgradeItems` mit denselben Werten, die
-die Werkbank im Live-Test übergab (Seltenheit leer); das Panel selbst ruft die Mod nicht.
+Gegenprobe ohne Godmode, neue Sitzung: Minigun im Lager, Bearbeitung 70 s offen, dann bestätigt. Host „geprüft (Rezept)“, Ausgabe
+Legendär, übernommen, vollständig; Clientinventar gleich, auch die Seltenheiten.
+
+**Nicht geprüft:** zwei PCs (Bestätigungstest); das Rezept-Panel von Hand. `!shop craft` ruft `UpgradeItems` mit denselben Werten, die
+die Werkbank im Live-Test übergab (Seltenheit leer); für Rezepte mit Vorgabe nimmt der Helfer an, dass das Panel die Vorgabe übergibt,
+der Live-Test hatte keins davon. Eine gefertigte Ausgabe im Rucksack: Die Minigun passte nicht in den Start-Rucksack.
 
 ## Nebenbefund „ABWEICHUNG HP“
 
 Im Live-Log meldete der Desync-Melder des Clients ab 17:50:40 „ABWEICHUNG HP“, meist bei offener Lager-Bearbeitung, und noch bis zum
-nächsten übernommenen Edit. **Nicht dieselbe Ursache**, Begründung:
+nächsten übernommenen Edit. Alle drei HP-Meldungen des Hosts fielen in Bearbeitungen mit Minigun. **Vermutung: nicht dieselbe Ursache**,
+nicht entschieden:
 
-- [Belegt, Live-Log] Die erste Meldung kam 8 s, nachdem der Client eine Hantel (`ItemData_Dumbell`) lokal in den Rucksack gelegt hatte,
-  rund 30 s nach der Minigun. Frühere lange Bearbeitungen mit bis zu vier Aufwertungen ohne Rezept (17:21, 17:29) meldeten nichts.
-- [Belegt, ein PC] Mit 29 Aufwertungen samt allen 20 Rezepten und offenen Bearbeitungen über 70 s gab es keine HP-Meldung. HP und MaxHP
-  beider Spieler blieben auf beiden Seiten gleich (100/100). Auch die Hantel im Rucksack änderte im Test nichts.
-- **Vermutung:** Eine Rucksack-Wirkung (etwa die der Hantel) ändert HP oder MaxHP auf einer Seite, solange die Bearbeitung offen ist.
-  Der Test lief mit Godmode, der HP festhält; darum ist das hier nicht widerlegt. Gehört in eine eigene Aufgabe.
+- [Belegt, Live-Log] Vor der ersten Meldung legte der Client die Minigun (16 s vorher) und eine Hantel (`ItemData_Dumbell`, 8 s vorher)
+  lokal in den Rucksack. Frühere lange Bearbeitungen mit bis zu vier Aufwertungen ohne Rezept (17:21, 17:29) meldeten nichts.
+- [Belegt, ein PC] Mit 29 Aufwertungen samt allen 20 Rezepten, Bearbeitungen über 70 s offen, mit und ohne Godmode und mit der Hantel im
+  Rucksack: keine HP-Meldung, HP und MaxHP beider Spieler auf beiden Seiten gleich (100/100). Die Ablehnung, die beseitigt ist, erklärt
+  die Meldung also nicht allein.
+- **Vermutung:** Eine Rucksack-Wirkung eines Items, das der Client während der Bearbeitung ablegt (Minigun oder Hantel), ändert HP oder
+  MaxHP auf einer Seite. Im Test hatten beide Figuren volle HP, und die Minigun passte nicht in den Start-Rucksack; darum nicht widerlegt.
+  Gehört in eine eigene Aufgabe.
 
 ## Grenzen und offen
 

@@ -59,9 +59,9 @@ inline constexpr uint16_t CopySourceBase = 0xFD00;
 inline constexpr size_t MaxCopies = 8;
 
 // lager-rezepte-client: Höchstzahl der Aufwertungen eines Edits. Bis Mod-Version 24 waren es 8; im Live-Test am 28.11.2026 verwarf der
-// Client damit eine Bearbeitung mit 9 Aufwertungen ganz. Jede Aufwertung verbraucht mindestens zwei Eingaben und legt ein Item an, verbraucht
-// also netto mindestens ein Item aus Ausgangsbild, Wahl, Käufen oder Kopien. Mehr als deren Summe kann ein gültiger Edit nicht haben, die
-// Grenze greift also nie vor den anderen.
+// Client damit eine Bearbeitung mit 9 Aufwertungen ganz. Ablegen braucht zwei Eingaben, jedes Rezept des Spiels zwei oder drei
+// (DT_RecipeTable, 20 Zeilen); jede Aufwertung des Spiels verbraucht also netto mindestens ein Item aus Ausgangsbild, Wahl, Käufen oder
+// Kopien. Mehr als deren Summe kommt nicht vor, die Grenze greift also nie vor den anderen.
 inline constexpr size_t MaxUpgrades = MaxItems + MaxPurchases + MaxCopies;
 
 constexpr uint16_t CopySource(size_t K)
