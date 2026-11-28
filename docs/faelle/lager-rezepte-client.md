@@ -93,7 +93,7 @@ nicht entschieden:
   die Meldung also nicht allein.
 - **Vermutung:** Eine Rucksack-Wirkung eines Items, das der Client während der Bearbeitung ablegt (Minigun oder Hantel), ändert HP oder
   MaxHP auf einer Seite. Im Test hatten beide Figuren volle HP, und die Minigun passte nicht in den Start-Rucksack; darum nicht widerlegt.
-  Gehört in eine eigene Aufgabe.
+  Eigene Aufgabe `lager-hp-abweichung`, [Fallakte](lager-hp-abweichung.md).
 
 ## Grenzen und offen
 
