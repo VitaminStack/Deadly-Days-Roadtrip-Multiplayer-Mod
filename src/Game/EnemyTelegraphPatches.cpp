@@ -323,6 +323,8 @@ void __fastcall EndPointHook(uintptr_t Execution, const double* Target, float Pe
     OriginalEndPoint(Execution, Target, Percentage);
     if (!Target || !Publishing())
         return;
+    if (!FindHostLine(Execution, false) && FirstTime("Stand ohne Start"))
+        Core::Log::Info("Warnanzeigen: Host bekommt einen Strich-Stand ohne laufenden Strich (nach dem Ende oder vor dem Start)");
     HostLine* Line = FindHostLine(Execution, true);
     const ULONGLONG Now = GetTickCount64();
     if (!Line || (Now - Line->LastSent < LineUpdateMs && Percentage < 1.0f))
@@ -773,6 +775,8 @@ struct ClientState
         Known Execution;
         ULONGLONG LastSeen = 0;
         bool Active = false;
+        // Nach „Strich aus“ bis zum nächsten Start: späte Strich-Stände schalten ihn nicht wieder ein.
+        bool Ended = false;
     };
     std::vector<Line> Lines;
     struct Circle
@@ -1039,8 +1043,14 @@ void ApplyLine(const EnemyTelegraph& Value, ULONGLONG Now)
     if (Value.Kind == TelegraphKind::LineEnd)
     {
         HideLine(*Line);
+        Line->Ended = true;
         return;
     }
+    // Kommt nach „aus“ noch ein Strich-Stand (CalculateLineTelegraphEndPoint nach ExecuteTackle), bleibt der Strich des Hosts aus.
+    if (Value.Kind == TelegraphKind::LineStart)
+        Line->Ended = false;
+    else if (Line->Ended)
+        return;
     if (!LineReady(Line->Execution))
     {
         if (C.Reported < 8 && ++C.Reported)
