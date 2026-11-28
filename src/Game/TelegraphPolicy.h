@@ -10,8 +10,9 @@
 // Niagara-Bibliothek anlegt. Ohne Spielzugriff und damit testbar. Befund: docs/faelle/gegner-warnkreise-client.md
 namespace Game
 {
-// Höchstens so viele solcher Anzeigen verfolgt der Host gleichzeitig; mehr verwirft er (ein Blob-Ball-Angriff legt rund 20 an).
-inline constexpr size_t TelegraphEffectMax = 96;
+// Höchstens so viele solcher Anzeigen verfolgt der Host gleichzeitig; mehr verwirft er. Die Münzkanone des Endbosses hielt bis zu
+// rund 100 Kreise gleichzeitig (gemessen: 37 von 5973 mit 96 Plätzen verworfen).
+inline constexpr size_t TelegraphEffectMax = 256;
 // Höchstens so viele Parameter je Anzeige (Name und Typ), auch die Grenze des Formats.
 inline constexpr size_t TelegraphEffectParamsMax = 16;
 // Der Host gibt eine Anzeige auf, die nach so langer Zeit noch nicht aktiv ist, und beendet jede nach der Höchstdauer.

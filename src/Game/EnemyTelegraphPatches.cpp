@@ -489,16 +489,11 @@ void NoteLibrarySpawn(uintptr_t Caller, uintptr_t Component, SpawnPath Path)
     const std::string CallerClass = Caller ? Memory::NameOf(Memory::ReadPointer(Caller + Offsets::UObject::Class).value_or(0)) : "?";
     const char* How = Path == SpawnPath::Attached ? "SpawnSystemAttached" : Path == SpawnPath::Native ? "nativem SpawnSystemAtLocation"
                                                                                                     : "SpawnSystemAtLocation";
-    if (!EnemySource(Caller))
-    {
-        // Eigene Aufrufe der Mod beim Client laufen über ProcessEvent an der Bibliothek.
-        if (CallerClass != "NiagaraFunctionLibrary" && FirstTime("fremd " + System + CallerClass))
-            Core::Log::Info("Warnanzeigen: {} lässt {} aus {} von {} aus (keine Gegnerfähigkeit, kein Gegnerprojektil)",
-                            Role == NetRole::Host ? "Host" : "Client", System, How, CallerClass);
-        return;
-    }
     if (Role == NetRole::Client)
     {
+        // Eigene Aufrufe der Mod beim Client laufen über ProcessEvent an der Bibliothek, alles andere legt der Client selbst an.
+        if (CallerClass == "NiagaraFunctionLibrary")
+            return;
         const std::string Key = SourceKey(CallerClass, System);
         if (LocalSources.insert(Key).second)
         {
@@ -506,6 +501,15 @@ void NoteLibrarySpawn(uintptr_t Caller, uintptr_t Component, SpawnPath Path)
             if (RemoteSources.contains(Key))
                 Core::Log::Warn("Warnanzeigen: {} von {} lief beim Client schon nach Meldung des Hosts (doppelt)", System, CallerClass);
         }
+        return;
+    }
+    // Native Fähigkeiten wie der Stampfer (ShockwaveAttackAbility) übergeben die Welt als Kontext.
+    const bool WorldContext = Path == SpawnPath::Native && Caller && Objects::IsA(Caller, "World");
+    if (!WorldContext && !EnemySource(Caller))
+    {
+        if (FirstTime("fremd " + System + CallerClass))
+            Core::Log::Info("Warnanzeigen: Host lässt {} aus {} von {} aus (keine Gegnerfähigkeit, kein Gegnerprojektil)", System, How,
+                            CallerClass);
         return;
     }
     const uintptr_t World = CurrentWorld();
@@ -532,7 +536,8 @@ void NoteLibrarySpawn(uintptr_t Caller, uintptr_t Component, SpawnPath Path)
     Effect.Component = Entry;
     Effect.Id = ++NextEffectId ? NextEffectId : ++NextEffectId;
     Effect.Caller = CallerClass;
-    Effect.FromProjectile = Objects::IsA(Caller, "Projectile");
+    // Projektile replizieren, ihr Blueprint kann auch beim Client laufen; von der Welt weiß der Host die Quelle nicht.
+    Effect.FromProjectile = WorldContext || Objects::IsA(Caller, "Projectile");
     Effect.Since = GetTickCount64();
     HostEffects.push_back(std::move(Effect));
     if (FirstTime("Aufruf " + System + CallerClass))
