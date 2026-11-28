@@ -1,4 +1,4 @@
-"""Prueft ein DDCoop-Release-ZIP offline (Inhalt, PE-Dateien, SHA256SUMS, ZIP-Pfade).
+"""Prueft ein DDCoop-Release-ZIP offline (Inhalt, PE-Dateien, lokale Pfade, SHA256SUMS, ZIP-Pfade).
 
 Keine Steam-/Spieldateien, Internetanfragen oder installierte Mod erforderlich.
 """
@@ -26,6 +26,16 @@ MAX_FILE_SIZE = 200 * 1024 * 1024
 HASH_LINE = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9_./-]+)\Z")
 # Nur der Dev-Build (DDCOOP_DIAGNOSTICS) enthaelt den Flugschreiber und damit diese Logzeilen.
 DIAGNOSTICS_MARKER = b"Flugschreiber"
+# Lokale Pfade des Entwicklers: eine PDB mit Ordnerangabe (ohne /PDBALTPATH schreibt der Linker den vollen Pfad in die
+# DLL) oder ein Laufwerkspfad mit lesbarem Ordner- oder Dateinamen dahinter, jeweils als ASCII und als UTF-16LE.
+PATH_CHAR = rb"[A-Za-z0-9_.$ ()-]"
+WIDE_PATH_CHAR = rb"(?:[A-Za-z0-9_.$ ()-]\x00)"
+LOCAL_PATHS = (
+    re.compile(rb"[\\/:]" + PATH_CHAR + rb"*\.pdb", re.IGNORECASE),
+    re.compile(rb"(?<![A-Za-z0-9])[A-Za-z]:[\\/]" + PATH_CHAR + rb"{3}"),
+    re.compile(rb"[\\/:]\x00" + WIDE_PATH_CHAR + rb"*\.\x00[pP]\x00[dD]\x00[bB]\x00"),
+    re.compile(rb"(?<![A-Za-z0-9]\x00)[A-Za-z]\x00:\x00[\\/]\x00" + WIDE_PATH_CHAR + rb"{3}"),
+)
 
 
 def is_x64_pe(payload: bytes) -> bool:
@@ -37,6 +47,15 @@ def is_x64_pe(payload: bytes) -> bool:
         payload[location:location + 4] == b"PE\x00\x00"
         and payload[location + 4:location + 6] == b"\x64\x86"
     )
+
+
+def find_local_path(payload: bytes) -> str | None:
+    """Ersten lokalen Pfad (PDB mit Ordner oder Laufwerkspfad) als lesbaren Ausschnitt liefern."""
+    for pattern in LOCAL_PATHS:
+        match = pattern.search(payload)
+        if match:
+            return match.group().replace(b"\x00", b"").decode("ascii", "replace")
+    return None
 
 
 def validate_archive_name(name: str, prefix: str) -> str:
@@ -84,6 +103,9 @@ def verify_package(filename: str | Path) -> dict[str, str]:
             raise ValueError(f"Keine x64-Windows-DLL: {dll}")
         if DIAGNOSTICS_MARKER in files[dll]:
             raise ValueError(f"Dev-Build im Paket: {dll} enthaelt den Flugschreiber")
+        local_path = find_local_path(files[dll])
+        if local_path:
+            raise ValueError(f"Lokaler Pfad in {dll}: {local_path!r}")
     try:
         lines = files[MANIFEST].decode("utf-8-sig").splitlines()
     except UnicodeDecodeError as exc:

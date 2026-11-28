@@ -5,7 +5,7 @@ import tempfile
 import unittest
 import zipfile
 
-from tools.verify_release_package import MANIFEST, REQUIRED_FILES, verify_package, is_x64_pe, validate_archive_name
+from tools.verify_release_package import MANIFEST, REQUIRED_FILES, verify_package, find_local_path, is_x64_pe, validate_archive_name
 
 
 def stub_pe() -> bytes:
@@ -80,6 +80,35 @@ class ReleasePackageTests(unittest.TestCase):
         dev["DDCoop/DDCoop.dll"] = stub_pe() + b"\x00Flugschreiber: Takt\x00"
         with self.assertRaisesRegex(ValueError, "Dev-Build"):
             verify_package(self.make_zip(payloads=dev))
+
+    def test_local_path_rejected(self):
+        # Fiktive Pfade; so schreibt der Linker ohne /PDBALTPATH den PDB-Pfad in den Debug-Eintrag.
+        cases = {
+            "PDB mit Laufwerk": b"RSDS" + bytes(20) + b"X:\\Work\\Repo\\bin\\Release\\DDCoop.pdb\x00",
+            "PDB mit Ordner": b"\x00build/out/version.pdb\x00",
+            "Laufwerkspfad": b"\x00Y:/Projekte/Mod/src/Main.cpp\x00",
+            "PDB UTF-16": "\x00X:\\Work\\DDCoop.PDB\x00".encode("utf-16-le"),
+            "Laufwerkspfad UTF-16": "\x00Z:\\Nutzer\\Ordner\x00".encode("utf-16-le"),
+        }
+        for label, blob in cases.items():
+            for dll in ("version.dll", "DDCoop/DDCoop.dll"):
+                with self.subTest(label=label, dll=dll):
+                    changed = dict(self.payloads)
+                    changed[dll] = stub_pe() + blob
+                    with self.assertRaisesRegex(ValueError, "Lokaler Pfad"):
+                        verify_package(self.make_zip(payloads=changed))
+
+    def test_pdb_file_name_only_accepted(self):
+        good = dict(self.payloads)
+        good["DDCoop/DDCoop.dll"] = stub_pe() + b"RSDS" + bytes(20) + b"DDCoop.pdb\x00"
+        good["version.dll"] = stub_pe() + b"RSDS" + bytes(20) + b"version.pdb\x00" + b"\x00https://example.org\x00"
+        self.payloads = good
+        self.assertEqual(set(verify_package(self.make_zip())), REQUIRED_FILES)
+
+    def test_local_path_finder(self):
+        self.assertEqual(find_local_path(b"\x00X:\\Work\\DDCoop.pdb\x00"), "\\DDCoop.pdb")
+        self.assertIsNone(find_local_path(b"\x00DDCoop.pdb\x00version.pdb\x00"))
+        self.assertIsNone(find_local_path(b"\x00Fehler: 3\x00a:\\\x00"))
 
     def test_invalid_pe_header(self):
         bad = dict(self.payloads)
