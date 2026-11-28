@@ -14,7 +14,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 <!-- frei:start -->
 | Kennung | Prio | Phase | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
-| `client-truhe-fehlt` | P1 | [Problem](#probleme) | parallel | mittel |
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
 | `client-buspfeil` | P2 | [Problem](#probleme) | parallel | wenig |
@@ -45,7 +44,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `coop-spielstand` | P2 | [Verbesserung](#verbesserungen) | parallel | viel |
 | `coop-inventar-geteilt` | P2 | [Verbesserung](#verbesserungen) | zentral | viel |
 
-**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 36, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
+**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 37, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
 <!-- frei:end -->
 
 ## Probleme
@@ -54,7 +53,6 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
-| `client-truhe-fehlt` | P1 | Im Live-Test am 28.11.2026 stand beim Host eine blaue Truhe auf dem Gehweg, beim Client fehlte sie an derselben Stelle und ließ sich nicht öffnen. Kein Log beider Seiten nennt sie. **Fertig, wenn** die Truhenart belegt ist und der Client jede Truhe des Hosts am selben Ort sieht und öffnen kann, wobei nur der Host den Inhalt bucht, auf einem PC mit zwei Instanzen belegt. | parallel | mittel |
 | `client-buspfeil` | P2 | Beim Client fehlt der Richtungspfeil zum Bus am Bildschirmrand, laut Tester seit längerem (Live-Test 28.11.2026). **Fertig, wenn** der Client den Pfeil zum Bus wie der Host sieht, auch nach Zonenwechsel und Wiederbeitritt, auf einem PC mit zwei Instanzen belegt. | parallel | wenig |
 | `client-treffer-blut` | P2 | Bestätigungstest von `opt-blut` am 28.11.2026 fehlgeschlagen: Blut bei Treffern erscheint beim Client nicht, Todeseffekte kommen leicht verzögert. **Fertig, wenn** der Client Treffereffekte eigener und fremder Treffer wie der Host sieht, auf einem PC mit zwei Instanzen belegt. **Einstieg** `docs/ERLEDIGT.md` (`opt-blut`) | parallel | wenig |
 | `lager-hp-abweichung` | P2 | Im Live-Test am 28.11.2026 meldete der Desync-Melder des Clients „ABWEICHUNG HP“, meist bei offener Lager-Bearbeitung und bis zum nächsten übernommenen Edit; auf einem PC nicht nachgestellt. Vermutung: ein Item mit Wirkung auf HP oder MaxHP, das der Client in der Bearbeitung in den Rucksack legt. **Fertig, wenn** belegt ist, welcher Wert bei welchem Spieler auf welcher Seite abweicht und warum, und HP und MaxHP beider Spieler während und nach einer Lager-Bearbeitung bei Host und Client gleich sind, auf einem PC mit zwei Instanzen und verletzten Figuren belegt. **Einstieg** [Fallakte](docs/faelle/lager-hp-abweichung.md) | parallel | wenig |
