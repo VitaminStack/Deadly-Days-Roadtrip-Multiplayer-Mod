@@ -762,7 +762,9 @@ Spieltest belegt, siehe [Fallakte](faelle/gegner-warnkreise-client.md).
 |---|---|
 | Thunk `NiagaraFunctionLibrary.SpawnSystemAtLocation` | `0x4A502E0(Context, FFrame&, Result)`, enthält die Implementierung selbst; Prolog `48 8B C4 48 89 58 08 55 56 57 41 54` |
 | Thunk `NiagaraFunctionLibrary.SpawnSystemAttached` | `0x4A50940(Context, FFrame&, Result)`, ruft `0x4A4AB80(System, AttachTo, FName, const FVector*, const FRotator*, const FVector* Scale, LocationType, AutoDestroy, Pool, AutoActivate, PreCull)`; Prolog `48 89 5C 24 08 55 56 57 41 56 41 57` |
-| Native Spawns | `SpawnSystemAtLocation` `0x4A4A6A0` (20 direkte Aufrufer), `SpawnSystemAttached` ohne Skala `0x4A4AE80` (ruft `0x4A4AB80`); von der Mod nicht benutzt |
+| Native `SpawnSystemAtLocation` | `0x4A4A6A0(WorldContext, System, const FVector*, const FRotator*, const FVector* Scale, AutoDestroy, AutoActivate, Pool, PreCull)`, 20 direkte Aufrufer, darunter `SpawnCircleTelegraph` (`0x5891BF7`); Prolog `48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55` |
+| Native `SpawnSystemAttached` ohne Skala | `0x4A4AE80`, ruft `0x4A4AB80`; von der Mod nicht benutzt |
+| `UNiagaraComponent` vfunc `+0xA78` | `0x4940F90`, springt nach `SetVariableFloat` `0x4941A90` |
 | `FFrame` | `Object` `+0x18` (aufrufendes Blueprint-Objekt), `Code` `+0x20` |
 | `UNiagaraComponent::SetVariableFloat` | `0x4941A90(Component, FName, float in xmm2)`, aus den Thunks `0x494DAF0` und `0x494C0C0` (`SetNiagaraVariableFloat`); Prolog `48 89 5C 24 10 57 48 83 EC 60 48 8B DA` |
 | `UNiagaraComponent::SetVariableInt` | `0x4941B90(Component, FName, int32)`, Thunk `0x494DBC0`; Prolog `48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 50` |

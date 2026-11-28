@@ -363,7 +363,6 @@ const FieldSpec AttachSocketSpec{"/Script/Engine", "SceneComponent", "AttachSock
 const FieldSpec AttachChildrenSpec{"/Script/Engine", "SceneComponent", "AttachChildren", "ArrayProperty", 16};
 const FieldSpec RelativeLocationSpec{"/Script/Engine", "SceneComponent", "RelativeLocation", "StructProperty", 24};
 const FieldSpec RelativeRotationSpec{"/Script/Engine", "SceneComponent", "RelativeRotation", "StructProperty", 24};
-const FieldSpec ActiveSpec{"/Script/Engine", "ActorComponent", "bIsActive", "BoolProperty", 1};
 const FieldSpec RootComponentSpec{"/Script/Engine", "Actor", "RootComponent", "ObjectProperty", 8};
 const FieldSpec InstigatorSpec{"/Script/Engine", "Actor", "Instigator", "ObjectProperty", 8};
 
@@ -379,13 +378,18 @@ bool ReadVector(uintptr_t Object, const FieldSpec& Spec, double (&Out)[3])
     return Field && Memory::ReadBytes(Object + Field->Offset, Out, sizeof(Out));
 }
 
+// bIsActive ist ein Bitfeld, das die Reflexion nicht liefert; darum die Blueprint-Funktion.
 bool ComponentActive(uintptr_t Component)
 {
-    const auto Field = Reflection::Property(ActiveSpec);
-    if (!Field)
+    static const uintptr_t Function = Objects::FindObject("IsActive", "ActorComponent");
+    if (!Function)
         return false;
-    const uint8_t Mask = Field->BoolMask ? Field->BoolMask : 0xFF;
-    return Memory::Read<uint8_t>(Component + Field->Offset).value_or(0) & Mask;
+    struct
+    {
+        bool ReturnValue;
+    } Params{false};
+    Objects::ProcessEvent(Component, Function, &Params);
+    return Params.ReturnValue;
 }
 
 // Weltort einer Szenen-Komponente über ihre Blueprint-Funktion.
@@ -487,7 +491,8 @@ void NoteLibrarySpawn(uintptr_t Caller, uintptr_t Component, SpawnPath Path)
                                                                                                     : "SpawnSystemAtLocation";
     if (!EnemySource(Caller))
     {
-        if (FirstTime("fremd " + System + CallerClass))
+        // Eigene Aufrufe der Mod beim Client laufen über ProcessEvent an der Bibliothek.
+        if (CallerClass != "NiagaraFunctionLibrary" && FirstTime("fremd " + System + CallerClass))
             Core::Log::Info("Warnanzeigen: {} lässt {} aus {} von {} aus (keine Gegnerfähigkeit, kein Gegnerprojektil)",
                             Role == NetRole::Host ? "Host" : "Client", System, How, CallerClass);
         return;
@@ -804,7 +809,7 @@ void ResetClient(uintptr_t World)
     C.World = World;
     C.Lines.clear();
     C.Circles.clear();
-    C.Systems.clear();
+    // Niagara-Systeme sind Assets und überleben den Weltwechsel; FindSystem prüft jeden Eintrag vor der Nutzung.
     C.MissingSystems.clear();
     C.Tackles.clear();
     C.NextTackleScan = 0;
