@@ -89,6 +89,8 @@ class ReleasePackageTests(unittest.TestCase):
             "Laufwerkspfad": b"\x00Y:/Projekte/Mod/src/Main.cpp\x00",
             "PDB UTF-16": "\x00X:\\Work\\DDCoop.PDB\x00".encode("utf-16-le"),
             "Laufwerkspfad UTF-16": "\x00Z:\\Nutzer\\Ordner\x00".encode("utf-16-le"),
+            "kurzer Ordner": b"\x00Q:\\a\\b\\file.cpp\x00",
+            "kurzer Ordner UTF-16": "\x00Q:\\a\\b\\file.cpp\x00".encode("utf-16-le"),
         }
         for label, blob in cases.items():
             for dll in ("version.dll", "DDCoop/DDCoop.dll"):
@@ -108,7 +110,7 @@ class ReleasePackageTests(unittest.TestCase):
     def test_local_path_finder(self):
         self.assertEqual(find_local_path(b"\x00X:\\Work\\DDCoop.pdb\x00"), "\\DDCoop.pdb")
         self.assertIsNone(find_local_path(b"\x00DDCoop.pdb\x00version.pdb\x00"))
-        self.assertIsNone(find_local_path(b"\x00Fehler: 3\x00a:\\\x00"))
+        self.assertIsNone(find_local_path(b"\x00Fehler: 3\x00a:\\\x00R:\\2\"\x00S:\\2\x00"))
 
     def test_invalid_pe_header(self):
         bad = dict(self.payloads)

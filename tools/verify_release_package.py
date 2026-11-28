@@ -27,14 +27,15 @@ HASH_LINE = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9_./-]+)\Z")
 # Nur der Dev-Build (DDCOOP_DIAGNOSTICS) enthaelt den Flugschreiber und damit diese Logzeilen.
 DIAGNOSTICS_MARKER = b"Flugschreiber"
 # Lokale Pfade des Entwicklers: eine PDB mit Ordnerangabe (ohne /PDBALTPATH schreibt der Linker den vollen Pfad in die
-# DLL) oder ein Laufwerkspfad mit lesbarem Ordner- oder Dateinamen dahinter, jeweils als ASCII und als UTF-16LE.
+# DLL) oder ein Laufwerkspfad mit drei lesbaren Pfadzeichen dahinter (auch kurze Ordner wie D:\a\), jeweils als ASCII
+# und als UTF-16LE. Zufallsbytes im Maschinencode wie R:\2 bleiben darunter.
 PATH_CHAR = rb"[A-Za-z0-9_.$ ()-]"
 WIDE_PATH_CHAR = rb"(?:[A-Za-z0-9_.$ ()-]\x00)"
 LOCAL_PATHS = (
     re.compile(rb"[\\/:]" + PATH_CHAR + rb"*\.pdb", re.IGNORECASE),
-    re.compile(rb"(?<![A-Za-z0-9])[A-Za-z]:[\\/]" + PATH_CHAR + rb"{3}"),
+    re.compile(rb"(?<![A-Za-z0-9])[A-Za-z]:[\\/](?:" + PATH_CHAR + rb"|[\\/]){3}"),
     re.compile(rb"[\\/:]\x00" + WIDE_PATH_CHAR + rb"*\.\x00[pP]\x00[dD]\x00[bB]\x00"),
-    re.compile(rb"(?<![A-Za-z0-9]\x00)[A-Za-z]\x00:\x00[\\/]\x00" + WIDE_PATH_CHAR + rb"{3}"),
+    re.compile(rb"(?<![A-Za-z0-9]\x00)[A-Za-z]\x00:\x00[\\/]\x00(?:" + WIDE_PATH_CHAR + rb"|[\\/]\x00){3}"),
 )
 
 
