@@ -49,13 +49,15 @@ Belohnungsauswahl an; dann neu gestartet.
 | `LazyBoss` | Bosskampf | `NS_LineTelegraph_Timed`, `Telegraph_Circle_10x_Slow` | – | 60/60, 2/2; 36/36, 6/6 |
 | `HQBoss` | `GA_StompAttack_C` (`ShockwaveAttackAbility`, nativ, Welt) | `Telegraph_Circle_Shockwave` | 0 | 10/10 |
 | `HQBoss` | `BP_Coin_Projectile_C` (aus `GA_CoinGun_C`) | `Telegraph_Circle_Projectiles` | 0 | 6321/6335 (Logzeilen 0,1 s versetzt) |
-| `HQBoss` | `GA_DiamondShot_C`, `GA_NewVacuumAttack_C` | `NS_LineTelegraph_Timed_DiamondGun`, `…_SwallowRing`, `…_Vacuum` | 2 von 6, sonst gleich | 7/7, 2/2, 2/2; 11/11, 4/4, 4/4 |
+| `HQBoss` | `GA_DiamondShot_C`, `GA_NewVacuumAttack_C` | `NS_LineTelegraph_Timed_DiamondGun`, `…_SwallowRing`, `…_Vacuum` | gleich (Kreis-Weg; Poller 6 / 2) | 7/7, 2/2, 2/2; 11/11, 4/4, 4/4 |
 | `BloaterEnemy`, `IceBloaterEnemy` | `GA_BlobThrower_C`, `GA_BlobThrower_Ice_C` | `Telegraph_Circle_Projectiles` (`SpawnCircleTelegraph`) | gleich | 45/45 |
 | `CavemanEnemy` | `GA_SmashDown_C` | `Telegraph_Circle_Projectiles_TimeThreshold` (`SpawnCircleTelegraph`) | gleich | – |
 | `SpikeBoss`, `BallerinaBoss`, `LazyBoss` | Raketen, Bomben u. a. | `Telegraph_Circle_Projectiles` (`SpawnCircleTelegraph`) | gleich | 26/26, 72/72, 50/50 |
 | `BigEnemy`, `FirefighterEnemy`, `Frankenstein*`, `LazyBoss` | `GA_TackleAttack_C`, `GA_LazyBoss_DashTackle_C` | Sprint-Strich | gleich, LazyBoss +3 beim Client | 5/5, 2/2, 1/1 |
 | `StandardEnemy`, `ArmorEnemy`, `SneakyEnemy`, `NurseEnemy` | Sprungangriffe (`GA_*SmallJump*`) | keine | – | – |
-| `ReaperEnemy`, `LootZombie`, `EndBoss_LaserTurret`, `EndBoss_LaserDrone` | Sense; keine; Laser | keine gesehen | – | – |
+| `ReaperEnemy`, `LootZombie` | Sense; keine | keine | – | – |
+| `EndBoss_LaserDrone`, `EndBoss_LaserTurret`, `FrankensteinBoss` | Formlaser, kleine Laser, `GA_Franky_LaserAttack_C` | nicht gemessen (kein Angriff im Fenster) | – | – |
+| `BallerinaBoss`, `HQBoss`, `CavemanEnemy`, `FireEnemy` | Drehangriff; Drohnen, Türme, Schild; Steine; Feuer-Trümmer | nicht gemessen | – | – |
 
 ## Fix
 
@@ -71,8 +73,16 @@ Belohnungsauswahl an; dann neu gestartet.
 - Client: legt dasselbe System über dieselbe Bibliothek an, setzt die Parameter per ProcessEvent, verschiebt freie Anzeigen mit
   `K2_SetWorldLocation` und blendet mit `DeactivateNiagaraImmediately` aus. Fehlt der Actor noch, wartet er 1,5 s. Legt er dieselbe Quelle
   selbst an, zeigt er ihre Meldungen nicht mehr (kam nie vor).
+- Kreise aus `SpawnCircleTelegraph` gehen denselben Weg: Der Kreis-Hook registriert die Komponente mit den drei Startwerten. Darüber
+  laufen auch Strich-Systeme (`NS_LineTelegraph_Timed` aus `GA_ElectricSlowProjectilesShot_C`, `…_DiamondGun`, `…_Local` angehängt), deren
+  Drehung und weitere Parameter die alte Art 1 nicht trug. Der Host schickt Art 1 nicht mehr, der Client versteht sie weiter.
 - Sprint-Strich: Nach „Strich aus“ schaltet ein später Strich-Stand den Strich beim Client nicht wieder ein.
 - Zeit: Die Anzeige erscheint beim Client 50 bis 95 ms nach der Meldung des Hosts (Logzeilen auf einem PC, Yodler 57 ms).
+- Endstand (alle Kreise über den neuen Weg): LazyBoss `NS_LineTelegraph_Timed` 24/24, `…_Local` 4/4, `Telegraph_Circle_10x_Slow` 2/2,
+  `…_ExplosiveEnemy` 6/6, `…_Projectiles` 14/14; HQBoss `…_DiamondGun` 4/4, `…_Projectiles` 443/443, `…_Shockwave` 4/4.
+- [Belegt, Bild] Gleichzeitige Bildpaare (PrintWindow, 17 ms Abstand): Stampfer-Kreis und Münz-Kreise bei Host und Client im selben
+  Bild am selben Ort; Ringe und roter Warnrahmen im LazyBoss-Kampf ebenso; Yodler-Kreis am selben Ort.
+- [Belegt] Gegentest mit Granate, Molotow und Dynamit beider Spieler: keine Meldung des Hosts, beim Client weder „selbst an“ noch „doppelt“.
 
 ## Hypothesen
 
@@ -87,6 +97,10 @@ Belohnungsauswahl an; dann neu gestartet.
 - Erstes Auftreten eines Systems hält den Frame beim Client 30 bis 80 ms auf (Suche nach System und Funktionen), danach nicht mehr.
 
 ## Nebenbefunde, nicht behoben
+
+- `LazyBoss_BigCleanerRobo` (`GA_PlaceWaterPuddles_C`): die blauen Wasserflächen fehlen beim Client (Bildpaar), gespawnte Actors, keine Warnanzeige.
+- `NS_ShapeLaser_Laserbeam` (Formlaser der Endboss-Drohnen) Host 3 bis 4 / Client 0 im Poller. **[Vermutung]** der Strahl selbst, keine Warnanzeige.
+- LazyBoss: ein heller roter Gegenstand im Warnrahmen nur beim Host. **[Vermutung]** das Projektil selbst.
 
 - `NurseEnemy`: `NS_ScalingCircle` und `NS_HealCircle` (Heilfläche, keine Angriffswarnung) Host 2 / Client 0.
 - Effekte ohne Warnfunktion fehlen beim Client weiter, etwa `NS_Pushback_Ground_Custom_Yodler_Note`, `NS_Pushback_Umbrella`,

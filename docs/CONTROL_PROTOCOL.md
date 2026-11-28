@@ -372,6 +372,9 @@ Gegnerfähigkeit oder eines Gegnerprojektils direkt über `NiagaraFunctionLibrar
 nur beim Host. Lokal bleibt beim Client dasselbe System über dieselbe Bibliothek mit denselben Parametern; geteilt werden Auslöser,
 Parameterwerte, Ort und Ende, weil keiner davon repliziert. Der Host entscheidet über Angriff, Ziel und Schaden.
 
+Seit Mod-Version 24 schickt der Host auch die Kreise aus `SpawnCircleTelegraph` als Arten 5 bis 7 (mit den drei Startwerten als
+Parametern), weil dort auch Strich-Systeme mit Drehung und weiteren Parametern ankommen; Art 1 versteht der Client weiter.
+
 Arten 5 (an), 6 (Stand) und 7 (aus) in `0x900`, je Anzeige: Art (1), NetGUID des Actors, an dem die Anzeige hängt (8, sonst 0),
 Kennung des Hosts (4, nie 0), Marken (1: Bit 0 angehängt, Bit 1 Ort gilt, übrige 0),
 `EAttachLocation` (1, bisher immer 0), Ort (3 × double; angehängt der Abstand zum Anhängepunkt, sonst Weltort), Drehung (Pitch, Yaw,
