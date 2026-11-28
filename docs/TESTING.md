@@ -548,7 +548,8 @@ Hauptmenü, MetaBase und Mission, eine Zeile je Minute, Marke über F9 beim Clie
 Für Fehler, die sich nur in Live-Sitzungen zeigen (etwa `opt-kamera-ruck`), zeichnet der Dev-Build laufend
 auf, was davor geschah. `tools/Build-Mod.ps1 -Configuration Dev` baut Release mit `DDCOOP_DIAGNOSTICS` nach `bin\Dev`;
 `Start-Session.ps1` und `Deploy-Mod.ps1` nehmen `-Configuration Dev`; Live-Tests laut [Checkliste](LIVETEST_CHECKLISTE.md) laufen
-so, beide PCs mit demselben Stand. Ohne Angabe bleibt es bei Release. Release- und Debug-Ausgaben
+so, beide PCs mit demselben Stand. Wer ohne Spike über Steam spielt, installiert ihn mit `tools/Install-Dev.cmd`
+(Doppelklick, wie `tools/Install-Release.cmd`, zurück mit diesem). Ohne Angabe bleibt es bei Release. Release- und Debug-Ausgaben
 bleiben, wie sie sind: Release enthält nichts davon, `tools/verify_release_package.py` lehnt ein Paket mit Flugschreiber ab. Debug
 übersetzt ihn mit, damit die CI den Code baut.
 
