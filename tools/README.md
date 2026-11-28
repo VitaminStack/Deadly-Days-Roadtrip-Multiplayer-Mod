@@ -273,8 +273,11 @@ powershell -ExecutionPolicy Bypass -File tools/New-ReleasePackage.ps1 -Version <
 
 Der Release-Job der GitHub-Action `ci.yml` verwendet die bereits gebauten eigenen DLLs ohne Spiel, erstellt ein ZIP mit
 `New-ReleasePackage.ps1 -Bin` und verifiziert zwei x64-PE-DLLs, die erlaubte Dateiliste,
-Archivpfade sowie alle SHA256-Werte aus `SHA256SUMS.txt`. Auch verbotene Dateien,
-manipulierte Hashes und ungültige PE-Header werden in Python-Tests simuliert.
+Archivpfade sowie alle SHA256-Werte aus `SHA256SUMS.txt`. Eine DLL mit Flugschreiber (Dev-Build) oder mit lokalem Pfad
+lehnt die Prüfung ab: eine PDB mit Ordnerangabe oder ein Laufwerkspfad, als ASCII oder UTF-16. In der DLL steht nur
+`DDCoop.pdb` bzw. `version.pdb`, weil `src/Common.props` den Linker mit `/PDBALTPATH:%_PDB%` aufruft; die PDB-Dateien
+selbst bleiben in `bin/` für die eigene Fehlersuche. Auch verbotene Dateien, manipulierte Hashes, lokale Pfade und
+ungültige PE-Header werden in Python-Tests simuliert.
 
 ```bash
 python -B tools/verify_release_package.py dist/DDCoop-<Version>.zip

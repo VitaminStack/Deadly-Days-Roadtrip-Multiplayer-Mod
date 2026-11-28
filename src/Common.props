@@ -35,6 +35,9 @@
     </ClCompile>
     <Link>
       <GenerateDebugInformation>true</GenerateDebugInformation>
+      <!-- In die DLL nur den Dateinamen der PDB schreiben, sonst steht der lokale Pfad des Entwicklers im Release-Paket.
+           tools/verify_release_package.py lehnt DLLs mit lokalem Pfad ab. -->
+      <AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
     </Link>
   </ItemDefinitionGroup>
   <!-- Nur in der CI mit /p:DdcoopCompilerCache=true: ccache braucht Debug-Infos in der .obj (/Z7 statt /Zi) und einen
