@@ -75,6 +75,12 @@ class ReleasePackageTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "SHA256SUMS"):
             verify_package(self.make_zip(manifests=["not a hash"]))
 
+    def test_dev_build_rejected(self):
+        dev = dict(self.payloads)
+        dev["DDCoop/DDCoop.dll"] = stub_pe() + b"\x00Flugschreiber: Takt\x00"
+        with self.assertRaisesRegex(ValueError, "Dev-Build"):
+            verify_package(self.make_zip(payloads=dev))
+
     def test_invalid_pe_header(self):
         bad = dict(self.payloads)
         bad["DDCoop/DDCoop.dll"] = b"not a DLL"

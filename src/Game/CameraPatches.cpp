@@ -5,6 +5,7 @@
 
 #include "Core/Hooks.h"
 #include "Core/Log.h"
+#include "Game/FlightRecorder.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
@@ -62,14 +63,21 @@ void MakeFloorStatic(uintptr_t Pawn)
 PointerArray* __fastcall CameraPlayersHook(uintptr_t Camera, PointerArray* Out)
 {
     if (Memory::ReadPointer(Camera + CameraGameMode))
-        return OriginalCameraPlayers(Camera, Out);
+    {
+        PointerArray* Players = OriginalCameraPlayers(Camera, Out);
+        FlightRecorder::OnCameraPlayers(Camera, true, Players->Data, Players->Num, Players->Num);
+        return Players;
+    }
     Out->Data = nullptr;
     Out->Num = 0;
     Out->Max = 0;
     const uintptr_t World = CurrentWorld();
     const uintptr_t GameState = World ? Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0) : 0;
     if (!GameState)
+    {
+        FlightRecorder::OnCameraPlayers(Camera, false, Out->Data, Out->Num, -1);
         return Out;
+    }
     using ResizeGrowFn = int32_t(__fastcall*)(uint32_t, PointerArray*, int32_t*);
     const auto ResizeGrow = reinterpret_cast<ResizeGrowFn>(At(ArrayResizeGrow));
     const uintptr_t States = Memory::ReadPointer(GameState + Offsets::AGameStateBase::PlayerArray).value_or(0);
@@ -85,6 +93,7 @@ PointerArray* __fastcall CameraPlayersHook(uintptr_t Camera, PointerArray* Out)
         Out->Num = Index + 1;
         Out->Data[Index] = *Pawn;
     }
+    FlightRecorder::OnCameraPlayers(Camera, false, Out->Data, Out->Num, Count);
     return Out;
 }
 

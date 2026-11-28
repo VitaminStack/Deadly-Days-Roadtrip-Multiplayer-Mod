@@ -2,6 +2,7 @@
 #include "Sync/SessionLogState.h"
 #include "Sync/Sync.h"
 #include "Core/Log.h"
+#include "Game/FlightRecorder.h"
 #include "Game/PauseAdapter.h"
 #include "Game/RewardAdapter.h"
 #include "Game/SessionProbe.h"
@@ -59,6 +60,12 @@ void TickSessionLog(Net::Transport* Transport)
     static uint64_t Last = 0, Marks = 0;
     static std::string Map;
     const uint32_t Pressed = MarkSource ? MarkSource() : 0;
+    if constexpr (Game::FlightRecorder::Enabled)
+    {
+        Game::FlightRecorder::SetPing(Transport ? Transport->Stats().PingMs : -1);
+        if (Pressed)
+            Game::FlightRecorder::Mark(Marks + Pressed);
+    }
     const auto World = Game::ReadWorld();
     const std::string Now = World ? World->Map : std::string{};
     const bool Changed = Ever && Now != Map;

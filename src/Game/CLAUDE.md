@@ -17,6 +17,7 @@ Zugriff auf das Spiel: Adapter lesen, Patches und Hooks greifen ein. Gilt nur f√
 - Inventar und Handel: `InventoryPatches`, `InventoryEdit*`, `RewardPatches`, `Airdrop*`, `ItemAbilityPatches`
 - Gegner und Bosse: `EnemyTelegraphPatches`, `DamageNumberPatches`, `BossBarAdapter`, `ThreatAdapter`, `ProjectilePatches`
 - Darstellung: `HealthBar`, `BusBar`, `LootBar`, `Blood`, `BodyPart`, `Exp`, `Facing`, `WalkAnimation`, `WeaponSound`, `ZoneGoalAdapter`
+- Diagnose nur im Dev-Build (`DDCOOP_DIAGNOSTICS`): `FlightRecorder`, siehe [Flugschreiber](../../docs/TESTING.md#flugschreiber-dev-flugschreiber-nur-dev-build)
 - Grundlagen: `Reflection`, `Memory`, `Objects`, `Offsets.h`, `AddressMap.h`, `GameThread`, `Patches.cpp` (Reihenfolge der Listen)
 
 ## Tests

@@ -12,6 +12,7 @@
 #include "Core/Log.h"
 #include "Core/Protection.h"
 #include "Core/Version.h"
+#include "Game/FlightRecorder.h"
 #include "Game/Game.h"
 #include "Mod/Control.h"
 #include "Mod/Lobby.h"
@@ -73,6 +74,7 @@ void Start()
     Sync::BindNoticeSink([](std::string Text) { UI::Overlay().PublishNotice(std::move(Text)); });
     Sync::Start(Config, [](std::string Text) { UI::Overlay().PublishDiagnostics(std::move(Text)); });
     Started = true;
+    Game::FlightRecorder::Start(ModDirectory / "logs");
     Game::Start();
     Net::Start();
     UI::Start();

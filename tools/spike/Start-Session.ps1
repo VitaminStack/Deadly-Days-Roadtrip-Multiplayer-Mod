@@ -35,7 +35,7 @@ param(
     [string]$Peer,
     # Nur mit -Role Host oder Client: so lange auf die Gegenseite warten.
     [int]$JoinTimeoutSeconds = 900,
-    [ValidateSet('Release', 'Debug')]
+    [ValidateSet('Release', 'Debug', 'Dev')]
     [string]$Configuration = 'Release',
     # Kurze Ausgabe: Zeit je Schritt und eine Zeile je Instanz, ohne Build-, Injektions- und Zustandsdetails.
     [switch]$Brief,

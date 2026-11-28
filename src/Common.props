@@ -12,6 +12,17 @@
     <OutDir>$(RepoRoot)bin\$(Configuration)\</OutDir>
     <IntDir>$(RepoRoot)obj\$(MSBuildProjectName)\$(Configuration)\</IntDir>
   </PropertyGroup>
+  <!-- Dev-Build (dev-flugschreiber): Release mit /p:DdcoopDiagnostics=true, eigener Ausgabeordner bin\Dev. Enthält die
+       Diagnose (DDCOOP_DIAGNOSTICS), Release-Pakete nie. Debug übersetzt sie mit, damit die CI den Code prüft. -->
+  <PropertyGroup Condition="'$(DdcoopDiagnostics)' == 'true'">
+    <OutDir>$(RepoRoot)bin\Dev\</OutDir>
+    <IntDir>$(RepoRoot)obj\$(MSBuildProjectName)\Dev\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(DdcoopDiagnostics)' == 'true' Or '$(Configuration)' == 'Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>DDCOOP_DIAGNOSTICS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+  </ItemDefinitionGroup>
   <ItemDefinitionGroup>
     <ClCompile>
       <LanguageStandard>stdcpp20</LanguageStandard>
