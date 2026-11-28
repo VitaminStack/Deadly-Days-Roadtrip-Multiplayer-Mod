@@ -33,10 +33,12 @@ siehe [Koop-Modus](#koop-modus-mod-kompatibilität-23). Ein neuer Schlüssel ode
 
 Aufgabe `client-truhe-fehlt`. Kartenkisten (`ACrate` ohne `ARewardChest`, etwa `BP_MAIN_lootbox2_C` und die `BP_INST_loot*`-Varianten)
 erzeugt nur der Host. Er schaltet ihre Actor-Replikation ein, der Ort kommt nativ beim Client an.
-Der Öffnungszustand `bIsOpened` repliziert nicht: Der Host trägt jede replizierte Kartenkiste wie einen Airdrop in die Kistenliste
-von `0x101` ein (NetGUID, Flag `1` geöffnet, ohne Animation, Position 0). Format und Länge bleiben gleich.
-Der Client setzt an seiner Kopie nur `Crate.SetIsOpened`, nie `OpenCrate`; Inhalt erzeugt und bucht nur der Host.
-Ein Client mit Version 25 würde die Einträge als unbekannte Kisten übergehen, deshalb steigt die Version.
+Der Öffnungszustand `bIsOpened` repliziert nicht: Der Host trägt jede replizierte Kartenkiste in die Kistenliste von `0x101` ein.
+Ein Eintrag bleibt 13 Byte lang: NetGUID, Flagbyte mit dem neuen Flag `32` (Kartenkiste) und `1` (geöffnet), dazu 4 Byte Position `0`.
+An einer Kartenkiste sind die Airdrop-Flags `2`, `4`, `8` und `16` ungültig, die Flags `64` und `128` sind überall ungültig.
+Der Client ruft nie `OpenCrate`, Inhalt erzeugt und bucht nur der Host. Sieht er eine Kiste erst geschlossen und dann offen, spielt er
+lokal Deckel-Animation (`OnPlayCrateOpenImpl`) und Ton (`OpenSoundEvent`); trifft er sie schon offen an, setzt er nur `Crate.SetIsOpened`.
+Ein Client mit Version 25 lehnt Bilder mit Flag `32` ab, deshalb steigt die Version.
 
 ## Handshake
 

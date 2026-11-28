@@ -20,8 +20,11 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Kartenkisten (`client-truhe-fehlt`): `BP_MAIN_lootbox2_C` und die Varianten `BP_INST_lootbox1_C`, `…_lootcardboard_C`, `…_lootmilitaryCrate_C`,
   `…_loottoolbox_C` erzeugt nur der Host (`BP_MapCratesSpawner_C`, eingestellt auf 1 bis 3 je Karte). Er schaltet ihre Actor-Replikation ein, der Ort
   kommt nativ an; eine geöffnete Kiste bleibt stehen. Öffnen und Inhalt laufen nur beim Host, auch wenn die Client-Figur die Kiste berührt. Den Öffnungszustand
-  trägt der Host in die Kistenliste des Fortschrittsbilds ein, der Client zeigt seine Kopie mit `Crate.SetIsOpened` offen
-  ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#kartenkisten-mod-kompatibilität-26)). Ob Seltenheitsschimmer und Öffnungsanimation der Kopie gleich aussehen, ist nicht geprüft.
+  trägt der Host in die Kistenliste des Fortschrittsbilds ein ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#kartenkisten-mod-kompatibilität-26)).
+  Öffnet der Host eine Kiste, die der Client geschlossen gesehen hat, spielt der Client Deckel-Animation und Ton selbst; danach nimmt er den
+  leuchtenden Inhalt (`NS_LtBoxSquare_Opened_Common`) weg, den beim Host der Blueprint nur mit Autorität zerstört. Eine schon offene Kiste
+  zeigt er ohne Animation offen. Abweichungen: Der Seltenheitsschimmer der geschlossenen Kopie hat die Standardfarbe, weil die Seltenheit nur
+  im Inhalt beim Host steht. Der Partikelausstoß aus `SpawnLoot` fehlt beim Client, und sein Deckel öffnet sich etwas langsamer als beim Host.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
 - Item-Fähigkeiten der Client-Figur (Heil-Kit, Granate, Roboterarm) laufen beim Host, weil das Spiel sie nur für lokal gesteuerte Figuren ausführt.
 - Power-ups (`opt-powerups-client`): Die Slots aller Figuren füllt und löst der Host aus, Power-up-Fähigkeiten (Dosenessen, Level-Up) stellt
