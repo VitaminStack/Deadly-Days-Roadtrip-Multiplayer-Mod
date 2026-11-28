@@ -107,6 +107,7 @@
     <ClInclude Include="HandPreview.h" />
     <ClInclude Include="ItemAbilityPolicy.h" />
     <ClInclude Include="TelegraphAdapter.h" />
+    <ClInclude Include="TelegraphPolicy.h" />
     <ClInclude Include="Game.h" />
     <ClInclude Include="ProgressAdapter.h" />
     <ClInclude Include="DayView.h" />

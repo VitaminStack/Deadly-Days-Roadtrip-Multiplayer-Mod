@@ -90,7 +90,8 @@ class Side:
                       'LineTelegraph aktiv ' + str(game.name(game.ptr(line + NIAGARA_ASSET)) if line else ''))
         for obj in self.lists['Projectile']:
             telegraph = game.ptr(obj + PROJECTILE_TELEGRAPH)
-            self.edge(('p', obj), bool(telegraph), 'projektil', 'OptionalProjectileTelegraph ' + game.name(game.ptr(obj + CLASS)))
+            # Freigegebene Projektile liefern keinen Namen mehr, darum str().
+            self.edge(('p', obj), bool(telegraph), 'projektil', 'OptionalProjectileTelegraph ' + str(game.name(game.ptr(obj + CLASS))))
 
 
 def main():

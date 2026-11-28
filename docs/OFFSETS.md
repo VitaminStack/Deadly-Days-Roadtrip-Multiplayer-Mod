@@ -736,24 +736,20 @@ Build `26495302`, Disassembly und SDK, im Spieltest vom 10.11.2026 belegt.
 | `UCharacterSelectionManager` | `CharacterDefinitions` `0x58`, `SelectedCharacters` (`TMap<int32, Def*>`) `0x68`, `SelectedCharacterID` `0xB8` |
 | Spielerindex des Appliers | vfunc `+0x330` von `Pawn.Controller.Player`, ohne LocalPlayer Index 0 |
 
-## Warnanzeigen der Gegner (`opt-gegner-indikatoren`)
+## Warnanzeigen der Gegner (`opt-gegner-indikatoren`, `gegner-warnkreise-client`)
 
-Build `26495302`, Disassembly der Exec-Thunks (`UFunction::ExecFunction` `+0xD8`) und SDK. Im Spieltest vom 11.11.2026 belegt, siehe
-[Warnanzeigen der Gegner](archive/GAME_ANALYSIS.md#warnanzeigen-der-gegner-beim-client-opt-gegner-indikatoren).
+Build `26786272`, Disassembly der Exec-Thunks (`UFunction::ExecFunction` `+0xD8`), im Spieltest belegt ([Fallakte](faelle/gegner-warnkreise-client.md)). Prüfbytes in `PatchSignatures.inc`.
 
 | Stelle | Wert |
 |---|---|
-| `UEnemyAttackAbility::SpawnCircleTelegraph` | `0x58908C0(Ability, System, const FVector*, Delay, Lifetime, Size, AutoDestroy, Pool, Attached)`, Thunk `0x56EDBE0`, Prolog `48 8B C4 48 89 58 08 48 89 70 18 57`; direkte Aufrufer `0x586ADCB`, `0x586AE86`, `0x58914BA` |
-| `UTackleAbilityExecution::ActivateLineTelegraph` | `0x58A3DB0(Execution)`, Thunk `0x57AF280` (`jmp`), Prolog `48 89 5C 24 08 57 48 83 EC 70`; nur aus Blueprints |
-| `UTackleAbilityExecution::CalculateLineTelegraphEndPoint` | `0x58A9D30(Execution, const FVector*, Percentage)`, Thunk `0x57AFC40`, Prolog `40 53 48 81 EC D0 00 00 00` |
-| `UTackleAbilityExecution::EndTackle` | `0x58B1130(Execution, bool)`, Thunk `0x57B0950`, Prolog `40 53 57 48 83 EC 38` |
-| `UTackleAbilityExecution::ExecuteTackle` | `0x58B1F40(Execution, float)`, Thunk `0x57B09E0`, Prolog `48 89 5C 24 10 57 48 83 EC 60`; blendet zuerst `LineTelegraph` aus (vfunc `+0xAD0`) |
-| `UEnemyAttackAbility` | `SizeVariableName` `0x440`, `LifetimeVariableName` `0x448`, `DelayVariableName` `0x450` (FName), `CachedTelegraphAttachComponent` `0x468` |
-| `UTackleAbilityExecution` | `SwitchTelegraphColorPercentage` `0x108`, `LockTelegraphColor` `0x10C`, `DefaultTelegraphColor` `0x11C`, `LastTargetingPercentage` `0x208`, `LineTelegraph` `0x238`; ohne Reflexion: `0x268` (gesetzt: kein Endpunkt), `0x26A` (Farbe gewechselt), Niagara-Parameternamen `0x398` (Endpunkt), `0x3A0` (Farbe), `0x3A8` (Breite) |
-| `UActorComponent` | `OwnerPrivate` `0xA8` (ohne Reflexion), `bIsActive` `0x9A` Bit 4 |
-| `AProjectile` | `OptionalProjectileTelegraph` `0x378` |
-| `UNiagaraComponent` | `Asset` `0x580`; vfunc `+0xA78` setzt einen Float-Parameter (wie `SetVariableFloat`) |
-| `NiagaraFunctionLibrary.SpawnSystemAtLocation` | Parameter 0x68 Byte, Ort `0x10`, Rotation `0x28`, Skala `0x40`, `bAutoDestroy` `0x58`, Rückgabe `0x60` |
+| `SpawnCircleTelegraph` | `0x5891B00(Ability, System, const FVector*, Delay, Lifetime, Size, AutoDestroy, Pool, Attached)`, ruft `0x4A4A6A0` |
+| `UTackleAbilityExecution` | `ActivateLineTelegraph` `0x58A5090`, `CalculateLineTelegraphEndPoint` `0x58AB000(Exec, const FVector*, float)`, `EndTackle` `0x58B25E0`, `ExecuteTackle` `0x58B33B0` (blendet über vfunc `+0xAD0` aus); `LineTelegraph` `0x238`, ohne Reflexion `0x268` (kein Endpunkt) |
+| `UEnemyAttackAbility` | Parameternamen (FName) `0x440`, `0x448`, `0x450` |
+| `UActorComponent` | `OwnerPrivate` `0xA8` (ohne Reflexion); `bIsActive` ist ein Bitfeld, darum `IsActive()` |
+| Thunks `NiagaraFunctionLibrary` | `SpawnSystemAtLocation` `0x4A502E0` (Implementierung eingebettet), `SpawnSystemAttached` `0x4A50940` (ruft `0x4A4AB80`), je `(Context, FFrame&, Result)`; `FFrame::Object` `+0x18` |
+| Natives `SpawnSystemAtLocation` | `0x4A4A6A0(WorldContext, System, const FVector*, const FRotator*, const FVector*, …)`, 20 Aufrufer; der Stampfer übergibt die Welt |
+| `UNiagaraComponent::SetVariable*` | Float `0x4941A90` (float in `xmm2`, auch vfunc `+0xA78` über `0x4940F90`), Int `0x4941B90`, LinearColor `0x4941C90`, Position `0x49420C0`, Vec3 `0x49425C0`; Wert ab Farbe als Zeiger |
+| `UEnemyType` | Fähigkeiten `0x1D8` (je 0x80), gewichtet `0x1E8` (je 0x88), Klasse als weicher Verweis `+0x58` |
 
 ## Boss-Parzelle (`endboss-spawn`)
 

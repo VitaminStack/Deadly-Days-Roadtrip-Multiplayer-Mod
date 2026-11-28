@@ -18,6 +18,14 @@
 {0x0314D280, 0, "48 89 5C 24 08 48 89 54 24 10 57 48 83 EC 20 48 8B C2 48 8B F9", 0, "ClearTimer"}, // InventoryPatches.cpp
 {0x0314D6A0, 0, "40 55 53 48 8D 6C 24 B1 48 81 EC A8 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 37 0F B6 45 D7", 0, "SetNextTick"}, // InventoryPatches.cpp
 {0x03262A00, 0, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 81 B0 12 00 00 41 8B F9", 0, "SetClientTravel"}, // TravelPatches.cpp
+{0x04941A90, 0, "48 89 5C 24 10 57 48 83 EC 60 48 8B DA 48 89 54 24 30 48 8B F9", 0, "SetFloatParameter"}, // EnemyTelegraphPatches.cpp
+{0x04941B90, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 50 48 8B DA 48 89 54 24 30", 0, "SetIntParameter"}, // EnemyTelegraphPatches.cpp
+{0x04941C90, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 60 48 8B DA 48 89 54 24 40", 0, "SetColorParameter"}, // EnemyTelegraphPatches.cpp
+{0x049420C0, 0, "48 89 5C 24 08 48 89 74 24 18 48 89 54 24 10 57 48 83 EC 60 48 8B 81 90 05 00 00", 0, "SetPositionParameter"}, // EnemyTelegraphPatches.cpp
+{0x049425C0, 0, "48 89 5C 24 18 48 89 54 24 10 55 56 57 48 8D 6C 24 B9 48 81 EC A0 00 00 00 48 8D 99 90 05 00 00", 0, "SetVec3Parameter"}, // EnemyTelegraphPatches.cpp
+{0x04A4A6A0, 0, "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC E0 00 00 00 0F 10 0D ?? ?? ?? ?? 0F B6 05 ?? ?? ?? ?? 45 33 FF 0F 57 C0", 0, "SpawnAtLocationNative"}, // EnemyTelegraphPatches.cpp
+{0x04A502E0, 0, "48 8B C4 48 89 58 08 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 18 FF FF FF 48 81 EC B0 01 00 00 0F 29 70 B8", 0, "SpawnAtLocationThunk"}, // EnemyTelegraphPatches.cpp
+{0x04A50940, 0, "48 89 5C 24 08 55 56 57 41 56 41 57 48 8D 6C 24 F0 48 81 EC 10 01 00 00 33 FF 4D 8B F8 48 89 7C 24 78 48 8B DA", 0, "SpawnAttachedThunk"}, // EnemyTelegraphPatches.cpp
 {0x04B68BE0, 0, "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 20 48 8B 99 80 10 00 00", 0, "AttributeLookupFunction"}, // ClientPatches.cpp
 {0x04BC6130, 0, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 30 49 8B F8 48 8B DA 48 8B F1 E8 ?? ?? ?? ?? 48 8B C8 48 8B 10 FF 92 D8 02 00 00 48 85 C0", 0, "ExecuteCueNonReplicated"}, // BodyPartPatches.cpp
 {0x04BDE5E0, 0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 41 56 41 57 48 83 EC 30 0F 29 74 24 20 4D 8B F0 4C 8B FA 48 8B E9 E8 ?? ?? ?? ??", 0, "SetNumericValueChecked"}, // HealthBarPatches.cpp

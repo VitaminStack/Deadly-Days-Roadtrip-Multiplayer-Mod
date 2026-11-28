@@ -5,7 +5,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 ## Überblick
 
 - Gegner, Spawning und Pooling laufen beim Host; der Client sieht sie über die native Replikation.
-- Was beim Host nur lokal entsteht, zeigt der Client nach: Warnanzeigen der Angriffe (Kreise und Sprint-Striche), Schadenszahlen, Gegner-Sounds, Bedrohungsstufe.
+- Was beim Host nur lokal entsteht, zeigt der Client nach: Warnanzeigen der Angriffe (Kreise, Sprint-Striche und die Anzeigen, die Blueprints von Fähigkeiten und Gegnerprojektilen direkt über die Niagara-Bibliothek anlegen, etwa der Kreis unter der Note des Yodlers), Schadenszahlen, Gegner-Sounds, Bedrohungsstufe.
 - Boss-Leisten: Der Client zeigt wie der Host nur die HP der laufenden Phase und erst ab Kampfbeginn, umgesetzt für alle Bosse. Zu zweit bestätigt ist bisher nur der Lazy-Boss.
 - Hält der Host die Weltzeit an (etwa nach dem Bosstod), zeigt der Client nach 1 s den Hinweis „Der Host hat das Spiel angehalten“.
 - Den Sensenmann erzeugt nur der Host. Kommt er beim Client an, holt dieser Ansage, Ton und Stoppuhr lokal nach, ohne Nachricht; die Ausweitung der Spawn-Biome bleibt beim Host ([Fallakte](../faelle/opt-sensenmann-ansage-client.md)).
@@ -14,7 +14,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 
 | Datei | Aufgabe | Test |
 |---|---|---|
-| `src/Game/EnemyTelegraphPatches.cpp`, `src/Game/TelegraphAdapter.h` | Warnanzeigen der Gegnerangriffe | `tests/NetTests/TelegraphTests.cpp` |
+| `src/Game/EnemyTelegraphPatches.cpp`, `src/Game/TelegraphAdapter.h`, `src/Game/TelegraphPolicy.h` | Warnanzeigen der Gegnerangriffe | `tests/NetTests/TelegraphTests.cpp`, `tests/GameTests/TelegraphPolicyTests.cpp` |
 | `src/Game/DamageNumberPatches.cpp`, `src/Game/DamageNumberAdapter.h` | Schadenszahlen beim Client | `tests/NetTests/DamageNumberTests.cpp` |
 | `src/Game/EnemySoundPatches.cpp`, `src/Game/EnemySoundPolicy.h` | Gegner-Sounds | `tests/GameTests/EnemySoundPolicyTests.cpp` |
 | `src/Game/ThreatAdapter.cpp`, `src/Game/ThreatPolicy.h` | Bedrohungsstufe | `tests/NetTests/ThreatTests.cpp` (Nachricht `ThreatState`) |
