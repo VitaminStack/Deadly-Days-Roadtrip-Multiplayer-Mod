@@ -17,6 +17,13 @@ constexpr bool MapCrateNeedsReplication(bool IsCrate, bool IsRewardChest, uint8_
     return IsHost && IsCrate && !IsRewardChest && ActorRole == 3 && !Replicates;
 }
 
+// Der Öffnungszustand `bIsOpened` repliziert nicht. Der Client setzt ihn an seiner replizierten Kopie (Rolle Simulated oder
+// Autonomous) nur nach dem Host und nur über `Crate.SetIsOpened`, nie über `OpenCrate`; so entsteht beim Client kein Inhalt.
+constexpr bool MapCrateShowOpened(bool HostOpened, bool LocalOpened, uint8_t ActorRole)
+{
+    return HostOpened && !LocalOpened && (ActorRole == 1 || ActorRole == 2);
+}
+
 // opt-airdrop-sound: Landesound der Kiste beim Client. Der Blueprint des Hosts spielt `PlaceAirdrop` 2,5 s nach dem Erscheinen
 // der Kiste (gemessen, 2,0 s bevor sie bereit ist), aus einer verzögerten Fortsetzung nach StartFallDown, die beim Client nie
 // läuft. Der Client leitet den Zeitpunkt aus dem ab, was er schon bekommt: der Position der Fallanimation des Hosts.

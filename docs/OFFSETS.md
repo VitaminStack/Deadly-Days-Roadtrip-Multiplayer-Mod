@@ -468,12 +468,15 @@ begrenzte Laufzeitprüfung der nativen Einstiegspunkte; keine generierten Körpe
 | `BP_Airdrop_Lootable_C` | SK_AirDropAnimMerged, LootableReady | `0x358`, `0x360` |
 | `ARewardChest` | OpenCrate, nativer virtueller Einstieg | `0x5A43400` |
 | `ARewardChest` | OpenAirdropChoices, nativer Einstieg | `0x5A42F50` |
+| `AActor` | `ParentComponent` (`TWeakObjectPtr`, gesetzt bei Child Actors; `objects.py --list`) | `0x1E0` |
+| `AMapLootSpawner` | `LootTable`, `MinLootCount`, `MaxLootCount` (`BP_MapCratesSpawner_C`: `MapCratesTable`, 1 bis 3) | `0x2C0`, `0x2C8`, `0x2CC` |
 
 Hook-Präfixe: OpenCrate `48 89 5C 24 08 48 89 6C 24 10`, OpenChoices
 `48 89 5C 24 08 57 48 83 EC 20`. Beide werden vor der Installation geprüft.
 Hooks unterdrücken nur Airdrop-Gameplay auf Netzwerkclients bzw. Nichtautorität;
 andere Kistentypen bleiben unverändert. Anzeige verwendet `Crate.SetIsOpened`,
-nicht `OpenCrate`/`OpenAirdropChoices`. Fehlende Host-Actors werden nur verborgen,
+nicht `OpenCrate`/`OpenAirdropChoices`. Kartenkisten (`ACrate` ohne `ARewardChest`, `client-truhe-fehlt`) lesen und
+schreiben nur `bIsOpened` (`0x2A8`); die Felder dahinter gehören bei ihnen zu anderen Daten. Fehlende Host-Actors werden nur verborgen,
 nicht zur Erzeugung von Rewards oder künstlichen Öffnungsereignissen benutzt.
 
 XP-Bälle, Build `26187885`, 05.11.2026, aus Aufrufzielen und Laufzeitprüfung:

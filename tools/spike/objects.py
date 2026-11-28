@@ -12,6 +12,8 @@ ROOTS = {'DDCharacter', 'EnemyBase', 'Projectile', 'LootBase', 'Weapon', 'Hands'
          'ChaosDestructibleActor', 'MapTile', 'MapGenerator', 'EnemySpawner', 'ActorChannel', 'DDMissionGameState'}
 FLAG_CLASS_DEFAULT_OBJECT = 0x10
 FLAG_ARCHETYPE = 0x20
+# Zerstoert bis zur naechsten GC (docs/OFFSETS.md) und BeginDestroyed/FinishDestroyed: nicht mitzaehlen.
+FLAG_DESTROYED = 0x40000000 | 0x18000
 # AActor (Build 26786272, SDK): Flags mit bHidden, bReplicates, Role, RootComponent, ParentComponent (TWeakObjectPtr).
 ACTOR_FLAGS_HIDDEN, ACTOR_REPLICATES, ACTOR_ROLE, ACTOR_ROOT, ACTOR_PARENT_COMPONENT = 0x58, 0x5B, 0x168, 0x1B8, 0x1E0
 COMPONENT_RELATIVE_LOCATION, CRATE_IS_OPENED = 0x148, 0x2A8
@@ -44,7 +46,8 @@ def report(pid, wanted):
     counts, roles, characters, listed, cache = collections.Counter(), collections.Counter(), [], [], {}
     for obj in game.objects():
         header = game.read(obj + 8, 16)
-        if not header or len(header) < 16 or struct.unpack_from('<I', header)[0] & (FLAG_CLASS_DEFAULT_OBJECT | FLAG_ARCHETYPE):
+        skip = FLAG_CLASS_DEFAULT_OBJECT | FLAG_ARCHETYPE | FLAG_DESTROYED
+        if not header or len(header) < 16 or struct.unpack_from('<I', header)[0] & skip:
             continue
         chain = class_chain(game, struct.unpack_from('<Q', header, 8)[0], cache)
         hit = next((name for name in wanted if name in chain), None)

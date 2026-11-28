@@ -23,6 +23,16 @@ TEST_CASE("client-truhe-fehlt: nur der Host schaltet die Replikation seiner Kart
     }
 }
 
+TEST_CASE("client-truhe-fehlt: Client öffnet seine Kopie nur nach dem Host, nur von geschlossen nach offen")
+{
+    CHECK(Game::MapCrateShowOpened(true, false, 1));
+    CHECK_FALSE(Game::MapCrateShowOpened(false, false, 1)); // Host noch zu: nichts erfinden
+    CHECK_FALSE(Game::MapCrateShowOpened(true, true, 1));   // schon offen, nicht doppelt
+    CHECK_FALSE(Game::MapCrateShowOpened(false, true, 1));  // nie zurück schließen
+    CHECK_FALSE(Game::MapCrateShowOpened(true, false, 3));  // eigener Actor mit Autorität ist keine Host-Kopie
+    CHECK_FALSE(Game::MapCrateShowOpened(true, false, 0));
+}
+
 TEST_CASE("opt-airdrop-sound: Landesound genau einmal, wenn die Fallanimation die Landung erreicht")
 {
     Game::AirdropLanding Crate;

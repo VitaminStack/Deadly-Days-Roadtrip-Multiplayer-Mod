@@ -43,6 +43,15 @@ bool Airdrop(uintptr_t Actor)
     return Level && Flags && !(*Flags & 0x30) && Memory::ReadPointer(Actor + Offsets::UObject::Outer) == Level &&
            !(Memory::Read<uint8_t>(Actor + 0x5D).value_or(2) & 2) && Objects::IsA(Actor, "BP_Airdrop_Lootable_C");
 }
+// client-truhe-fehlt: Kartenkiste (ACrate ohne RewardChest), lebend, im Level der Welt.
+bool MapCrate(uintptr_t Actor)
+{
+    const uintptr_t World = Patches::CurrentWorld();
+    const auto Level = World ? Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel) : std::nullopt;
+    const auto Flags = Memory::Read<uint32_t>(Actor + Offsets::UObject::Flags);
+    return Level && Flags && !(*Flags & 0x30) && !(*Flags & 0x18000) && Memory::ReadPointer(Actor + Offsets::UObject::Outer) == Level &&
+           Objects::IsA(Actor, "Crate") && !Objects::IsA(Actor, "RewardChest");
+}
 bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params = nullptr)
 {
     if (!Object)
@@ -100,9 +109,11 @@ void PrepareAirdropReplication()
     Objects::ForEachLevelActor(Level, [](uintptr_t Actor)
     {
         // client-truhe-fehlt: Kartenkisten nur mit Actor-Replikation. Ihr Ort kommt mit dem Spawn beim Client an, sie stehen still.
-        if (const bool Crate = Objects::IsA(Actor, "Crate"); Crate && MapCrateNeedsReplication(Crate, Objects::IsA(Actor, "RewardChest"),
-                Memory::Read<uint8_t>(Actor + 0x168).value_or(0), true, (Memory::Read<uint8_t>(Actor + 0x5B).value_or(8) & 8) != 0))
+        if (MapCrate(Actor))
         {
+            if (!MapCrateNeedsReplication(true, false, Memory::Read<uint8_t>(Actor + 0x168).value_or(0), true,
+                                          (Memory::Read<uint8_t>(Actor + 0x5B).value_or(8) & 8) != 0))
+                return;
             bool Enabled = true;
             if (Call(Actor, "Actor", "SetReplicates", &Enabled))
             {
@@ -137,6 +148,15 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
     std::vector<AirdropView> Values;
     for (const auto& Entry : *Entries)
     {
+        if (MapCrate(Entry.Object))
+        {
+            // client-truhe-fehlt: nur der Öffnungszustand. Felder hinter ACrate gehören bei Kartenkisten zu anderen Daten.
+            const auto Opened = Memory::Read<uint8_t>(Entry.Object + 0x2A8);
+            if (!Opened || Values.size() >= 64)
+                return std::nullopt;
+            Values.push_back(AirdropView{Entry.Guid, *Opened != 0, false});
+            continue;
+        }
         if (!Airdrop(Entry.Object))
             continue;
         const auto Opened = Memory::Read<uint8_t>(Entry.Object + 0x2A8);
@@ -199,6 +219,16 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
     for (const auto& Value : Values)
         for (const auto& Entry : *Entries)
         {
+            if (Entry.Guid == Value.Guid && MapCrate(Entry.Object))
+            {
+                // client-truhe-fehlt: Kopie nur als offen zeigen, nie OpenCrate; Inhalt kommt repliziert vom Host.
+                if (MapCrateShowOpened(Value.Opened, Memory::Read<uint8_t>(Entry.Object + 0x2A8).value_or(1) != 0,
+                                       Memory::Read<uint8_t>(Entry.Object + 0x168).value_or(3)) &&
+                    Call(Entry.Object, "Crate", "SetIsOpened"))
+                    Core::Log::Info("Kartenkiste: vom Host geöffnet, Kopie des Clients zeigt sie offen");
+                ++Shown;
+                break;
+            }
             if (Entry.Guid != Value.Guid || !Airdrop(Entry.Object) || Memory::Read<uint8_t>(Entry.Object + 0x168).value_or(3) == 3)
                 continue;
             const bool NotReadyForGameplay = false;
