@@ -2,6 +2,7 @@
 #include "Spike.h"
 
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include "TestGodmodePolicy.h"
 
@@ -525,9 +526,52 @@ void ShopCommand(const std::wstring& Args)
         const char* Rest = Space == std::string::npos ? "" : Text.c_str() + Space + 1;
         char* End = nullptr;
         To.X = strtod(Rest, &End);
-        To.Y = End ? strtod(End, nullptr) : To.Y;
+        char* AfterY = nullptr;
+        To.Y = End ? strtod(End, &AfterY) : To.Y;
+        // Optional die Hoehe ("!shop to <x> <y> <z>"), etwa um eine gefallene Figur zurueckzuholen (opt-dash-aufprall).
+        if (AfterY && *AfterY)
+        {
+            char* AfterZ = nullptr;
+            const double Z = strtod(AfterY, &AfterZ);
+            if (AfterZ != AfterY)
+                To.Z = Z;
+        }
         Log(std::string("Shop: Figur ") + (Pawn && Teleport(Pawn, To) ? "auf " : "nicht auf ") + std::to_string(static_cast<int>(To.X)) + " " +
             std::to_string(static_cast<int>(To.Y)) + " gestellt");
+    }
+    else if (Action == "dash")
+    {
+        // Testhilfe (opt-dash-aufprall): "!shop dash <x> <y>" startet einen Dodge der eigenen Figur ohne Eingabegeraet. Schreibt
+        // die Laufrichtung, die GA_Dash ueber DDPlayerController.GetLastNormalizedMovementInput liest (+0x910, FVector2D), und
+        // ruft im selben Aufruf AbilitySystemComponent.TryActivateAbilityByClass(GA_Dash_C) an der Figur (+0x6E0). Beim Client
+        // laeuft so die native Vorhersage samt Meldung an den Host wie bei der Leertaste.
+        const char* Rest = Space == std::string::npos ? "" : Text.c_str() + Space + 1;
+        char* End = nullptr;
+        double Input[2]{strtod(Rest, &End), 0};
+        Input[1] = End ? strtod(End, nullptr) : 0;
+        const double Length = sqrt(Input[0] * Input[0] + Input[1] * Input[1]);
+        if (Length > 0)
+            Input[0] /= Length, Input[1] /= Length;
+        const uintptr_t Asc = Pawn ? Read<uintptr_t>(Pawn + 0x6E0) : 0;
+        const uintptr_t Try = FindObject("TryActivateAbilityByClass", "AbilitySystemComponent");
+        const uintptr_t DashClass = FindObject("GA_Dash_C", nullptr);
+        if (!Controller || !Asc || !Try || !DashClass)
+        {
+            Log("Shop: Dodge nicht moeglich (Controller, AbilitySystem, Funktion oder GA_Dash_C fehlt)");
+            return;
+        }
+        memcpy(reinterpret_cast<void*>(Controller + 0x910), Input, sizeof(Input));
+        struct
+        {
+            uintptr_t AbilityClass;
+            bool AllowRemoteActivation;
+            bool ReturnValue;
+            uint8_t Pad[6];
+        } Params{DashClass, true, false, {}};
+        Call(Asc, Try, &Params);
+        const Vec Own = LocationOf(Pawn);
+        Log(std::string("Shop: Dodge ") + (Params.ReturnValue ? "gestartet" : "abgelehnt") + " Richtung (" + std::to_string(Input[0]) +
+            "," + std::to_string(Input[1]) + ") ab " + std::to_string(static_cast<int>(Own.X)) + " " + std::to_string(static_cast<int>(Own.Y)));
     }
     else if (Action == "trigger")
     {

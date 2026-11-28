@@ -79,6 +79,8 @@ void TickCamera(NetRole Role, bool Second);
 void TickBusBar(NetRole Role);
 // opt-lootbalken, Client: Fortschrittsbalken der Lootstellen aus dem replizierten Wert.
 void TickLootBar(NetRole Role);
+// opt-dash-aufprall, aus CrateSoundPatches.cpp: Client spielt den Bruchton der Power-up-Kiste bei ShowEffect selbst. Nur Game Thread.
+void TickCrateSound(NetRole Role);
 // opt-blut, Client: Blut und Fleisch beim Tod eines Gegners aus dem nativen Multi_OnDie.
 void TickBlood(NetRole Role);
 // opt-blut, Client: Weitere Anzeige beim Gegnertod (etwa opt-koerperteile) ohne eigenen ProcessEvent-Beobachter. Der Aufruf kommt

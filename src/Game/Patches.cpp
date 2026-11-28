@@ -270,6 +270,8 @@ void Tick()
         { const GameThread::SlowScope Watch("Busbalken"); TickBusBar(Role); }
     if (ListOn(Widget))
         { const GameThread::SlowScope Watch("Lootbalken"); TickLootBar(Role); }
+    if (ListOn(Widget))
+        { const GameThread::SlowScope Watch("Kistenton"); TickCrateSound(Role); }
     if (ListOn(Inventory))
         { const GameThread::SlowScope Watch("Aufsammelklang"); TickLootSound(Role); }
     if (ListOn(Widget))
