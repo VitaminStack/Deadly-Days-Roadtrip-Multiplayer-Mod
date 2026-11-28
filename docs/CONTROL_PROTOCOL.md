@@ -13,7 +13,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 |---|---|---|
 | `0x100` Fortschritt | `0x100` Abo, `0x101` Bild, `0x102` Orbs | `Sync/ProgressState.h` |
 | `0x200` Desync-Melder | `0x200` Probe, `0x201` Ergebnis | `Sync/DesyncState.h` |
-| `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18 | `Sync/Inventory/RewardState.h` |
+| `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18, bis 120 Aufwertungen seit `ModVersion` 25 | `Sync/Inventory/RewardState.h` |
 | `0x400` Karte | `0x400` Karte, `0x401` Rundenende, `0x402` Rundenwerte (seit `ModVersion` 19), `0x403` Route (seit `ModVersion` 20) | `Sync/World/MapState.h`, `Sync/World/RouteState.h` |
 | `0x500` Bewegung | `0x500` Dodge-Richtung | `Sync/MovementState.h` |
 | `0x600` Entwickler | `0x600` Anfrage | `Sync/DevState.h` |
@@ -221,13 +221,19 @@ Mod-Version 7, weil `0x303` ein neues Feld am Ende hat und ein Host mit Version 
 
 | Bytes | Inhalt |
 |---:|---|
-| 1 | Anzahl Aufwertungen, höchstens 8 |
+| 1 | Anzahl Aufwertungen, höchstens 120 (seit Mod-Version 25, vorher 8) |
 | je Aufwertung | Anzahl Eingaben (1, 1 bis 4), je Eingabe die Quelle (2), Name der Ausgabedaten (1 Länge + bis 120 Byte UTF-8), Name der Seltenheit (ebenso, leer = keine), die Ausgabe als Item wie oben |
 
 Quellen der Eingaben: Index im Ausgangsbild, `0xFFFF` die Wahl, `0xFF00 + k` die Ausgabe der Aufwertung `k`. Die Ausgabe der Aufwertung
 `k` hat die Quelle `0xFF00 + k`, ihre Prüfsumme ist die des Datennamens. Jede Eingabe steht als nicht mehr vorhanden im Edit, eine
 frühere Ausgabe als Eingabe ebenso, und wird nur einmal verbraucht. Der Host lehnt zusätzlich ab, wenn eine Aufwertung weder zum Ablegen
-auf ein gleiches Item noch zu einem Rezept der Werkbank passt.
+auf ein gleiches Item noch zu einem Rezept der Werkbank passt. Eine leere Seltenheit heißt: wie die Werkbank ohne Vorgabe im Rezept,
+der Host ruft `UpgradeItems` dann ebenfalls ohne Seltenheit.
+
+Mod-Version 25 (`lager-rezepte-client`), weil ein Host mit Version 24 jeden Edit mit mehr als 8 Aufwertungen als ungültig verwirft. Die
+Grenze 120 ist die Summe der Grenzen für Items (96), Käufe (16) und Kopien (8): Ablegen und jedes Rezept des Spiels brauchen mindestens
+zwei Eingaben, jede Aufwertung verbraucht also netto mindestens ein Item davon. Ein Edit, dessen Nutzlast über 64 KiB minus 26 Byte Kopf läge, geht nicht
+hinaus; der Client nimmt die Bearbeitung dann zurück wie nach einer Ablehnung.
 
 `0x308` Seltenheiten, Host an Client: Anzahl (1, höchstens 96), je Item Platz in `MyItems` des Clientinventars (2), Prüfsumme des
 `ItemData`-Objektnamens (4), Name der Seltenheit (1 Länge + bis 120 Byte, leer = keine). Bei Änderung sofort, sonst alle 5 s. Der Client

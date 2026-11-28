@@ -275,7 +275,17 @@ void SendEdit(Net::Transport& Transport)
     const uint64_t Now = NowMs();
     if (Edit->Id == R.EditSentId && Now < R.NextEditSend)
         return;
-    if (!Send(Transport, R.Peer, Reward::EditType, Reward::Encode(*Edit)))
+    auto Payload = Reward::Encode(*Edit);
+    if (Payload.empty())
+    {
+        // lager-rezepte-client: Ein Edit, der sich nicht verschicken lässt (zu groß), käme nie an; der Client wartete endlos. Er nimmt
+        // die Bearbeitung zurück wie nach einer Ablehnung.
+        Core::Log::Warn("Inventar lokal: Edit {} lässt sich nicht verschicken ({} Items, {} Aufwertungen), lokal zurückgenommen", Edit->Id,
+                        Edit->Items.size(), Edit->Upgrades.size());
+        Game::Rewards::ResolveClientEdit(Edit->Id, Game::InventoryEdit::Rejected(Game::InventoryEdit::EditReason::Malformed));
+        return;
+    }
+    if (!Send(Transport, R.Peer, Reward::EditType, std::move(Payload)))
     {
         Core::Log::Warn("Inventar lokal: Edit {} nicht gesendet, neuer Versuch", Edit->Id);
         R.NextEditSend = Now + 250;

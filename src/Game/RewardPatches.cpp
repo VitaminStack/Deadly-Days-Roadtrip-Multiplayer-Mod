@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <format>
 #include <map>
 #include <optional>
 #include <set>
@@ -1867,8 +1868,15 @@ bool CheckUpgrades(const Game::InventoryEdit::Edit& Value, std::unordered_map<ui
                 Recipes = RecipesOfWorkbench();
             if (!IsRecipe(*Recipes, In, Out))
             {
-                Core::Log::Warn("Inventar lokal: Aufwertung {} zu {} {} passt weder zum Ablegen noch zu einem der {} Rezepte", K + 1, Next.Data,
-                                Next.Rarity, Recipes->size());
+                // lager-rezepte-client: Rezepte zu dieser Ausgabe mit Vorgabe und Zahl der Zutaten, damit die Ursache im Log steht.
+                std::string Same;
+                for (const Recipe& Candidate : *Recipes)
+                    if (Candidate.Output.Data == Out.Data)
+                        Same += std::format(" (Vorgabe {}, {} Zutaten)", Candidate.Output.Rarity ? "ja" : "nein", Candidate.Required.size());
+                Core::Log::Warn("Inventar lokal: Aufwertung {} zu {} {} mit {} Eingaben passt weder zum Ablegen noch zu einem der {} Rezepte;"
+                                " Rezepte zu dieser Ausgabe:{}",
+                                K + 1, Next.Data, Next.Rarity.empty() ? "ohne Seltenheit" : Next.Rarity, In.size(), Recipes->size(),
+                                Same.empty() ? " keine" : Same);
                 return false;
             }
         }
@@ -2199,7 +2207,10 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
             Inputs.push_back(Live.contains(Source) ? Live[Source] : 0);
         const bool Present = std::all_of(Inputs.begin(), Inputs.end(), [&](uintptr_t Item) { return Alive(Item) && InInventory(Inventory, Item); });
         const uintptr_t Output = Present ? UpgradeForClient(Inventory, Inputs, Outputs[K].first, Outputs[K].second) : 0;
-        Core::Log::Info("Inventar lokal: Aufwertung {} des Edits {} beim Host, Ausgabe {}", K + 1, Value.Id, Output != 0);
+        // lager-rezepte-client: mit der Seltenheit, die das Spiel der Ausgabe gab; ohne Vorgabe entscheidet es selbst.
+        const uintptr_t Rarity = Output ? Pointer(Output + ItemRarity) : 0;
+        Core::Log::Info("Inventar lokal: Aufwertung {} des Edits {} beim Host, Ausgabe {} {}", K + 1, Value.Id, Output != 0,
+                        Rarity ? Memory::NameOf(Rarity) : std::string("ohne Seltenheit"));
         if (!Output)
         {
             Core::Log::Warn("Inventar lokal: Aufwertung {} nicht ausgeführt, Rest des Edits wird nur teilweise übernommen", K + 1);

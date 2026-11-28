@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "Game/InventoryEditPlan.h"
+#include "Net/Protocol.h"
 
 // Airdrop-Auswahl über den Kontrollkanal (airdrop-auswahl, inventar-lokal). Host schickt das Sitzungsbild, der Client
 // bearbeitet sein Inventar im nativen Panel lokal und antwortet mit einem Edit (Wahl und Endstand), der Host mit dem
@@ -17,6 +18,8 @@ inline constexpr uint16_t OfferType = 0x300, EditType = 0x303, ResultType = 0x30
 // Lager am Rundenende (bestaetigen-rundenende): Bereit des Clients und Stand beim Host.
 inline constexpr uint16_t RoundEndClientType = 0x306, RoundEndStatusType = 0x307;
 inline constexpr size_t MaxChoices = 4, MaxName = 120;
+// lager-rezepte-client: Größte Nutzlast einer Kontrollnachricht (Kopf der Nachricht 26 Byte). Ein größerer Edit geht nicht hinaus.
+inline constexpr size_t MaxEditPayload = Net::Protocol::MaxPayload - 26;
 
 // Eine Choice: lesbarer Name für Log und Overlay, Objektnamen von UInventoryItemData und URarity, mit denen der Client
 // eine eigene Anzeige-Instanz anlegt.
@@ -239,6 +242,8 @@ inline std::vector<uint8_t> Encode(const Game::InventoryEdit::Edit& Value)
         Detail::Put(Out, static_cast<uint32_t>(Next.Cost), 4);
         Detail::PutItem(Out, Next.Output);
     }
+    if (Out.size() > MaxEditPayload)
+        return {};
     return Out;
 }
 

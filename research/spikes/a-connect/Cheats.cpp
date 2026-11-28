@@ -378,7 +378,8 @@ void ScrapCommand(const std::wstring& Args)
 //   !shop call <Klasse> <Funktion>   parameterlose UFunction an jeder Instanz, etwa ein Knopf-Ereignis
 //   !shop callat <n> <Klasse> <Funktion>   dasselbe nur an der n-ten Instanz, etwa OnChoose an einem Routenknoten
 //   !shop upgrade      zwei gleiche Items des eigenen Inventars ueber UInventoryComponent.UpgradeItems zur naechsten Seltenheit
-//   !shop repair       erstes kaputtes Item des eigenen Inventars wie der Reparieren-Knopf (Preis lokal abziehen, RepairItem)
+//   !shop recipes      alle Rezepttabellen mit Zeilen; "!shop craft <ItemData>" fuehrt das Rezept mit dieser Ausgabe aus (lager-rezepte-client)
+//   !shop repair      erstes kaputtes Item des eigenen Inventars wie der Reparieren-Knopf (Preis lokal abziehen, RepairItem)
 //   !shop place <ItemData>   eigenes Item mit den Aufrufen des Panels in den Rucksack legen, "take" nimmt es heraus
 //   !shop choose <n>   n-te Belohnung der offenen Auswahl annehmen
 //   !shop copy <ItemData>   im offenen Kopierladen-Panel ein eigenes Item auswaehlen und kopieren (zweimal senden, siehe unten)
@@ -395,7 +396,8 @@ bool IsClass(uintptr_t Object, const char* ClassName)
 }
 
 // Lebende Instanzen (kein Klassen-Defaultobjekt) einer Klasse oder Unterklasse.
-std::vector<uintptr_t> InstancesOf(const char* ClassName)
+// Skip: Objektflags, die eine Instanz ausschliessen; Assets wie DataTables nur ohne Klassen-Defaultobjekt (0x10) filtern.
+std::vector<uintptr_t> InstancesOf(const char* ClassName, uint32_t Skip = 0x70)
 {
     std::vector<uintptr_t> Result;
     const uintptr_t Chunks = Read<uintptr_t>(Base + kGObjects);
@@ -404,7 +406,7 @@ std::vector<uintptr_t> InstancesOf(const char* ClassName)
     {
         const uintptr_t Chunk = Read<uintptr_t>(Chunks + 8 * (i >> 16));
         const uintptr_t Object = Chunk ? Read<uintptr_t>(Chunk + (i & 0xFFFF) * 0x18 + 8) : 0;
-        if (Object && (Read<uint32_t>(Object + 8) & 0x70) == 0 && IsClass(Object, ClassName))
+        if (Object && (Read<uint32_t>(Object + 8) & Skip) == 0 && IsClass(Object, ClassName))
             Result.push_back(Object);
     }
     return Result;
@@ -669,6 +671,105 @@ void ShopCommand(const std::wstring& Args)
                 return;
             }
         Log("Shop: keine zwei gleichen aufwertbaren Items im eigenen Inventar");
+    }
+    else if (Action == "recipes" || Action == "craft")
+    {
+        // Testhilfe (lager-rezepte-client): "!shop recipes" listet jede DataTable, deren RowStruct "Recipe" im Namen traegt, mit
+        // allen Zeilen (Ausgabe, OutputRarityOverride, Zutaten mit Seltenheit). "!shop craft <ItemData>" fuehrt das Rezept mit dieser
+        // Ausgabe am eigenen Inventar aus wie die Werkbank im Live-Test am 28.11.2026: UpgradeItems mit den passenden eigenen Items, der
+        // Ausgabe und OutputRarityOverride als Seltenheit (null ohne Vorgabe, so stand es im Log des Clients). FRecipeTableRow:
+        // OutputItem +0x18, OutputRarityOverride +0x20, RequiredItems +0x28 als TArray von {Item, RequiredRarityOverride} (0x10).
+        // UDataTable: RowStruct +0x28, RowMap +0x30 (Elemente 0x18 Byte, Wert bei +8), Anzahl +0x38, Belegungsbits +0x40 oder +0x50.
+        const std::string Wanted = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+        struct Row
+        {
+            std::string Table;
+            uintptr_t Output = 0, Rarity = 0;
+            std::vector<std::pair<uintptr_t, uintptr_t>> Required;
+        };
+        std::vector<Row> Rows;
+        for (const uintptr_t Table : InstancesOf("DataTable", 0x10))
+        {
+            const std::string Struct = NameOf(Read<uintptr_t>(Table + 0x28));
+            if (Struct.find("Recipe") == std::string::npos)
+                continue;
+            const uintptr_t Data = Read<uintptr_t>(Table + 0x30);
+            const int32_t Count = Read<int32_t>(Table + 0x38);
+            const bool Holes = Read<int32_t>(Table + 0x64) != 0;
+            const uintptr_t Bits = Read<uintptr_t>(Table + 0x50) ? Read<uintptr_t>(Table + 0x50) : Table + 0x40;
+            int32_t Used = 0;
+            for (int32_t r = 0; Data && r < Count && r < 1024; ++r)
+            {
+                if (Holes && !((Read<uint32_t>(Bits + 4 * (r / 32)) >> (r % 32)) & 1))
+                    continue;
+                const uintptr_t Entry = Read<uintptr_t>(Data + 0x18 * r + 8);
+                if (!Entry)
+                    continue;
+                Row Next{NameOf(Table), Read<uintptr_t>(Entry + 0x18), Read<uintptr_t>(Entry + 0x20), {}};
+                const uintptr_t Required = Read<uintptr_t>(Entry + 0x28);
+                const int32_t Needed = Read<int32_t>(Entry + 0x30);
+                for (int32_t n = 0; Required && n < Needed && n < 16; ++n)
+                    Next.Required.push_back({Read<uintptr_t>(Required + 0x10 * n), Read<uintptr_t>(Required + 0x10 * n + 8)});
+                ++Used;
+                Rows.push_back(std::move(Next));
+            }
+            Log("Shop: Tabelle " + NameOf(Table) + " (" + Struct + "), " + std::to_string(Count) + " Plaetze, " + std::to_string(Used) + " Zeilen");
+        }
+        const auto Name = [](uintptr_t Object) { return Object ? NameOf(Object) : std::string("-"); };
+        if (Action == "recipes")
+        {
+            for (size_t i = 0; i < Rows.size(); ++i)
+            {
+                std::string Line = "Shop: Rezept " + std::to_string(i) + " " + Name(Rows[i].Output) + " " + Name(Rows[i].Rarity) + " aus";
+                for (const auto& [Item, Rarity] : Rows[i].Required)
+                    Line += " " + Name(Item) + "/" + Name(Rarity);
+                Log(Line + " (" + Rows[i].Table + ")");
+            }
+            Log("Shop: " + std::to_string(Rows.size()) + " Rezepte");
+            return;
+        }
+        const uintptr_t Upgrade = FindObject("UpgradeItems", "InventoryComponent");
+        const uintptr_t Inventory = LocalInventory();
+        const std::vector<uintptr_t> Items = ItemsOf(Inventory);
+        for (const Row& Recipe : Rows)
+        {
+            if (!Recipe.Output || NameOf(Recipe.Output) != Wanted)
+                continue;
+            std::vector<uintptr_t> Inputs;
+            for (const auto& [Item, Rarity] : Recipe.Required)
+                for (const uintptr_t Own : Items)
+                    if (Read<uintptr_t>(Own + 0xE0) == Item && (!Rarity || Read<uintptr_t>(Own + 0x118) == Rarity) &&
+                        std::find(Inputs.begin(), Inputs.end(), Own) == Inputs.end())
+                    {
+                        Inputs.push_back(Own);
+                        break;
+                    }
+            if (Inputs.size() != Recipe.Required.size() || !Upgrade)
+            {
+                Log("Shop: Rezept " + Wanted + ": " + std::to_string(Inputs.size()) + " von " + std::to_string(Recipe.Required.size()) +
+                    " Zutaten im eigenen Inventar");
+                continue;
+            }
+            std::string Used;
+            for (const uintptr_t Input : Inputs)
+                Used += " " + ItemText(Input);
+            struct
+            {
+                uintptr_t* Data;
+                int32_t Count, Max;
+                uintptr_t Output, Rarity;
+                bool FlagAsNew;
+                uint8_t Pad[3];
+                int32_t Position;
+                uintptr_t Result;
+            } Params{Inputs.data(), static_cast<int32_t>(Inputs.size()), static_cast<int32_t>(Inputs.size()), Recipe.Output, Recipe.Rarity, true, {}, -1, 0};
+            static_assert(sizeof(Params) == 0x30);
+            Call(Inventory, Upgrade, &Params);
+            Log("Shop: UpgradeItems fuer Rezept " + Wanted + " mit Seltenheit " + Name(Recipe.Rarity) + " aus" + Used + ", Ausgabe " +
+                (Params.Result ? ItemText(Params.Result) : std::string("nein")));
+            return;
+        }
+        Log("Shop: kein ausfuehrbares Rezept mit Ausgabe " + Wanted);
     }
     else if (Action == "pivot")
     {
