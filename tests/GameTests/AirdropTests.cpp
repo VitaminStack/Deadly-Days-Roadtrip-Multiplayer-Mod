@@ -11,6 +11,18 @@ TEST_CASE("Airdrop-Rewards laufen nur auf Autoritaetsactor des Hosts, nicht auf 
     }
 }
 
+TEST_CASE("client-truhe-fehlt: nur der Host schaltet die Replikation seiner Kartenkisten ein, Airdrops haben ihren eigenen Weg")
+{
+    for (uint8_t Role = 0; Role < 4; ++Role)
+    {
+        CHECK(Game::MapCrateNeedsReplication(true, false, Role, true, false) == (Role == 3));
+        CHECK_FALSE(Game::MapCrateNeedsReplication(true, false, Role, false, false)); // Client: Kopien nie selbst replizieren
+        CHECK_FALSE(Game::MapCrateNeedsReplication(true, true, Role, true, false));   // Airdrop (RewardChest)
+        CHECK_FALSE(Game::MapCrateNeedsReplication(false, false, Role, true, false)); // keine Kiste
+        CHECK_FALSE(Game::MapCrateNeedsReplication(true, false, Role, true, true));   // schon repliziert
+    }
+}
+
 TEST_CASE("opt-airdrop-sound: Landesound genau einmal, wenn die Fallanimation die Landung erreicht")
 {
     Game::AirdropLanding Crate;

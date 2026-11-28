@@ -96,8 +96,21 @@ void PrepareAirdropReplication()
     // Airdrops liegen im Level der Welt; dessen Actor-Liste statt des ganzen Objekt-Arrays (host-lagspike).
     const uintptr_t World = Patches::CurrentWorld();
     const uintptr_t Level = World ? Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel).value_or(0) : 0;
+    static unsigned CratesReplicated = 0;
     Objects::ForEachLevelActor(Level, [](uintptr_t Actor)
     {
+        // client-truhe-fehlt: Kartenkisten nur mit Actor-Replikation. Ihr Ort kommt mit dem Spawn beim Client an, sie stehen still.
+        if (const bool Crate = Objects::IsA(Actor, "Crate"); Crate && MapCrateNeedsReplication(Crate, Objects::IsA(Actor, "RewardChest"),
+                Memory::Read<uint8_t>(Actor + 0x168).value_or(0), true, (Memory::Read<uint8_t>(Actor + 0x5B).value_or(8) & 8) != 0))
+        {
+            bool Enabled = true;
+            if (Call(Actor, "Actor", "SetReplicates", &Enabled))
+            {
+                Call(Actor, "Actor", "ForceNetUpdate");
+                Core::Log::Info("Kartenkiste: Actor-Replikation aktiviert ({} in dieser Sitzung)", ++CratesReplicated);
+            }
+            return;
+        }
         if (!Airdrop(Actor) || Memory::Read<uint8_t>(Actor + 0x168).value_or(0) != 3)
             return;
         bool Enabled = true, Changed = false;
