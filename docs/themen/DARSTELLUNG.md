@@ -8,6 +8,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 
 - Lebens-, Ausdauer-, Rüstungs-, Bus- und Lootbalken aus replizierten Werten.
 - Blut, Fleisch und Körperteile beim Tod eines Gegners, XP-Bälle, Schuss- und Nachladesound, Aufsammelsound.
+- Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
 - Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für die Titanen-Zone, [Fallakte](../faelle/opt-zonenziel-anzeige.md).
 
@@ -20,6 +21,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 | `src/Game/BloodPatches.cpp`, `src/Game/BloodPolicy.h`, `src/Game/BodyPartPatches.cpp` | Blut und Körperteile | `tests/GameTests/BloodPolicyTests.cpp` |
 | `src/Game/ExpPatches.cpp`, `src/Game/ExpBounds.h` | XP-Bälle | `tests/GameTests/ExpBoundsTests.cpp` |
 | `src/Game/WeaponSoundPatches.cpp`, `src/Game/FmodSound.cpp` | Waffensounds | `tests/NetTests/WeaponSoundTests.cpp` |
+| `src/Game/CrateSoundPatches.cpp` | Bruchton der Power-up-Kiste | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/FacingPatches.cpp`, `src/Game/WalkAnimationPatches.cpp` | Blickrichtung und Laufanimation | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/ZoneGoalAdapter.cpp`, `src/Game/ZoneGoalPolicy.h`, `src/Sync/World/ZoneGoalState.h` | Zonenziel | `tests/GameTests/ZoneGoalPolicyTests.cpp`, `tests/NetTests/ZoneGoalTests.cpp` |
 

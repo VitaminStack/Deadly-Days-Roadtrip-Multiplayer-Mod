@@ -1153,6 +1153,18 @@ TEST_CASE("Lootbalken beim Client folgt dem replizierten Fortschritt")
     CHECK_FALSE(LootBarDone(false, 0.0, 0.5, 9.0));
 }
 
+TEST_CASE("Bruchton der Power-up-Kiste nur beim Client, je Kiste einmal")
+{
+    CHECK(CrateBreakSoundLocal(NetRole::Client));
+    CHECK_FALSE(CrateBreakSoundLocal(NetRole::Host));
+    CHECK_FALSE(CrateBreakSoundLocal(NetRole::Standalone));
+
+    CHECK(CrateBreakSoundRepeated(true, 0));
+    CHECK(CrateBreakSoundRepeated(true, 1999));
+    CHECK_FALSE(CrateBreakSoundRepeated(true, 2000));
+    CHECK_FALSE(CrateBreakSoundRepeated(false, 0));
+}
+
 TEST_CASE("Schusssound beim Client je Schuss einmal")
 {
     CHECK(WeaponShotRepeated(0));

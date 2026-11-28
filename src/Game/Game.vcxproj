@@ -78,6 +78,7 @@
     <ClCompile Include="FacingPatches.cpp" />
     <ClCompile Include="FmodSound.cpp" />
     <ClCompile Include="LootBarPatches.cpp" />
+    <ClCompile Include="CrateSoundPatches.cpp" />
     <ClCompile Include="BloodPatches.cpp" />
     <ClCompile Include="BodyPartPatches.cpp" />
     <ClCompile Include="WalkAnimationPatches.cpp" />

@@ -395,6 +395,19 @@ constexpr bool LootBarDone(bool Looting, double Target, double Shown, double Sta
     return !Looting && !LootBarNeedsUpdate(Shown, Target) && StalledSeconds >= 1.0;
 }
 
+// opt-dash-aufprall: Den Bruchton einer Power-up-Kiste spielt nur der Client selbst nach. Der Host hört ihn nativ, beim Client
+// fehlt die zerstörbare Kiste im Graphen (lokale Kopie unterdrückt), also auch ihr Ton.
+constexpr bool CrateBreakSoundLocal(NetRole WorldRole)
+{
+    return WorldRole == NetRole::Client;
+}
+
+// ShowEffect ist ein zuverlässiger Multicast und kommt je Bruch einmal. Dieselbe Kiste binnen 2 s gilt trotzdem als Wiederholung.
+constexpr bool CrateBreakSoundRepeated(bool SameCrate, uint64_t MillisecondsSinceLast)
+{
+    return SameCrate && MillisecondsSinceLast < 2000;
+}
+
 // opt-koerperteile: Derselbe Gegner meldet seinen Tod innerhalb einer Sekunde nur einmal. Gepoolte Gegner sterben später erneut.
 constexpr bool BodyPartsRepeated(double SecondsSinceLast)
 {
