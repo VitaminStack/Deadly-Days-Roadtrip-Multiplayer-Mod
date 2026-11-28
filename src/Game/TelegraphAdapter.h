@@ -64,7 +64,7 @@ struct EnemyTelegraph
     bool operator==(const EnemyTelegraph&) const = default;
 };
 
-// Host: seit dem letzten Aufruf entstandene Anzeigen, höchstens 64 je Abruf, ältere verfallen.
+// Host: seit dem letzten Aufruf entstandene Anzeigen, höchstens 256 je Abruf, ältere verfallen.
 std::vector<EnemyTelegraph> TakeEnemyTelegraphs();
 // Client: Anzeige des Hosts lokal zeigen. Unbekannte Gegner oder Systeme werden übersprungen.
 void ReceiveEnemyTelegraph(const EnemyTelegraph& Value);

@@ -38,4 +38,11 @@ TEST_CASE("Warnanzeigen aus der Niagara-Bibliothek: kleine Bewegung wird nicht g
     const double Far[3] = {102.0, 200.0, 0.0};
     CHECK_FALSE(TelegraphMoved(Last, Small));
     CHECK(TelegraphMoved(Last, Far));
+    const float Turn[3] = {0.0f, 179.8f, 0.0f};
+    const float Slight[3] = {0.0f, 180.1f, 0.2f};
+    const float Wrapped[3] = {0.0f, -180.0f, 0.0f};
+    const float Turned[3] = {0.0f, 170.0f, 0.0f};
+    CHECK_FALSE(TelegraphTurned(Turn, Slight));
+    CHECK_FALSE(TelegraphTurned(Turn, Wrapped));
+    CHECK(TelegraphTurned(Turn, Turned));
 }

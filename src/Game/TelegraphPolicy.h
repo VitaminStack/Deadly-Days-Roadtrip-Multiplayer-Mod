@@ -58,4 +58,20 @@ inline bool TelegraphMoved(const double (&Last)[3], const double (&Now)[3])
     const double Dx = Now[0] - Last[0], Dy = Now[1] - Last[1], Dz = Now[2] - Last[2];
     return std::sqrt(Dx * Dx + Dy * Dy + Dz * Dz) >= TelegraphEffectMoveMin;
 }
+
+// Ab dieser Drehung (Grad je Achse) meldet der Host die neue Lage einer freien Anzeige.
+inline constexpr float TelegraphEffectTurnMin = 0.5f;
+
+inline bool TelegraphTurned(const float (&Last)[3], const float (&Now)[3])
+{
+    for (int i = 0; i < 3; ++i)
+    {
+        float Delta = std::fmod(std::abs(Now[i] - Last[i]), 360.0f);
+        if (Delta > 180.0f)
+            Delta = 360.0f - Delta;
+        if (Delta >= TelegraphEffectTurnMin)
+            return true;
+    }
+    return false;
+}
 }

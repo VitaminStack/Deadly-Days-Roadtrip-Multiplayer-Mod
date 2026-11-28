@@ -108,8 +108,10 @@ ThunkFn OriginalSpawnAttached = nullptr;
 using NativeSpawnFn = uintptr_t(__fastcall*)(uintptr_t Context, uintptr_t System, const void* Location, const void* Rotation,
                                              const void* Scale, bool AutoDestroy, bool AutoActivate, uint8_t Pool, bool PreCull);
 NativeSpawnFn OriginalSpawnAtLocationNative = nullptr;
-// Gesetzt, solange SpawnCircleTelegraph läuft: dessen Kreis kommt schon als Art 1.
+// Gesetzt, solange SpawnCircleTelegraph läuft: dessen Kreis verfolgt der Kreis-Hook selbst, mit den drei Startwerten.
 int InCircleTelegraph = 0;
+void TrackHostEffect(uintptr_t Component, const std::string& CallerClass, const std::string& System, const char* How,
+                     std::vector<TelegraphParam> Initial);
 SetFloatFn OriginalSetFloat = nullptr;
 SetIntFn OriginalSetInt = nullptr;
 SetPointerFn OriginalSetColor = nullptr;
@@ -274,30 +276,21 @@ uintptr_t __fastcall CircleHook(uintptr_t Ability, uintptr_t System, const doubl
     ++InCircleTelegraph;
     const uintptr_t Component = OriginalCircle(Ability, System, Location, Delay, Lifetime, Size, AutoDestroy, Pool, Attached);
     --InCircleTelegraph;
-    if (!Component || !System || !Location || !Publishing())
+    if (!Component || !System || !Location || !Publishing() || !Core::GameThread().IsDrainThread())
         return Component;
-    EnemyTelegraph Value;
-    Value.Kind = TelegraphKind::Circle;
-    Value.X = Location[0];
-    Value.Y = Location[1];
-    Value.Z = Location[2];
-    // Negative oder kaputte Zeiten zeigt das System wie 0; das Format lässt nur 0 bis 600 s zu.
-    const auto Seconds = [](float Value) { return Value > 0.0f && Value < 600.0f ? Value : (Value >= 600.0f ? 600.0f : 0.0f); };
-    Value.Delay = Seconds(Delay);
-    Value.Lifetime = Seconds(Lifetime);
-    Value.Size = Size;
-    Value.System = PathOf(System);
-    Value.SizeName = NameText(Ability + AbilitySizeName);
-    Value.LifetimeName = NameText(Ability + AbilityLifetimeName);
-    Value.DelayName = NameText(Ability + AbilityDelayName);
-    if (Value.System.empty())
-        return Component;
+    // gegner-warnkreise-client: Auch Strich-Systeme (NS_LineTelegraph_Timed…) kommen hier an, und Blueprints setzen danach weitere
+    // Parameter und eine Drehung. Darum verfolgt der Host die Komponente wie eine Anzeige aus der Bibliothek, mit den drei Werten,
+    // die SpawnCircleTelegraph selbst setzt, als Startparametern. Die Art 1 schickt dieser Host nicht mehr.
+    std::vector<TelegraphParam> Initial;
+    for (const auto& [NameOffset, Value] : {std::pair{AbilitySizeName, Size}, std::pair{AbilityLifetimeName, Lifetime},
+                                            std::pair{AbilityDelayName, Delay}})
+        if (const std::string Name = NameText(Ability + NameOffset); !Name.empty() && std::isfinite(Value))
+            Initial.push_back({TelegraphParamType::Float, Name, {Value}});
     const std::string AbilityClass = Memory::NameOf(Memory::ReadPointer(Ability + Offsets::UObject::Class).value_or(0));
-    if (FirstTime("Kreis " + Value.System + AbilityClass))
-        Core::Log::Info("Warnanzeigen: Host meldet Kreis {} ({}, {} s){}", Value.System, AbilityClass, Lifetime, Attached ? ", angehängt" : "");
-    ++Counted.Circles;
-    ++Counted.Systems[ShortName(Value.System)];
-    Push(std::move(Value));
+    const std::string Name = Memory::NameOf(System);
+    if (FirstTime("Kreis " + Name + AbilityClass))
+        Core::Log::Info("Warnanzeigen: Host meldet Kreis {} ({}, {} s){}", Name, AbilityClass, Lifetime, Attached ? ", angehängt" : "");
+    TrackHostEffect(Component, AbilityClass, Name, "SpawnCircleTelegraph", std::move(Initial));
     return Component;
 }
 
@@ -433,6 +426,7 @@ struct HostEffect
     ULONGLONG Since = 0;
     bool Started = false, Attached = false;
     double Last[3] = {};
+    float LastTurn[3] = {};
     std::vector<TelegraphParam> Params, Pending;
 };
 std::vector<HostEffect> HostEffects;
@@ -514,6 +508,13 @@ void NoteLibrarySpawn(uintptr_t Caller, uintptr_t Component, SpawnPath Path)
                             CallerClass);
         return;
     }
+    TrackHostEffect(Component, CallerClass, System, How, {});
+}
+
+// Host: Komponente verfolgen; Startwerte sind Parameter, die schon vor der Rückkehr gesetzt wurden (SpawnCircleTelegraph).
+void TrackHostEffect(uintptr_t Component, const std::string& CallerClass, const std::string& System, const char* How,
+                     std::vector<TelegraphParam> Initial)
+{
     const uintptr_t World = CurrentWorld();
     if (World != EffectWorld)
     {
@@ -539,6 +540,7 @@ void NoteLibrarySpawn(uintptr_t Caller, uintptr_t Component, SpawnPath Path)
     Effect.Id = ++NextEffectId ? NextEffectId : ++NextEffectId;
     Effect.Caller = CallerClass;
     Effect.Since = GetTickCount64();
+    Effect.Params = std::move(Initial);
     HostEffects.push_back(std::move(Effect));
     if (FirstTime("Aufruf " + System + CallerClass))
         Core::Log::Info("Warnanzeigen: Host sieht {} aus {} von {}", System, How, CallerClass);
@@ -667,6 +669,8 @@ bool StartHostEffect(HostEffect& Effect)
         float Turn[3] = {};
         if (!ComponentLocation(Component, Effect.Last, Turn))
             return false;
+        for (int i = 0; i < 3; ++i)
+            Effect.LastTurn[i] = Turn[i];
         Value.X = Effect.Last[0];
         Value.Y = Effect.Last[1];
         Value.Z = Effect.Last[2];
@@ -702,7 +706,8 @@ void UpdateHostEffect(HostEffect& Effect)
     {
         double Location[3] = {};
         float Turn[3] = {};
-        if (ComponentLocation(Effect.Component.Object, Location, Turn) && TelegraphMoved(Effect.Last, Location))
+        if (ComponentLocation(Effect.Component.Object, Location, Turn) &&
+            (TelegraphMoved(Effect.Last, Location) || TelegraphTurned(Effect.LastTurn, Turn)))
         {
             Value.Moved = true;
             Value.X = Location[0];
@@ -712,7 +717,10 @@ void UpdateHostEffect(HostEffect& Effect)
             Value.Yaw = Turn[1];
             Value.Roll = Turn[2];
             for (int i = 0; i < 3; ++i)
+            {
                 Effect.Last[i] = Location[i];
+                Effect.LastTurn[i] = Turn[i];
+            }
         }
     }
     if (!Value.Moved && Effect.Pending.empty())
@@ -1174,19 +1182,22 @@ void SetEffectParam(uintptr_t Component, const TelegraphParam& Param)
     }
 }
 
-// Freie Anzeige an einen neuen Ort, wie K2_SetWorldLocation im Blueprint des Hosts.
+// Freie Anzeige an einen neuen Ort mit neuer Drehung, wie K2_SetWorldLocation(AndRotation) im Blueprint des Hosts.
 void MoveEffect(uintptr_t Component, const EnemyTelegraph& Value)
 {
-    static const uintptr_t Function = Objects::FindObject("K2_SetWorldLocation", "SceneComponent");
+    static const uintptr_t Function = Objects::FindObject("K2_SetWorldLocationAndRotation", "SceneComponent");
     if (!Function)
         return;
     static const auto Location = Reflection::Parameter(Function, {"", "", "NewLocation", "StructProperty", 24});
+    static const auto Rotation = Reflection::Parameter(Function, {"", "", "NewRotation", "StructProperty", 24});
     static const auto Teleport = Reflection::Parameter(Function, {"", "", "bTeleport", "BoolProperty", 1});
-    if (!Location || !Teleport || Location->Offset + 24 > 0x200 || Teleport->Offset >= 0x200)
+    if (!Location || !Rotation || !Teleport || Location->Offset + 24 > 0x200 || Rotation->Offset + 24 > 0x200 || Teleport->Offset >= 0x200)
         return;
     alignas(16) uint8_t Params[0x200] = {};
     const double Target[3] = {Value.X, Value.Y, Value.Z};
+    const double Turn[3] = {Value.Pitch, Value.Yaw, Value.Roll};
     memcpy(Params + Location->Offset, Target, sizeof(Target));
+    memcpy(Params + Rotation->Offset, Turn, sizeof(Turn));
     Params[Teleport->Offset] = Teleport->BoolMask ? Teleport->BoolMask : 1;
     Objects::ProcessEvent(Component, Function, Params);
 }
