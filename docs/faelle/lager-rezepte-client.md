@@ -1,0 +1,96 @@
+# lager-rezepte-client: Host lehnt Werkbank-Rezepte des Clients ab, mehr als 8 Aufwertungen verworfen
+
+## Reproduktion
+
+Gemeldet im Live-Test vom 28.11.2026 abends (zwei PCs, Dev-Build, Mod-Version 24):
+
+- Der Host lehnte vier Lager-Bearbeitungen des Clients ab, jedes Mal mit
+  `Aufwertung … zu ItemData_Minigun  passt weder zum Ablegen noch zu einem der 20 Rezepte`. Beim Client stand dazu
+  `Aufwertung N lokal, 3 Eingaben, Ausgabe ItemData_Minigun ` ohne Seltenheit (Eingaben AK47, SMG, Magazine). Ein Werkbank-Rezept
+  Dynamit im selben Edit prüfte der Host nicht mehr. Normale Aufwertungen (zwei gleiche Items) übernahm er.
+- Mit 9 Aufwertungen verwarf schon der Client die Bearbeitung: `Edit … ungültig (Grenze überschritten)`.
+- Jede Ablehnung setzt das ganze Lager des Clients auf den Ausgangsstand zurück, mit allen Aufwertungen und der Anordnung. Der Run war
+  so nicht mehr spielbar.
+
+Nachgestellt am 28.11.2026, Build `26786272`, ein PC mit zwei Instanzen (`Start-Session.ps1 -Mod -Godmode -Tunnel Lobby -Map
+/Game/Maps/DDDynamic_Map -Brief`), Ton der Spielprozesse aus. Items mit `!give` beim Host, Rundenende mit `!finish` und dem Weiter-Knopf
+der Rundenübersicht, Werkbank beim Client mit der neuen Testhilfe `!shop craft <ItemData>`, Ablegen mit `!shop upgrade`, Bestätigen mit
+`!shop confirm <n>` am Panel unter `WI_BusScreen_C` ([Testweg](../TESTING.md#gezielt-in-eine-karte)).
+
+Mit dem Stand von main (Mod-Version 24) genau wie im Live-Test:
+
+- Minigun aus AK47 (Selten), SMG (Selten), Magazine: Host `Aufwertung 1 zu ItemData_Minigun  passt weder zum Ablegen noch zu einem der 20
+  Rezepte`, Client `Ausgangsstand wiederhergestellt (vom Host abgelehnt)`.
+- Dynamit allein aus Feuerwerk und Granate (beide Selten): dieselbe Ablehnung, dieselbe Ursache.
+- Neun Aufwertungen (Messer aufeinander, auch verkettet): Client `Edit mit 12 Items, 9 Aufwertungen … ungültig (Grenze überschritten)`.
+
+## Ursache
+
+- [Belegt, Speicher, `!shop recipes`] Die Werkbank kennt genau 20 Rezepte, alle in `DT_RecipeTable` (`RecipeTableRow`, 20 Plätze,
+  20 Zeilen), jeweils 2 oder 3 Zutaten. Minigun, Flammenwerfer und Megaschrotflinte stehen darin. Die Liste ist also vollständig gelesen.
+  Das Zählen der Zutaten und Freischaltungen spielt keine Rolle: Der Host prüft gegen die Tabelle, nicht gegen eigene Freischaltungen.
+- [Belegt] 14 der 20 Rezepte geben keine Seltenheit der Ausgabe vor (`OutputRarityOverride` leer), darunter Minigun und Dynamit. Dann
+  ruft die Werkbank `UpgradeItems` ohne Seltenheit, und das Spiel wählt sie selbst (im Live-Log und nachgestellt: Seltenheit leer im Edit).
+- [Belegt, Code] `IsRecipe` verlangte für Rezepte ohne Vorgabe, dass die Ausgabe die Seltenheit einer Eingabe hat. Mit leerer Seltenheit
+  (0) trifft das nie zu, denn jede Eingabe hat eine. Für die 6 Rezepte mit Vorgabe (etwa Abgesägte Schrotflinte, im Test vom 06.11.2026
+  geprüft) war die Regel richtig, darum fiel es bisher nicht auf. Unit-Test `lager-rezepte-client: Werkbank ohne Seltenheit…` schlug vor
+  der Änderung fehl.
+- [Belegt, Code] `MaxUpgrades = 8` in `InventoryEditPlan.h`. Das Spiel kennt keine solche Grenze; eine Bearbeitung mit vielen Funden
+  erreicht sie leicht.
+
+## Behebung
+
+- `IsRecipe`: Ein Rezept ohne Vorgabe passt auch zu einer Ausgabe ohne Seltenheit. Der Host ruft `UpgradeItems` dann ebenfalls ohne
+  Seltenheit, das Spiel entscheidet bei beiden. Zutaten prüft er wie bisher nach Daten und, falls vorgegeben, Seltenheit; Rezepte mit
+  Vorgabe brauchen weiter genau diese Seltenheit.
+- `MaxUpgrades` ist jetzt die Summe der Grenzen für Items, Käufe und Kopien (120). Jede Aufwertung hat mindestens zwei Eingaben und legt
+  ein Item an, verbraucht also netto mindestens eine dieser Quellen; die Grenze greift damit nie vor den anderen. Neue Grenze im Format,
+  darum [Mod-Version 25](../CONTROL_PROTOCOL.md#aufwerten-und-seltenheiten-mod-kompatibilität-7).
+- Ein Edit, der nicht in eine Kontrollnachricht passt, geht nicht mehr endlos erneut hinaus: `SendEdit` nimmt ihn lokal zurück wie nach
+  einer Ablehnung. Der größte gültige Edit (111 Aufwertungen, volle Namen, 32 Felder) passt laut Unit-Test hinein.
+- Diagnose: Der Host nennt bei einer abgelehnten Aufwertung die Rezepte zu dieser Ausgabe (Vorgabe, Zahl der Zutaten); Host und Client
+  nennen die Seltenheit, die das Spiel der Ausgabe gab.
+
+## Nachweis
+
+Am 28.11.2026 auf einem PC, Stand dieses Branches (Mod-Version 25), ein einziger Lager-Edit des Clients mit **29 Aufwertungen**: alle
+**20 Rezepte** der Werkbank (darunter Minigun, Dynamit, Flammenwerfer, Megaschrotflinte, die verkettete Pizza zum Pizzawerfer) und neun
+Ablegen-Aufwertungen von Messern, auch verkettet. Host: 20 × „geprüft (Rezept)“, 9 × „geprüft (Ablegen)“,
+`Edit … übernommen, 21 Items, 0 neue Felder, 29 Aufwertungen, … vollständig=true`.
+
+Die Seltenheit, die das Spiel ohne Vorgabe wählte, war bei Host und Client für jede Ausgabe gleich:
+
+| Ausgabe | Eingaben | Seltenheit (Host und Client) |
+|---|---|---|
+| Minigun | AK47, SMG, Magazine (Selten) | Legendär |
+| Dynamit | Feuerwerk, Granate (Selten) | Legendär |
+| Molotow | Feuerzeug (Selten), Glasflasche (Ungewöhnlich) | Episch |
+| Megaschrotflinte, Stachelschläger, Laserschwert | höchstens Episch | Legendär |
+| Pizzawerfer, Plasmahand, Häcksler | Mythisch und Legendär | Ultimativ |
+
+Danach `Get-Status.ps1 -Inventory`: vollständig, gleich. Nach einer Reise des Hosts in eine neue Mission das Clientinventar beim Host und
+beim Client als Liste aus Daten und Seltenheit: 33 Items, gleich. Wiedereintritt (`Test-Rejoin.ps1 -Rounds 1`): Karte nach 0,6 s, der
+Host stellte die 33 Items samt Seltenheiten wieder her, gleich. Beitritt beim Sitzungsstart unverändert. Kein Absturz.
+
+**Nicht geprüft:** zwei PCs (Bestätigungstest), das Rezept-Panel von Hand. `!shop craft` ruft `UpgradeItems` mit denselben Werten, die
+die Werkbank im Live-Test übergab (Seltenheit leer); das Panel selbst ruft die Mod nicht.
+
+## Nebenbefund „ABWEICHUNG HP“
+
+Im Live-Log meldete der Desync-Melder des Clients ab 17:50:40 „ABWEICHUNG HP“, meist bei offener Lager-Bearbeitung, und noch bis zum
+nächsten übernommenen Edit. **Nicht dieselbe Ursache**, Begründung:
+
+- [Belegt, Live-Log] Die erste Meldung kam 8 s, nachdem der Client eine Hantel (`ItemData_Dumbell`) lokal in den Rucksack gelegt hatte,
+  rund 30 s nach der Minigun. Frühere lange Bearbeitungen mit bis zu vier Aufwertungen ohne Rezept (17:21, 17:29) meldeten nichts.
+- [Belegt, ein PC] Mit 29 Aufwertungen samt allen 20 Rezepten und offenen Bearbeitungen über 70 s gab es keine HP-Meldung. HP und MaxHP
+  beider Spieler blieben auf beiden Seiten gleich (100/100). Auch die Hantel im Rucksack änderte im Test nichts.
+- **Vermutung:** Eine Rucksack-Wirkung (etwa die der Hantel) ändert HP oder MaxHP auf einer Seite, solange die Bearbeitung offen ist.
+  Der Test lief mit Godmode, der HP festhält; darum ist das hier nicht widerlegt. Gehört in eine eigene Aufgabe.
+
+## Grenzen und offen
+
+- Ohne Vorgabe kennt der Host die Seltenheit der Ausgabe erst nach `UpgradeItems`. Seine Prüfung führt sie bis dahin ohne Seltenheit.
+  Legt der Client im selben Edit zwei so gefertigte Ausgaben aufeinander (etwa zwei Dynamit zu einem besseren), lehnt der Host das Ablegen ab
+  (keine nächste Seltenheit bekannt). Ebenso ein Rezept, das eine solche Ausgabe des selben Edits in einer vorgegebenen Seltenheit
+  verlangt. Im Test nicht vorgekommen. Nach einer Reise oder in der nächsten Bearbeitung geht es, denn dann kennt der Host die Instanz.
+- Items je Edit bleiben auf 96 begrenzt (`MaxItems`), ebenso eine schon vorher bestehende Grenze. Im Live-Test hatte der Client 55 Items.
