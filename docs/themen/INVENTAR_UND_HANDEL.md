@@ -18,8 +18,8 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   (Daten, Seltenheit, Zustand), legt sie im Inventar des Clients ab und bucht den Preis des Panels; die Kopie repliziert wie jede Vergabe
   ([Kopierladen beim Client](../../src/Game/README.md#kopierladen-beim-client)).
 - Kartenkisten (`client-truhe-fehlt`): `BP_MAIN_lootbox2_C` und die Varianten `BP_INST_lootbox1_C`, `…_lootcardboard_C`, `…_lootmilitaryCrate_C`,
-  `…_loottoolbox_C` erzeugt nur der Host (`BP_MapCratesSpawner_C`, 1 bis 3 je Karte). Er schaltet ihre Actor-Replikation ein, Ort und
-  Zerstörung kommen nativ an. Öffnen und Inhalt laufen nur beim Host, auch wenn die Client-Figur die Kiste berührt. Den Öffnungszustand
+  `…_loottoolbox_C` erzeugt nur der Host (`BP_MapCratesSpawner_C`, eingestellt auf 1 bis 3 je Karte). Er schaltet ihre Actor-Replikation ein, der Ort
+  kommt nativ an; eine geöffnete Kiste bleibt stehen. Öffnen und Inhalt laufen nur beim Host, auch wenn die Client-Figur die Kiste berührt. Den Öffnungszustand
   trägt der Host in die Kistenliste des Fortschrittsbilds ein, der Client zeigt seine Kopie mit `Crate.SetIsOpened` offen
   ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#kartenkisten-mod-kompatibilität-26)). Ob Seltenheitsschimmer und Öffnungsanimation der Kopie gleich aussehen, ist nicht geprüft.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.

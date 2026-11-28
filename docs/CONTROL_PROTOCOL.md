@@ -32,9 +32,9 @@ siehe [Koop-Modus](#koop-modus-mod-kompatibilität-23). Ein neuer Schlüssel ode
 ## Kartenkisten (Mod-Kompatibilität 26)
 
 Aufgabe `client-truhe-fehlt`. Kartenkisten (`ACrate` ohne `ARewardChest`, etwa `BP_MAIN_lootbox2_C` und die `BP_INST_loot*`-Varianten)
-erzeugt nur der Host. Er schaltet ihre Actor-Replikation ein, Ort und Zerstörung kommen nativ beim Client an.
+erzeugt nur der Host. Er schaltet ihre Actor-Replikation ein, der Ort kommt nativ beim Client an.
 Der Öffnungszustand `bIsOpened` repliziert nicht: Der Host trägt jede replizierte Kartenkiste wie einen Airdrop in die Kistenliste
-von `0x101` ein (NetGUID, Bit 1 geöffnet, ohne Animation, Position 0). Format und Länge bleiben gleich.
+von `0x101` ein (NetGUID, Flag `1` geöffnet, ohne Animation, Position 0). Format und Länge bleiben gleich.
 Der Client setzt an seiner Kopie nur `Crate.SetIsOpened`, nie `OpenCrate`; Inhalt erzeugt und bucht nur der Host.
 Ein Client mit Version 25 würde die Einträge als unbekannte Kisten übergehen, deshalb steigt die Version.
 
