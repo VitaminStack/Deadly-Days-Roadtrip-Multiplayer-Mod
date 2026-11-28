@@ -37,20 +37,23 @@ struct Recent
 
 // Alles nur auf dem Game Thread: ProcessEvent und Patches::Tick laufen dort.
 std::atomic<uintptr_t> ShowEffectFunction = 0;
-uintptr_t SoundEvent = 0; // UFMODEvent* aus dem Klassen-Defaultobjekt der zerstörbaren Kiste, ein Asset
+Objects::Ref SoundEvent; // UFMODEvent aus dem Klassen-Defaultobjekt der zerstörbaren Kiste
 std::array<Recent, MaxRecent> Played{};
 size_t PlayedNext = 0;
 uintptr_t LastWorld = 0;
 ULONGLONG NextResolve = 0;
+// Fehlt die Kiste auf einer Karte, wird die Suche (rund 10 ms) immer seltener, höchstens alle 60 s.
+ULONGLONG RetryMs = 2000;
 bool Observing = false;
 int Logged = 0;
 
 void ForgetAll()
 {
     ShowEffectFunction.store(0, std::memory_order_relaxed);
-    SoundEvent = 0;
+    SoundEvent = {};
     Played = {};
     NextResolve = 0;
+    RetryMs = 2000;
 }
 
 bool Repeated(uintptr_t Crate, ULONGLONG Now)
@@ -72,9 +75,9 @@ void ObserveShowEffect(uintptr_t Object, uintptr_t Function, void*)
         return;
     Played[PlayedNext] = {Object, Now};
     PlayedNext = (PlayedNext + 1) % MaxRecent;
-    const bool Done = FmodSound::PlayAtActor(Object, SoundEvent);
+    const bool Done = Objects::IsLive(SoundEvent) && FmodSound::PlayAtActor(Object, SoundEvent.Object);
     if (Logged < MaxLogged && ++Logged)
-        Core::Log::Info("Kiste: Client spielt den Bruchton einer Power-up-Kiste lokal ({}){}", Done ? Memory::NameOf(SoundEvent) : std::string("kein Ton"),
+        Core::Log::Info("Kiste: Client spielt den Bruchton einer Power-up-Kiste lokal ({}){}", Done ? Memory::NameOf(SoundEvent.Object) : std::string("kein Ton"),
                         Logged == MaxLogged ? ", weitere ohne Log" : "");
 }
 
@@ -83,7 +86,7 @@ void Resolve(uintptr_t World, ULONGLONG Now)
 {
     if (ShowEffectFunction.load(std::memory_order_relaxed) || Now < NextResolve)
         return;
-    NextResolve = Now + 2000;
+    NextResolve = Now + RetryMs;
     // Die Kisten gibt es nur in Missionen, sonst nicht das Objekt-Array durchsuchen.
     const uintptr_t State = Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0);
     if (!State || !Objects::IsA(State, "DDMissionGameState"))
@@ -93,11 +96,14 @@ void Resolve(uintptr_t World, ULONGLONG Now)
     const uintptr_t Show = Objects::FindObject("ShowEffect", CrateClass);
     const uintptr_t Defaults = Objects::FindNamed(DestructibleDefaults);
     if (!BreakSound || !Show || !Defaults)
+    {
+        RetryMs = RetryMs < 30000 ? RetryMs * 2 : 60000;
         return;
+    }
     const uintptr_t Event = Memory::ReadPointer(Defaults + BreakSound->Offset).value_or(0);
     if (!Event)
         return;
-    SoundEvent = Event;
+    SoundEvent = Objects::RefTo(Event);
     ShowEffectFunction.store(Show, std::memory_order_relaxed);
     Core::Log::Info("Kiste: Client spielt den Bruchton der Power-up-Kisten selbst ({})", Memory::NameOf(Event));
 }

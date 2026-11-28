@@ -8,7 +8,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 
 - Lebens-, Ausdauer-, Rüstungs-, Bus- und Lootbalken aus replizierten Werten.
 - Blut, Fleisch und Körperteile beim Tod eines Gegners, XP-Bälle, Schuss- und Nachladesound, Aufsammelsound.
-- Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Hindernisse zerbrechen und klingen auf beiden Seiten nativ, aber nur, wenn sie im Bild sind.
+- Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
 - Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für die Titanen-Zone, [Fallakte](../faelle/opt-zonenziel-anzeige.md).
 

@@ -14,8 +14,8 @@ Ton der Spielprozesse aus, **gezählt, nicht gehört** (`!fx`, `!fx events <Klas
   (`ChaosDestructibleActor`, Feld `BreakSoundEvent`, etwa `destruct_Wood`) und Power-up-Kisten.
 - [Belegt, Disassembly] Der native Bruch (`HandleChaosBreakEvent`) spielt `BreakSoundEvent` nur, wenn das Objekt in dieser Instanz gerade
   gerendert wurde (`WasRecentlyRendered`). Außerhalb der gemeinsamen Kamera bleibt ein Bruch auf jeder Seite stumm, auch ohne Mod.
-- [Belegt] Leichte und schwere Hindernisse: Mit beiden Figuren im Bild zerbricht das Hindernis beim Dash des Clients auf beiden Seiten,
-  `destruct_Wood` je 1 / 1 (Host / Client). Beim Dash des Hosts ebenso. Hier fehlt nichts.
+- [Belegt] Hindernisse, beide Figuren im Bild: Ein leichtes Hindernis zerbricht beim Dash des Clients und beim Dash des Hosts auf beiden
+  Seiten, `destruct_Wood` je 1 / 1 (Host / Client). Ein schweres Hindernis beim Dash des Clients ebenso 1 / 1. Hier fehlt nichts.
 - [Belegt] Power-up-Kisten (`BP_PowerUpCrate_C` mit angehängter `BP_ChaosDestructable_PowerUp_C`): **Vorher**, Dash des Clients in zwei
   Kisten: Host 2 / Client 0 je Kiste. Dash des Hosts in eine Kiste: Host 2 / Client 0. Der Host spielt zwei Starts zugleich, den Ton aus dem
   Kisten-Graphen und den nativen Bruchton.
@@ -34,10 +34,12 @@ Kiste, wie der Graph des Hosts. Regeln `CrateBreakSoundLocal` und `CrateBreakSou
 `tests/GameTests/PatchTests.cpp`. Keine Nachricht, kein neuer Hook, keine `ModVersion`-Erhöhung. Schaden, Beute und Bruch bleiben beim Host.
 Die Beobachterliste in `WidgetPatches.cpp` hat jetzt 8 statt 6 Plätze.
 
-**Nachher** (gleicher Aufbau): Dash des Clients in drei Kisten: Host 2, 3, 2 / Client 1, 1, 1. Die 3 kam von einem zweiten
-Hindernis im selben Messfenster. Dash des Hosts in eine Kiste: Client 1. Mit `-NetProfile Internet` zwei Kisten: Host 2 / Client 1,
-obwohl die Client-Figur die Box lokal 10- und 14-mal traf. Je Kiste eine Logzeile „Kiste: Client spielt den Bruchton einer Power-up-Kiste
-lokal (destruct_Wood)“. Im Host-Log keine solche Zeile, der Host bekommt keinen zusätzlichen Ton.
+**Nachher** (gleicher Aufbau): Dash des Clients in drei Kisten: Host 2, 3, 2 / Client 1, 1, 1. Dash des Hosts in eine Kiste: Host 4 /
+Client 1. Mit `-NetProfile Internet` zwei Kisten: Host 2 / Client 1, obwohl die Client-Figur die Box lokal 10- und 14-mal traf. Je Kiste
+eine Logzeile „Kiste: Client spielt den Bruchton einer Power-up-Kiste lokal (destruct_Wood)“. Die zusätzlichen Starts des Hosts tragen in
+`!fx stack destruct` die Aufrufkette des nativen Bruchs (`HandleChaosBreakEvent`), nicht die der Mod; im Host-Log steht keine
+„Kiste:“-Zeile. Die Mod spielt beim Host also nichts zusätzlich. Gegentest mit dem Endstand (Suche mit wachsendem Abstand, Event als `Objects::Ref`): Client-Dash in eine
+Kiste, Client 1 mit Logzeile, alle Starts des Hosts mit nativer Aufrufkette.
 
 ## Hypothesen
 
@@ -49,6 +51,8 @@ lokal (destruct_Wood)“. Im Host-Log keine solche Zeile, der Host bekommt keine
 
 - Beim eigenen Dash zählte der Client `player_dash` in vielen Messfenstern zweimal, der Host einmal (nicht ausgezählt, nicht untersucht).
 - Dash des Hosts durch ein schweres Hindernis: Es zerbrach nur beim Client, beim Host blieb es stehen.
+- Bei zwei Kisten-Versuchen zählte der Host einen oder zwei native Bruchtöne mehr, die der Client nicht hatte. **[Vermutung]** Weitere
+  zerstörbare Objekte im Weg, die nur beim Host zerbrachen; nicht geklärt.
 
 ## Nächster Schritt
 
