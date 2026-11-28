@@ -41,6 +41,7 @@
     <ClCompile Include="CameraPatches.cpp" />
     <ClCompile Include="ClientPatches.cpp" />
     <ClCompile Include="CodeCave.cpp" />
+    <ClCompile Include="FlightRecorder.cpp" />
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="ProgressAdapter.cpp" />
     <ClCompile Include="DayView.cpp" />

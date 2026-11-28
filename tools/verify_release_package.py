@@ -24,6 +24,8 @@ REQUIRED_FILES = frozenset({
 MANIFEST = "SHA256SUMS.txt"
 MAX_FILE_SIZE = 200 * 1024 * 1024
 HASH_LINE = re.compile(r"([0-9a-f]{64})  ([A-Za-z0-9_./-]+)\Z")
+# Nur der Dev-Build (DDCOOP_DIAGNOSTICS) enthaelt den Flugschreiber und damit diese Logzeilen.
+DIAGNOSTICS_MARKER = b"Flugschreiber"
 
 
 def is_x64_pe(payload: bytes) -> bool:
@@ -80,6 +82,8 @@ def verify_package(filename: str | Path) -> dict[str, str]:
     for dll in ("version.dll", "DDCoop/DDCoop.dll"):
         if not is_x64_pe(files[dll]):
             raise ValueError(f"Keine x64-Windows-DLL: {dll}")
+        if DIAGNOSTICS_MARKER in files[dll]:
+            raise ValueError(f"Dev-Build im Paket: {dll} enthaelt den Flugschreiber")
     try:
         lines = files[MANIFEST].decode("utf-8-sig").splitlines()
     except UnicodeDecodeError as exc:

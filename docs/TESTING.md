@@ -537,6 +537,32 @@ Nach dem Test packt `tools/spike/Collect-Logs.ps1` Mod-Logs, Absturzberichte der
 seinem PC unter `Saved/Crashes` liegen bleiben. Beleg 22.11.2026, ein PC, zwei Instanzen, `26786272`: Zeilen auf beiden Seiten bei
 Hauptmenü, MetaBase und Mission, eine Zeile je Minute, Marke über F9 beim Client. Checkliste: [Live-Test](LIVETEST_CHECKLISTE.md).
 
+### Flugschreiber (dev-flugschreiber, nur Dev-Build)
+
+Für Fehler, die sich nur in Live-Sitzungen zeigen (etwa `opt-kamera-ruck`), zeichnet der Dev-Build laufend
+auf, was davor geschah. `tools/Build-Mod.ps1 -Configuration Dev` baut Release mit `DDCOOP_DIAGNOSTICS` nach `bin\Dev`;
+`Start-Session.ps1` und `Deploy-Mod.ps1` nehmen `-Configuration Dev`; Live-Tests laut [Checkliste](LIVETEST_CHECKLISTE.md) laufen
+so, beide PCs mit demselben Stand. Ohne Angabe bleibt es bei Release. Release- und Debug-Ausgaben
+bleiben, wie sie sind: Release enthält nichts davon, `tools/verify_release_package.py` lehnt ein Paket mit Flugschreiber ab. Debug
+übersetzt ihn mit, damit die CI den Code baut.
+
+Jede Seite schreibt `DDCoop/logs/ddcoop-<pid>.rec.csv` (Zeilen je Typ, Zeit `ms` ab Start der Mod, Kopf mit Startzeit UTC):
+
+- `T` je Takt: Serverzeit (`GetServerWorldTimeSeconds`, gemeinsame Achse beider PCs), Abstand zum letzten Takt, Aufrufe des
+  Kamera-Hooks seit dem letzten Takt, Host ja/nein, eigene Messzeit.
+- `H` je Aufruf des Kamera-Hooks (`CameraPatches.cpp`, beide Seiten): Ort der Kamera, Zahl der Figuren in der Kamera-Liste und in
+  der `PlayerArray`, Ort jeder Figur. Der Hook läuft je Frame, nicht je Takt.
+- `F` je Takt und Figur: Netzrolle und Geschwindigkeit. `M` F9-Marke, `P` Ping bei Änderung.
+- `E` Ereignisse nach `Game/FlightRecorderPolicy.h`: `back`/`large` (Figur springt zurück oder weit), `view_back`/`view_large`
+  (Kamera), `gap` (Takt über 60 ms), `missing` (Spieler in der `PlayerArray` ohne Figur), `set`, `pawn`, `base` (Wechsel der
+  Kamera-Liste, der Figur, der Unterlage). Ereignisse stehen auch im Log (`Flugschreiber: Ereignis …`, höchstens 30 je Minute),
+  jede Minute dazu eine Zeile mit Takten, Kamera-Aufrufen und eigener Zeit je Takt.
+
+`Collect-Logs.ps1` packt die Aufzeichnungen mit ein und schreibt `flugschreiber.summary.txt`. Mit den ausgepackten Zips beider PCs
+gleicht `py tools/live_analyze.py <Ordner Host> <Ordner Client>` beide Seiten über die Serverzeit ab: je Seite Takt und Messzeit,
+alle Auffälligkeiten und zu jeder Marke die Ereignisse beider Seiten 5 s davor bis 1 s danach. Für den Abgleich drückt der Tester
+**F9**, sobald er den Fehler sieht.
+
 ## Abstürze auswerten
 
 ```bash

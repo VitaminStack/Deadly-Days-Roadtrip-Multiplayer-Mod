@@ -26,9 +26,9 @@ Lager, Station). Während einer Bearbeitung zeigt der Client seine lokale Vorsch
 
 ## Start (Run 1 mit Spike)
 
-- [ ] **Host:** `powershell -ExecutionPolicy Bypass -File tools/spike/Start-Session.ps1 -Build -Mod -Role Host -Tunnel Lobby -Brief`
+- [ ] **Host:** `powershell -ExecutionPolicy Bypass -File tools/spike/Start-Session.ps1 -Build -Mod -Configuration Dev -Role Host -Tunnel Lobby -Brief`
 - [ ] **Client:** vor dem Start einmal `$env:DDCOOP_TEST_SKIP_SCRAP_CHECK = "1"` (für Abschnitt Lager), dann
-      `powershell -ExecutionPolicy Bypass -File tools/spike/Start-Session.ps1 -Build -Mod -Role Client -Tunnel Lobby -Peer <Lobby-ID> -Brief`
+      `powershell -ExecutionPolicy Bypass -File tools/spike/Start-Session.ps1 -Build -Mod -Configuration Dev -Role Client -Tunnel Lobby -Peer <Lobby-ID> -Brief`
 - [ ] **Beide:** Overlay (F8) zeigt Mod-Version 16 und bestätigten Handshake. Log: `Mod gestartet, Mod-Version 16, Spiel-Build 26786272`.
 
 ## MetaBase

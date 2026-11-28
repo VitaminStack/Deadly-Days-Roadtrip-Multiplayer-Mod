@@ -18,6 +18,13 @@ foreach ($Log in $Logs) {
     $Copy = Join-Path (Join-Path $Target 'logs') $Log.Name
     & py -B (Join-Path $script:RepoRoot 'tools\log_summary.py') $Copy | Out-File -Encoding utf8 "$Copy.summary.txt"
 }
+# Nur der Dev-Build schreibt Flugschreiber-Aufzeichnungen (dev-flugschreiber). Die Kurzfassung gilt fuer diesen PC; mit den
+# ausgepackten Zips beider PCs gleicht tools\live_analyze.py beide Seiten ab.
+$Recordings = @(Get-ChildItem -LiteralPath $LogDir -Filter 'ddcoop-*.rec.csv' -ErrorAction SilentlyContinue | Where-Object LastWriteTime -ge $Since)
+$Recordings | Copy-Item -Destination (Join-Path $Target 'logs')
+if ($Recordings) {
+    & py -B (Join-Path $script:RepoRoot 'tools\live_analyze.py') (Join-Path $Target 'logs') --out (Join-Path $Target 'flugschreiber.summary.txt')
+}
 
 $Crashes = @(Get-ChildItem -Path (Join-Path $script:SessionDir 'ud_*\Saved\Crashes\*') -Directory -ErrorAction SilentlyContinue |
     Where-Object LastWriteTime -ge $Since)
@@ -34,5 +41,5 @@ if ($Events) { $Events | Format-List TimeCreated, Message | Out-File -Encoding u
 
 $Zip = "$Target.zip"
 Compress-Archive -Path (Join-Path $Target '*') -DestinationPath $Zip -Force
-"{0} Log(s), {1} Absturzbericht(e), {2} Absturzereignis(se) seit {3:HH:mm}" -f $Logs.Count, $Crashes.Count, $Events.Count, $Since
+"{0} Log(s), {1} Aufzeichnung(en), {2} Absturzbericht(e), {3} Absturzereignis(se) seit {4:HH:mm}" -f $Logs.Count, $Recordings.Count, $Crashes.Count, $Events.Count, $Since
 "Zip: research\local\livetest\$(Split-Path $Zip -Leaf)"
