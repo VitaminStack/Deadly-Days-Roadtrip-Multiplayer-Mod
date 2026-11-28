@@ -45,15 +45,6 @@ TEST_CASE("client-truhe-fehlt: Client öffnet seine Kopie nur nach dem Host, nur
     }
 }
 
-TEST_CASE("client-truhe-fehlt: Seltenheit nur an geschlossener Kopie, einmal je Wert")
-{
-    CHECK(Game::MapCrateApplyRarity(7, 0, false));
-    CHECK_FALSE(Game::MapCrateApplyRarity(7, 0, true));  // offen: Effekt ist beim Host weg
-    CHECK_FALSE(Game::MapCrateApplyRarity(7, 7, false)); // schon gesetzt
-    CHECK_FALSE(Game::MapCrateApplyRarity(0, 0, false)); // keine Seltenheit
-    CHECK(Game::MapCrateApplyRarity(9, 7, false));       // geänderter Inhalt
-}
-
 TEST_CASE("opt-airdrop-sound: Landesound genau einmal, wenn die Fallanimation die Landung erreicht")
 {
     Game::AirdropLanding Crate;

@@ -40,13 +40,6 @@ constexpr MapCrateOpen MapCrateOpenAction(bool& SeenClosed, bool HostOpened, boo
     return SeenClosed ? MapCrateOpen::Play : MapCrateOpen::Snap;
 }
 
-// Seltenheitsschimmer der Kopie: SetMapLootContainedRarity färbt ihren Niagara-Effekt. Nur an geschlossenen Kisten (offen ist der
-// Effekt beim Host weg) und nur einmal je Seltenheit.
-constexpr bool MapCrateApplyRarity(uint32_t HostRarity, uint32_t AppliedRarity, bool HostOpened)
-{
-    return HostRarity && HostRarity != AppliedRarity && !HostOpened;
-}
-
 // opt-airdrop-sound: Landesound der Kiste beim Client. Der Blueprint des Hosts spielt `PlaceAirdrop` 2,5 s nach dem Erscheinen
 // der Kiste (gemessen, 2,0 s bevor sie bereit ist), aus einer verzögerten Fortsetzung nach StartFallDown, die beim Client nie
 // läuft. Der Client leitet den Zeitpunkt aus dem ab, was er schon bekommt: der Position der Fallanimation des Hosts.

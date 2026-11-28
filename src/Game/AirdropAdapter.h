@@ -11,10 +11,8 @@ struct AirdropView
     bool Opened = false, Ready = false, HasAnimation = false, Playing = false;
     float Position = 0;
     bool Hidden = false;
-    // client-truhe-fehlt: Kartenkiste statt Airdrop. Dann gibt es nur Opened und die Seltenheit des Inhalts (NameHash des
-    // URarity-Objektnamens, 0 = keine), übertragen in den 4 Bytes der Animationsposition.
+    // client-truhe-fehlt: Kartenkiste statt Airdrop. Dann gibt es nur Opened, die übrigen Felder bleiben leer.
     bool MapCrate = false;
-    uint32_t Rarity = 0;
     bool operator==(const AirdropView&) const = default;
 };
 // Nur Game Thread und nur mit aktiven Schutzpatches. Keine Reward-Ausfuehrung im Client.
