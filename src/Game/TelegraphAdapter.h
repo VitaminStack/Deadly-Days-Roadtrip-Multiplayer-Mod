@@ -56,7 +56,6 @@ struct EnemyTelegraph
     uint32_t Id = 0;
     bool Attached = false;
     bool Moved = false;          // EffectUpdate: X, Y, Z gelten
-    bool FromProjectile = false; // EffectStart: Quelle ist ein Projektil, dessen Blueprint auch beim Client laufen kann
     uint8_t LocationType = 0;    // EAttachLocation
     float Pitch = 0, Yaw = 0, Roll = 0;
     // EffectStart: Klasse der Quelle (Fähigkeit oder Projektil), damit der Client erkennt, was er selbst anzeigt.

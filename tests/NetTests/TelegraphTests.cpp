@@ -49,7 +49,6 @@ EnemyTelegraph EffectStart()
     Value.System = "/Game/VFX/Telegraph_Circle_Local.Telegraph_Circle_Local";
     Value.Component = "Sphere";
     Value.Source = "BP_MusicNote_Projectile_C";
-    Value.FromProjectile = true;
     Value.Params = {{Game::TelegraphParamType::Float, "Size", {150.0}},
                     {Game::TelegraphParamType::Int, "Count", {-3.0}},
                     {Game::TelegraphParamType::Color, "Color", {1.0, 0.5, 0.25, 1.0}},
@@ -141,9 +140,6 @@ TEST_CASE("Warnanzeigen: kaputte Anzeigen aus der Niagara-Bibliothek werden abge
     auto NoSource = EffectFree();
     NoSource.Source.clear();
     CHECK(Encode(NoSource).empty());
-    auto UpdateFromProjectile = EffectUpdate();
-    UpdateFromProjectile.FromProjectile = true;
-    CHECK(Encode(UpdateFromProjectile).empty());
     auto EndWithSystem = EffectEnd();
     EndWithSystem.System = "/Game/X.X";
     CHECK(Encode(EndWithSystem).empty());
@@ -152,7 +148,7 @@ TEST_CASE("Warnanzeigen: kaputte Anzeigen aus der Niagara-Bibliothek werden abge
     CHECK(Encode(CircleWithParams).empty());
 
     auto Bytes = Encode(EffectStart());
-    Bytes[13] = 0x08; // unbekannte Marke, nach Art, Actor und Kennung
+    Bytes[13] = 0x04; // unbekannte Marke, nach Art, Actor und Kennung
     CHECK_FALSE(Decode(Bytes));
     Bytes = Encode(EffectStart());
     Bytes[Bytes.size() - 1 - 3 * 8 - 6] = 9; // unbekannter Parametertyp beim letzten Parameter

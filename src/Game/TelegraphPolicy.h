@@ -20,9 +20,6 @@ inline constexpr unsigned long long TelegraphEffectStartMs = 2000;
 inline constexpr unsigned long long TelegraphEffectMaxMs = 60000;
 // Der Client wartet so lange auf den Actor einer angehängten Anzeige (Projektil frisch aus dem Pool, noch nicht repliziert).
 inline constexpr unsigned long long TelegraphEffectWaitMs = 1500;
-// Kommt eine Anzeige von einem Projektil, dessen Blueprint auch beim Client laufen kann, wartet der Client beim ersten Mal je Quelle
-// so lange, ob er sie selbst anlegt (dann entfallen die Meldungen des Hosts dazu), sonst zeigt er sie und alle weiteren sofort.
-inline constexpr unsigned long long TelegraphEffectHoldMs = 500;
 // Der Client blendet eine Anzeige ohne Nachricht nach dieser Zeit selbst aus (Verlust des Endes, Weltwechsel beim Host).
 inline constexpr unsigned long long TelegraphEffectTimeoutMs = 30000;
 // Ab dieser Verschiebung (Einheiten) meldet der Host einen neuen Ort einer freien Anzeige.

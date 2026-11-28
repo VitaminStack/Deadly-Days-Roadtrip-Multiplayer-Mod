@@ -373,15 +373,18 @@ nur beim Host. Lokal bleibt beim Client dasselbe System über dieselbe Bibliothe
 Parameterwerte, Ort und Ende, weil keiner davon repliziert. Der Host entscheidet über Angriff, Ziel und Schaden.
 
 Arten 5 (an), 6 (Stand) und 7 (aus) in `0x900`, je Anzeige: Art (1), NetGUID des Actors, an dem die Anzeige hängt (8, sonst 0),
-Kennung des Hosts (4, nie 0), Marken (1: Bit 0 angehängt, Bit 1 Ort gilt, übrige 0), `EAttachLocation` (1, bisher immer 0), Ort
-(3 × double; angehängt der Abstand zum Anhängepunkt, sonst Weltort), Drehung (Pitch, Yaw, Roll je float), drei Texte mit Längenbyte
-(Pfad des Systems, Name der Komponente, Socket), Anzahl Parameter (1, höchstens 16), je Parameter Typ (1: 1 Float, 2 Int, 3 Farbe,
-4 Vec3, 5 Position), Name (Längenbyte) und Wert (Float und Int 4 Byte, Farbe 4 × float, Vec3 und Position 3 × double). Art 5 trägt
-System, Ort und alle bisher gesetzten Parameter, angehängt nur mit NetGUID. Art 6 trägt nur geänderte Parameter und, mit Bit 1, einen
-neuen Weltort einer freien Anzeige. Art 7 trägt nur die Kennung. Andere Felder müssen leer sein, sonst lehnt der Empfänger die Nachricht
-ab. Der Host meldet Art 5, sobald die Komponente aktiv ist, im selben Takt; Art 7, sobald sie nicht mehr aktiv ist. Kennt der Client
-den Actor noch nicht, versucht er es 1,5 s lang und nimmt zuletzt dessen RootComponent. Ohne Nachricht blendet der Client eine Anzeige
-nach 30 s aus, der Weltwechsel vergisst alles. Keine Antwort, keine Wiederholung.
+Kennung des Hosts (4, nie 0), Marken (1: Bit 0 angehängt, Bit 1 Ort gilt, übrige 0),
+`EAttachLocation` (1, bisher immer 0), Ort (3 × double; angehängt der Abstand zum Anhängepunkt, sonst Weltort), Drehung (Pitch, Yaw,
+Roll je float), vier Texte mit Längenbyte (Pfad des Systems, Name der Komponente, Socket, Klasse der Quelle), Anzahl Parameter (1,
+höchstens 16), je Parameter Typ (1: 1 Float, 2 Int, 3 Farbe, 4 Vec3, 5 Position), Name (Längenbyte) und Wert (Float und Int 4 Byte,
+Farbe 4 × float, Vec3 und Position 3 × double). Art 5 trägt System, Quelle, Ort und alle bisher gesetzten Parameter, angehängt nur
+mit NetGUID. Art 6 trägt nur geänderte Parameter und, mit Bit 1, einen neuen Weltort einer freien Anzeige. Art 7 trägt nur die
+Kennung. Andere Felder müssen leer sein, sonst lehnt der Empfänger die Nachricht ab. Der Host meldet Art 5, sobald die Komponente
+aktiv ist, im selben Takt; Art 7, sobald sie nicht mehr aktiv ist. Legt der Client dasselbe System aus derselben Quelle selbst an
+(etwa ein repliziertes Projektil, dessen Blueprint auch bei ihm läuft), zeigt er die Meldungen dazu ab dann nicht mehr und schreibt
+eine Warnung, falls er eine davon schon gezeigt hatte; in den Messungen kam das nie vor. Kennt der Client den Actor noch nicht, versucht er es 1,5 s lang und nimmt zuletzt dessen
+RootComponent. Ohne Nachricht blendet der Client eine Anzeige nach 30 s aus, der Weltwechsel vergisst alles. Keine Antwort, keine
+Wiederholung.
 
 ## Schadenszahlen (Mod-Kompatibilität 12)
 

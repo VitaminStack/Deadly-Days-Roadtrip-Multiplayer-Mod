@@ -93,11 +93,11 @@ inline bool ValidEffect(const Game::EnemyTelegraph& Value)
                (Value.Attached || (Value.Component.empty() && Value.Socket.empty() && Value.LocationType == 0));
     case TelegraphKind::EffectUpdate:
         return Value.System.empty() && Value.Component.empty() && Value.Socket.empty() && Value.Source.empty() && Value.Enemy == 0 &&
-               !Value.Attached && !Value.FromProjectile && Value.LocationType == 0 && (Value.Moved || !Value.Params.empty()) &&
+               !Value.Attached && Value.LocationType == 0 && (Value.Moved || !Value.Params.empty()) &&
                (Value.Moved || (Value.X == 0 && Value.Y == 0 && Value.Z == 0 && Value.Pitch == 0 && Value.Yaw == 0 && Value.Roll == 0));
     case TelegraphKind::EffectEnd:
         return Value.System.empty() && Value.Component.empty() && Value.Socket.empty() && Value.Source.empty() && Value.Enemy == 0 &&
-               !Value.Attached && !Value.FromProjectile && !Value.Moved && Value.LocationType == 0 && Value.Params.empty() && Value.X == 0 && Value.Y == 0 && Value.Z == 0 &&
+               !Value.Attached && !Value.Moved && Value.LocationType == 0 && Value.Params.empty() && Value.X == 0 && Value.Y == 0 && Value.Z == 0 &&
                Value.Pitch == 0 && Value.Yaw == 0 && Value.Roll == 0;
     default:
         return false;
@@ -112,7 +112,7 @@ inline bool Valid(const Game::EnemyTelegraph& Value)
     if (IsEffect(Value.Kind))
         return ValidEffect(Value);
     // Kreis und Strich tragen keine Felder der Effect*-Arten.
-    if (Value.Id || Value.Attached || Value.Moved || Value.FromProjectile || Value.LocationType || Value.Pitch != 0 || Value.Yaw != 0 || Value.Roll != 0 ||
+    if (Value.Id || Value.Attached || Value.Moved || Value.LocationType || Value.Pitch != 0 || Value.Yaw != 0 || Value.Roll != 0 ||
         !Value.Component.empty() || !Value.Socket.empty() || !Value.Source.empty() || !Value.Params.empty())
         return false;
     for (const double Coordinate : {Value.X, Value.Y, Value.Z})
@@ -186,7 +186,7 @@ struct Reader
 };
 }
 
-// Effect*: Art (1), Actor (8), Kennung (4), Marken (1: Bit 0 angehängt, Bit 1 Ort gilt, Bit 2 aus Projektil), EAttachLocation (1),
+// Effect*: Art (1), Actor (8), Kennung (4), Marken (1: Bit 0 angehängt, Bit 1 Ort gilt), EAttachLocation (1),
 // Ort (3 x 8), Drehung (3 x 4), Texte System, Komponente, Socket, Quelle (je Längenbyte), Anzahl Parameter (1), je Parameter Typ (1), Name
 // (Längenbyte), Werte: Float und Int 4, Farbe 4 x 4, Vec3 und Position 3 x 8.
 inline std::vector<uint8_t> EncodeEffect(const Game::EnemyTelegraph& Value)
@@ -195,7 +195,7 @@ inline std::vector<uint8_t> EncodeEffect(const Game::EnemyTelegraph& Value)
     W.Put(static_cast<uint8_t>(Value.Kind), 1);
     W.Put(Value.Enemy, 8);
     W.Put(Value.Id, 4);
-    W.Put((Value.Attached ? 1u : 0u) | (Value.Moved ? 2u : 0u) | (Value.FromProjectile ? 4u : 0u), 1);
+    W.Put((Value.Attached ? 1u : 0u) | (Value.Moved ? 2u : 0u), 1);
     W.Put(Value.LocationType, 1);
     for (const double Coordinate : {Value.X, Value.Y, Value.Z})
         W.Double(Coordinate);
@@ -230,11 +230,10 @@ inline std::optional<Game::EnemyTelegraph> DecodeEffect(std::span<const uint8_t>
     Value.Enemy = R.Get(8);
     Value.Id = static_cast<uint32_t>(R.Get(4));
     const uint64_t Flags = R.Get(1);
-    if (Flags & ~7ull)
+    if (Flags & ~3ull)
         return std::nullopt;
     Value.Attached = Flags & 1;
     Value.Moved = Flags & 2;
-    Value.FromProjectile = Flags & 4;
     Value.LocationType = static_cast<uint8_t>(R.Get(1));
     Value.X = R.Double();
     Value.Y = R.Double();

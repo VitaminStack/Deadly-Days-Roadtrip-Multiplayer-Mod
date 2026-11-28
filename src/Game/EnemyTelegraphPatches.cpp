@@ -431,7 +431,7 @@ struct HostEffect
     uint32_t Id = 0;
     std::string Caller;
     ULONGLONG Since = 0;
-    bool Started = false, Attached = false, FromProjectile = false;
+    bool Started = false, Attached = false;
     double Last[3] = {};
     std::vector<TelegraphParam> Params, Pending;
 };
@@ -538,8 +538,6 @@ void NoteLibrarySpawn(uintptr_t Caller, uintptr_t Component, SpawnPath Path)
     Effect.Component = Entry;
     Effect.Id = ++NextEffectId ? NextEffectId : ++NextEffectId;
     Effect.Caller = CallerClass;
-    // Projektile replizieren, ihr Blueprint kann auch beim Client laufen; von der Welt weiß der Host die Quelle nicht.
-    Effect.FromProjectile = WorldContext || Objects::IsA(Caller, "Projectile");
     Effect.Since = GetTickCount64();
     HostEffects.push_back(std::move(Effect));
     if (FirstTime("Aufruf " + System + CallerClass))
@@ -677,7 +675,6 @@ bool StartHostEffect(HostEffect& Effect)
         Value.Roll = Turn[2];
     }
     Value.Source = Effect.Caller;
-    Value.FromProjectile = Effect.FromProjectile;
     Value.Params = Effect.Params;
     Effect.Pending.clear();
     Effect.Started = true;
@@ -806,8 +803,6 @@ struct ClientState
     {
         EnemyTelegraph Value;
         ULONGLONG Since = 0;
-        // Erste Meldung einer Projektil-Quelle: so lange warten, ob der Client sie selbst anlegt.
-        ULONGLONG HoldUntil = 0;
     };
     std::vector<Waiting> Waits;
 } C;
@@ -1300,20 +1295,12 @@ EffectResult ShowEffect(const EnemyTelegraph& Value, ULONGLONG Now, bool LastTry
     return EffectResult::Shown;
 }
 
-// Anzeige an, außer der Client legt sie selbst an; die erste Meldung einer Projektil-Quelle hält er kurz zurück.
+// Anzeige an, außer der Client legt dieselbe Quelle selbst an (in allen Messungen nie; dann ab dem zweiten Mal ohne Doppelung).
 void StartEffect(const EnemyTelegraph& Value, ULONGLONG Now)
 {
     const std::string Key = SourceKey(Value.Source, ShortName(Value.System));
     if (LocalSources.contains(Key))
         return;
-    if (Value.FromProjectile && !RemoteSources.contains(Key))
-    {
-        if (C.Waits.size() < 64)
-            C.Waits.push_back({Value, Now, Now + TelegraphEffectHoldMs});
-        else
-            ++Counted.Skipped;
-        return;
-    }
     RemoteSources.insert(Key);
     switch (ShowEffect(Value, Now, false))
     {
@@ -1322,7 +1309,7 @@ void StartEffect(const EnemyTelegraph& Value, ULONGLONG Now)
     case EffectResult::Wait:
         if (C.Waits.size() < 64)
         {
-            C.Waits.push_back({Value, Now, 0});
+            C.Waits.push_back({Value, Now});
             return;
         }
         break;
@@ -1381,19 +1368,7 @@ void ApplyEffect(const EnemyTelegraph& Value, ULONGLONG Now)
 // Wartende Anzeigen erneut versuchen, verlorene Enden nach der Frist selbst ausblenden.
 void TickClientEffects(ULONGLONG Now)
 {
-    std::erase_if(C.Waits, [Now](ClientState::Waiting& Wait) {
-        if (Wait.HoldUntil)
-        {
-            const std::string Key = SourceKey(Wait.Value.Source, ShortName(Wait.Value.System));
-            if (LocalSources.contains(Key))
-                return true;
-            if (Now < Wait.HoldUntil)
-                return false;
-            // Der Client legte sie in der Frist nicht selbst an: ab jetzt sofort zeigen.
-            RemoteSources.insert(Key);
-            Wait.HoldUntil = 0;
-            Wait.Since = Now;
-        }
+    std::erase_if(C.Waits, [Now](const ClientState::Waiting& Wait) {
         const bool LastTry = Now - Wait.Since > TelegraphEffectWaitMs;
         const EffectResult Result = ShowEffect(Wait.Value, Now, LastTry);
         if (Result == EffectResult::Wait)
