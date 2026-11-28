@@ -58,24 +58,31 @@ bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params = 
 
 // client-truhe-fehlt: Felder der Kartenkisten per Reflexion.
 constexpr Reflection::FieldSpec CrateOpenSound{"/Script/DDSurvivors", "Crate", "OpenSoundEvent", "ObjectProperty", 8};
-constexpr Reflection::FieldSpec ActorChildren{"/Script/Engine", "Actor", "Children", "ArrayProperty", 16};
+constexpr Reflection::FieldSpec CrateChestLootSpot{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C",
+                                                  "ChestLootSpot", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec CrateLootGlow{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C",
+                                             "NS_LtBoxSquare_Opened_Common", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec CrateTimeline{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C", "Timeline",
+                                              "ObjectProperty", 8};
+constexpr Reflection::FieldSpec NiagaraAsset{"/Script/Niagara", "NiagaraComponent", "Asset", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec ChildActorOf{"/Script/Engine", "ChildActorComponent", "ChildActor", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec LootSpotRarity{"/Script/DDSurvivors", "LootSpot", "HighestContainedVisualRarity", "ObjectProperty", 8};
 constexpr const char* CrateBlueprint = "BP_MAIN_lootbox2_C"; // Elternklasse aller BP_INST_loot*-Varianten
 
 // Host: Seltenheit, die die Kiste zeigt. Sie steht an ihrem Child Actor BP_ChestLootSpot_C (ALootSpot); 0 = keine.
 uint32_t MapCrateRarity(uintptr_t Crate)
 {
-    const auto Children = Reflection::Property(ActorChildren);
-    const auto Rarity = Reflection::Property(LootSpotRarity);
-    if (!Children || !Rarity)
+    if (!Objects::IsA(Crate, CrateBlueprint))
         return 0;
-    const uintptr_t Data = Memory::ReadPointer(Crate + Children->Offset).value_or(0);
-    const int32_t Count = Memory::Read<int32_t>(Crate + Children->Offset + 8).value_or(0);
-    for (int32_t i = 0; Data && i < Count && i < 16; ++i)
-        if (const uintptr_t Child = Memory::ReadPointer(Data + i * sizeof(uintptr_t)).value_or(0); Child && Objects::IsA(Child, "LootSpot"))
-            if (const uintptr_t Value = Memory::ReadPointer(Child + Rarity->Offset).value_or(0); Value && Objects::IsA(Value, "Rarity"))
-                return InventoryEdit::NameHash(Memory::NameOf(Value));
-    return 0;
+    const auto Component = Reflection::Property(CrateChestLootSpot);
+    const auto Child = Reflection::Property(ChildActorOf);
+    const auto Rarity = Reflection::Property(LootSpotRarity);
+    if (!Component || !Child || !Rarity)
+        return 0;
+    const uintptr_t Spot = Memory::ReadPointer(Crate + Component->Offset).value_or(0);
+    const uintptr_t Actor = Spot ? Memory::ReadPointer(Spot + Child->Offset).value_or(0) : 0;
+    const uintptr_t Value = Actor && Objects::IsA(Actor, "LootSpot") ? Memory::ReadPointer(Actor + Rarity->Offset).value_or(0) : 0;
+    return Value && Objects::IsA(Value, "Rarity") ? InventoryEdit::NameHash(Memory::NameOf(Value)) : 0;
 }
 
 // Client: URarity zum Namens-Hash. Die Assets sind auf beiden Seiten geladen; bei einem Fehltreffer höchstens alle 30 s neu suchen.
@@ -105,13 +112,16 @@ bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params)
     const auto Flags = Memory::Read<uint32_t>(Object + Offsets::UObject::Flags);
     if (!Flags || (*Flags & 0x18000))
         return false;
-    static std::map<std::pair<std::string_view, std::string_view>, uintptr_t> Functions;
+    // client-truhe-fehlt: Auch Blueprint-Funktionen (BP_MAIN_lootbox2_C). Deren Klasse lädt das Spiel nach einem Weltwechsel über das
+    // Hauptmenü neu; ein gemerkter Zeiger zeigte dann auf eine abgebaute UFunction ohne Outer (Absturz beim Wiederbeitritt). Darum
+    // jeden gemerkten Eintrag vor dem Aufruf prüfen und sonst neu suchen.
+    static std::map<std::pair<std::string_view, std::string_view>, Objects::Ref> Functions;
     auto& Function = Functions[{Owner, Name}];
-    if (!Function)
-        Function = Objects::FindObject(Name, Owner); // Ausschliesslich native, mit ihren Klassen geladene UFunctions.
-    if (!Function)
+    if (!Objects::IsLive(Function))
+        Function = Objects::RefTo(Objects::FindObject(Name, Owner));
+    if (!Objects::IsLive(Function))
         return false;
-    Objects::ProcessEvent(Object, Function, Params);
+    Objects::ProcessEvent(Object, Function.Object, Params);
     return true;
 }
 bool SingleAnimation(uintptr_t Mesh)
@@ -236,15 +246,33 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
 namespace
 {
 // client-truhe-fehlt, Client: Kopie einer Kartenkiste nach dem Bild des Hosts. Nie OpenCrate; den Inhalt erzeugt und bucht der Host.
-void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, bool& SeenClosed, uint32_t& AppliedRarity)
+struct MapCrateCopy
+{
+    bool SeenClosed = false;
+    uint32_t AppliedRarity = 0;
+};
+
+// Niagara-Komponente lebt und hat ihr System; sonst gibt es nichts zu färben.
+bool GlowReady(uintptr_t Effect)
+{
+    const auto Asset = Reflection::Property(NiagaraAsset);
+    const auto Flags = Effect ? Memory::Read<uint32_t>(Effect + Offsets::UObject::Flags) : std::nullopt;
+    return Asset && Flags && !(*Flags & 0x40018000) && Memory::ReadPointer(Effect + Asset->Offset).value_or(0) != 0;
+}
+
+// client-truhe-fehlt, Client: Kopie einer Kartenkiste nach dem Bild des Hosts. Nie OpenCrate; den Inhalt erzeugt und bucht der Host.
+void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
 {
     const bool Blueprint = Objects::IsA(Crate, CrateBlueprint);
-    if (Value.Rarity && Value.Rarity != AppliedRarity && Blueprint)
+    const auto Glow = Reflection::Property(CrateLootGlow);
+    const uintptr_t Effect = Blueprint && Glow ? Memory::ReadPointer(Crate + Glow->Offset).value_or(0) : 0;
+    if (Blueprint && MapCrateApplyRarity(Value.Rarity, Copy.AppliedRarity, Value.Opened) && GlowReady(Effect))
         if (uintptr_t Rarity = RarityByHash(Value.Rarity); Rarity && Call(Crate, CrateBlueprint, "SetMapLootContainedRarity", &Rarity))
         {
-            AppliedRarity = Value.Rarity;
+            Copy.AppliedRarity = Value.Rarity;
             Core::Log::Info("Kartenkiste: Seltenheit {} vom Host übernommen", Memory::NameOf(Rarity));
         }
+    bool& SeenClosed = Copy.SeenClosed;
     const auto Action = MapCrateOpenAction(SeenClosed, Value.Opened, Memory::Read<uint8_t>(Crate + 0x2A8).value_or(1) != 0,
                                            Memory::Read<uint8_t>(Crate + 0x168).value_or(3));
     if (Action == MapCrateOpen::Play && Blueprint)
@@ -260,6 +288,18 @@ void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, bool& SeenClosed, u
     }
     else if (Action != MapCrateOpen::None && Call(Crate, "Crate", "SetIsOpened"))
         Core::Log::Info("Kartenkiste: schon offen angetroffen, Kopie des Clients zeigt sie offen");
+    // Den leuchtenden Inhalt (Niagara) zerstört beim Host der Blueprint nur mit Autorität, wenn das Loot herausfliegt. Der Client
+    // nimmt ihn an seiner offenen Kopie weg, sobald die Deckel-Animation steht.
+    const auto Timeline = Reflection::Property(CrateTimeline);
+    if (!Blueprint || !Effect || !Timeline || !Memory::Read<uint8_t>(Crate + 0x2A8).value_or(0))
+        return;
+    bool Playing = false;
+    if (const uintptr_t Lid = Memory::ReadPointer(Crate + Timeline->Offset).value_or(0); Lid)
+        Call(Lid, "TimelineComponent", "IsPlaying", &Playing);
+    const bool Gone = (Memory::Read<uint32_t>(Effect + Offsets::UObject::Flags).value_or(0x40000000) & 0x40018000) != 0; // bis zur GC
+    uintptr_t Self = Effect;
+    if (!Gone && !Playing && Call(Effect, "ActorComponent", "K2_DestroyComponent", &Self))
+        Core::Log::Info("Kartenkiste: leuchtenden Inhalt der offenen Kopie entfernt");
 }
 }
 
@@ -273,14 +313,12 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
     static uint64_t Generation = 0;
     static std::set<uint64_t> Controlled;
     static std::map<uint64_t, AirdropLanding> Landings;
-    static std::map<uint64_t, bool> CratesSeenClosed;
-    static std::map<uint64_t, uint32_t> CrateRarities;
+    static std::map<uint64_t, MapCrateCopy> CrateCopies;
     if (Generation != LocalGeneration)
     {
         Controlled.clear();
         Landings.clear();
-        CratesSeenClosed.clear();
-        CrateRarities.clear();
+        CrateCopies.clear();
         Generation = LocalGeneration;
     }
     std::set<uint64_t> Present;
@@ -304,7 +342,7 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
         {
             if (Entry.Guid == Value.Guid && MapCrate(Entry.Object))
             {
-                ShowMapCrate(Entry.Object, Value, CratesSeenClosed[Value.Guid], CrateRarities[Value.Guid]);
+                ShowMapCrate(Entry.Object, Value, CrateCopies[Value.Guid]);
                 ++Shown;
                 break;
             }
