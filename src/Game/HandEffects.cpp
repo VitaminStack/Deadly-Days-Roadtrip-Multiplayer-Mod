@@ -30,7 +30,6 @@ namespace
 constexpr std::string_view Package = "/Script/DDSurvivors";
 constexpr uintptr_t ClassDefaultObject = 0x118; // UClass, docs/OFFSETS.md
 constexpr uintptr_t WrapperSize = 0xB0;         // FItemEffectWrapper, docs/OFFSETS.md
-constexpr uintptr_t SlotCoordinates = 0x28;     // UBackpackSlot.Coordinates
 constexpr int32_t MaxPlayers = 8, MaxWrappers = 32, MaxTiles = 64;
 constexpr uint32_t GarbageOrUnreachable = 0x30;
 
