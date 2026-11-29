@@ -15,6 +15,7 @@
 #include "Game/Objects.h"
 #include "Game/Memory.h"
 #include "Game/Offsets.h"
+#include "Game/AirdropAdapter.h"
 #include "Game/PatchRuntime.h"
 #include "Game/PatchSignatures.h"
 #include "Game/RewardAdapter.h"
@@ -272,6 +273,8 @@ void Tick()
         { const GameThread::SlowScope Watch("Lootbalken"); TickLootBar(Role); }
     if (ListOn(Widget))
         { const GameThread::SlowScope Watch("Kistenton"); TickCrateSound(Role); }
+    if (ListOn(Widget) && Role == NetRole::Client)
+        { const GameThread::SlowScope Watch("Kartenkisten"); TickMapCrateOpenings(); }
     if (ListOn(Inventory))
         { const GameThread::SlowScope Watch("Aufsammelklang"); TickLootSound(Role); }
     if (ListOn(Widget))

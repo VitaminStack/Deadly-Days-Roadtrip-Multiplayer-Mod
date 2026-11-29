@@ -11,7 +11,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 
 | Familie | Typen | Code |
 |---|---|---|
-| `0x100` Fortschritt | `0x100` Abo, `0x101` Bild, `0x102` Orbs | `Sync/ProgressState.h` |
+| `0x100` Fortschritt | `0x100` Abo, `0x101` Bild, `0x102` Orbs; die Kistenliste in `0x101` nennt seit `ModVersion` 26 auch Kartenkisten ([Kartenkisten](#kartenkisten-mod-kompatibilität-26)) | `Sync/ProgressState.h` |
 | `0x200` Desync-Melder | `0x200` Probe, `0x201` Ergebnis | `Sync/DesyncState.h` |
 | `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18, bis 120 Aufwertungen seit `ModVersion` 25 | `Sync/Inventory/RewardState.h` |
 | `0x400` Karte | `0x400` Karte, `0x401` Rundenende, `0x402` Rundenwerte (seit `ModVersion` 19), `0x403` Route (seit `ModVersion` 20) | `Sync/World/MapState.h`, `Sync/World/RouteState.h` |
@@ -28,6 +28,20 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 
 Lobby-Daten der Steam-Lobby, nur der Host schreibt sie: `ddcoop` (Mod-Version) und `ddcoop_mode` (Koop-Modus, seit `ModVersion` 23),
 siehe [Koop-Modus](#koop-modus-mod-kompatibilität-23). Ein neuer Schlüssel oder Wert gehört ebenfalls in diese Liste.
+
+## Kartenkisten (Mod-Kompatibilität 26)
+
+Aufgabe `client-truhe-fehlt`. Kartenkisten (`ACrate` ohne `ARewardChest`, etwa `BP_MAIN_lootbox2_C` und die `BP_INST_loot*`-Varianten)
+erzeugt nur der Host. Er schaltet ihre Actor-Replikation ein, der Ort kommt nativ beim Client an.
+Der Öffnungszustand `bIsOpened` repliziert nicht: Der Host trägt jede replizierte Kartenkiste in die Kistenliste von `0x101` ein.
+Ein Eintrag bleibt 13 Byte lang: NetGUID, Flagbyte mit dem neuen Flag `32` (Kartenkiste) und `1` (geöffnet), dann statt der
+Animationsposition 4 Byte Seltenheit des Inhalts: `NameHash` des Objektnamens der `URarity` am `ChestLootSpot` des Hosts, `0` für keine.
+Der Client färbt damit den Schimmer seiner geschlossenen Kopie (Niagara-Parameter `RarityColor` aus `URarity.RarityColor`).
+An einer Kartenkiste sind die Airdrop-Flags `2`, `4`, `8` und `16` ungültig, die Flags `64` und `128` sind überall ungültig.
+Der Client ruft nie `OpenCrate`, Inhalt erzeugt und bucht nur der Host. Sieht er eine Kiste erst geschlossen und dann offen, spielt er
+lokal Deckel-Animation (`OnPlayCrateOpenImpl`), Ton (`OpenSoundEvent`) und an der Schwelle des Blueprints den Ausstoß `NS_LtBox_Open`;
+trifft er sie schon offen an, setzt er nur `Crate.SetIsOpened`.
+Ein Client mit Version 25 lehnt Bilder mit Flag `32` ab, deshalb steigt die Version.
 
 ## Handshake
 

@@ -325,7 +325,7 @@ Bauen und Testen des Spikes, die Anleitung steht in [docs/TESTING.md](../docs/TE
 | `Disassemble.ps1` | Zeigt einen RVA-Bereich der Exe |
 | `CrashGuard.ps1` | Crash-Schutz, wird von `Start-Session.ps1` gestartet |
 | `netstate.py` | Welt, GameMode, GameState, Rolle, Spielerzahl |
-| `objects.py` | Objektzählung, Rollen und Positionen der Figuren |
+| `objects.py` | Objektzählung, Rollen und Positionen der Figuren, ohne zerstörte Objekte; `--list Crate,LootSpot` listet jeden Actor dieser Klassenfamilien mit Klasse, Rolle, Replikation, Position, Child Actor, versteckt und geöffnet (`client-truhe-fehlt`) |
 | `enemy_sync.py` | Spawn und Tod der Gegner beider Seiten: Tode je Seite, Zuordnung über die Position, Verzögerung beim Client, `py tools/spike/enemy_sync.py <s> <host> <client>` |
 | `players.py` | `SpawnedPlayers` und `PlayerArray` beim Host |
 | `inventory.py` | Vergleicht die Inventare von Host und Client |
