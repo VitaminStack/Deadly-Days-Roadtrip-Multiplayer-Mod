@@ -136,6 +136,7 @@
     <ClInclude Include="DevAdapter.h" />
     <ClInclude Include="PatchPolicy.h" />
     <ClInclude Include="BusFloorPolicy.h" />
+    <ClInclude Include="TileFloorPolicy.h" />
     <ClInclude Include="PatchRuntime.h" />
     <ClInclude Include="Patches.h" />
     <ClInclude Include="RemoteP2Policy.h" />
