@@ -70,18 +70,6 @@ std::optional<T> CallGetter(uintptr_t Object, std::string_view Name)
     return Value;
 }
 
-// Ladeablauf des Spiels für die aktuelle Welt fertig: LoadingSubSystem.IsLoading (Subsystem der GameInstance) ist falsch.
-std::optional<bool> LoadingDone()
-{
-    const uintptr_t Function = Reflection::Function(Package, "LoadingSubSystem", "IsLoading");
-    const uintptr_t Subsystem = Function ? Objects::FindInstance("LoadingSubSystem") : 0;
-    if (!Subsystem)
-        return std::nullopt;
-    alignas(16) uint8_t Result[16]{};
-    Objects::ProcessEvent(Subsystem, Function, Result);
-    return Result[0] == 0;
-}
-
 std::optional<NightPhase> PhaseOf(uintptr_t Night)
 {
     const auto Active = CallGetter<bool>(Night, "GetIsNightModeActive");
@@ -119,42 +107,8 @@ ULONGLONG NextRead = 0;
 bool ReportedTimer = false;
 
 // ---- Client ----
-uintptr_t ClientWorld = 0, UiLoadedWorld = 0;
+uintptr_t ClientWorld = 0;
 bool ReportedStart = false, ReportedFields = false;
-
-bool InViewport(uintptr_t Widget)
-{
-    static const uintptr_t Function = Reflection::Function("/Script/UMG", "UserWidget", "IsInViewport");
-    if (!Function || !Widget)
-        return false;
-    alignas(16) uint8_t Result[16]{};
-    Objects::ProcessEvent(Widget, Function, Result);
-    return Result[0] != 0;
-}
-
-// Die Haupt-UI (WP_UI_C) bekommt beim Host wie allein FinishedLoading aus OnLoadingFinished. Darüber bindet sich unter anderem die
-// Stoppuhr an die Nacht der neuen Welt (OnNightActivated) und die Währungen bekommen ihre Anzeige. Der Client durchläuft keinen
-// Ladeablauf, darum ruft er das UI-Ereignis einmal je Welt selbst, sobald der Host für diese Mission fertig geladen hat
-// (ClientUiLoadingDue).
-void FinishUiLoading(uintptr_t World)
-{
-    const uintptr_t Function = Objects::FindObject("FinishedLoading", "WP_UI_C");
-    const uintptr_t Class = Function ? Memory::ReadPointer(Function + Offsets::UObject::Outer).value_or(0) : 0;
-    if (!Class || Memory::Read<int32_t>(Function + Offsets::UStruct::PropertiesSize).value_or(-1) != 0)
-        return;
-    const int32_t Total = Objects::Count();
-    for (int32_t Index = 0; Index < Total; ++Index)
-    {
-        const uintptr_t Object = Objects::At(Index);
-        if (!Object || Memory::ReadPointer(Object + Offsets::UObject::Class).value_or(0) != Class || !InViewport(Object))
-            continue;
-        alignas(16) uint8_t Params[16]{};
-        Objects::ProcessEvent(Object, Function, Params);
-        UiLoadedWorld = World;
-        Core::Log::Info("Nacht Client: Haupt-UI meldet Laden fertig (FinishedLoading), wie beim Host aus dem Ladeablauf");
-        return;
-    }
-}
 }
 
 std::optional<NightView> ReadHostNight()
@@ -176,10 +130,7 @@ std::optional<NightView> ReadHostNight()
     const auto Phase = Current ? PhaseOf(Current->Night) : std::nullopt;
     if (!Phase)
         return HostView = std::nullopt;
-    const auto Done = LoadingDone();
-    if (!Done)
-        return HostView = std::nullopt;
-    NightView View{Current->Day, *Phase, 0, 0, *Done};
+    NightView View{Current->Day, *Phase, 0, 0};
     if (*Phase != NightPhase::Day)
     {
         // Im Übergang und in der Nacht ist die Startzeit schon berechnet und gecacht, der Aufruf ändert nichts.
@@ -200,9 +151,9 @@ std::optional<NightView> ReadHostNight()
         }
         return HostView = std::nullopt;
     }
-    if (!HostView || HostView->Phase != View.Phase || HostView->Day != View.Day || HostView->Loaded != View.Loaded)
-        Core::Log::Info("Nacht Host: Tag {}, Phase {}, Rest {:.1f} s, Start nach {:.0f} s, geladen {}", View.Day, static_cast<int>(View.Phase),
-                        View.Remaining, View.StartSeconds, View.Loaded);
+    if (!HostView || HostView->Phase != View.Phase || HostView->Day != View.Day)
+        Core::Log::Info("Nacht Host: Tag {}, Phase {}, Rest {:.1f} s, Start nach {:.0f} s", View.Day, static_cast<int>(View.Phase), View.Remaining,
+                        View.StartSeconds);
     return HostView = View;
 }
 
@@ -220,8 +171,6 @@ void ApplyHostNight(const NightView& View)
     const auto Phase = Current ? PhaseOf(Current->Night) : std::nullopt;
     if (!Phase || Current->Day != View.Day)
         return; // noch keine Mission oder ein Stand der alten Welt: Der Host wiederholt den Stand.
-    if (ClientUiLoadingDue(View, Current->Day, UiLoadedWorld == World))
-        FinishUiLoading(World);
     const NightStep Step = ClientNightStep(View, Current->Day, *Phase);
     if (Step.Action == NightAction::None)
         return;

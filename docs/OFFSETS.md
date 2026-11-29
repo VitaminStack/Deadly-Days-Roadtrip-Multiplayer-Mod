@@ -97,9 +97,8 @@ Fremde Änderungen an den Einsprungbytes müssen weiterhin zur Ablehnung führen
 
 | Funktion | RVA |
 |---|---|
-| `SetClientTravel` | `0x3262A00` |
-| `SeamlessTravelToLevel` | `0x597D860`; Reiseschritt `0x5983540` (Aufruf `0x597D9AA`), reist nur lokal ([coop-nacht-fehlt](faelle/coop-nacht-fehlt.md)) |
-| Gefahr-Takt der Nacht | `0x5932890`; `UNightModeComponent` nativ: Startzeit-Cache `0x168` (`float`), Zeitgeber `0x170` |
+| `SetClientTravel` | `0x3262830` |
+| `SeamlessTravelToLevel` | `0x5976AD0` (Settings: Paket-`FName` bei +0x10) |
 | `LoadLevelByObjectReference` | `0x596B9F0` |
 | `LoadMapByInformation` | `0x5B11170` |
 | Exec-Thunks | `0x57359D0`, `0x5733B60`, `0x5694050`, `0x5694260`, `0x5734200`, `0x56C30B0` |
@@ -108,6 +107,9 @@ Fremde Änderungen an den Einsprungbytes müssen weiterhin zur Ablehnung führen
 | UObject-Standard `IsSupportedForNetworking` | `0x1512250`, Vtable `+0x200`; delegiert an `IsFullNameStableForNetworking` |
 | `CreateItemInstance`, `CreateSlotInstance` | `0x5959700`, `0x5959900`; nur im Diagnoseversuch gehookt, nicht im Teilfix |
 | `AItemLoot::Loot` (nativer Interface-Pfad) | `0x59AB040`; `this` ist `Actor+0x2A8`, ItemData bei `Actor+0x2E0`, Role bei `Actor+0x168`. Exec-Thunk `0x57145E0`, Item-Erzeugung bei `0x59AB0AE`. Bytegeprüfter Hook in `InventoryPatches.cpp`, [Befund](../research/spikes/itemsack-absturz/README.md) |
+
+`26786272` ([coop-nacht-fehlt](faelle/coop-nacht-fehlt.md)): SeamlessTravelToLevel `0x597D860`, Reiseschritt `0x5983540`,
+Gefahr-Takt `0x5932890`; `UNightModeComponent`: Cache `0x168`, Zeitgeber `0x170`.
 
 ### Trennen
 

@@ -570,12 +570,11 @@ Aufgabe `coop-nacht-fehlt`, Befund in der [Fallakte](faelle/coop-nacht-fehlt.md)
 nativen Übergang seiner eigenen Komponente (`TriggerNightModeTransition`), sodass Darstellung und Ereignisse lokal laufen. Die Gefahr
 der Nacht bucht nur der Host, beim Client ist der Nacht-Takt gesperrt.
 
-`0xF00` Host an Client, in einer Mission bei jeder Änderung und als Wiederholung alle 2 s, genau 14 Bytes, Little-Endian: Tag
+`0xF00` Host an Client, in einer Mission bei jeder Änderung und als Wiederholung alle 2 s, genau 13 Bytes, Little-Endian: Tag
 (`DayNum`, `int32`, 0 bis 100000), Phase (`uint8`: 0 Tag, 1 Übergang, 2 Nacht), Restzeit bis zur Nacht in Sekunden (`float`, nur in
-Phase 1, sonst 0), Startzeit der Nacht in Sekunden (`float`, Ergebnis von `GetNightStartAfterSeconds`, in Phase 0 auch 0) und
-Ladeablauf des Hosts fertig (`uint8`, 0 oder 1, `LoadingSubSystem.IsLoading` falsch). Beide Zeiten endlich und von 0 bis 3600, andere
-Längen und Werte werden abgelehnt. Der Client nimmt den neuesten Stand und wendet ihn nur an, wenn der Tag zu seinem `GameState` passt.
-Mit dem ersten Stand, in dem der Host fertig geladen hat, ruft er einmal je Welt `FinishedLoading` seiner Haupt-UI. Ist er selbst noch im Tag, startet er den Übergang mit der Restzeit (in Phase 2 mit 0,1 s);
+Phase 1, sonst 0) und Startzeit der Nacht in Sekunden (`float`, Ergebnis von `GetNightStartAfterSeconds`, in Phase 0 auch 0). Beide
+Zeiten endlich und von 0 bis 3600, andere Längen und Werte werden abgelehnt. Der Client nimmt den neuesten Stand und wendet ihn nur an,
+wenn der Tag zu seinem `GameState` passt. Ist er selbst noch im Tag, startet er den Übergang mit der Restzeit (in Phase 2 mit 0,1 s);
 läuft sein Übergang schon, wartet er; meldet der Host Tag, während beim Client Übergang oder Nacht laufen, beendet er sie mit
 `StopNightMode`. Keine Antwort.
 

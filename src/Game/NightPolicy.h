@@ -22,15 +22,13 @@ inline constexpr float NightMinDelay = 0.1f;
 // die beim Client noch fehlte.
 inline constexpr uint64_t NightRepeatMs = 2000;
 
-// Stand des Hosts: Tag (DayNum), Phase, Restzeit bis zur Nacht (nur im Übergang), Startzeit der Nacht in Sekunden und ob sein
-// Ladeablauf für diese Welt fertig ist (LoadingSubSystem.IsLoading falsch).
+// Stand des Hosts: Tag (DayNum), Phase, Restzeit bis zur Nacht (nur im Übergang) und Startzeit der Nacht in Sekunden.
 struct NightView
 {
     int32_t Day = 0;
     NightPhase Phase = NightPhase::Day;
     float Remaining = 0;
     float StartSeconds = 0;
-    bool Loaded = false;
     constexpr bool operator==(const NightView&) const = default;
 };
 
@@ -45,12 +43,12 @@ constexpr bool NightViewValid(const NightView& View)
            NightSecondsValid(View.StartSeconds) && (View.Phase == NightPhase::Transition || View.Remaining == 0);
 }
 
-// Host: Stand senden, wenn Tag, Phase, Startzeit oder Ladezustand neu sind oder die Wiederholung fällig wird. Die Restzeit allein
-// löst nichts aus, sie sinkt ständig; die Wiederholung trägt sie mit.
+// Host: Stand senden, wenn Tag, Phase oder Startzeit neu sind oder die Wiederholung fällig wird. Die Restzeit allein löst nichts
+// aus, sie sinkt ständig; die Wiederholung trägt sie mit.
 constexpr bool NightSendDue(bool SentBefore, const NightView& Last, const NightView& Now, uint64_t LastSentMs, uint64_t NowMs)
 {
-    return !SentBefore || Last.Day != Now.Day || Last.Phase != Now.Phase || Last.StartSeconds != Now.StartSeconds ||
-           Last.Loaded != Now.Loaded || NowMs < LastSentMs || NowMs - LastSentMs >= NightRepeatMs;
+    return !SentBefore || Last.Day != Now.Day || Last.Phase != Now.Phase || Last.StartSeconds != Now.StartSeconds || NowMs < LastSentMs ||
+           NowMs - LastSentMs >= NightRepeatMs;
 }
 
 enum class NightAction : uint8_t
@@ -81,13 +79,5 @@ constexpr NightStep ClientNightStep(const NightView& Host, int32_t LocalDay, Nig
         return {};
     const float Delay = Host.Phase == NightPhase::Transition && Host.Remaining > NightMinDelay ? Host.Remaining : NightMinDelay;
     return {NightAction::StartTransition, Delay};
-}
-
-// Client: Seine Haupt-UI bekommt FinishedLoading, wie beim Host aus dem Ladeablauf, einmal je Welt und erst, wenn der Host für diese
-// Mission fertig geladen hat. Kurz nach der Ankunft haben beide Seiten noch Tag 0; ohne den Ladezustand passte dann ein Stand des
-// Hosts, bevor dessen Welt bereit war, und die UI band sich zu früh (Währungsanzeigen fehlten).
-constexpr bool ClientUiLoadingDue(const NightView& Host, int32_t LocalDay, bool AlreadyForWorld)
-{
-    return !AlreadyForWorld && NightViewValid(Host) && Host.Loaded && Host.Day == LocalDay;
 }
 }

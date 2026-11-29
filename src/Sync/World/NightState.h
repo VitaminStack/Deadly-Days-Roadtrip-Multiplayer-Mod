@@ -7,13 +7,13 @@
 #include <vector>
 #include "Game/NightPolicy.h"
 
-// coop-nacht-fehlt, Host -> Client: Nachtzustand der Mission als Stand, nicht als Ereignis. Nutzlast genau 14 Bytes, Little-Endian:
-// Tag (int32), Phase (uint8), Restzeit bis zur Nacht (float), Startzeit der Nacht (float), Ladeablauf des Hosts fertig (uint8, 0/1).
-// Der Host sendet bei jeder Änderung und wiederholt den Stand alle 2 s. Siehe docs/CONTROL_PROTOCOL.md, Abschnitt Nacht.
+// coop-nacht-fehlt, Host -> Client: Nachtzustand der Mission als Stand, nicht als Ereignis. Nutzlast genau 13 Bytes, Little-Endian:
+// Tag (int32), Phase (uint8), Restzeit bis zur Nacht (float), Startzeit der Nacht (float). Der Host sendet bei jeder Änderung und
+// wiederholt den Stand alle 2 s. Siehe docs/CONTROL_PROTOCOL.md, Abschnitt Nacht.
 namespace Sync::Night
 {
 inline constexpr uint16_t StateType = 0xF00;
-inline constexpr size_t PayloadSize = 14;
+inline constexpr size_t PayloadSize = 13;
 
 namespace Detail
 {
@@ -42,16 +42,15 @@ inline std::vector<uint8_t> Encode(const Game::NightView& View)
     Out.push_back(static_cast<uint8_t>(View.Phase));
     Detail::Put(Out, std::bit_cast<uint32_t>(View.Remaining));
     Detail::Put(Out, std::bit_cast<uint32_t>(View.StartSeconds));
-    Out.push_back(View.Loaded ? 1 : 0);
     return Out;
 }
 
 inline std::optional<Game::NightView> Decode(std::span<const uint8_t> In)
 {
-    if (In.size() != PayloadSize || In[4] > 2 || In[13] > 1)
+    if (In.size() != PayloadSize || In[4] > 2)
         return std::nullopt;
     const Game::NightView View{static_cast<int32_t>(Detail::Get(In, 0)), static_cast<Game::NightPhase>(In[4]),
-                               std::bit_cast<float>(Detail::Get(In, 5)), std::bit_cast<float>(Detail::Get(In, 9)), In[13] == 1};
+                               std::bit_cast<float>(Detail::Get(In, 5)), std::bit_cast<float>(Detail::Get(In, 9))};
     return Game::NightViewValid(View) ? std::optional<Game::NightView>(View) : std::nullopt;
 }
 }

@@ -114,15 +114,20 @@ void __fastcall ReaperSpawnHook(uintptr_t Spawner)
 
 using NightThreatTickFn = void(__fastcall*)(uintptr_t);
 NightThreatTickFn OriginalNightThreatTick = nullptr;
-std::atomic<int> NightThreatSkipped = 0;
+uintptr_t NightThreatWorld = 0; // nur Game Thread
 
-// Nacht-Takt der NightModeComponent: erhöht die Gefahr an ThreatLevel und stellt sich neu. Beim Client nichts davon, die Gefahr
-// bucht der Host und meldet die Stufe (0xC00). Der Zeitgeber läuft beim Client weiter, sein Takt tut dort nichts.
+// Nacht-Takt der NightModeComponent: erhöht die Gefahr an ThreatLevel und stellt sich neu. Der Beginn der Nacht ruft ihn sofort einmal,
+// danach der Zeitgeber. Beim Client nichts davon, die Gefahr bucht der Host und meldet die Stufe (0xC00); der Zeitgeber läuft weiter,
+// sein Takt tut dort nichts. Der erste Takt je Welt steht im Log: Er markiert den Beginn der Nacht beim Client.
 void __fastcall NightThreatTickHook(uintptr_t NightMode)
 {
     if (!NightThreatMayTick(CurrentRole() == NetRole::Client))
     {
-        NoteOnce(NightThreatSkipped, "Nacht: Gefahr-Takt beim Client unterdrückt, die Gefahr bucht der Host");
+        if (const uintptr_t World = CurrentWorld(); World != NightThreatWorld)
+        {
+            NightThreatWorld = World;
+            Core::Log::Info("Nacht Client: Nacht begonnen, Gefahr-Takt beim Client unterdrückt, die Gefahr bucht der Host");
+        }
         return;
     }
     OriginalNightThreatTick(NightMode);
