@@ -14,7 +14,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 <!-- frei:start -->
 | Kennung | Prio | Phase | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
-| `coop-nacht-fehlt` | P1 | [Problem](#probleme) | zentral | mittel |
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
 | `client-buspfeil` | P2 | [Problem](#probleme) | parallel | wenig |
@@ -44,7 +43,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `coop-spielstand` | P2 | [Verbesserung](#verbesserungen) | parallel | viel |
 | `coop-inventar-geteilt` | P2 | [Verbesserung](#verbesserungen) | zentral | viel |
 
-**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 40, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
+**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 41, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
 <!-- frei:end -->
 
 ## Probleme
@@ -53,7 +52,6 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
-| `coop-nacht-fehlt` | P1 | Im Coop wurde es nie Nacht: Nach `servertravel` fehlte bei Host und Client der Ladeablauf des Spiels und damit `OnLoadingFinished`, das den Übergang zur Nacht startet (gemessen). Behoben mit `ModVersion` 28 ([Fallakte](docs/faelle/coop-nacht-fehlt.md), #337): Der Host ruft `SeamlessTravelToLevel` wieder selbst und leitet nur dessen Reiseschritt auf `servertravel` um, der Client startet den nativen Übergang mit der Restzeit des Hosts (`0xF00`), der Gefahr-Takt der Nacht ist beim Client gesperrt, und die Widgets der Haupt-UI warten beim Client auf den GameState. | zentral | mittel |
 | `client-ladeende` | P2 | Der Client durchläuft den Ladeablauf des Spiels nie, seine Empfänger von `OnLoadingFinished` bekommen es nicht (Liste in [coop-nacht-fehlt](docs/faelle/coop-nacht-fehlt.md#übrige-empfänger-von-onloadingfinished-im-coop), Nacht dort behoben). Gemessen: `InRunDisplayWidget` der Währungen beim Client leer, beim Host gesetzt; `WP_UI_C.FinishedLoading` beim Client änderte nichts. Ungeprüft: Musik, `PetApplier`, Buspfeil. **Fertig, wenn** die lokalen Empfänger beim Client geprüft und fehlende Darstellung nativ nachgeholt ist, ohne Abläufe des Hosts beim Client, auf einem PC mit zwei Instanzen belegt. **Einstieg** `src/Game/NightAdapter.cpp` | parallel | wenig |
 | `client-buspfeil` | P2 | Beim Client fehlt der Richtungspfeil zum Bus am Bildschirmrand, laut Tester seit längerem (Live-Test 28.11.2026). **Fertig, wenn** der Client den Pfeil zum Bus wie der Host sieht, auch nach Zonenwechsel und Wiederbeitritt, auf einem PC mit zwei Instanzen belegt. | parallel | wenig |
 | `client-treffer-blut` | P2 | Bestätigungstest von `opt-blut` am 28.11.2026 fehlgeschlagen: Blut bei Treffern erscheint beim Client nicht, Todeseffekte kommen leicht verzögert. **Fertig, wenn** der Client Treffereffekte eigener und fremder Treffer wie der Host sieht, auf einem PC mit zwei Instanzen belegt. **Einstieg** `docs/ERLEDIGT.md` (`opt-blut`) | parallel | wenig |
