@@ -380,6 +380,7 @@ void ScrapCommand(const std::wstring& Args)
 //   !shop upgrade      zwei gleiche Items des eigenen Inventars ueber UInventoryComponent.UpgradeItems zur naechsten Seltenheit
 //   !shop recipes      alle Rezepttabellen mit Zeilen; "!shop craft <ItemData>" fuehrt das Rezept mit dieser Ausgabe aus (lager-rezepte-client)
 //   !shop repair      erstes kaputtes Item des eigenen Inventars wie der Reparieren-Knopf (Preis lokal abziehen, RepairItem)
+//   !shop sell [<ItemData>]   erstes eigenes Item ausserhalb des Rucksacks wie das Verkaufen (Preis lokal gutschreiben, HandleItemSold)
 //   !shop place <ItemData>   eigenes Item mit den Aufrufen des Panels in den Rucksack legen, "take" nimmt es heraus
 //   !shop choose <n>   n-te Belohnung der offenen Auswahl annehmen
 //   !shop copy <ItemData>   im offenen Kopierladen-Panel ein eigenes Item auswaehlen und kopieren (zweimal senden, siehe unten)
@@ -834,6 +835,41 @@ void ShopCommand(const std::wstring& Args)
             return;
         }
         Log("Shop: kein kaputtes Item im eigenen Inventar");
+    }
+    else if (Action == "sell")
+    {
+        // Testhilfe (solo-reparatur): wie ItemRepresentation.ConfirmSell. "!shop sell <ItemData>" verkauft das erste eigene Item dieser
+        // Art ausserhalb des Rucksacks: Preis aus GetDynamicSellPrice lokal gutschreiben (AddAmount), dann HandleItemSold.
+        const std::string Wanted = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+        const uintptr_t Inventory = LocalInventory();
+        const uintptr_t World = Read<uintptr_t>(Base + kGWorld);
+        const uintptr_t State = World ? Read<uintptr_t>(World + kWorldGameState) : 0;
+        const uintptr_t Wallet = State ? Read<uintptr_t>(State + 0x3C0) : 0;
+        const uintptr_t Price = FindObject("GetDynamicSellPrice", "InventoryItemInstance"), Sold = FindObject("HandleItemSold", "InventoryComponent");
+        const uintptr_t Add = FindObject("AddAmount", "AbstractCurrency");
+        if (!Inventory || !Wallet || !Price || !Sold || !Add)
+        {
+            Log("Shop: Verkauf nicht moeglich (Inventar, Konto oder Funktion fehlt)");
+            return;
+        }
+        for (const uintptr_t Item : ItemsOf(Inventory))
+        {
+            if (Read<uint8_t>(Item + 0x180) || (!Wanted.empty() && NameOf(Read<uintptr_t>(Item + 0xE0)) != Wanted)) // IsInBackpack, ItemData
+                continue;
+            int32_t Cost = -1;
+            Call(Item, Price, &Cost);
+            if (Cost < 0)
+                continue;
+            const std::string Name = NameOf(Read<uintptr_t>(Item + 0xE0));
+            int32_t Delta = Cost;
+            Call(Wallet, Add, &Delta);
+            uintptr_t Params = Item;
+            Call(Inventory, Sold, &Params);
+            Log("Shop: " + Name + " verkauft fuer " + std::to_string(Cost) + ", Schrott " + std::to_string(Read<int32_t>(Wallet + 0x100)) + ", " +
+                std::to_string(ItemsOf(Inventory).size()) + " Items");
+            return;
+        }
+        Log("Shop: kein verkaufbares Item " + (Wanted.empty() ? std::string("ausserhalb des Rucksacks") : Wanted));
     }
     else if (Action == "panels" || Action == "confirm")
     {

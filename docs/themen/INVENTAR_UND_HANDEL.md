@@ -14,6 +14,8 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#koop-modus-mod-kompatibilität-23)).
 - Inventar-Unterobjekte laufen über den klassischen Replikationspfad.
 - Der Client bearbeitet sein Inventar lokal mit den nativen Abläufen. Beim Bestätigen schickt er einen Edit, den der Host als einzige Autorität übernimmt oder ablehnt (Airdrop-Auswahl, Lager, Händler, Werkbank, Kopierladen).
+- Allein (Rolle allein, ohne Verbindung) bleibt das Inventar ganz nativ (`solo-reparatur`): Den Weg des Clients nimmt nur die Rolle Client (`RewardEventPathOf` in `PatchPolicy.h`), auch in `FilterRewardEvent` und `BeginPanelEdit`.
+  Reparatur, Verkauf, Aufwertung und Züge im Rucksack beginnen solo keine Bearbeitung und werden nie verworfen.
 - Kopierladen (`opt-kopierladen`): Eine Kopie des Clients geht sofort als Edit an den Host. Der Host kopiert seine eigene Instanz des Originals
   (Daten, Seltenheit, Zustand), legt sie im Inventar des Clients ab und bucht den Preis des Panels; die Kopie repliziert wie jede Vergabe
   ([Kopierladen beim Client](../../src/Game/README.md#kopierladen-beim-client)).

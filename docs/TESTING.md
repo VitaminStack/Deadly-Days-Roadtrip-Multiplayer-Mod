@@ -280,6 +280,13 @@ und `!shop confirm <n>` am Panel, dessen Outer-Kette `WI_MerchantPanel_C` enthä
 nach `!finish` beim Client `!shop craft <ItemData der Ausgabe>` je Rezept, dazu `!shop upgrade` für Ablegen; alles bleibt eine
 Bearbeitung bis `!shop confirm <n>`. Die Seltenheiten im eigenen Inventar zeigt `!shop list`.
 
+**Allein ohne Eingaben** (gemessen am 29.11.2026 auf `26786272`, `solo-reparatur`): In einer Sitzung mit `-Mod -Tunnel Lobby` verlässt der Client
+die Lobby (Testkanal `lobby leave`) und steht dann allein im Hauptmenü (`state` meldet `role` `standalone`, das Mod-Log `Rolle=allein`).
+`console open /Game/Maps/MetaBase` (ohne `?listen`), `run start`, bei einem frischen Stand `ui press` auf `WP_Button_Start` der Anleitung,
+`run node <n>` führen in eine Mission allein. Dort wirken `!give`, `!scrap`, `!cheats`, `DD_OpenAirdrop 1`, `!finish` wie beim Host.
+`!shop repair` und `!shop sell [<ItemData>]` machen dasselbe wie Reparieren und Verkaufen im Panel (Preis lokal abziehen oder gutschreiben,
+dann `RepairItem` bzw. `HandleItemSold`). Allein darf im Mod-Log keine Zeile mit `beim Client`, `des Clients`, `Inventar lokal` oder `Station:` stehen.
+
 **Hände je Waffe ohne Eingaben** (gemessen am 29.11.2026 auf `26786272`, `opt-haende-vorschau-items`): Beim Host `!cheats` und `!give <ItemData>`,
 dann `Send-GameConsole <host-pid> 'DD_OpenAirdrop 1'` für eine Bearbeitung des Clients. `!shop place <ItemData> <x> <y> [Drehung]` legt auf
 Pivot (x, y), mit Drehung n um n mal 90 Grad gedreht; `!shop take <ItemData>` nimmt heraus. Danach `!shop choose 0` und `!shop confirm 0` beim
