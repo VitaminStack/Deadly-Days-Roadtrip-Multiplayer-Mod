@@ -4,12 +4,18 @@
 // opt-ausdauerbalken: Dasselbe für den Ausdauerbalken (UDDCharacterAttributeSet::OnStaminaChanged und OnMaxStaminaChanged).
 // opt-astronaut-ruestung: Dasselbe für die Rüstung (UCommonAttributeSet::OnArmorChanged und OnMaxArmorChanged), etwa beim Astronauten.
 // Außerdem klemmt der Client die Rüstung nicht mehr selbst auf ein kurz gesunkenes MaxArmor (Missionswechsel), das tut der Host.
+// lager-hp-abweichung: Beim OnRep_MaxHealth der fremden Figur behält der Client den replizierten aktuellen Wert des Hosts
+// (AttributeReplicationPolicy.h) und klemmt ihre HP in diesem OnRep nicht selbst.
+#include <windows.h>
+
 #include <atomic>
+#include <map>
 #include <string>
 #include <vector>
 
 #include "Core/Hooks.h"
 #include "Core/Log.h"
+#include "Game/AttributeReplicationPolicy.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
@@ -47,6 +53,11 @@ constexpr uintptr_t OnMaxStaminaChanged = 0x40;
 constexpr uintptr_t Stamina = 0x50;
 constexpr uintptr_t OnStaminaChanged = 0x60;
 constexpr uintptr_t ObjectItemSerial = 0x10;
+// Besitzer des Attributsatzes: DDPlayerState (HealthAttributeSet +0x380), seine Figur und deren Rolle.
+constexpr uintptr_t AttributeBaseValue = 0x8;
+constexpr uintptr_t PlayerStatePlayerId = 0x2AC;
+constexpr uintptr_t PlayerStatePawn = 0x320;
+constexpr uintptr_t ActorRole = 0x168;
 
 using OnRepFn = void(__fastcall*)(uintptr_t, const void*);
 OnRepFn OriginalOnRepHealth = nullptr;
@@ -129,33 +140,107 @@ int32_t Broadcast(uintptr_t Set, uintptr_t DelegateOffset, float Value, std::str
     return Num;
 }
 
+// Gegentest: Mit DDCOOP_FOREIGN_HEALTH_NATIVE=1 bleibt das OnRep der fremden Figur nativ.
+bool ForeignHealthNative()
+{
+    static const bool Native = []
+    {
+        char Value[4]{};
+        return GetEnvironmentVariableA("DDCOOP_FOREIGN_HEALTH_NATIVE", Value, sizeof(Value)) == 1 && Value[0] == '1';
+    }();
+    return Native;
+}
+
+struct AttributeOwner
+{
+    bool PlayerState = false, Foreign = false;
+    int32_t PlayerId = -1;
+};
+
+AttributeOwner OwnerOf(uintptr_t Set)
+{
+    AttributeOwner Result;
+    const uintptr_t Outer = Memory::ReadPointer(Set + Offsets::UObject::Outer).value_or(0);
+    if (!Outer || !Objects::IsA(Outer, "PlayerState"))
+        return Result;
+    Result.PlayerState = true;
+    Result.PlayerId = Memory::Read<int32_t>(Outer + PlayerStatePlayerId).value_or(-1);
+    const uintptr_t Pawn = Memory::ReadPointer(Outer + PlayerStatePawn).value_or(0);
+    Result.Foreign = ForeignAttributeOwner(true, Pawn ? Memory::Read<uint8_t>(Pawn + ActorRole).value_or(0) : 0);
+    return Result;
+}
+
+// Spieler-Attributsatz, dessen OnRep_MaxHealth gerade läuft (nur Game Thread). Die Klemmung darin lässt ClampToMaxHook aus.
+uintptr_t ForeignOnRepSet = 0;
+
+// Diagnose: je Spieler und Attribut eine Zeile, wenn das native OnRep den replizierten aktuellen Wert ändert, höchstens 40.
+void ReportOnRep(uintptr_t Set, const char* Name, uintptr_t Offset, std::optional<float> Replicated, bool Kept)
+{
+    static std::map<std::pair<int32_t, std::string>, float> Last;
+    static int Lines = 0;
+    const auto After = Memory::Read<float>(Set + Offset + AttributeCurrentValue);
+    if (!Replicated || !After || *Replicated == *After || Lines >= 40)
+        return;
+    const AttributeOwner Owner = OwnerOf(Set);
+    if (!Owner.PlayerState)
+        return;
+    const auto Key = std::make_pair(Owner.PlayerId, std::string(Name));
+    if (const auto It = Last.find(Key); It != Last.end() && It->second == *Replicated)
+        return;
+    Last[Key] = *Replicated;
+    ++Lines;
+    Core::Log::Info("Attribut beim Client: {} von Spieler {} ({}), repliziert {}, nach dem OnRep {} (Basis {}){}", Name, Owner.PlayerId,
+                    Owner.Foreign ? "fremd" : "eigen", *Replicated, *After,
+                    Memory::Read<float>(Set + Offset + AttributeBaseValue).value_or(-1.0f),
+                    Kept ? ", replizierter Wert behalten" : "");
+}
+
 void __fastcall OnRepHealthHook(uintptr_t Set, const void* Old)
 {
+    const auto Replicated = Memory::Read<float>(Set + Health + AttributeCurrentValue);
     OriginalOnRepHealth(Set, Old);
+    ReportOnRep(Set, "Health", Health, Replicated, false);
     Broadcast(Set, OnHealthChanged, Memory::Read<float>(Set + Health + AttributeCurrentValue).value_or(0.0f));
 }
 
 void __fastcall OnRepMaxHealthHook(uintptr_t Set, const void* Old)
 {
+    const auto Replicated = Memory::Read<float>(Set + MaxHealth + AttributeCurrentValue);
+    const AttributeOwner Owner = OwnerOf(Set);
+    const bool Client = CurrentRole() == NetRole::Client;
+    ForeignOnRepSet = Owner.Foreign ? Set : 0;
     OriginalOnRepMaxHealth(Set, Old);
+    ForeignOnRepSet = 0;
+    const auto Keep = ReplicatedValueToKeep(Client, Owner.Foreign, ForeignHealthNative(), Replicated,
+                                            Memory::Read<float>(Set + MaxHealth + AttributeCurrentValue));
+    // Bericht vor dem Zurückschreiben, damit er den nativen Wert nennt.
+    ReportOnRep(Set, "MaxHealth", MaxHealth, Replicated, Keep.has_value());
+    if (Keep)
+        Memory::WriteBytes(Set + MaxHealth + AttributeCurrentValue, &*Keep, sizeof(*Keep));
     Broadcast(Set, OnMaxHealthChanged, Memory::Read<float>(Set + MaxHealth + AttributeCurrentValue).value_or(0.0f));
 }
 
 void __fastcall OnRepStaminaHook(uintptr_t Set, const void* Old)
 {
+    const auto Replicated = Memory::Read<float>(Set + Stamina + AttributeCurrentValue);
     OriginalOnRepStamina(Set, Old);
+    ReportOnRep(Set, "Stamina", Stamina, Replicated, false);
     Broadcast(Set, OnStaminaChanged, Memory::Read<float>(Set + Stamina + AttributeCurrentValue).value_or(0.0f));
 }
 
 void __fastcall OnRepMaxStaminaHook(uintptr_t Set, const void* Old)
 {
+    const auto Replicated = Memory::Read<float>(Set + MaxStamina + AttributeCurrentValue);
     OriginalOnRepMaxStamina(Set, Old);
+    ReportOnRep(Set, "MaxStamina", MaxStamina, Replicated, false);
     Broadcast(Set, OnMaxStaminaChanged, Memory::Read<float>(Set + MaxStamina + AttributeCurrentValue).value_or(0.0f));
 }
 
 void __fastcall OnRepArmorHook(uintptr_t Set, const void* Old)
 {
+    const auto Replicated = Memory::Read<float>(Set + Armor + AttributeCurrentValue);
     OriginalOnRepArmor(Set, Old);
+    ReportOnRep(Set, "Armor", Armor, Replicated, false);
     const float Value = Memory::Read<float>(Set + Armor + AttributeCurrentValue).value_or(0.0f);
     std::string Names;
     const bool First = !ReportedArmor.load();
@@ -167,18 +252,29 @@ void __fastcall OnRepArmorHook(uintptr_t Set, const void* Old)
 
 void __fastcall OnRepMaxArmorHook(uintptr_t Set, const void* Old)
 {
+    const auto Replicated = Memory::Read<float>(Set + MaxArmor + AttributeCurrentValue);
     OriginalOnRepMaxArmor(Set, Old);
+    ReportOnRep(Set, "MaxArmor", MaxArmor, Replicated, false);
     Broadcast(Set, OnMaxArmorChanged, Memory::Read<float>(Set + MaxArmor + AttributeCurrentValue).value_or(0.0f));
 }
 
 // Ziel des umgelenkten CALL in PostAttributeChange. Beim Netz-Client wechselt MaxArmor nach dem Missionswechsel kurz auf
 // den Basiswert 0, solange GE_IncreaseMaxArmor des Anzugs noch nicht wieder aufgerechnet ist. Die native Klemmung setzte dann
 // die eigene Rüstung lokal auf 0, und nichts stellte sie wieder her. Der Host klemmt selbst und repliziert das Ergebnis,
-// beim Client bleibt der replizierte Wert also stehen. Andere Attribute (MaxHealth) laufen unverändert.
+// beim Client bleibt der replizierte Wert also stehen. Andere Attribute (MaxHealth) laufen unverändert, außer im OnRep_MaxHealth
+// der fremden Figur (lager-hp-abweichung): Dort sinkt das Maximum nur lokal, die HP blieben sonst auf dem falschen Maximum.
 void __fastcall ClampToMaxHook(const void* Attribute, float* NewValue, uintptr_t Set)
 {
     static const auto Original = reinterpret_cast<SetNumericValueCheckedFn>(At(SetNumericValueChecked));
     static const auto ArmorAttribute = reinterpret_cast<GetAttributeFn>(At(GetArmorAttribute));
+    static std::atomic<bool> ReportedForeign = false;
+    if (SkipClampDuringForeignOnRep(CurrentRole() == NetRole::Client, ForeignOnRepSet && ForeignOnRepSet == Set, ForeignHealthNative()))
+    {
+        if (!ReportedForeign.exchange(true))
+            Core::Log::Info("Attribut beim Client: Klemmung im OnRep_MaxHealth der fremden Figur ausgelassen (HP {}, lokales Maximum {})",
+                            Memory::Read<float>(Set + Health + AttributeCurrentValue).value_or(0.0f), NewValue ? *NewValue : 0.0f);
+        return;
+    }
     if (CurrentRole() == NetRole::Client && Attribute == ArmorAttribute())
     {
         if (!ReportedClamp.exchange(true))

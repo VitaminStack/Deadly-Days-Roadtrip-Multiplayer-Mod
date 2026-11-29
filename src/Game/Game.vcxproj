@@ -132,6 +132,7 @@
     <ClInclude Include="DamageNumberAdapter.h" />
     <ClInclude Include="DevAdapter.h" />
     <ClInclude Include="PatchPolicy.h" />
+    <ClInclude Include="AttributeReplicationPolicy.h" />
     <ClInclude Include="BusFloorPolicy.h" />
     <ClInclude Include="PatchRuntime.h" />
     <ClInclude Include="Patches.h" />
