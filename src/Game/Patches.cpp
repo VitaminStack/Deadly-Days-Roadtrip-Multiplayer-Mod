@@ -279,6 +279,8 @@ void Tick()
         { const GameThread::SlowScope Watch("Kartenkisten"); TickMapCrateOpenings(); }
     if (ListOn(Inventory))
         { const GameThread::SlowScope Watch("Aufsammelklang"); TickLootSound(Role); }
+    if (ListOn(Inventory))
+        { const GameThread::SlowScope Watch("Hände-Wirkungen"); TickHandEffects(Role, Second); }
     if (ListOn(Widget))
         { const GameThread::SlowScope Watch("Blut"); TickBlood(Role); }
     if (ListOn(BodyPart))

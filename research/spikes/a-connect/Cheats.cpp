@@ -1051,7 +1051,7 @@ void ShopCommand(const std::wstring& Args)
         const uintptr_t Library = FindObject("Default__InventoryEffectHelperLibrary", nullptr);
         const uintptr_t State = Controller ? Read<uintptr_t>(Controller + 0x2B0) : 0;
         uintptr_t Set = 0;
-        for (const uintptr_t Object : InstancesOf("DDCharacterAttributeSet"))
+        for (const uintptr_t Object : InstancesOf("DDCharacterAttributeSet", 0x30))
             if (State && Read<uintptr_t>(Object + 0x20) == State)
                 Set = Object;
         struct
@@ -1064,6 +1064,151 @@ void ShopCommand(const std::wstring& Args)
             Call(Library, Free, &Params);
         Log("Shop: Haende frei " + std::to_string(Params.ReturnValue) + ", ExtraHands " + (Set ? std::to_string(Read<float>(Set + 0x10C)) : std::string("?")) +
             ", OccupiedHands " + (Set ? std::to_string(Read<float>(Set + 0x11C)) : std::string("?")));
+        // opt-haende-vorschau-items: je Inventar der Welt (Outer = PlayerState) und je Rucksack-Item mit Haenden:
+        // GetHandsRequiredForItem (normal, IgnoreModifier, IgnoreHandRequirementBuff), GetUnmodifiedHandsRequiredForItemRef und der Abzug
+        // des HandReductionTileSubsystem fuer die Felder des Items, dazu Abzug je belegtem Feld != 0. Ruft nur lesende Funktionen.
+        const uintptr_t Required = FindObject("GetHandsRequiredForItem", "InventoryEffectHelperLibrary");
+        const uintptr_t Unmodified = FindObject("GetUnmodifiedHandsRequiredForItemRef", "InventoryEffectHelperLibrary");
+        const uintptr_t ForTiles = FindObject("GetReductionForTiles", "HandReductionTileSubsystem");
+        const std::vector<uintptr_t> Subsystems = InstancesOf("HandReductionTileSubsystem");
+        Log("Shop: HandReductionTileSubsystem " + std::to_string(Subsystems.size()) + " Instanz(en)");
+        struct Array
+        {
+            uintptr_t Data;
+            int32_t Count, Max;
+        };
+        struct Coord
+        {
+            int32_t X, Y;
+        };
+        for (const uintptr_t Inventory : InstancesOf("InventoryComponent"))
+        {
+            const uintptr_t Owner = Read<uintptr_t>(Inventory + 0x20);
+            if (!Read<int32_t>(Inventory + 0x108) && !Read<int32_t>(Inventory + 0x128))
+                continue;
+            // Figur: DDCharacter, dessen PlayerState (APawn +0x2C8) der Outer des Inventars ist.
+            uintptr_t Character = 0;
+            for (const uintptr_t Object : InstancesOf("DDCharacter", 0x30))
+                if (Owner && Read<uintptr_t>(Object + 0x2C8) == Owner)
+                    Character = Object;
+            uintptr_t OwnerSet = 0;
+            for (const uintptr_t Object : InstancesOf("DDCharacterAttributeSet", 0x30))
+                if (Owner && Read<uintptr_t>(Object + 0x20) == Owner)
+                    OwnerSet = Object;
+            const Array Slots = Read<Array>(Inventory + 0x100);
+            Log("Shop: Inventar " + std::to_string(Inventory) + (Inventory == LocalInventory() ? " (eigenes)" : "") + ", Figur " + std::to_string(Character) +
+                ", ExtraHands " + (OwnerSet ? std::to_string(Read<float>(OwnerSet + 0x10C)) : std::string("?")) + ", OccupiedHands " +
+                (OwnerSet ? std::to_string(Read<float>(OwnerSet + 0x11C)) : std::string("?")) + ", Felder " + std::to_string(Slots.Count));
+            const auto Reduction = [&](std::vector<Coord> Tiles)
+            {
+                int32_t Total = -1;
+                for (const uintptr_t Subsystem : Subsystems)
+                {
+                    struct
+                    {
+                        uintptr_t Inventory;
+                        Array Tiles;
+                        int32_t ReturnValue;
+                        uint8_t Pad[4];
+                    } In{Inventory, {reinterpret_cast<uintptr_t>(Tiles.data()), static_cast<int32_t>(Tiles.size()), static_cast<int32_t>(Tiles.size())}, 0, {}};
+                    if (ForTiles)
+                        Call(Subsystem, ForTiles, &In);
+                    Total = (std::max)(Total, In.ReturnValue);
+                }
+                return Total;
+            };
+            std::string Reduced, Free;
+            for (int32_t s = 0; s < Slots.Count && s < 512; ++s)
+                if (const uintptr_t Slot = Read<uintptr_t>(Slots.Data + 8 * s))
+                {
+                    const Coord At{Read<int32_t>(Slot + 0x28), Read<int32_t>(Slot + 0x2C)};
+                    const std::string Name = " (" + std::to_string(At.X) + "," + std::to_string(At.Y) + ")";
+                    if (const int32_t Amount = Reduction({At}); Amount != 0)
+                        Reduced += Name + "=" + std::to_string(Amount);
+                    if (!Read<uintptr_t>(Slot + 0x30))
+                        Free += Name;
+                }
+            Log("Shop:   Abzug je Feld:" + (Reduced.empty() ? std::string(" keiner") : Reduced) + "; frei:" + Free);
+            // Selektorfelder je Rucksack-Item (InventoryEffectHelperLibrary.GetSelectorTilePositions), die goldenen Felder des Panels.
+            const uintptr_t Selector = FindObject("GetSelectorTilePositions", "InventoryEffectHelperLibrary");
+            for (const uintptr_t Item : ItemsOf(Inventory))
+            {
+                if (!Selector || !Read<uint8_t>(Item + 0x180))
+                    continue;
+                struct
+                {
+                    uintptr_t Item, Inventory;
+                    Array ReturnValue;
+                } In{Item, Inventory, {}};
+                Call(Library, Selector, &In);
+                std::string Text;
+                for (int32_t t = 0; t < In.ReturnValue.Count && t < 32; ++t)
+                    Text += " (" + std::to_string(Read<int32_t>(In.ReturnValue.Data + 8 * t)) + "," + std::to_string(Read<int32_t>(In.ReturnValue.Data + 8 * t + 4)) + ")";
+                if (!Text.empty())
+                    Log("Shop:   Selektor " + ItemText(Item) + ":" + Text);
+            }
+            // Buff "Hände ignorieren": BuffType (+0x40, FGameplayTag) am Klassen-Defaultobjekt der Plasmahand-Wirkung, Summe je Item
+            // ueber InventoryItemInstance.GetBuffValueSum.
+            const uintptr_t BuffDefault = FindObject("Default__BP_Effect_BuffOtherItems_IgnoreHandRequirements_C", nullptr);
+            const uintptr_t BuffSum = FindObject("GetBuffValueSum", "InventoryItemInstance");
+            const uint64_t BuffTag = BuffDefault ? Read<uint64_t>(BuffDefault + 0x40) : 0;
+            for (const uintptr_t Item : ItemsOf(Inventory))
+            {
+                struct
+                {
+                    uintptr_t Data;
+                    int32_t ReturnValue;
+                    uint8_t Pad[4];
+                } Base{Read<uintptr_t>(Item + 0xE0), 0, {}};
+                if (Unmodified && Base.Data)
+                    Call(Library, Unmodified, &Base);
+                if (!Read<uint8_t>(Item + 0x180))
+                {
+                    // Form (ItemData +0xE8, Tiles +0x28) der Items ausserhalb des Rucksacks, fuer "!shop place <ItemData> <x> <y> [Drehung]".
+                    const uintptr_t Shape = Read<uintptr_t>(Read<uintptr_t>(Item + 0xE0) + 0xE8);
+                    const Array Form = Shape ? Read<Array>(Shape + 0x28) : Array{};
+                    std::string Text;
+                    for (int32_t t = 0; t < Form.Count && t < 16; ++t)
+                        Text += " (" + std::to_string(Read<int32_t>(Form.Data + 8 * t)) + "," + std::to_string(Read<int32_t>(Form.Data + 8 * t + 4)) + ")";
+                    Log("Shop:   ausserhalb " + ItemText(Item) + ", ungeaendert " + std::to_string(Base.ReturnValue) + " Haende, Form" + Text);
+                    continue;
+                }
+                if (Base.ReturnValue <= 0)
+                    continue;
+                struct
+                {
+                    uint64_t Tag;
+                    float ReturnValue;
+                    uint8_t Pad[4];
+                } Buff{BuffTag, 0, {}};
+                if (BuffSum && BuffTag)
+                    Call(Item, BuffSum, &Buff);
+                Log("Shop:   " + ItemText(Item) + " Buff Haende ignorieren " + std::to_string(Buff.ReturnValue));
+                const auto Hands = [&](bool IgnoreModifier, bool IgnoreBuff)
+                {
+                    struct
+                    {
+                        uintptr_t Character, Item, Inventory;
+                        Array AdditionalSlots;
+                        bool IgnoreModifier, IgnoreBuff;
+                        uint8_t Pad[2];
+                        int32_t ReturnValue;
+                    } In{Character, Item, Inventory, {}, IgnoreModifier, IgnoreBuff, {}, -1};
+                    static_assert(sizeof(In) == 0x30);
+                    if (Required && Library)
+                        Call(Library, Required, &In);
+                    return In.ReturnValue;
+                };
+                std::vector<Coord> Tiles;
+                for (int32_t s = 0; s < Slots.Count && s < 512; ++s)
+                    if (const uintptr_t Slot = Read<uintptr_t>(Slots.Data + 8 * s); Slot && Read<uintptr_t>(Slot + 0x30) == Item)
+                        Tiles.push_back({Read<int32_t>(Slot + 0x28), Read<int32_t>(Slot + 0x2C)});
+                Log("Shop:   " + ItemText(Item) + " Pivot (" + std::to_string(Read<int32_t>(Item + 0x28)) + "," + std::to_string(Read<int32_t>(Item + 0x2C)) +
+                    ") Felder " + std::to_string(Tiles.size()) + ": Haende " + std::to_string(Hands(false, false)) + ", ohne Modifikator " +
+                    std::to_string(Hands(true, false)) + ", ohne Buff " + std::to_string(Hands(false, true)) + ", ungeaendert " + std::to_string(Base.ReturnValue) +
+                    ", Abzug Felder " + std::to_string(Reduction(Tiles)));
+            }
+        }
     }
     else if (Action == "choose")
     {
@@ -1089,7 +1234,16 @@ void ShopCommand(const std::wstring& Args)
         // OccupyBackpackSlots), ohne Drehung auf das erste freie passende Feld. "!shop take <ItemData>" nimmt es wieder heraus
         // (UnoccupyBackpackSlots, RemoveFromBackpack mit ForceRemoveAllEffects). Beim Client laufen die Aufrufe wie die des Panels
         // durch die Mod: in einer Bearbeitung lokal, sonst als RPC zum Host. Die Haende-Pruefung des Panels entfaellt dabei.
-        const std::string DataName = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+        // opt-haende-vorschau-items: "!shop place <ItemData> <x> <y> [Drehung]" legt mit Pivot (x, y) statt auf das erste freie Feld,
+        // mit Drehung n die Form n-mal um 90 Grad gedreht ((x, y) -> (-y, x), SetTurns(n)).
+        std::string DataName = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+        int32_t Fixed[2]{}, Turns = 0;
+        bool HasFixed = false;
+        if (const size_t NameEnd = DataName.find(' '); NameEnd != std::string::npos)
+        {
+            HasFixed = sscanf_s(DataName.c_str() + NameEnd + 1, "%d %d %d", &Fixed[0], &Fixed[1], &Turns) >= 2;
+            DataName.resize(NameEnd);
+        }
         const uintptr_t Inventory = LocalInventory();
         const bool Place = Action == "place";
         uintptr_t Item = 0;
@@ -1125,22 +1279,30 @@ void ShopCommand(const std::wstring& Args)
         const Array Slots = Read<Array>(Inventory + 0x100);
         const uintptr_t Shape = Read<uintptr_t>(Read<uintptr_t>(Item + 0xE0) + 0xE8);
         const Array Tiles = Shape ? Read<Array>(Shape + 0x28) : Array{};
+        std::vector<std::pair<int32_t, int32_t>> Offsets;
+        for (int32_t t = 0; t < Tiles.Count && t < 16; ++t)
+        {
+            int32_t X = Read<int32_t>(Tiles.Data + 8 * t), Y = Read<int32_t>(Tiles.Data + 8 * t + 4);
+            for (int32_t r = 0; r < (Turns % 4 + 4) % 4; ++r)
+                std::tie(X, Y) = std::make_pair(-Y, X);
+            Offsets.emplace_back(X, Y);
+        }
         std::vector<uintptr_t> Target;
         int32_t Pivot[2]{};
-        for (int32_t k = 0; k < Slots.Count && Target.empty() && Tiles.Count > 0 && Tiles.Count <= 16; ++k)
+        for (int32_t k = 0; k < Slots.Count && Target.empty() && !Offsets.empty() && Tiles.Count <= 16 && (!HasFixed || k == 0); ++k)
         {
             const uintptr_t Start = Read<uintptr_t>(Slots.Data + 8 * k);
             if (!Start)
                 continue;
-            Pivot[0] = Read<int32_t>(Start + 0x28) - Read<int32_t>(Tiles.Data);
-            Pivot[1] = Read<int32_t>(Start + 0x2C) - Read<int32_t>(Tiles.Data + 4);
-            for (int32_t t = 0; t < Tiles.Count; ++t)
+            Pivot[0] = HasFixed ? Fixed[0] : Read<int32_t>(Start + 0x28) - Offsets[0].first;
+            Pivot[1] = HasFixed ? Fixed[1] : Read<int32_t>(Start + 0x2C) - Offsets[0].second;
+            for (size_t t = 0; t < Offsets.size(); ++t)
             {
                 uintptr_t Found = 0;
                 for (int32_t s = 0; s < Slots.Count && !Found; ++s)
                     if (const uintptr_t Slot = Read<uintptr_t>(Slots.Data + 8 * s);
-                        Slot && Read<int32_t>(Slot + 0x28) == Pivot[0] + Read<int32_t>(Tiles.Data + 8 * t) &&
-                        Read<int32_t>(Slot + 0x2C) == Pivot[1] + Read<int32_t>(Tiles.Data + 8 * t + 4) && !Read<uintptr_t>(Slot + 0x30))
+                        Slot && Read<int32_t>(Slot + 0x28) == Pivot[0] + Offsets[t].first &&
+                        Read<int32_t>(Slot + 0x2C) == Pivot[1] + Offsets[t].second && !Read<uintptr_t>(Slot + 0x30))
                         Found = Slot;
                 if (!Found)
                 {
