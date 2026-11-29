@@ -64,6 +64,9 @@ static_assert(UNetDriver::ClientConnections == offsetof(SDK::UNetDriver, ClientC
 
 static_assert(AGameStateBase::PlayerArray == offsetof(SDK::AGameStateBase, PlayerArray));
 
+static_assert(UClass::ClassDefaultObject == offsetof(SDK::UClass, ClassDefaultObject));
+static_assert(FItemEffectWrapper::Size == sizeof(SDK::FItemEffectWrapper));
+
 }
 
 #endif

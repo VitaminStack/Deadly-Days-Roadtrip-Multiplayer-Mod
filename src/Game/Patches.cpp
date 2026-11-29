@@ -269,6 +269,8 @@ void Tick()
         { const GameThread::SlowScope Watch("Belohnungen"); Rewards::Tick(); }
     if (ListOn(HealthBar))
         { const GameThread::SlowScope Watch("Busbalken"); TickBusBar(Role); }
+    if (ListOn(HealthBar))
+        { const GameThread::SlowScope Watch("HP-Replikation"); TickHealthReplication(Role); }
     if (ListOn(Widget))
         { const GameThread::SlowScope Watch("Lootbalken"); TickLootBar(Role); }
     if (ListOn(Widget))
@@ -277,6 +279,8 @@ void Tick()
         { const GameThread::SlowScope Watch("Kartenkisten"); TickMapCrateOpenings(); }
     if (ListOn(Inventory))
         { const GameThread::SlowScope Watch("Aufsammelklang"); TickLootSound(Role); }
+    if (ListOn(Inventory))
+        { const GameThread::SlowScope Watch("Hände-Wirkungen"); TickHandEffects(Role, Second); }
     if (ListOn(Widget))
         { const GameThread::SlowScope Watch("Blut"); TickBlood(Role); }
     if (ListOn(BodyPart))

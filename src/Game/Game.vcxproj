@@ -57,6 +57,7 @@
     <ClCompile Include="InventoryEdit.cpp" />
     <ClCompile Include="ExpPatches.cpp" />
     <ClCompile Include="ItemAbilityPatches.cpp" />
+    <ClCompile Include="HandEffects.cpp" />
     <ClCompile Include="ProjectilePatches.cpp" />
     <ClCompile Include="NetworkObjects.cpp" />
     <ClCompile Include="ConsoleAdapter.cpp" />
@@ -106,6 +107,8 @@
     <ClInclude Include="CodeCave.h" />
     <ClInclude Include="SessionProbe.h" />
     <ClInclude Include="HandPreview.h" />
+    <ClInclude Include="HandEffectPolicy.h" />
+    <ClInclude Include="HandEffects.h" />
     <ClInclude Include="ItemAbilityPolicy.h" />
     <ClInclude Include="TelegraphAdapter.h" />
     <ClInclude Include="TelegraphPolicy.h" />
@@ -134,7 +137,9 @@
     <ClInclude Include="DamageNumberAdapter.h" />
     <ClInclude Include="DevAdapter.h" />
     <ClInclude Include="PatchPolicy.h" />
+    <ClInclude Include="AttributeReplicationPolicy.h" />
     <ClInclude Include="BusFloorPolicy.h" />
+    <ClInclude Include="TileFloorPolicy.h" />
     <ClInclude Include="PatchRuntime.h" />
     <ClInclude Include="Patches.h" />
     <ClInclude Include="RemoteP2Policy.h" />

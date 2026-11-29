@@ -113,6 +113,17 @@ namespace AGameStateBase
 inline constexpr uintptr_t PlayerArray = 0x2C0;
 }
 
+// opt-haende-vorschau-items (HandEffects.cpp): Wirkungsklassen über ihr Klassen-Defaultobjekt, Elemente von ItemEffectWrappers.
+namespace UClass
+{
+inline constexpr uintptr_t ClassDefaultObject = 0x118;
+}
+
+namespace FItemEffectWrapper
+{
+inline constexpr uintptr_t Size = 0xB0;
+}
+
 // Nicht reflektiert (Pad hinter PlayerLocations), darum ohne Prüfung in SdkChecks.cpp; Beleg in docs/OFFSETS.md.
 namespace AReaperSpawner
 {

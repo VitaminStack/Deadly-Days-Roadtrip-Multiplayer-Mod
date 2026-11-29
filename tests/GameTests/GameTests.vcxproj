@@ -28,7 +28,9 @@
     <ClCompile Include="PatchTests.cpp" />
     <ClCompile Include="AddressMapTests.cpp" />
     <ClCompile Include="ReflectionTests.cpp" />
+    <ClCompile Include="AttributeReplicationPolicyTests.cpp" />
     <ClCompile Include="BusFloorPolicyTests.cpp" />
+    <ClCompile Include="TileFloorPolicyTests.cpp" />
     <ClCompile Include="InventoryEditTests.cpp" />
     <ClCompile Include="AirdropTests.cpp" />
     <ClCompile Include="ExpBoundsTests.cpp" />
@@ -41,6 +43,7 @@
     <ClCompile Include="BloodPolicyTests.cpp" />
     <ClCompile Include="EnemySoundPolicyTests.cpp" />
     <ClCompile Include="HandPreviewTests.cpp" />
+    <ClCompile Include="HandEffectPolicyTests.cpp" />
     <ClCompile Include="ItemAbilityPolicyTests.cpp" />
     <ClCompile Include="TutorialAdapterTests.cpp" />
     <ClCompile Include="WorldAdapterTests.cpp" />
