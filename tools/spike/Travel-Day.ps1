@@ -14,6 +14,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
+Assert-RunFlow 'Travel-Day.ps1'
 $Session = Get-Session
 $GameInput = Join-Path $PSScriptRoot 'Game-Input.ps1'
 

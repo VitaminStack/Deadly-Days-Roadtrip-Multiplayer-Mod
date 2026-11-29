@@ -316,7 +316,7 @@ function Wait-Condition([scriptblock]$Condition, [string]$What, [int]$TimeoutSec
 
 # Spielablauf ohne Maus, Tastatur und Fensterfokus (test-ohne-eingabe): Befehle 'run ...' und 'ui ...' des Testkanals der Mod,
 # siehe src\Game\TestFlow.h. Ohne Testkanal (Sitzung ohne -Mod, Start ueber Steam) bricht der Aufruf ab, statt wie frueher still
-# Maus und Tastatur zu uebernehmen. Game-Input.ps1 click/key/drag sind gesperrt.
+# Maus und Tastatur zu uebernehmen. Game-Input.ps1 click, key, drag und hold sind gesperrt.
 function Assert-RunFlow([string]$What) {
     if (Test-ModControl) { return }
     throw ("${What}: braucht den Testkanal der Mod (Sitzung mit Start-Session.ps1 -Mod, nicht -SteamLaunch). Ohne ihn ginge das nur " +

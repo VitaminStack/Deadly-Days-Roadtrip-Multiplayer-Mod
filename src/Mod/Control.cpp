@@ -3,10 +3,12 @@
 #include <windows.h>
 #include <sddl.h>
 
+#include <atomic>
 #include <chrono>
 #include <future>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <thread>
 
 #include "Core/Dispatcher.h"
@@ -165,10 +167,28 @@ BOOL WINAPI QuietSetWindowPos(HWND Window, HWND After, int X, int Y, int Width, 
 
 // Die Hooks oben fangen nur Aufrufe ueber user32 ab; im Test am 29.11.2026 kam das Fenster trotzdem nach vorn. Der CBT-Hook
 // sieht jede Aktivierung eines Fensters dieses Threads, egal ueber welchen Weg, und lehnt sie ab. Durchgelassen wird nur, was
-// vom Nutzer kommt: ein Mausklick ins Fenster oder eine Eingabe in den letzten Sekundenbruchteilen (Alt-Tab, Taskleiste). Arbeitet
-// der Nutzer gerade in einem anderen Programm, verhindert Windows selbst, dass ein Hintergrundprozess den Vordergrund nimmt.
+// vom Nutzer kommt: ein Mausklick ins Fenster, oder der Nutzer bedient gerade die Windows-Shell (Taskleiste, Alt-Tab: das
+// Vordergrundfenster gehoert dann explorer.exe) und hat in den letzten Sekundenbruchteilen etwas eingegeben. Tippt der Nutzer
+// in einem anderen Programm, bleibt die Aktivierung also gesperrt.
 HWND(WINAPI* OriginalCreateWindowExW)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID) = nullptr;
 constexpr DWORD kUserInputWindowMs = 700;
+
+bool ShellForeground()
+{
+    DWORD Process = 0;
+    const HWND Foreground = GetForegroundWindow();
+    if (!Foreground || !GetWindowThreadProcessId(Foreground, &Process) || !Process)
+        return false;
+    wchar_t Path[MAX_PATH]{};
+    DWORD Size = MAX_PATH;
+    const HANDLE Handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, Process);
+    const bool Read = Handle && QueryFullProcessImageNameW(Handle, 0, Path, &Size);
+    if (Handle)
+        CloseHandle(Handle);
+    const std::wstring_view Name(Path, Read ? Size : 0);
+    constexpr std::wstring_view Shell = L"\\explorer.exe";
+    return Name.size() >= Shell.size() && _wcsicmp(Name.substr(Name.size() - Shell.size()).data(), Shell.data()) == 0;
+}
 
 LRESULT CALLBACK QuietCbt(int Code, WPARAM WParam, LPARAM LParam)
 {
@@ -176,8 +196,15 @@ LRESULT CALLBACK QuietCbt(int Code, WPARAM WParam, LPARAM LParam)
     {
         const auto* Info = reinterpret_cast<const CBTACTIVATESTRUCT*>(LParam);
         LASTINPUTINFO Last{sizeof(Last), 0};
-        const bool RecentInput = GetLastInputInfo(&Last) && GetTickCount() - Last.dwTime < kUserInputWindowMs;
-        if (!(Info && Info->fMouse) && !RecentInput)
+        const DWORD IdleMs = GetLastInputInfo(&Last) ? GetTickCount() - Last.dwTime : MAXDWORD;
+        const bool Mouse = Info && Info->fMouse;
+        const bool Shell = !Mouse && IdleMs < kUserInputWindowMs && ShellForeground();
+        // Jede Entscheidung ins Log, damit eine Messung zeigt, welcher Fall auftrat. Begrenzt, falls das Spiel es oft versucht.
+        static std::atomic<int> Logged = 0;
+        if (Logged.fetch_add(1) < 200)
+            Core::Log::Info("Testsitzung: Fensteraktivierung {} (Nutzer zuletzt vor {} ms aktiv)",
+                            Mouse ? "durch Mausklick zugelassen" : Shell ? "ueber die Windows-Shell zugelassen" : "abgelehnt", IdleMs);
+        if (!Mouse && !Shell)
             return 1;
     }
     return CallNextHookEx(nullptr, Code, WParam, LParam);

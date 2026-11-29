@@ -30,6 +30,10 @@ public static class FocusWatch {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr Window, out uint Process);
     [DllImport("user32.dll")] static extern IntPtr WindowFromPoint(POINT Point);
     [DllImport("user32.dll")] static extern IntPtr GetAncestor(IntPtr Window, uint Flags);
+    [StructLayout(LayoutKind.Sequential)] struct LASTINPUTINFO { public uint Size, Time; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LASTINPUTINFO Info);
+    // Millisekunden seit der letzten Eingabe des Nutzers: zeigt, ob er beim Ereignis gerade gearbeitet hat.
+    static long Idle() { var Info = new LASTINPUTINFO(); Info.Size = 8; return GetLastInputInfo(ref Info) ? (long)unchecked((uint)Environment.TickCount - Info.Time) : -1L; }
     static string NameOf(uint Process) { try { return Process == 0 ? "" : System.Diagnostics.Process.GetProcessById((int)Process).ProcessName; } catch { return "?"; } }
     static uint OwnerOf(IntPtr Window) { uint Process; GetWindowThreadProcessId(Window, out Process); return Process; }
     // Liefert: Proben, Vordergrundwechsel, davon auf das Spiel, Maussprünge, davon in ein Spielfenster.
@@ -49,7 +53,7 @@ public static class FocusWatch {
                     uint Owner = OwnerOf(Window); string Process = Name(Owner);
                     bool IsGame = string.Equals(Process, Game, StringComparison.OrdinalIgnoreCase);
                     ++Changes; if (IsGame) ++GameChanges;
-                    Log.WriteLine("{0:F3} vordergrund {1} pid={2}{3}", Clock.Elapsed.TotalSeconds, Process, Owner, IsGame ? " SPIEL" : ""); Log.Flush();
+                    Log.WriteLine("{0:F3} vordergrund {1} pid={2} nutzer_vor_ms={4}{3}", Clock.Elapsed.TotalSeconds, Process, Owner, IsGame ? " SPIEL" : "", Idle()); Log.Flush();
                     LastWindow = Window;
                 }
                 int Dx = Point.X - Last.X, Dy = Point.Y - Last.Y;
@@ -58,7 +62,7 @@ public static class FocusWatch {
                     string Process = Name(OwnerOf(Under));
                     bool IsGame = string.Equals(Process, Game, StringComparison.OrdinalIgnoreCase);
                     ++Jumps; if (IsGame) ++GameJumps;
-                    Log.WriteLine("{0:F3} maussprung ({1},{2}) -> ({3},{4}) ueber {5}{6}", Clock.Elapsed.TotalSeconds, Last.X, Last.Y, Point.X, Point.Y, Process, IsGame ? " SPIEL" : ""); Log.Flush();
+                    Log.WriteLine("{0:F3} maussprung ({1},{2}) -> ({3},{4}) ueber {5} nutzer_vor_ms={7}{6}", Clock.Elapsed.TotalSeconds, Last.X, Last.Y, Point.X, Point.Y, Process, IsGame ? " SPIEL" : "", Idle()); Log.Flush();
                 }
                 Last = Point;
             }
