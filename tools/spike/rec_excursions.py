@@ -4,7 +4,7 @@ Ausflug = eine Figur springt von einem Bild zum naechsten um mehr als --jump Ein
 naeher als --back am Ort davor. Meldet je Platz Anzahl, Dauer, Bilder, Auslenkung des Blickorts, wie viele falsche Orte nahe dem
 Weltursprung liegen, wie viele mit einem Wechsel der Unterlage (Ereignis base, -80 bis +120 ms) zusammenfallen, und je Klasse
 der Unterlage die haeufigsten falschen y-Werte. Liest nur die Datei. Format: docs/TESTING.md (Flugschreiber).
-Befund: docs/faelle/opt-kamera-ruck.md."""
+Befund: opt-kamera-ruck, docs/themen/SPIELER_UND_KAMERA.md."""
 import argparse
 import math
 import sys
