@@ -97,10 +97,13 @@ ListsResult InstallLists(std::span<const PatchList> Lists, Code::Writer& Code, s
 // AddressMap, freigabe-1-0-2), sonst nur mit dem Entwicklerschalter DDCOOP_PARTIAL_PATCHES=1.
 bool PartialInstallAllowed(bool SwitchOn, uint32_t Build);
 
-// Lobby erstellen/beitreten sperren: auf einem weiteren Build (nicht Referenz) nur Coop, wenn die Teilinstallation sauber
-// durchlief und die Kernlisten Player und Client stehen. Ohne die Player-Liste stürzt der Host beim Beitritt ab.
-// CoreLists: beide Kernlisten gesetzt. Der Referenz-Build bleibt unberührt.
+// Lobby erstellen/beitreten sperren: nur Coop, wenn die Patches stehen, auf einem weiteren Build nach sauberer Teilinstallation
+// mit den Kernlisten Player und Client. Ohne die Player-Liste stürzt der Host beim Beitritt ab. Das gilt auch auf dem Referenz-Build:
+// Fand die Mod dort keinen Speicher für Code-Höhlen, blieben alle Patches aus (metabase-beitritt-absturz). CoreLists: beide
+// Kernlisten gesetzt.
 bool CoopBlocked(State Value, uint32_t Build, bool CoreLists);
 // Für den laufenden Prozess.
 bool CoopBlocked();
+// Grund für die Anzeige: fehlende Patches auf dem Referenz-Build oder noch nicht unterstützte Spielversion.
+const char* CoopBlockedText();
 }

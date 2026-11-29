@@ -198,12 +198,12 @@ UI::OverlayStatus ToOverlay(const Net::SessionStatus& Status)
     Result.Players = Status.Members > 0 ? static_cast<unsigned>(Status.Members) : 0;
     Result.HasPing = Status.PingMs >= 0 && !Status.IsHost;
     Result.PingMs = Result.HasPing ? static_cast<unsigned>(Status.PingMs) : 0;
-    // Weiterer Spiel-Build ohne die Kernlisten: kein Coop, siehe Game::Patches::CoopBlocked.
+    // Ohne Patches oder auf einem weiteren Build ohne die Kernlisten: kein Coop, siehe Game::Patches::CoopBlocked.
     const bool Blocked = Game::Patches::CoopBlocked();
     Result.CanCreate = Status.CanCreate && !Blocked;
     Result.CanJoin = Status.CanJoin && !Blocked;
     if (Blocked && !Active)
-        Result.Message = "Diese Spielversion wird noch nicht unterstützt, Coop gesperrt";
+        Result.Message = Game::Patches::CoopBlockedText();
     Result.CanInvite = Status.CanInvite;
     Result.CanLeave = Status.CanLeave;
     Result.Mode = Status.Mode;
@@ -219,7 +219,7 @@ void OnAction(UI::LobbyRequest Request)
         return;
     if ((Request.Action == UI::LobbyAction::Create || Request.Action == UI::LobbyAction::Join) && Game::Patches::CoopBlocked())
     {
-        Core::Log::Warn("Lobby: Spiel-Build ohne Patches, Erstellen und Beitreten gesperrt");
+        Core::Log::Warn("Lobby: ohne Patches, Erstellen und Beitreten gesperrt");
         return;
     }
     switch (Request.Action)
@@ -294,7 +294,7 @@ void Tick()
     if ((Lobby.StartCreate || Lobby.StartJoin) && Now >= Lobby.StartAfter && Game::ReadWorld())
     {
         if (Game::Patches::CoopBlocked())
-            Core::Log::Warn("Lobby: Spiel-Build ohne Patches, Start über Einladung oder Testschalter verworfen");
+            Core::Log::Warn("Lobby: ohne Patches, Start über Einladung oder Testschalter verworfen");
         else if (Lobby.StartCreate)
             Lobby.Session->Create();
         else
@@ -391,7 +391,7 @@ std::string Execute(const Net::Control::Command& Command)
     // Wie OnAction: danach sofort neu veröffentlichen, damit das Overlay nicht hinterherhinkt.
     Lobby.NextPublish = {};
     if ((Command.Kind == CommandKind::LobbyCreate || Command.Kind == CommandKind::LobbyJoin) && Game::Patches::CoopBlocked())
-        return Net::Control::ErrorReply("Spiel-Build ohne Patches, Coop gesperrt");
+        return Net::Control::ErrorReply(Game::Patches::CoopBlockedText());
     switch (Command.Kind)
     {
     case CommandKind::LobbyCreate: return Done(Lobby.Session->Create(), "Erstellen nicht möglich");

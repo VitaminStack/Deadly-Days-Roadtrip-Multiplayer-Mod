@@ -130,7 +130,22 @@ nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den Host.
 - Nur ein Konsolenbefehl `servertravel` läuft noch am Ladeablauf vorbei; der Testkanal nimmt ihn nur, wenn `SeamlessTravelToLevel` fehlt.
 - [Vermutung, nicht gemessen] Scheitert die umgeleitete Reise, nachdem das Original den Ladezustand gesetzt hat, bliebe der Host im
   Laden und pausiert. Der Konsolenbefehl scheitert nur ohne Welt oder ohne `KismetSystemLibrary`; im Test nie gesehen.
-- Offen, eigene Aufgabe `metabase-beitritt-absturz`: Absturz des Hosts beim Beitritt des Clients in der MetaBase (`0x5906F08`,
-  Nullzeiger, einmal in acht Sitzungsstarts, vor jeder Mission). Der Ladeablauf lief dort nicht, die Abfrage des Hosts schon.
+- Der Absturz beim Beitritt in der MetaBase hatte eine andere Ursache, siehe unten.
 - Der Client gleicht nur Abweichungen über 1 s nach. Gemessen in ungestörten Läufen unter 0,2 s Versatz; „Nacht Client: Nacht
   begonnen“ markiert den Nachtbeginn beim Client je Welt.
+
+## Absturz beim Beitritt in der MetaBase (`metabase-beitritt-absturz`)
+
+- [Belegt, Log und Disassembly] Der abgestürzte Host schrieb beim Start „Patches: kein Speicher für Code-Höhlen in Sprungweite der Exe“
+  und setzte darum keinen Patch. `0x5906F08` liest `GetLocalPlayer()` des neuen Controllers ohne Nullprüfung; für den Controller des
+  Netz-Clients ist das null. Den Schutz dafür setzt sonst der Patch „Spawn des Remote-Spielers“. Mit der Nacht hat es nichts zu tun.
+- [Belegt] Häufigkeit auf diesem PC: einmal in 494 Mod-Logs. Die Exe lag normal (`0x7FF6036E0000`). Die Suche nach Speicher für die
+  Höhlen probierte nur 0,25 bis 1,75 GB unter der Exe, Seite für Seite. [Vermutung] Ein großer fremder Bereich (etwa die
+  Control-Flow-Guard-Tabelle von Windows) lag zufällig genau dort; der Minidump enthält die Speicherbelegung nicht.
+- [Belegt] `CoopBlocked` sperrte die Lobby ohne Patches nur auf fremden Builds. Auf dem unterstützten Build durfte ein Host ohne
+  Patches eine Lobby eröffnen, der Beitritt endete im Absturz.
+- Behebung: `AllocateNear` sucht über `VirtualQuery` freie Bereiche im ganzen Fenster unter der Exe und, falls dort nichts frei ist,
+  über ihr (`CaveWindowBelow`, `CaveWindowAbove`, jede Stelle bleibt in rel32-Weite). Ohne Patches sperrt `CoopBlocked` Erstellen und
+  Beitreten auch auf dem unterstützten Build, mit der Meldung „Die Mod konnte ihre Patches nicht setzen“. Das Log nennt die Lage der Höhlen.
+- Prüfung: Ein Test belegt im Testprozess das ganze untere Fenster, die Höhle landet dann über der Exe in rel32-Weite. Im Spiel drei
+  Sitzungsstarts (Höhlen unter der Exe, 67 Patches bei beiden) und ein Lauf über zwei Tage ohne Absturz.

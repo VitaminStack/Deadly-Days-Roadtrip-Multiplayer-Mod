@@ -23,17 +23,41 @@ Writer::Writer(uint8_t* Buffer, size_t Size) : Out(Buffer), End(Buffer ? Buffer 
 {
 }
 
-bool Writer::AllocateNear(uintptr_t Anchor, size_t Size)
+namespace
 {
-    // Unterhalb der Exe liegt beim Spiel freier Adressraum, die Grenze hält jeden Sprung in rel32-Weite.
-    constexpr uintptr_t Granularity = 0x10000;
-    constexpr uintptr_t MinDistance = 0x10000000;
-    constexpr uintptr_t MaxDistance = 0x70000000;
-    if (Anchor < MaxDistance)
-        return false;
-    for (uintptr_t Try = (Anchor - MinDistance) & ~(Granularity - 1); Try > Anchor - MaxDistance; Try -= Granularity)
+// Erste freie, ausgerichtete Stelle für Size Bytes in Window, über die Liste der Speicherbereiche (VirtualQuery). Belegte und
+// reservierte Bereiche werden übersprungen, statt jede Adresse einzeln zu versuchen.
+void* AllocateIn(const CaveWindow& Window, size_t Size)
+{
+    uintptr_t At = Window.Low;
+    while (At < Window.High)
     {
-        void* Page = VirtualAlloc(reinterpret_cast<void*>(Try), Size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
+        MEMORY_BASIC_INFORMATION Info{};
+        if (!VirtualQuery(reinterpret_cast<void*>(At), &Info, sizeof(Info)))
+            return nullptr;
+        const uintptr_t RegionStart = reinterpret_cast<uintptr_t>(Info.BaseAddress);
+        const uintptr_t RegionEnd = RegionStart + Info.RegionSize;
+        if (Info.State == MEM_FREE)
+        {
+            const uintptr_t Start = (At + CaveGranularity - 1) & ~(CaveGranularity - 1);
+            if (Start < Window.High && Start + Size <= RegionEnd)
+                if (void* Page = VirtualAlloc(reinterpret_cast<void*>(Start), Size, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE))
+                    return Page;
+        }
+        if (RegionEnd <= At)
+            return nullptr;
+        At = RegionEnd;
+    }
+    return nullptr;
+}
+}
+
+bool Writer::AllocateNear(uintptr_t Anchor, uintptr_t ImageSize, size_t Size)
+{
+    // Unter der Exe von oben nach unten wäre am nächsten, VirtualQuery läuft aber aufwärts; jede Stelle im Fenster reicht.
+    for (const CaveWindow& Window : {CaveWindowBelow(Anchor, ImageSize, Size), CaveWindowAbove(Anchor, ImageSize, Size)})
+    {
+        void* Page = Window.Low < Window.High ? AllocateIn(Window, Size) : nullptr;
         if (!Page)
             continue;
         Out = static_cast<uint8_t*>(Page);
