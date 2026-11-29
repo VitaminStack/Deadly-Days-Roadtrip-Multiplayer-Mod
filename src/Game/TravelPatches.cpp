@@ -1,4 +1,6 @@
-// Host: Die lokale Reise des Spiels wird servertravel, damit der Client mitkommt. Aus Spike Travel.cpp.
+// Host: Die lokale Reise des Spiels wird servertravel, damit der Client mitkommt. Aus Spike Travel.cpp. Der Ladeablauf des Spiels
+// (Pause, Ladebild, OnLoadingStarted, OnLoadingFinished) läuft dabei nativ, nur sein innerer Reiseschritt wird umgeleitet
+// (coop-nacht-fehlt, docs/faelle/coop-nacht-fehlt.md).
 #include <string>
 
 #include "Core/Dispatcher.h"
@@ -15,15 +17,15 @@ namespace
 {
 constexpr uintptr_t SetClientTravel = 0x3262A00;
 constexpr uintptr_t SeamlessTravelToLevel = 0x597D860;
+constexpr uintptr_t LevelTravel = 0x5983540; // ULoadingSubSystem, innerer Schritt: reist lokal (UWorld::SeamlessTravel)
 constexpr uintptr_t LoadSettingsPackage = 0x10;
-constexpr uintptr_t LoadingTimescaleManager = 0xE0; // ULoadingSubSystem::TimescaleManager
-constexpr uintptr_t TimescaleRequestCount = 0x50;   // UTimescaleManager::TimeRequests, Plätze der SparseArray
-constexpr uintptr_t TimescaleRequestFree = 0x7C;    // davon frei
+constexpr uintptr_t SoftPathPackage = 0x8; // FSoftObjectPath, Paket-FName nach dem ersten Feld
 
 using SetClientTravelFn = void(__fastcall*)(uintptr_t, uintptr_t, const wchar_t*, uint32_t);
 using SeamlessTravelFn = void(__fastcall*)(uintptr_t, uintptr_t);
 SetClientTravelFn OriginalSetClientTravel = nullptr;
 SeamlessTravelFn OriginalSeamlessTravel = nullptr;
+SeamlessTravelFn OriginalLevelTravel = nullptr;
 
 struct FString
 {
@@ -78,32 +80,10 @@ void __fastcall SetClientTravelHook(uintptr_t Engine, uintptr_t World, const wch
     QueueServerTravel(Target);
 }
 
-// Das Original startet den Ladeablauf: eigene Pause, dann TimescaleManager::ClearAllRequests. Die Umleitung überspringt
-// das, die Freeze-Anfrage aus FinishMission bliebe stehen und hielte jede weitere Runde an. Darum hier dasselbe Abräumen.
-void ClearTimeRequests(uintptr_t LoadingSubsystem)
-{
-    const uintptr_t Timescale = Memory::ReadPointer(LoadingSubsystem + LoadingTimescaleManager).value_or(0);
-    static const uintptr_t Function = Objects::FindObject("ClearAllRequests", "TimescaleManager");
-    if (!Timescale || !Function)
-    {
-        Core::Log::Error("Reise: Zeitanfragen nicht abgeräumt, TimescaleManager fehlt");
-        return;
-    }
-    const auto Active = [&] {
-        return Memory::Read<int32_t>(Timescale + TimescaleRequestCount).value_or(0) - Memory::Read<int32_t>(Timescale + TimescaleRequestFree).value_or(0);
-    };
-    const int32_t Before = Active();
-    struct
-    {
-        uintptr_t Data;
-        int32_t Num;
-        int32_t Max;
-    } Exclude{};
-    Objects::ProcessEvent(Timescale, Function, &Exclude);
-    Core::Log::Info("Reise: Zeitanfragen abgeräumt {} -> {}", Before, Active());
-}
-
-// Missionen laufen über SeamlessTravelToLevel, das reist nur lokal. Settings: Paketname als FName bei +0x10.
+// Missionen laufen über SeamlessTravelToLevel. Settings: Paketname als FName bei +0x10. Der Client startet keine eigene Reise,
+// sonst läuft das Original: Es setzt den Ladezustand, fordert seine Pause an, räumt die Zeitanfragen ab (auch die Pause aus
+// FinishMission), meldet OnLoadingStarted und ruft dann LevelTravel. Nach der Ankunft meldet es OnLoadingFinished, das unter anderem
+// den Übergang zur Nacht startet. Ohne diesen Ablauf wurde es im Coop nie Nacht.
 void __fastcall SeamlessTravelHook(uintptr_t Subsystem, uintptr_t Settings)
 {
     const std::string Package = Memory::NameFromIndex(Memory::Read<int32_t>(Settings + LoadSettingsPackage).value_or(-1));
@@ -113,19 +93,28 @@ void __fastcall SeamlessTravelHook(uintptr_t Subsystem, uintptr_t Settings)
         Core::Log::Info("Reise: Client wollte selbst nach {} reisen, unterdrückt, der Host wählt", Package);
         return;
     }
+    OriginalSeamlessTravel(Subsystem, Settings);
+}
+
+// Innerer Reiseschritt des Ladeablaufs, auch nach einer Blende über den Zeitgeber. Path ist ein FSoftObjectPath. Beim Host
+// servertravel statt der lokalen Reise, damit der Client mitkommt; der Ladezustand bleibt gesetzt und endet nach der Ankunft nativ.
+void __fastcall LevelTravelHook(uintptr_t Subsystem, uintptr_t Path)
+{
+    const std::string Package = Memory::NameFromIndex(Memory::Read<int32_t>(Path + SoftPathPackage).value_or(-1));
     if (!ShouldRedirectTravel(CurrentRole(), Package))
     {
-        OriginalSeamlessTravel(Subsystem, Settings);
+        OriginalLevelTravel(Subsystem, Path);
         return;
     }
-    ClearTimeRequests(Subsystem);
     QueueServerTravel(Package);
 }
 
 bool CheckTravel()
 {
     return Code::Expect(At(SetClientTravel), {0x48, 0x89, 0x5C, 0x24, 0x08}, "in SetClientTravel") &&
-           Code::Expect(At(SeamlessTravelToLevel), {0x48, 0x89, 0x5C, 0x24, 0x18}, "in SeamlessTravelToLevel");
+           Code::Expect(At(SeamlessTravelToLevel), {0x48, 0x89, 0x5C, 0x24, 0x18}, "in SeamlessTravelToLevel") &&
+           Code::Expect(At(LevelTravel), {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x7C, 0x24, 0x18}, "im Reiseschritt des Ladeablaufs") &&
+           ExpectBranch(At(SeamlessTravelToLevel, 0x14A), CallRel32, LevelTravel, "Reiseschritt aus SeamlessTravelToLevel");
 }
 
 bool ApplyTravel(Code::Writer&)
@@ -133,11 +122,13 @@ bool ApplyTravel(Code::Writer&)
     return Core::Hooks::Install(reinterpret_cast<void*>(At(SetClientTravel)), reinterpret_cast<void*>(&SetClientTravelHook),
                                 reinterpret_cast<void**>(&OriginalSetClientTravel)) &&
            Core::Hooks::Install(reinterpret_cast<void*>(At(SeamlessTravelToLevel)), reinterpret_cast<void*>(&SeamlessTravelHook),
-                                reinterpret_cast<void**>(&OriginalSeamlessTravel));
+                                reinterpret_cast<void**>(&OriginalSeamlessTravel)) &&
+           Core::Hooks::Install(reinterpret_cast<void*>(At(LevelTravel)), reinterpret_cast<void*>(&LevelTravelHook),
+                                reinterpret_cast<void**>(&OriginalLevelTravel));
 }
 
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
-constexpr uintptr_t TravelSites[] = {SetClientTravel, SeamlessTravelToLevel};
+constexpr uintptr_t TravelSites[] = {SetClientTravel, SeamlessTravelToLevel, LevelTravel};
 const Patch List[] = {
     {"Reise des Hosts als servertravel", &CheckTravel, &ApplyTravel, TravelSites},
 };

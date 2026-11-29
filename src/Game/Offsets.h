@@ -130,5 +130,14 @@ namespace AReaperSpawner
 inline constexpr uintptr_t WasReaperSpawned = 0x529; // bool, setzt die Spawn-Funktion 0x58C9E20 nach dem Erzeugen
 }
 
+// coop-nacht-fehlt (NightAdapter.cpp): native Felder hinter TimeModifiers, nicht reflektiert, darum ohne Prüfung in SdkChecks.cpp;
+// Beleg in docs/OFFSETS.md. Der Adapter prüft vorher, dass PropertiesSize der Klasse bis NativeEnd reicht.
+namespace UNightModeComponent
+{
+inline constexpr uintptr_t StartSecondsCache = 0x168; // float, -1 ungesetzt; GetNightStartAfterSeconds gibt ihn zurück, wenn >= 0
+inline constexpr uintptr_t TransitionTimer = 0x170;   // FTimerHandle des Übergangs, gestellt von TriggerNightModeTransition
+inline constexpr uintptr_t NativeEnd = 0x178;
+}
+
 // Felder von Spielklassen löst Game/Reflection.h zur Laufzeit auf, sie stehen deshalb nicht mehr hier.
 }

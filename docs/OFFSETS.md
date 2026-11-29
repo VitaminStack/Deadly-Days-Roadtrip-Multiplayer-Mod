@@ -97,8 +97,9 @@ Fremde Änderungen an den Einsprungbytes müssen weiterhin zur Ablehnung führen
 
 | Funktion | RVA |
 |---|---|
-| `SetClientTravel` | `0x3262830` |
-| `SeamlessTravelToLevel` | `0x5976AD0` (Settings: Paket-`FName` bei +0x10) |
+| `SetClientTravel` | `0x3262A00` |
+| `SeamlessTravelToLevel` | `0x597D860`; Reiseschritt `0x5983540` (Aufruf `0x597D9AA`), reist nur lokal ([coop-nacht-fehlt](faelle/coop-nacht-fehlt.md)) |
+| Gefahr-Takt der Nacht | `0x5932890`; `UNightModeComponent` nativ: Startzeit-Cache `0x168` (`float`), Zeitgeber `0x170` |
 | `LoadLevelByObjectReference` | `0x596B9F0` |
 | `LoadMapByInformation` | `0x5B11170` |
 | Exec-Thunks | `0x57359D0`, `0x5733B60`, `0x5694050`, `0x5694260`, `0x5734200`, `0x56C30B0` |
@@ -282,7 +283,6 @@ Ablauf siehe [Pausierte Welt und Busplatz](archive/GAME_ANALYSIS.md#pausierte-we
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| Ladestart von `ULoadingSubSystem` | `0x595C910` | Fordert eigene Pause an (Priorität 1000) und ruft `ClearAllRequests(Exclude=[self])`. Aufrufer `0x596BB14`, `0x596BB2E`, `0x5976BF4`, `0x5976C0E` |
 | `UTimescaleManager::ClearAllRequests(TArray<UObject*>)` | `0x46A5320` | Exec-Thunk `0x46A4830` |
 | `UTimescaleManager::RequestTimescale` | `0x46A5980` | |
 | `UCommonAttributeSet::OnRep_Health`, `OnRep_MaxHealth` | `0x57DC840`, `0x57DCEA0` | Implementierungen hinter den exec-Thunks `0x5696760`, `0x56968C0`; Spike-Hook `HealthBars.cpp` |

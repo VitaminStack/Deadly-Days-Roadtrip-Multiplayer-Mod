@@ -361,6 +361,13 @@ constexpr bool ReaperMaySpawn(bool IsNetClient)
     return !IsNetClient;
 }
 
+// coop-nacht-fehlt: Der Nacht-Takt der NightModeComponent erhöht die Gefahr und verkürzt in der Kickout-Phase seinen Abstand. Die
+// Gefahr bucht nur der Host; beim Client läuft die Nacht für Darstellung und Ereignisse, ihr Takt bleibt aus.
+constexpr bool NightThreatMayTick(bool IsNetClient)
+{
+    return !IsNetClient;
+}
+
 // opt-busbalken: Der Client zeigt die Abfahrt, wenn der Tank voll ist und alle Figuren im Busbereich stehen, wie die Bedingungen
 // des Hosts. Ohne Figuren oder Tank gibt es keine Abfahrt.
 constexpr bool BusBarActive(bool FuelFull, int32_t PlayersInRange, int32_t Players)

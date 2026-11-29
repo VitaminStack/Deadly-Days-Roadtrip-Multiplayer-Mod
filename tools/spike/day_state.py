@@ -14,9 +14,9 @@ import sys
 # die nur der Server setzt: ThreatLevel kennt GameMode, GameState und Freeze-Manager nur beim Host, der die Gefahr steuert.
 LOCAL = re.compile(r'(?i)(LastUpdate|ReplicatedWorldTimeSeconds|ServerWorldTimeSecondsDelta|NetUpdate|Timestamp|LocalPlayer'
                    r'|ThreatLevel\.(GameMode|GameState|FreezeThreatLevelManager)$)')
-# Bekannte Abweichungen mit eigener Aufgabe: werden gezeigt, zaehlen aber nicht. Derzeit keine; Schrott wich am 08.11.2026 vor
-# lager-handel-client (0x309) ab und soll seitdem gleich sein, darum zaehlt er wieder.
-KNOWN = re.compile(r'(?!)')
+# Bekannte Abweichungen mit eigener Aufgabe: werden gezeigt, zaehlen aber nicht. Die Anzeige der Waehrungen setzt nur der Ladeablauf
+# des Hosts (client-ladeende). Schrott wich am 08.11.2026 vor lager-handel-client (0x309) ab und zaehlt seitdem wieder.
+KNOWN = re.compile(r'AbstractCurrency\.InRunDisplayWidget$')
 
 
 def ask(pid, line='day'):

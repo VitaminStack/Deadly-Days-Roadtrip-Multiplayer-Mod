@@ -8,6 +8,8 @@
 #include "Sync/Combat/WeaponSoundState.h"
 #include "Sync/World/ThreatState.h"
 #include "Game/ThreatAdapter.h"
+#include "Sync/World/NightState.h"
+#include "Game/NightAdapter.h"
 #include "Sync/World/ZoneGoalState.h"
 #include "Game/ZoneGoalAdapter.h"
 #include "Sync/Players/PowerUpState.h"
@@ -226,6 +228,44 @@ void TickThreat(Net::Transport& Transport)
             Latest = Level;
     if (Latest)
         Game::ShowThreatLevel(*Latest);
+}
+
+// coop-nacht-fehlt: Der Nachtzustand repliziert nicht, den Übergang startet nativ nur der Ladeablauf des Hosts. Der Host schickt
+// seinen Stand (bei Änderung und alle 2 s), der Client startet damit den nativen Übergang seiner Komponente. Format in World/NightState.h.
+void TickNight(Net::Transport& Transport)
+{
+    if (Transport.Stats().IsHost)
+    {
+        static bool Sent = false;
+        static Game::NightView Last;
+        static uint64_t LastMs = 0, Revision = 0;
+        const auto View = Game::ReadHostNight();
+        if (!View)
+        {
+            Sent = false; // neue Welt oder keine Mission: den nächsten Stand sofort senden
+            return;
+        }
+        const uint64_t Now = static_cast<uint64_t>(
+            std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+        if (!Game::NightSendDue(Sent, Last, *View, LastMs, Now))
+            return;
+        const auto Payload = Night::Encode(*View);
+        bool Any = false;
+        if (!Payload.empty())
+            for (const uint64_t Peer : Transport.ControlPeers())
+                Any |= Transport.SendControl(Peer, {1, 1, ++Revision, Night::StateType, Payload});
+        Sent = Any;
+        Last = *View;
+        LastMs = Now;
+        return;
+    }
+    // Nur der neueste Stand zählt; seine Restzeit galt beim Senden.
+    std::optional<Game::NightView> Latest;
+    for (const auto& Message : Transport.TakeControlMessages(Night::StateType))
+        if (const auto View = Night::Decode(Message.Value.Payload))
+            Latest = View;
+    if (Latest)
+        Game::ApplyHostNight(*Latest);
 }
 
 // opt-zonenziel-anzeige: Das Zonenziel (etwa „Töte die Titanen“) legt nur der Host an, es repliziert nicht. Der Host schickt
@@ -454,6 +494,11 @@ void Start(const Core::Config& Config, DiagnosticSink Diagnostics)
         {
             const Game::GameThread::SlowScope Watch("Sync-Bedrohung");
             TickThreat(*Transport);
+        }
+        if (Transport)
+        {
+            const Game::GameThread::SlowScope Watch("Sync-Nacht");
+            TickNight(*Transport);
         }
         if (Transport)
         {

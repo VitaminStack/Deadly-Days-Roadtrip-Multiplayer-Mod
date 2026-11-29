@@ -25,6 +25,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 | `0xC00` Bedrohung | `0xC00` Stufe (`opt-bedrohung-sound`, PR offen) | `Sync/World/ThreatState.h` |
 | `0xD00` Zonenziel | `0xD00` Stand (seit `ModVersion` 21) | `Sync/World/ZoneGoalState.h` |
 | `0xE00` Power-ups | `0xE00` Slot-Stand, `0xE01` Auslösen (seit `ModVersion` 22) | `Sync/Players/PowerUpState.h` |
+| `0xF00` Nacht | `0xF00` Stand (seit `ModVersion` 28) | `Sync/World/NightState.h` |
 
 Lobby-Daten der Steam-Lobby, nur der Host schreibt sie: `ddcoop` (Mod-Version) und `ddcoop_mode` (Koop-Modus, seit `ModVersion` 23),
 siehe [Koop-Modus](#koop-modus-mod-kompatibilität-23). Ein neuer Schlüssel oder Wert gehört ebenfalls in diese Liste.
@@ -560,6 +561,26 @@ Aufgabe `opt-kamera-ruck`. Keine neue Nachricht und kein neues Format. Ein Clien
 der MetaBase statisch, bevor seine Figur darauf tritt ([Spieler und Kamera](themen/SPIELER_UND_KAMERA.md)). Ein älterer Client schickt
 auf neuen Kacheln seinen Ort relativ zur Kachel, der Host setzt dessen Figur dann kurz nahe den Weltursprung und seine Kamera springt mit.
 Damit kein Host mit einem solchen Client spielt, steigt die Version.
+
+## Nacht (Mod-Kompatibilität 28)
+
+Aufgabe `coop-nacht-fehlt`, Befund in der [Fallakte](faelle/coop-nacht-fehlt.md), Code in `src/Game/NightAdapter.cpp` und
+`src/Sync/World/NightState.h`. Der Nachtzustand der `NightModeComponent` repliziert nicht. Beim Host startet der native Ladeablauf den
+Übergang zur Nacht; der Client reist nur nach und bekommt diesen Start nie. Es entscheidet der Host. Der Client startet damit den
+nativen Übergang seiner eigenen Komponente (`TriggerNightModeTransition`), sodass Darstellung und Ereignisse lokal laufen. Die Gefahr
+der Nacht bucht nur der Host, beim Client ist der Nacht-Takt gesperrt.
+
+`0xF00` Host an Client, in einer Mission bei jeder Änderung und als Wiederholung alle 2 s, genau 14 Bytes, Little-Endian: Tag
+(`DayNum`, `int32`, 0 bis 100000), Phase (`uint8`: 0 Tag, 1 Übergang, 2 Nacht), Restzeit bis zur Nacht in Sekunden (`float`, nur in
+Phase 1, sonst 0), Startzeit der Nacht in Sekunden (`float`, Ergebnis von `GetNightStartAfterSeconds`, in Phase 0 auch 0) und
+Ladeablauf des Hosts fertig (`uint8`, 0 oder 1, `LoadingSubSystem.IsLoading` falsch). Beide Zeiten endlich und von 0 bis 3600, andere
+Längen und Werte werden abgelehnt. Der Client nimmt den neuesten Stand und wendet ihn nur an, wenn der Tag zu seinem `GameState` passt.
+Mit dem ersten Stand, in dem der Host fertig geladen hat, ruft er einmal je Welt `FinishedLoading` seiner Haupt-UI. Ist er selbst noch im Tag, startet er den Übergang mit der Restzeit (in Phase 2 mit 0,1 s);
+läuft sein Übergang schon, wartet er; meldet der Host Tag, während beim Client Übergang oder Nacht laufen, beendet er sie mit
+`StopNightMode`. Keine Antwort.
+
+Ein Client ab Version 28 sperrt außerdem den Nacht-Takt seiner Komponente, der sonst die Gefahr lokal erhöhte. Ein älterer Client
+bekommt keine Nacht, ein älterer Host keine Ladeabläufe; darum steigt die Version.
 
 ## Bisher geprüft (05.11.2026, Kontrollkanal vor Diagnoseerweiterung)
 

@@ -883,6 +883,12 @@ TEST_CASE("Sensenmann erzeugt nur der Host (karte-nach-labyrinth-absturz)")
     CHECK_FALSE(ReaperMaySpawn(true)); // Netz-Client: kein zweiter, lokaler Sensenmann
 }
 
+TEST_CASE("Gefahr der Nacht bucht nur der Host (coop-nacht-fehlt)")
+{
+    CHECK(NightThreatMayTick(false));      // Host und Einzelspieler: Gefahr steigt in der Nacht wie bisher
+    CHECK_FALSE(NightThreatMayTick(true)); // Netz-Client: Nacht nur für Darstellung, die Stufe meldet der Host (0xC00)
+}
+
 TEST_CASE("Bewegung: Tempo der eigenen Figur folgt dem Attribut (tod-client)")
 {
     // Erster Wert wird übernommen, auch volles Tempo.
