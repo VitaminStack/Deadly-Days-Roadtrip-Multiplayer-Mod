@@ -538,6 +538,24 @@ constexpr ClientMove ClientMoveBegins(bool Editing, bool Pending, bool OfferShow
     return InMission ? ClientMove::BeginStation : ClientMove::Native;
 }
 
+// solo-reparatur: Welchen Weg nimmt ein Ereignis in ProcessEvent (FilterRewardEvent)? Nur der Client bearbeitet sein Inventar lokal
+// (Panel-Zustand, Reparatur und Züge beginnen eine Bearbeitung, RepairItem außerhalb davon verworfen). Der Host verwirft Inventar-RPCs
+// eines Clients nur, solange einer bereit ist. Allein (kein NetDriver) bleibt alles nativ wie ohne Mod: Vorher nahm jede Rolle außer
+// dem Host den Weg des Clients, solo blieben Reparaturen aus und ein Zug im Rucksack begann eine Bearbeitung, die nie endete.
+enum class RewardEventPath : uint8_t
+{
+    Native, // nichts filtern
+    Host,   // Inventar-RPCs der Clients prüfen
+    Client, // lokale Bearbeitung des eigenen Inventars
+};
+
+constexpr RewardEventPath RewardEventPathOf(NetRole Role, bool RemoteReady)
+{
+    if (Role == NetRole::Client)
+        return RewardEventPath::Client;
+    return Role == NetRole::Host && RemoteReady ? RewardEventPath::Host : RewardEventPath::Native;
+}
+
 // opt-kopierladen: Client, UCopyShopPanel::FinalizeCopyItem. Nativ legt es die Kopie lokal an, schickt AddToInventory mit dieser Instanz
 // als Server-RPC (beim Host ein Nullzeiger, verworfen) und zieht den Preis lokal ab. Für das eigene Inventar läuft es darum nur in einer
 // lokalen Bearbeitung, deren Edit die Kopie meldet (Record). Kommt keine Bearbeitung zustande (ein Edit wartet auf Antwort, der Stand des

@@ -808,7 +808,8 @@ bool AnyStationPanelOpen(const std::vector<Objects::Ref>& Panels)
 // lager-edit-stabil: Reopen bei Aufwertung, Verkauf und Reparatur, siehe ClientReopensLager.
 void BeginPanelEdit(uintptr_t Inventory, const char* What, bool Shop = false, bool Quiet = false, bool Reopen = false)
 {
-    if (Game::InventoryEdit::ClientEditing() || ClientPending || !Shown.Items.empty() || !Inventory ||
+    // solo-reparatur: Eine Bearbeitung gibt es nur beim Client; allein und beim Host endete sie nie.
+    if (CurrentRole() != NetRole::Client || Game::InventoryEdit::ClientEditing() || ClientPending || !Shown.Items.empty() || !Inventory ||
         Inventory != InventoryOfController(LocalController()))
         return;
     if (Game::InventoryEdit::ClientSettling())
@@ -1425,8 +1426,16 @@ void BeginMoveEdit(uintptr_t Object, uintptr_t Function)
 
 bool FilterRewardEvent(uintptr_t Object, uintptr_t Function, void* Params)
 {
-    if (CurrentRole() == NetRole::Host)
-        return RemoteReady.load(std::memory_order_relaxed) && (NullItemRpc(Function, Params) || ClientTradeRpc(Object, Function));
+    // solo-reparatur: Allein bleibt alles nativ, nur der Client nimmt den Weg darunter.
+    switch (Game::Patches::RewardEventPathOf(CurrentRole(), RemoteReady.load(std::memory_order_relaxed)))
+    {
+    case Game::Patches::RewardEventPath::Native:
+        return false;
+    case Game::Patches::RewardEventPath::Host:
+        return NullItemRpc(Function, Params) || ClientTradeRpc(Object, Function);
+    case Game::Patches::RewardEventPath::Client:
+        break;
+    }
     NotePanelState(Object, Function, Params);
     // lager-handel-client: ItemRepresentation.ConfirmRepair zieht den Preis lokal ab und schickt dann RepairItem. Im Lager beginnt
     // die erste Reparatur eine lokale Bearbeitung, RouteClientRpc führt sie dann lokal aus und der Edit meldet sie.

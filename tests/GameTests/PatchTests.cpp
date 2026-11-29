@@ -1392,6 +1392,19 @@ TEST_CASE("opt-station-zug: erster Zug des Clients beginnt eine Bearbeitung, im 
     CHECK(ClientMoveBegins(false, false, true, 0, 0, false, true) == ClientMove::Native);
 }
 
+TEST_CASE("solo-reparatur: allein nimmt ProcessEvent nie den Weg des Clients, Reparatur und Züge bleiben nativ")
+{
+    // Allein (keine Verbindung, kein NetDriver) wie ohne Mod: nichts verwerfen, keine lokale Bearbeitung beginnen.
+    CHECK(RewardEventPathOf(NetRole::Standalone, false) == RewardEventPath::Native);
+    CHECK(RewardEventPathOf(NetRole::Standalone, true) == RewardEventPath::Native);
+    // Nur der Client bearbeitet lokal und verwirft RepairItem außerhalb einer Bearbeitung.
+    CHECK(RewardEventPathOf(NetRole::Client, false) == RewardEventPath::Client);
+    CHECK(RewardEventPathOf(NetRole::Client, true) == RewardEventPath::Client);
+    // Der Host filtert nur, solange ein Client bereit ist; ohne Client bleibt alles nativ.
+    CHECK(RewardEventPathOf(NetRole::Host, true) == RewardEventPath::Host);
+    CHECK(RewardEventPathOf(NetRole::Host, false) == RewardEventPath::Native);
+}
+
 TEST_CASE("opt-kopierladen: Kopie des Clients nur in einer Bearbeitung, sonst gar nicht")
 {
     // Host und fremdes Inventar: nativ wie im Solo-Spiel.
