@@ -41,6 +41,7 @@
     <ClCompile Include="BloodPolicyTests.cpp" />
     <ClCompile Include="EnemySoundPolicyTests.cpp" />
     <ClCompile Include="HandPreviewTests.cpp" />
+    <ClCompile Include="HandEffectPolicyTests.cpp" />
     <ClCompile Include="ItemAbilityPolicyTests.cpp" />
     <ClCompile Include="TutorialAdapterTests.cpp" />
     <ClCompile Include="WorldAdapterTests.cpp" />

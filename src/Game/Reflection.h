@@ -52,6 +52,10 @@ uintptr_t FindFunction(uintptr_t Struct, std::string_view Name, NameReader Names
 // Text zu FieldError für Logmeldungen.
 const char* ToString(FieldError Error);
 
+// Namen aus der Namenstabelle des Spiels, für FindField und FindFunction zur Laufzeit an Klassen ohne festen Paketnamen
+// (etwa Blueprint-Klassen aus einem Zeiger). Nur Game Thread.
+std::string DefaultNames(int32_t ComparisonIndex, int32_t Number);
+
 // Laufzeit, nur auf dem Game Thread: sucht die Klasse über das Objekt-Array und cacht das Ergebnis einmal je Start.
 // Fehlt die Klasse noch, wird beim nächsten Aufruf neu gesucht. Fehlt das Feld oder passt es nicht, bleibt das Ergebnis
 // leer, mit einer einzigen Logmeldung. Der Aufrufer schaltet dann nur seinen eigenen Adapter ab.

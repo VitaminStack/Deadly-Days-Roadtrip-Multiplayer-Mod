@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "Core/Log.h"
+#include "Game/HandEffects.h"
 #include "Game/HandPreview.h"
 #include "Game/InventoryEditRuntime.h"
 #include "Game/Memory.h"
@@ -873,6 +874,9 @@ void BeginHands(uintptr_t Inventory, uintptr_t Controller)
         return;
     }
     Hands.Character = Character;
+    // opt-haende-vorschau-items: Abzug und Buffs von Hantel, Hand des Blutes und Plasmahand zuerst angleichen, sonst zählt der
+    // Ausgangswert die Waffen ungesenkt.
+    HandEffect::Reconcile(true);
     Hands.Base = Memory::Read<float>(Hands.Set + AttributeOccupiedHands + AttributeBase).value_or(0);
     Hands.Current = Memory::Read<float>(Hands.Set + AttributeOccupiedHands + AttributeCurrent).value_or(0);
     Hands.Start = HandsInBackpack(Inventory, Character);
@@ -887,6 +891,8 @@ void PreviewHands()
 {
     if (!Hands.Set || !Alive(Hands.Set) || !Alive(Hands.Character))
         return;
+    // opt-haende-vorschau-items: Lage im Rucksack hat sich geändert, Abzug je Feld und Buffs folgen ihr vor dem Zählen.
+    HandEffect::Reconcile();
     const float Delta = static_cast<float>(HandsInBackpack(Session.Inventory, Hands.Character) - Hands.Start);
     const float Extra = ExtraHandsPreviewOff()
                             ? Hands.ExtraCurrent
