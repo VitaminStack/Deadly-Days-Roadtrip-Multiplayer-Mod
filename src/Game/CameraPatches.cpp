@@ -80,6 +80,7 @@ struct PreparedTiles
 {
     uintptr_t World = 0;
     std::unordered_set<uintptr_t> Done;
+    std::unordered_map<uintptr_t, bool> TileClasses; // Urteil je Klasse, damit nicht jeder Actor jede Sekunde einen Namen kostet
 };
 PreparedTiles Tiles;
 
@@ -118,15 +119,18 @@ size_t PrepareTile(uintptr_t Tile)
 void PrepareTiles(uintptr_t World, uintptr_t Level)
 {
     if (Tiles.World != World)
-        Tiles = {World, {}};
+        Tiles = {World, {}, {}};
     size_t NewTiles = 0, Parts = 0;
     Objects::ForEachLevelActor(Level, [&](uintptr_t Actor)
     {
         if (Tiles.Done.contains(Actor))
             return;
+        const uintptr_t Class = Memory::ReadPointer(Actor + Offsets::UObject::Class).value_or(0);
+        auto Known = Tiles.TileClasses.find(Class);
+        if (Known == Tiles.TileClasses.end())
+            Known = Tiles.TileClasses.emplace(Class, TileActor(Memory::NameOf(Class), Objects::IsA(Actor, "MapTile"), false)).first;
         const bool Replicates = Memory::Read<uint8_t>(Actor + ActorReplicatesBits).value_or(ReplicatesBit) & ReplicatesBit;
-        const std::string Class = Memory::NameOf(Memory::ReadPointer(Actor + Offsets::UObject::Class).value_or(0));
-        if (!TileActor(Class, Objects::IsA(Actor, "MapTile"), Replicates))
+        if (!Known->second || Replicates)
             return;
         Tiles.Done.insert(Actor);
         ++NewTiles;
@@ -151,6 +155,11 @@ PointerArray* __fastcall CameraPlayersHook(uintptr_t Camera, PointerArray* Out)
     Out->Num = 0;
     Out->Max = 0;
     const uintptr_t World = CurrentWorld();
+    // Erster Durchlauf gleich im ersten Bild der Welt: Die Figur steht schon beim Start auf einer Kachel, der Sekundentakt
+    // käme bis zu 1 s zu spät.
+    if (World && Tiles.World != World)
+        if (const uintptr_t Level = Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel).value_or(0))
+            PrepareTiles(World, Level);
     const uintptr_t GameState = World ? Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0) : 0;
     if (!GameState)
     {
