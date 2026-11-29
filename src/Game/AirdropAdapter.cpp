@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <cmath>
+#include <cwchar>
 #include <map>
 #include <string_view>
 #include <set>
@@ -9,6 +10,7 @@
 #include "Core/Log.h"
 #include "Game/AirdropPolicy.h"
 #include "Game/FmodSound.h"
+#include "Game/InventoryEditPlan.h"
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
 #include "Game/Objects.h"
@@ -57,11 +59,53 @@ bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params = 
 
 // client-truhe-fehlt: Felder der Kartenkisten per Reflexion.
 constexpr Reflection::FieldSpec CrateOpenSound{"/Script/DDSurvivors", "Crate", "OpenSoundEvent", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec CrateChestLootSpot{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C",
+                                                  "ChestLootSpot", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec CrateLootGlow{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C",
                                              "NS_LtBoxSquare_Opened_Common", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec CrateTimeline{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C", "Timeline",
                                               "ObjectProperty", 8};
+constexpr Reflection::FieldSpec NiagaraAsset{"/Script/Niagara", "NiagaraComponent", "Asset", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec RarityColor{"/Script/DDSurvivors", "Rarity", "RarityColor", "StructProperty", 16};
+constexpr Reflection::FieldSpec ChildActorOf{"/Script/Engine", "ChildActorComponent", "ChildActor", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec LootSpotRarity{"/Script/DDSurvivors", "LootSpot", "HighestContainedVisualRarity", "ObjectProperty", 8};
 constexpr const char* CrateBlueprint = "BP_MAIN_lootbox2_C"; // Elternklasse aller BP_INST_loot*-Varianten
+
+// Host: Seltenheit, die die Kiste zeigt. Sie steht an ihrem Child Actor BP_ChestLootSpot_C (ALootSpot); 0 = keine.
+uint32_t MapCrateRarity(uintptr_t Crate)
+{
+    if (!Objects::IsA(Crate, CrateBlueprint))
+        return 0;
+    const auto Component = Reflection::Property(CrateChestLootSpot);
+    const auto Child = Reflection::Property(ChildActorOf);
+    const auto Rarity = Reflection::Property(LootSpotRarity);
+    if (!Component || !Child || !Rarity)
+        return 0;
+    const uintptr_t Spot = Memory::ReadPointer(Crate + Component->Offset).value_or(0);
+    const uintptr_t Actor = Spot ? Memory::ReadPointer(Spot + Child->Offset).value_or(0) : 0;
+    const uintptr_t Value = Actor && Objects::IsA(Actor, "LootSpot") ? Memory::ReadPointer(Actor + Rarity->Offset).value_or(0) : 0;
+    return Value && Objects::IsA(Value, "Rarity") ? InventoryEdit::NameHash(Memory::NameOf(Value)) : 0;
+}
+
+// Client: URarity zum Namens-Hash. Die Assets sind auf beiden Seiten geladen; bei einem Fehltreffer höchstens alle 30 s neu suchen.
+uintptr_t RarityByHash(uint32_t Hash)
+{
+    static std::map<uint32_t, uintptr_t> Known;
+    static auto NextScan = std::chrono::steady_clock::time_point{};
+    auto Found = Known.find(Hash);
+    if (Found != Known.end() && Objects::IsA(Found->second, "Rarity") && InventoryEdit::NameHash(Memory::NameOf(Found->second)) == Hash)
+        return Found->second;
+    if (std::chrono::steady_clock::now() < NextScan)
+        return 0;
+    NextScan = std::chrono::steady_clock::now() + std::chrono::seconds(30);
+    Known.clear();
+    for (int32_t i = 0, Count = Objects::Count(); i < Count; ++i)
+        if (const uintptr_t Object = Objects::At(i); Object && !(Memory::Read<uint32_t>(Object + Offsets::UObject::Flags).value_or(0x10) & 0x30) &&
+            Objects::IsA(Object, "Rarity"))
+            Known[InventoryEdit::NameHash(Memory::NameOf(Object))] = Object;
+    Found = Known.find(Hash);
+    return Found != Known.end() ? Found->second : 0;
+}
 
 bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params)
 {
@@ -170,6 +214,7 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
                 return std::nullopt;
             AirdropView Value{Entry.Guid, *Opened != 0};
             Value.MapCrate = true;
+            Value.Rarity = MapCrateRarity(Entry.Object);
             Values.push_back(Value);
             continue;
         }
@@ -206,7 +251,51 @@ namespace
 struct MapCrateCopy
 {
     bool SeenClosed = false;
+    uint32_t AppliedRarity = 0;
 };
+
+// Niagara-Komponente lebt und hat ihr System; sonst gibt es nichts zu färben.
+bool GlowReady(uintptr_t Effect)
+{
+    const auto Asset = Reflection::Property(NiagaraAsset);
+    const auto Flags = Effect ? Memory::Read<uint32_t>(Effect + Offsets::UObject::Flags) : std::nullopt;
+    return Asset && Flags && !(*Flags & 0x40018000) && Memory::ReadPointer(Effect + Asset->Offset).value_or(0) != 0;
+}
+
+// FName zu einem Text über KismetStringLibrary.Conv_StringToName, wie die Warnanzeigen; 0, wenn es nicht geht.
+uint64_t NameOf(const wchar_t* Text)
+{
+    const uintptr_t Library = Objects::FindNamed("Default__KismetStringLibrary");
+    if (!Library)
+        return 0;
+    struct
+    {
+        const wchar_t* Data;
+        int32_t Num, Max;
+        uint64_t ReturnValue = 0;
+    } Params{Text, static_cast<int32_t>(wcslen(Text) + 1), static_cast<int32_t>(wcslen(Text) + 1)};
+    return Call(Library, "KismetStringLibrary", "Conv_StringToName", &Params) ? Params.ReturnValue : 0;
+}
+
+// Wie der Blueprint in SetMapLootContainedRarity: Niagara-Parameter RarityColor auf Rarity.RarityColor, dann ResetSystem. Der
+// Blueprint-Aufruf an der Kopie ließ den Parameter beim Client auf dem Standardgelb (gemessen), darum die nativen Aufrufe direkt.
+bool SetGlowColor(uintptr_t Effect, uintptr_t Rarity)
+{
+    const auto Color = Reflection::Property(RarityColor);
+    static const uint64_t Name = NameOf(L"RarityColor");
+    if (!Color || !Name)
+        return false;
+    struct
+    {
+        uint64_t Name;
+        float Value[4];
+    } Params{Name, {}};
+    if (!Memory::ReadBytes(Rarity + Color->Offset, Params.Value, sizeof(Params.Value)) ||
+        !Call(Effect, "NiagaraComponent", "SetVariableLinearColor", &Params))
+        return false;
+    Call(Effect, "NiagaraComponent", "ResetSystem");
+    return true;
+}
 
 // client-truhe-fehlt, Client: Kopie einer Kartenkiste nach dem Bild des Hosts. Nie OpenCrate; den Inhalt erzeugt und bucht der Host.
 void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
@@ -214,6 +303,12 @@ void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
     const bool Blueprint = Objects::IsA(Crate, CrateBlueprint);
     const auto Glow = Reflection::Property(CrateLootGlow);
     const uintptr_t Effect = Blueprint && Glow ? Memory::ReadPointer(Crate + Glow->Offset).value_or(0) : 0;
+    if (Blueprint && MapCrateApplyRarity(Value.Rarity, Copy.AppliedRarity, Value.Opened) && GlowReady(Effect))
+        if (const uintptr_t Rarity = RarityByHash(Value.Rarity); Rarity && SetGlowColor(Effect, Rarity))
+        {
+            Copy.AppliedRarity = Value.Rarity;
+            Core::Log::Info("Kartenkiste: Seltenheit {} vom Host übernommen", Memory::NameOf(Rarity));
+        }
     bool& SeenClosed = Copy.SeenClosed;
     const auto Action = MapCrateOpenAction(SeenClosed, Value.Opened, Memory::Read<uint8_t>(Crate + 0x2A8).value_or(1) != 0,
                                            Memory::Read<uint8_t>(Crate + 0x168).value_or(3));

@@ -105,12 +105,14 @@ TEST_CASE("Airdrops sind absolute netGUID-gebundene Anzeigezustaende, keine Rewa
     CHECK(Decode(Encode(Value))->AirdropsKnown);
 }
 
-TEST_CASE("client-truhe-fehlt: Kartenkisten tragen nur die Öffnung, Länge bleibt 13 Byte")
+TEST_CASE("client-truhe-fehlt: Kartenkisten tragen Öffnung und Seltenheit statt Animation, Länge bleibt 13 Byte")
 {
     State Value{10, 11, 1, 3, 0.25f, "DDDynamic_Map", 668};
     Value.AirdropsKnown = true;
     Value.Airdrops = {{1002, false, true, true, true, 0.5f}, {1006, true}, {1008, false}};
     Value.Airdrops[1].MapCrate = Value.Airdrops[2].MapCrate = true;
+    Value.Airdrops[1].Rarity = 0xDEADBEEF; // Namens-Hash, auch Werte, die als float NaN wären
+    Value.Airdrops[2].Rarity = 0x7FC00001;
     const auto Bytes = Encode(Value);
     REQUIRE(Bytes.size() == 37 + Value.Map.size() + 2 + 3 * 13);
     REQUIRE(Decode(Bytes));
@@ -124,12 +126,12 @@ TEST_CASE("client-truhe-fehlt: Kartenkisten tragen nur die Öffnung, Länge blei
     auto Bad = Value;
     Bad.Airdrops[1].Position = 1;
     CHECK(Encode(Bad).empty());
+    Bad = Value;
+    Bad.Airdrops[0].Rarity = 5; // Seltenheit nur an Kartenkisten
+    CHECK(Encode(Bad).empty());
     auto Mixed = Bytes;
     Mixed[37 + Value.Map.size() + 2 + 13 + 8] |= 2; // Kartenkiste mit Bereit-Flag
     CHECK_FALSE(Decode(Mixed));
-    auto Unknown = Bytes;
-    Unknown[37 + Value.Map.size() + 2 + 13 + 8] |= 64; // unbelegtes Flag
-    CHECK_FALSE(Decode(Unknown));
 }
 
 TEST_CASE("XP-Baelle: Ausstoss-Bild ist begrenzt und gebunden")
