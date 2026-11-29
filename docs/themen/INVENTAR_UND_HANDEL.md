@@ -29,6 +29,14 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   die der Host im Bild mitschickt.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
 - Item-Fähigkeiten der Client-Figur (Heil-Kit, Granate, Roboterarm) laufen beim Host, weil das Spiel sie nur für lokal gesteuerte Figuren ausführt.
+- Hände-Wirkungen der Items (`opt-haende-vorschau-items`): Hantel und Hand des Blutes (`ItemEffectReduceRequiredHands`) senken die Hände
+  einer Waffe über einen Abzug je Rucksackfeld im Welt-Subsystem `HandReductionTileSubsystem`, auf ihren Selektorfeldern
+  (`GetSelectorTilePositions`) im eigenen Rucksack. Die Plasmahand (`BP_Effect_BuffOtherItems_IgnoreHandRequirements_C`) gibt jedem anderen Item
+  in allen Rucksäcken den Buff „Hände ignorieren“, auch den Waffen des Mitspielers. Beides legt nur der Host beim Ausführen der Itemwirkungen
+  an, beides repliziert nicht. Der Client spiegelt es aus dem Rucksack-Stand aller Spieler (`HandEffects.cpp`), jede Sekunde bei Änderung und
+  vor jeder Hände-Vorschau, damit `GetHandsRequiredForItem` in Panel, Vorschau und Run wie beim Host rechnet. Die belegten Hände bucht
+  weiter der Host. Werte mit Seltenheit, Stufe oder Skalierung spiegelt der Client nicht (bei diesen drei Items fest 1). Vergleich ohne
+  Spiegel: `DDCOOP_HAND_EFFECTS_NATIVE=1`.
 - Power-ups (`opt-powerups-client`): Die Slots aller Figuren füllt und löst der Host aus, Power-up-Fähigkeiten (Dosenessen, Level-Up) stellt
   er vorher auf `ServerOnly`. Der Client bucht beim Aufsammeln nichts, zeigt den Slot-Stand des Hosts (`0xE00`) und meldet das Auslösen
   eines eigenen Slots (`0xE01`); Taste, Klang und Anzeige bleiben lokal ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#power-ups-mod-kompatibilität-22)).
@@ -52,6 +60,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 | `src/Game/ItemAbilityPatches.cpp`, `src/Game/ItemAbilityPolicy.h` | Item-Fähigkeiten der Client-Figur beim Host | `tests/GameTests/ItemAbilityPolicyTests.cpp` |
 | `src/Game/PowerUpPatches.cpp`, `src/Game/PowerUpPolicy.h`, `src/Sync/Players/PowerUpState.h` | Power-up-Slots der Client-Figur beim Host, Aufsammeln beim Client nur angezeigt | `tests/GameTests/PowerUpPolicyTests.cpp`, `tests/NetTests/PowerUpTests.cpp` |
 | `src/Game/HandPreview.h` | Vorschau der Hände | `tests/GameTests/HandPreviewTests.cpp` |
+| `src/Game/HandEffects.cpp`, `src/Game/HandEffectPolicy.h` | Hände-Wirkungen von Hantel, Hand des Blutes und Plasmahand beim Client | `tests/GameTests/HandEffectPolicyTests.cpp` |
 | `src/Game/DesyncAdapter.cpp`, `src/Sync/DesyncSync.cpp` | Desync-Melder | `tests/NetTests/DesyncTests.cpp` |
 | `src/Game/RejoinPolicy.h`, `TickRejoin` in `src/Game/RewardPatches.cpp` | Inventar des Clients über Trennung und Wiederbeitritt | `tests/GameTests/RejoinPolicyTests.cpp` |
 

@@ -243,6 +243,14 @@ und `!shop confirm <n>` am Panel, dessen Outer-Kette `WI_MerchantPanel_C` enthä
 nach `!finish` beim Client `!shop craft <ItemData der Ausgabe>` je Rezept, dazu `!shop upgrade` für Ablegen; alles bleibt eine
 Bearbeitung bis `!shop confirm <n>`. Die Seltenheiten im eigenen Inventar zeigt `!shop list`.
 
+**Hände je Waffe ohne Eingaben** (gemessen am 29.11.2026 auf `26786272`, `opt-haende-vorschau-items`): Beim Host `!cheats` und `!give <ItemData>`,
+dann `Send-GameConsole <host-pid> 'DD_OpenAirdrop 1'` für eine Bearbeitung des Clients. `!shop place <ItemData> <x> <y> [Drehung]` legt auf
+Pivot (x, y), mit Drehung n um n mal 90 Grad gedreht; `!shop take <ItemData>` nimmt heraus. Danach `!shop choose 0` und `!shop confirm 0` beim
+Client, dann beim Host. `!shop hands` schreibt je Inventar die belegten Hände, den Abzug je Feld, die freien Felder, die Selektorfelder je Item,
+je Waffe `GetHandsRequiredForItem` (normal, ohne Feld-Abzug, ohne Buff), die ungesenkten Hände, den Buff „Hände ignorieren“ und außerhalb des
+Rucksacks die Form der Items. Beim Host frischt `DD_CheatAddExperience <n>` (Levelaufstieg) die Itemwirkungen auf, `!shop place` allein nicht.
+Der Start-Rucksack hat 8 Felder; eine Zwei-Hand-Waffe auf ein Feld der Hantel passt nur gedreht (`!shop place ItemData_Shotgun 0 0 1`, Hantel `1 1`).
+
 **Kopierladen ohne Eingaben** (gemessen am 26.11.2026 auf `26786272`, `opt-kopierladen`): Profil
 `/Game/Map_Generation/Blueprints/MapEvents/MGP_CopyShopEvent.MGP_CopyShopEvent`. `!shop go 0` erreicht den POI nicht, die Tür blockiert;
 erst `!shop to 2300 4700` vor den Laden, dann den Dialog mit `!shop call WBP_DialogOverlayWidget_C StopCurrentSpeech` weiterschalten, bis
