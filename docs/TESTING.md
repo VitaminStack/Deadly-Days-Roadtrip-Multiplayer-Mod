@@ -255,6 +255,11 @@ beim Client weit von der Host-Figur wegstellen, beide stehen sonst am selben Ort
 Power-up an die Figur (Index im PlayerArray, die Client-Figur war 1), beim Client löst `!shop powerup try 0` den eigenen Slot aus wie die
 Taste. `py tools/spike/powerups.py <host-pid> <client-pid>` zeigt Leben, Regeneration, Loot-Radius und Slots; der Staubsauger wirkt nur 5 s.
 
+**HP und MaxHP ohne Eingaben** (gemessen am 29.11.2026 auf `26786272`, `lager-hp-abweichung`): `!cheats` beim Host, dann `DD_DamagePlayerAtIndex <Schaden> <Index>` oder
+`DD_SetAttribute Health <Wert> <Index>` (ohne Index wirkt es nicht). Items mit MaxHP-Wirkung (`ItemData_RottenHeart`, `ItemData_PizzaSlice`) per `!give`;
+`!equip` legt sie sofort an, `!shop place` im Lager wirkt erst mit dem Bestätigen. `py tools/spike/health.py <host-pid> <client-pid> [--watch <s>]`
+zeigt je Spieler (nach PlayerId) Basis und aktuellen Wert von HP und MaxHP, wie der Desync-Melder sie liest; `--items` listet Items mit Wirkung auf Health.
+
 **Dash ohne Eingaben** (gemessen am 28.11.2026 auf `26786272`, `opt-dash-aufprall`): `!shop dash <x> <y>` dodgt die eigene Figur wie die
 Leertaste, beim Client mit Meldung an den Host. In der Mission gilt (1, 0) als Welt +Y und (0, 1) als +X, ein Dash reicht rund 1000 Einheiten.
 Vor ein Objekt stellen mit `!shop to <x> <y> 100`, rund 500 Einheiten davor; ohne Höhe behält die Figur ihre eigene und kann über einem Loch
