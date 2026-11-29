@@ -108,6 +108,9 @@ probeweisem `FinishedLoading` beim Client; vorher war es auf beiden Seiten leer.
 - Regressionslauf mit dem fertigen Build (mit Spike): `Run-Route.ps1 -Days 2 -StayLast -DayState -DaySeconds 165 -Godmode` sauber,
   Tag 1 und Tag 2 je Nacht 150 auf beiden Seiten („gleich“). Danach `Test-Rejoin.ps1` in der Nacht von Tag 2: Nacht 150 beidseitig,
   beide Stoppuhren rot, Gefahr 13 gleich, kein Absturz.
+- Endstand ohne Spike (ohne `FinishedLoading` beim Client): Übergang Host 19:11:58,62, Client 19:11:58,64; Nachtbeginn Client
+  19:14:28,46, Host im Lesetakt 19:14:28,57; beide Stoppuhren rot, `day_state.py` „gleich“. Wiederbeitritt in der Nacht: Nacht beim
+  Client 0,1 s nach dem Stand des Hosts, Stoppuhr rot, kein Absturz.
 
 ## Abnahme
 
