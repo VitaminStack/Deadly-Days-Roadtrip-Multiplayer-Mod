@@ -17,6 +17,13 @@
 //   lobby mode own|shared Koop-Modus für die nächste Lobby (wie die Auswahl im Overlay), nur ohne Sitzung und außerhalb eines Runs
 //   console <text>        Konsolenbefehl des Spiels
 //   travel <Karte>        servertravel <Karte>?listen, nur Host
+//   run state             Spielablauf: Fortsetzen/Bestätigen sichtbar, Routenkarte mit Knoten, POIs der MetaBase
+//   run start             Startring der MetaBase auslösen (öffnet die Routenkarte), ohne die Figur zu bewegen
+//   run node <n>          Routenknoten n aus run state wählen
+//   run continue          Rundenübersicht: Fortsetzen
+//   run confirm           Lager: Bestätigen
+//   ui buttons            sichtbare Spielknöpfe mit Lage im Fensterinhalt
+//   ui press <x> <y>      Spielknopf an diesem Punkt (Pixel im Fensterinhalt) drücken, ohne Maus und Fokus
 namespace Net::Control
 {
 enum class CommandKind
@@ -30,6 +37,13 @@ enum class CommandKind
     LobbyMode,
     Console,
     Travel,
+    RunState,
+    RunStart,
+    RunNode,
+    RunContinue,
+    RunConfirm,
+    UiButtons,
+    UiPress,
 };
 
 struct Command
@@ -38,6 +52,9 @@ struct Command
     uint64_t Lobby = 0;
     // Konsolentext, Kartenname oder Koop-Modus (own, shared).
     std::string Text;
+    // run node: X ist der Index. ui press: Punkt im Fensterinhalt.
+    int32_t X = 0;
+    int32_t Y = 0;
 };
 
 // Längste erlaubte Anfragezeile in Bytes, ohne Zeilenende.

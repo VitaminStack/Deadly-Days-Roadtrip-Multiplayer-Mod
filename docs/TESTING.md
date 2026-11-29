@@ -132,6 +132,12 @@ Zeile JSON-Antwort, Protokoll in [`src/Net/ControlProtocol.h`](../src/Net/Contro
 | `day` | Nur lesen: alle skalaren Reflexionsfelder des GameState, seiner Unterobjekte (Tank, Nacht, Gefahr, Wallets) und aller `DDObjective`. `py tools/spike/day_state.py <host-pid> <client-pid>` vergleicht beide Seiten, `Run-Route.ps1 -DayState [-DaySeconds 200]` nach jeder Ankunft, spät am Tag und auf der Routenkarte |
 | `console <text>` | Konsolenbefehl des Spiels, etwa `open 127.0.0.1:7778` |
 | `travel <Karte>` | `servertravel <Karte>?listen`, nur als Host |
+| `run state` | Spielablauf, nur lesen: `continue` (Fortsetzen der Rundenübersicht sichtbar und aktiv), `confirm` (Bestätigen im Lager), `route` (Routenkarte offen), `nodes` (Routenknoten mit `i`, `x`, `y`), `pois` (POIs der MetaBase mit Panel) |
+| `run start` | Löst den Startring der MetaBase für den lokalen Spieler aus, die Figur bleibt stehen. Öffnet die Routenkarte, bei einem frischen Spielstand zuerst die Seite „So wird gespielt“ |
+| `run node <n>` | Wählt den Routenknoten `n` aus `run state` |
+| `run continue`, `run confirm` | Fortsetzen in der Rundenübersicht, Bestätigen im Lager |
+| `ui buttons` | Alle sichtbaren Spielknöpfe mit Name, Klasse, Besitzer, `enabled` und Lage im Fensterinhalt, dazu unter `skipped`, woran die übrigen scheiterten |
+| `ui press <x> <y>` | Drückt den sichtbaren, aktiven Spielknopf an diesem Punkt des Fensterinhalts, ohne Maus und Fokus |
 
 In `tools/spike/Common.ps1` stehen `Invoke-ModControl` und `Send-ModControl` (roh), `Send-GameConsole` und `Send-GameTravel`
 (Kanal oder Spike). `Get-NetState`, `Get-OverlayState`, `Invoke-OverlayAction`, `Join-HostLobby` und `New-OverlayLobby` nehmen in solchen
@@ -142,6 +148,37 @@ Sitzungen die Pipe statt `netstate.py`, Overlay-Fenster und Befehlsdatei und geb
 Gemessen am 07.11.2026, ein PC, Build 26495302: `Start-Session.ps1 -Mod -Tunnel Lobby -NoSpike` 27 s bis zur MetaBase mit beiden Spielern
 (vorher 28 s), `Restart-Instance.ps1` 16 s (vorher 20 s), `Test-NetEnd.ps1` 50 s mit allen Fällen bestanden (vorher rund eine Minute).
 Spike-Befehle wie `!finish`, `!round`, `!god` und `!tunnel` kennt der Kanal nicht, sie bleiben Sache des Spikes.
+
+### Ohne Maus und Tastatur
+
+Der Nutzer arbeitet während der Tests am selben PC.
+**Kein Skript und kein Agent erzeugt echte Maus- oder Tastatureingaben oder holt ein Fenster nach vorn.**
+
+- **Spielablauf über den Testkanal.** `Start-Run.ps1`, `Travel-Day.ps1`, `Run-Route.ps1` und `Complete-RoundEnd` schicken `run start`, `run node <n>`, `run continue` und `run confirm`.
+  Die Mod ruft dafür im Prozess den Einstieg des Spiels auf ([`src/Game/TestFlow.cpp`](../src/Game/TestFlow.cpp)): die Empfänger von `UButton.OnClicked` im Spielknopf, dieselbe Liste, die ein Mausklick ruft, und `WorldspacePOI.TriggerCollisionActionForPlayer` für den Startring.
+  Es bleibt der native Ablauf dieser Instanz, ohne neue Nachricht zwischen Host und Client.
+  Ein Knopf, der noch nicht sichtbar oder deaktiviert ist, wird abgelehnt (`ok=false`); die Skripte wiederholen dann, statt fest zu schlafen.
+- **Jeder andere Knopf:** `ui buttons` listet die sichtbaren Spielknöpfe mit ihrer Lage, `ui press <x> <y>` drückt den Knopf an einem Punkt des Fensterinhalts.
+  In `Common.ps1`: `Invoke-RunFlow <pid> '<Befehl>'`, `Get-RunState`, `Wait-RunFlow`, `Select-RouteNode`.
+- **Echte Eingabe ist gesperrt.** `Game-Input.ps1` mit `click`, `key`, `drag` oder `hold` und `Focus-Window.ps1` brechen mit einer Meldung ab.
+  Nur mit `-AllowRealInput` laufen sie wie früher; ein Agent setzt den Schalter erst, wenn der Nutzer dem einzelnen Schritt ausdrücklich zugestimmt hat.
+  `shot` und `pixel` bleiben frei, sie lesen nur das Fenster (`PrintWindow`) und aktivieren es nicht.
+- **Ohne Testkanal kein Rückfall.** In einer Sitzung ohne `-Mod` oder nach dem Start über Steam (`-SteamLaunch`) brechen diese Skripte ab (`Assert-RunFlow`), statt still Maus und Tastatur zu nehmen.
+  `Run-Route.ps1 -Start` startet deshalb immer mit `-Mod -Tunnel Lobby`.
+  `Test-TwoPc.ps1` (Spike ohne Mod) kommt nur noch bis zur MetaBase; den Run startet dort ein Mensch.
+- **Das Spiel nimmt sich den Vordergrund nicht.** Mit `-Mod` starten die Instanzen mit `-ddcoop_nofocus`.
+  Die Mod lehnt dann jede Aktivierung des Spielfensters ab, die nicht vom Nutzer kommt (Klick ins Fenster, Alt-Tab), siehe `InstallQuietWindows` in [`src/Mod/Control.cpp`](../src/Mod/Control.cpp).
+  Ohne den Schalter holt sich das Spiel beim Start selbst den Vordergrund, sobald der Nutzer einige Zeit nichts eingegeben hat; der Start über `Start-GameProcess` (`SW_SHOWNOACTIVATE`) allein verhindert das nicht, und Sitzungen ohne `-Mod` haben nur ihn.
+  Die Skripte verschieben und vergrößern Fenster nur mit `SWP_NOACTIVATE`.
+- **Nachmessen:** `Watch-Focus.ps1` liest während eines Laufs alle 20 ms `GetForegroundWindow` und `GetCursorPos` und zählt Wechsel auf ein Spielfenster und Maussprünge in ein Spielfenster.
+  Es erzeugt selbst keine Eingabe. Ein Klick des Nutzers ins Spielfenster zählt mit.
+
+```bash
+powershell -ExecutionPolicy Bypass -File tools/spike/Watch-Focus.ps1 -Seconds 600
+```
+
+Was der Kanal nicht kann: laufen, zielen, kämpfen, Gegenstände im Rucksack ziehen (`drag`) oder halten (`hold`).
+Das spielt ein Mensch ([Mensch und Skript zusammen](#mensch-und-skript-zusammen)), oder es geht über Spike-Befehle wie `!shop` und `!give`.
 
 ### Gezielt in eine Karte
 
@@ -312,7 +349,7 @@ beider Fenster fest und schreibt `research/local/guided/<Name>-<Zeit>/report.md`
 
 Voraussetzung ist die Einrichtung aus [SETUP.md](SETUP.md). Die Skripte prüfen die Build-ID und brechen bei einem anderen Build ab.
 
-**Pro PC läuft nur eine Sitzung**, auch über mehrere Klone und Worktrees hinweg. Sie belegt Port 7777, die Fenster, Maus und Tastatur.
+**Pro PC läuft nur eine Sitzung**, auch über mehrere Klone und Worktrees hinweg. Sie belegt Port 7777 und die Spielfenster. Maus, Tastatur und Fensterfokus bleiben beim Nutzer, siehe [Ohne Maus und Tastatur](#ohne-maus-und-tastatur).
 `Start-Session.ps1` bricht deshalb ab, wenn schon eine Sitzung läuft, und nennt den Ordner, aus dem sie stammt. Auch ein normal gestartetes Spiel muss vorher beendet sein.
 Die Skripte beenden nur die eigenen Instanzen. Mit `-Restart` ersetzt man die Sitzung aus dem eigenen Ordner. Nach einem Absturz gibt sich die Sperre von selbst frei.
 In einem Git-Worktree nutzen die Skripte `config/Local.props` aus dem Hauptordner.
@@ -346,25 +383,22 @@ Das zeigt beide Prozesse, den Netzzustand, die letzten Logzeilen und Abstürze s
 ## Mission über das Spielmenü
 
 Die Fenster sind 800 × 450 groß, der Host links, der Client rechts. Die Spike-Umleitung ist nach `Start-Session.ps1` scharf, sonst reist nur der Host.
-`Game-Input.ps1` bedient nur diese Fenster. Es holt das Fenster für Klick und Taste kurz nach vorn und liest Bilder nur aus dem Fenster, nie vom Desktop:
+`Game-Input.ps1` liest Bilder nur aus diesen Fenstern, nie vom Desktop, und aktiviert sie dabei nicht.
+`click`, `key`, `drag` und `hold` sind gesperrt, siehe [Ohne Maus und Tastatur](#ohne-maus-und-tastatur); Knöpfe bedient der Testkanal:
 
 ```bash
 powershell -ExecutionPolicy Bypass -File tools/spike/Game-Input.ps1 Host shot
 ```
 
 ```bash
-powershell -ExecutionPolicy Bypass -File tools/spike/Game-Input.ps1 Host click 398 417
-```
-
-```bash
-powershell -ExecutionPolicy Bypass -File tools/spike/Game-Input.ps1 Host key A 1.6
+powershell -ExecutionPolicy Bypass -Command ". tools/spike/Common.ps1; Invoke-RunFlow (Get-RolePid Host) 'ui press 398 417'"
 ```
 
 Ohne Dateinamen landen Bilder unter `research/local/session/shots/`. `Game-Input.ps1 Host pixel <x> <y>` gibt die Farbe eines Punkts als `RRGGBB` aus.
-Für den Ablauf über die Route gibt es drei Skripte. `Start-Run.ps1 [-Seed <n>]` geht aus der `MetaBase` bis zur Routenkarte und legt
-`research/local/session/route.png` ab. Es liest die Position des Hosts, läuft in einem Zug in den Ring, erkennt die Routenkarte am grünen Banner
-und versucht es bis zu dreimal. `Travel-Day.ps1 <x> <y>` klickt den Knoten, prüft nach der Ankunft
-Prozesse, Netzzustand und Inventare, beendet den Tag mit `!finish`, klickt bei jeder lokalen Instanz Fortsetzen und Bestätigen im Lager
+Für den Ablauf über die Route gibt es drei Skripte, alle brauchen eine Sitzung mit `-Mod`. `Start-Run.ps1 [-Seed <n>]` geht aus der `MetaBase` bis zur Routenkarte und legt
+`research/local/session/route.png` ab. Es löst den Startring über `run start` aus, die Figur des Hosts bleibt stehen, drückt bei einem frischen Spielstand den Knopf der Seite „So wird gespielt“,
+erkennt die Routenkarte am Zustand `route` und versucht es bis zu dreimal. `Travel-Day.ps1 <x> <y>` wählt den Knoten, der dem Punkt im Bild am nächsten liegt (`Select-RouteNode`, höchstens 40 Pixel entfernt, sonst Abbruch mit der Liste der Knoten), prüft nach der Ankunft
+Prozesse, Netzzustand und Inventare, beendet den Tag mit `!finish`, löst bei jeder lokalen Instanz Fortsetzen und Bestätigen im Lager aus
 (`Complete-RoundEnd` in `Common.ps1`; der Host wartet seit `bestaetigen-rundenende` auf den Client) und legt die nächste `route.png` ab. Mit `-Stay` bleibt es
 in der Mission. Stürzt eine Instanz ab, endet es mit Exitcode 2 und dem neuesten Bericht. Tutorial-Hinweise schaltet der Spike auf beiden Seiten selbst ab.
 
@@ -374,11 +408,11 @@ in der Mission. Stürzt eine Instanz ab, endet es mit Exitcode 2 und dem neueste
 powershell -ExecutionPolicy Bypass -File tools/spike/Run-Route.ps1 -Start
 ```
 
-Das startet die Sitzung neu (`-Start`), geht mit Seed `20795` auf die Route und fährt die Knoten (62, 213), (160, 213), (255, 213), (352, 112), (448, 230).
+Das startet die Sitzung neu (`-Start`, immer mit `-Mod -Tunnel Lobby`), geht mit Seed `20795` auf die Route und fährt die Knoten (62, 213), (160, 213), (255, 213), (352, 112), (448, 230).
 `-Days`, `-Seed` und `-Nodes` ändern den Lauf, `-StayLast` bleibt am letzten Tag in der Mission. Nach jedem Wechsel prüft `check_round.py`:
 Welt, `PlayerArray` und PlayerStates (je 2), Figuren am Bus, Pause in `WorldSettings`, `MapTile`s, statische NetGUIDs der Spielerklassen
 gegen den Host und neue `NewActor failed` im Log. Jede Zeile endet mit `sauber` oder `ABWEICHUNG` und den Gründen. Ergebnisse und Bilder
-(3, 8 und 15 s nach dem Klick, dann nach der Prüfung) liegen unter `research/local/session/runs/<Zeit>/`, die Prüfungen in `checks.jsonl`.
+(3, 8 und 15 s nach der Knotenwahl, dann nach der Prüfung) liegen unter `research/local/session/runs/<Zeit>/`, die Prüfungen in `checks.jsonl`.
 Exitcode 0 heißt alles sauber, 1 Abweichung, 2 Instanz beendet. Eine einzelne Prüfung geht auch von Hand:
 
 ```bash
@@ -488,7 +522,7 @@ Danach läuft alles ohne Eingriff:
 |---|---|---|
 | Start | Spiel mit Spike und Crash-Schutz, Listen-Server, `!tunnel host`, zeigt die SteamID | Spiel mit Spike und Crash-Schutz, `!tunnel join <SteamID>`, dann `open 127.0.0.1:7778` |
 | Verbinden | wartet, bis der Client im Spiel ist, dann `servertravel` in die `MetaBase` | wartet, bis der Host in die `MetaBase` reist |
-| Run | `Start-Run.ps1 -Seed 20795`, dann `Travel-Day.ps1 62 213 -Stay` in die Mission an Tag 1 | `!notutorial`, wartet auf `DDDynamic_Map` |
+| Run | `Start-Run.ps1 -Seed 20795`, dann `Travel-Day.ps1 62 213 -Stay` in die Mission an Tag 1. Beide brechen ohne Testkanal der Mod ab, der Schritt geht hier nur von Hand | `!notutorial`, wartet auf `DDDynamic_Map` |
 | Messen | 120 s in der Mission, prüft alle 10 s, ob die Instanz läuft | ebenso |
 | Bericht | `research/local/session/tunnel-host.txt` | `research/local/session/tunnel-client.txt` |
 
@@ -533,7 +567,7 @@ powershell -ExecutionPolicy Bypass -File tools/spike/Start-Session.ps1 -Role Cli
 ```
 
 Danach gehen `Send-Command.ps1`, `Wait-Log.ps1`, `Game-Input.ps1` und `Get-Status.ps1` nur für die eigene Rolle; für die andere
-melden sie, dass sie auf diesem PC nicht läuft. Den Run steuert der Host mit `Start-Run.ps1` und `Travel-Day.ps1` wie gewohnt. Am Rundenende muss der Client am eigenen PC
+melden sie, dass sie auf diesem PC nicht läuft. Den Run steuert der Host mit `Start-Run.ps1` und `Travel-Day.ps1`, dafür braucht seine Sitzung `-Mod` ([Ohne Maus und Tastatur](#ohne-maus-und-tastatur)). Am Rundenende muss der Client am eigenen PC
 Fortsetzen und Bestätigen klicken; `Travel-Day.ps1` wartet bis zu 120 s darauf, dass der Host die Routenkarte zeigt.
 Ohne Tunnel verbindet `-Role Client -Peer <Adresse>:7777` direkt, dafür muss der Host-PC UDP 7777 erreichbar machen.
 

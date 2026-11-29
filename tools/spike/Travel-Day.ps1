@@ -1,7 +1,8 @@
-# Faehrt einen Tag ueber die echte Route: Knoten auf der Routenkarte anklicken, beide Instanzen pruefen, Tag mit !finish beenden,
+# Faehrt einen Tag ueber die echte Route: Knoten auf der Routenkarte waehlen (Testkanal der Mod, ohne Maus und Fensterfokus), beide Instanzen pruefen, Tag mit !finish beenden,
 # Lager bestaetigen und die naechste Routenkarte als Bild ablegen. Die Knoten liegen je Run anders, also vorher route.png ansehen.
 #   Travel-Day.ps1 <x> <y> [-WaitSeconds 60] [-Stay] [-Brief]
-# Wartet nach dem Klick, bis beide Instanzen eine neue Karte mit 2 Spielern haben, hoechstens -WaitSeconds.
+# <x> <y> ist die Lage des Knotens im Bild der Routenkarte; gewaehlt wird der naechste waehlbare Knoten (Select-RouteNode).
+# Wartet nach der Wahl, bis beide Instanzen eine neue Karte mit 2 Spielern haben, hoechstens -WaitSeconds.
 # -Brief: eine Zeile je Instanz und eine fuer das Inventar.
 # -Stay bleibt in der Mission. Exitcode 2, wenn eine Instanz abgestuerzt ist, dann folgt der neueste Bericht.
 param(
@@ -13,6 +14,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Common.ps1')
+Assert-RunFlow 'Travel-Day.ps1'
 $Session = Get-Session
 $GameInput = Join-Path $PSScriptRoot 'Game-Input.ps1'
 
@@ -28,7 +30,7 @@ function Assert-Alive {
 
 $Local = @(Get-LocalRoles | ForEach-Object { Get-RolePid $_ })
 $Before = (Get-NetState $Local[0]).world
-& $GameInput Host click $X $Y
+Select-RouteNode (Get-RolePid 'Host') $X $Y | Out-Null
 # Statt fest zu schlafen: warten, bis alle lokalen Instanzen eine andere Karte mit 2 Spielern zeigen.
 $Deadline = (Get-Date).AddSeconds($WaitSeconds)
 while ((Get-Date) -lt $Deadline) {

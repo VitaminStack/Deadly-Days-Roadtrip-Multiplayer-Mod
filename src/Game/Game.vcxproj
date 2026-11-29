@@ -45,6 +45,7 @@
     <ClCompile Include="Game.cpp" />
     <ClCompile Include="ProgressAdapter.cpp" />
     <ClCompile Include="DayView.cpp" />
+    <ClCompile Include="TestFlow.cpp" />
     <ClCompile Include="DesyncAdapter.cpp" />
     <ClCompile Include="AirdropAdapter.cpp" />
     <ClCompile Include="AirdropPatches.cpp" />
@@ -114,6 +115,7 @@
     <ClInclude Include="Game.h" />
     <ClInclude Include="ProgressAdapter.h" />
     <ClInclude Include="DayView.h" />
+    <ClInclude Include="TestFlow.h" />
     <ClInclude Include="DesyncAdapter.h" />
     <ClInclude Include="DesyncSnapshot.h" />
     <ClInclude Include="RejoinPolicy.h" />

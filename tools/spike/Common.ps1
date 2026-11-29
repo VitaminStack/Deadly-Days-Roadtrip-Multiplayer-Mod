@@ -314,28 +314,85 @@ function Wait-Condition([scriptblock]$Condition, [string]$What, [int]$TimeoutSec
     throw "Zeitablauf nach $TimeoutSeconds s: $What"
 }
 
-# Bereit fuer den Spike: Das Hauptmenue ist geladen. Frueher galt dafuer ein fester Schlaf von 20 s.
-# Die Routenkarte erkennt man am gruenen Banner "Felder" oben rechts im Host-Fenster.
+# Spielablauf ohne Maus, Tastatur und Fensterfokus (test-ohne-eingabe): Befehle 'run ...' und 'ui ...' des Testkanals der Mod,
+# siehe src\Game\TestFlow.h. Ohne Testkanal (Sitzung ohne -Mod, Start ueber Steam) bricht der Aufruf ab, statt wie frueher still
+# Maus und Tastatur zu uebernehmen. Game-Input.ps1 click, key, drag und hold sind gesperrt.
+function Assert-RunFlow([string]$What) {
+    if (Test-ModControl) { return }
+    throw ("${What}: braucht den Testkanal der Mod (Sitzung mit Start-Session.ps1 -Mod, nicht -SteamLaunch). Ohne ihn ginge das nur " +
+        'mit echter Maus und Tastatur, und die ist gesperrt (docs\TESTING.md, Abschnitt Ohne Maus und Tastatur).')
+}
+
+# Ein Befehl des Spielablaufs, etwa 'run start' oder 'ui press 398 417'. Liefert die Antwort (ok, error und Felder), wirft nur
+# ohne Testkanal oder ohne Antwort. Eine Ablehnung (ok=false, etwa Knopf noch nicht sichtbar) wertet der Aufrufer aus.
+function Invoke-RunFlow([int]$ProcessId, [string]$Line) {
+    Assert-RunFlow $Line
+    $Reply = Invoke-ModControl $ProcessId $Line 5000
+    if (-not $Reply) { throw "Testkanal von $ProcessId antwortet nicht ('$Line')." }
+    $Reply
+}
+
+# Zustand des Spielablaufs: continue, confirm, route, nodes (i, x, y, enabled), pois. $null, solange die Pipe nicht antwortet.
+function Get-RunState([int]$ProcessId) {
+    Assert-RunFlow 'run state'
+    $Reply = Invoke-ModControl $ProcessId 'run state' 2000 10000
+    if ($Reply -and $Reply.ok) { $Reply }
+}
+
+# Wiederholt den Befehl, bis die Mod ihn annimmt (Knopf sichtbar und aktiv). $false nach -TimeoutSeconds oder wenn die Instanz endet.
+function Wait-RunFlow([int]$ProcessId, [string]$Line, [int]$TimeoutSeconds = 30) {
+    $Deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        if (-not (Test-GameProcess $ProcessId)) { return $false }
+        $Reply = Invoke-ModControl $ProcessId $Line 2000
+        if ($Reply -and $Reply.ok) { return $true }
+        Start-Sleep -Milliseconds 500
+    } while ((Get-Date) -lt $Deadline)
+    $false
+}
+
+# Waehlt den Routenknoten, der dem Punkt (Fensterkoordinaten wie in den Bildern der Routenkarte) am naechsten liegt. Nur waehlbare
+# Knoten zaehlen. Liefert den Knoten (i, x, y) oder wirft mit der Liste der waehlbaren Knoten.
+function Select-RouteNode([int]$ProcessId, [int]$X, [int]$Y, [int]$Tolerance = 40) {
+    $State = Get-RunState $ProcessId
+    if (-not $State -or -not $State.route) { throw 'Routenkarte nicht offen, kein Knoten waehlbar.' }
+    $Enabled = @($State.nodes | Where-Object { $_.enabled })
+    $Node = $Enabled | Sort-Object { [Math]::Pow($_.x - $X, 2) + [Math]::Pow($_.y - $Y, 2) } | Select-Object -First 1
+    $List = ($Enabled | ForEach-Object { "($($_.x), $($_.y))" }) -join ' '
+    if (-not $Node -or [Math]::Abs($Node.x - $X) -gt $Tolerance -or [Math]::Abs($Node.y - $Y) -gt $Tolerance) {
+        throw "Kein waehlbarer Routenknoten bei ($X, $Y). Waehlbar: $List"
+    }
+    $Reply = Invoke-RunFlow $ProcessId "run node $($Node.i)"
+    if (-not $Reply.ok) { throw "Routenknoten ($($Node.x), $($Node.y)) nicht gewaehlt: $($Reply.error)" }
+    $Node
+}
+
+# Routenkarte beim Host offen. Mit Testkanal aus dem Zustand der Mod (sichtbare Routenknoten), sonst am gruenen Banner "Felder"
+# oben rechts im Bild des Host-Fensters (PrintWindow, ohne Fokus).
 function Test-RouteMap {
+    if (Test-ModControl) {
+        $State = Get-RunState (Get-RolePid 'Host')
+        return [bool]($State -and $State.route)
+    }
     $Color = & (Join-Path $PSScriptRoot 'Game-Input.ps1') Host pixel 700 13
     $R, $G, $B = [Convert]::ToInt32($Color.Substring(0, 2), 16), [Convert]::ToInt32($Color.Substring(2, 2), 16), [Convert]::ToInt32($Color.Substring(4, 2), 16)
     [Math]::Abs($R - 0x3C) -lt 16 -and [Math]::Abs($G - 0x5F) -lt 16 -and [Math]::Abs($B - 0x3C) -lt 16
 }
 
-# Beendet den Tag: !finish beim Host, dann bei jeder lokalen Instanz Fortsetzen (Rundenuebersicht) und Bestaetigen (Lager).
+# Beendet den Tag: !finish beim Host, dann bei jeder lokalen Instanz Fortsetzen (Rundenuebersicht) und Bestaetigen (Lager), ueber
+# den Testkanal der Mod statt mit Klicks. Jeder Schritt wartet, bis der Knopf sichtbar und aktiv ist.
 # Seit bestaetigen-rundenende wartet der Host im Lager, bis auch der Client bestaetigt hat; erst dann oeffnet er die Routenkarte.
 # Der Host bestaetigt zuerst, der Client loest dann fuer beide aus. Beim Test auf zwei PCs bestaetigt der Client am anderen PC.
 # Liefert $true, sobald der Host auf der Routenkarte ist, $false nach -TimeoutSeconds.
 function Complete-RoundEnd([int]$TimeoutSeconds = 30) {
-    $GameInput = Join-Path $PSScriptRoot 'Game-Input.ps1'
+    Assert-RunFlow 'Complete-RoundEnd'
     $Roles = @(Get-LocalRoles)
     Send-SpikeCommand (Get-RolePid 'Host') '!finish'
-    Start-Sleep -Seconds 6
-    foreach ($Role in $Roles) { & $GameInput $Role click 410 426 | Out-Null }
-    Start-Sleep -Seconds 4
     foreach ($Role in $Roles) {
-        & $GameInput $Role click 633 422 | Out-Null
-        Start-Sleep -Seconds 1
+        if (-not (Wait-RunFlow (Get-RolePid $Role) 'run continue' 30)) { Write-Host "${Role}: Fortsetzen in der Rundenuebersicht nicht angenommen." }
+    }
+    foreach ($Role in $Roles) {
+        if (-not (Wait-RunFlow (Get-RolePid $Role) 'run confirm' 30)) { Write-Host "${Role}: Bestaetigen im Lager nicht angenommen." }
     }
     $Deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $Deadline) {
@@ -351,6 +408,7 @@ function Test-HostInMission {
     $State.world -eq 'DDDynamic_Map' -or $State.package -like '*DDDynamic_Map'
 }
 
+# Bereit fuer den Spike: Das Hauptmenue ist geladen. Frueher galt dafuer ein fester Schlaf von 20 s.
 function Wait-MainMenu([int]$ProcessId, [int]$TimeoutSeconds = 90) {
     Wait-Condition { (Get-NetState $ProcessId).world -eq 'MainMenu' } "Hauptmenue von $ProcessId" $TimeoutSeconds @($ProcessId)
 }
@@ -557,6 +615,38 @@ function Format-NetSimBrief([int]$ProcessId, [string]$Role) {
     $Log = Join-Path (Split-Path (Get-GameExe)) "DDCoop\logs\ddcoop-$ProcessId.log"
     $Hit = if (Test-Path $Log) { Select-String -Path $Log -Pattern 'Netzsimulation: (\d+ Pakete.*)$' | Select-Object -Last 1 }
     if ($Hit) { "$Role Netzsimulation: $($Hit.Matches[0].Groups[1].Value)" } else { "$Role Netzsimulation: noch keine Messung" }
+}
+
+# Startet das Spiel, ohne dem Nutzer den Fensterfokus zu nehmen (test-ohne-eingabe): CreateProcess mit STARTF_USESHOWWINDOW und
+# SW_SHOWNOACTIVATE statt Start-Process, das Fenster erscheint dann hinter dem Fenster, in dem der Nutzer arbeitet. Die Umgebung
+# (SteamAppId, DDCOOP_*) erbt der Prozess wie bei Start-Process. Liefert das Process-Objekt.
+function Start-GameProcess([string]$Exe, [string[]]$Arguments) {
+    if (-not ('SpikeLauncher' -as [type])) {
+        Add-Type @"
+using System; using System.ComponentModel; using System.Runtime.InteropServices;
+public static class SpikeLauncher {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct STARTUPINFO {
+        public int cb; public string lpReserved, lpDesktop, lpTitle; public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError; }
+    [StructLayout(LayoutKind.Sequential)] struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool CreateProcessW(string Application, System.Text.StringBuilder CommandLine,
+        IntPtr ProcessAttributes, IntPtr ThreadAttributes, bool InheritHandles, uint Flags, IntPtr Environment, string Directory, ref STARTUPINFO Startup, out PROCESS_INFORMATION Info);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr Handle);
+    public static int Start(string Exe, string Arguments, string Directory) {
+        var Startup = new STARTUPINFO(); Startup.cb = Marshal.SizeOf(typeof(STARTUPINFO));
+        Startup.dwFlags = 0x1;      // STARTF_USESHOWWINDOW
+        Startup.wShowWindow = 4;    // SW_SHOWNOACTIVATE
+        PROCESS_INFORMATION Info;
+        var Line = new System.Text.StringBuilder("\"" + Exe + "\" " + Arguments);
+        if (!CreateProcessW(Exe, Line, IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, Directory, ref Startup, out Info)) throw new Win32Exception(Marshal.GetLastWin32Error());
+        CloseHandle(Info.hThread); CloseHandle(Info.hProcess);
+        return Info.dwProcessId;
+    }
+}
+"@
+    }
+    $Id = [SpikeLauncher]::Start($Exe, ($Arguments -join ' '), (Get-Location).Path)
+    Get-Process -Id $Id
 }
 
 # Fensterursprung fuer Testsitzungen auf einem anderen Monitor: DDCOOP_WIN_ORIGIN="X,Y" in virtuellen Desktop-Koordinaten.
