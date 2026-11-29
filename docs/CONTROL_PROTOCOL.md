@@ -554,6 +554,13 @@ Lobby-Daten, die nur der Besitzer der Lobby schreiben kann, und kommt mit jedem 
 - Der Modus ist ab „Lobby erstellen“ bis zum Ende der Sitzung fest. Wählen geht nur ohne Sitzung und außerhalb eines Runs
   (Hauptmenü oder MetaBase). Er steht nicht im Spielstand; ein nach dem Hauptmenü fortgesetzter Run behält ihn darum nicht.
 
+## Kachelboden beim Client (Mod-Kompatibilität 27)
+
+Aufgabe `opt-kamera-ruck`. Keine neue Nachricht und kein neues Format. Ein Client ab Version 27 macht die Kacheln der Karte und
+der MetaBase statisch, bevor seine Figur darauf tritt ([Spieler und Kamera](themen/SPIELER_UND_KAMERA.md)). Ein älterer Client schickt
+auf neuen Kacheln seinen Ort relativ zur Kachel, der Host setzt dessen Figur dann kurz nahe den Weltursprung und seine Kamera springt mit.
+Damit kein Host mit einem solchen Client spielt, steigt die Version.
+
 ## Bisher geprüft (05.11.2026, Kontrollkanal vor Diagnoseerweiterung)
 
 - Build und alle Tests bestanden, darunter 24 Net-Testfälle: binäre UE-Pakete in
