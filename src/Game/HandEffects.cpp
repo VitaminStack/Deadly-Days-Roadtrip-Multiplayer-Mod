@@ -28,8 +28,8 @@ namespace Game::HandEffect
 namespace
 {
 constexpr std::string_view Package = "/Script/DDSurvivors";
-constexpr uintptr_t ClassDefaultObject = 0x118; // UClass, docs/OFFSETS.md
-constexpr uintptr_t WrapperSize = 0xB0;         // FItemEffectWrapper, docs/OFFSETS.md
+constexpr uintptr_t ClassDefaultObject = Offsets::UClass::ClassDefaultObject;
+constexpr uintptr_t WrapperSize = Offsets::FItemEffectWrapper::Size;
 constexpr int32_t MaxPlayers = 8, MaxWrappers = 32, MaxTiles = 64;
 constexpr uint32_t GarbageOrUnreachable = 0x30;
 
@@ -313,6 +313,10 @@ void Reconcile(bool Force)
     for (const uintptr_t Inventory : Inventories(World))
     {
         Mix(Inventory);
+        // Auch die Felder: Selektorfelder gibt es nur, wo ein Rucksackfeld liegt, und Felder kommen nach Reise, Beitritt oder einer
+        // Tasche im Rucksack auch nach den Items an oder gehen wieder.
+        for (const InventoryEdit::SlotInfo& Slot : InventoryEdit::SlotsOf(Inventory))
+            Mix((static_cast<uint64_t>(static_cast<uint32_t>(Slot.At.first)) << 32) | static_cast<uint32_t>(Slot.At.second));
         for (const uintptr_t Item : InventoryEdit::ItemsOf(Inventory))
         {
             if (!Alive(Item) || !Memory::Read<uint8_t>(Item + InBackpack->Offset).value_or(0))
