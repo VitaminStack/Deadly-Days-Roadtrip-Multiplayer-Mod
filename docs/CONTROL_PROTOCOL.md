@@ -39,7 +39,8 @@ Animationsposition 4 Byte Seltenheit des Inhalts: `NameHash` des Objektnamens de
 Der Client färbt damit den Schimmer seiner geschlossenen Kopie (Niagara-Parameter `RarityColor` aus `URarity.RarityColor`).
 An einer Kartenkiste sind die Airdrop-Flags `2`, `4`, `8` und `16` ungültig, die Flags `64` und `128` sind überall ungültig.
 Der Client ruft nie `OpenCrate`, Inhalt erzeugt und bucht nur der Host. Sieht er eine Kiste erst geschlossen und dann offen, spielt er
-lokal Deckel-Animation (`OnPlayCrateOpenImpl`) und Ton (`OpenSoundEvent`); trifft er sie schon offen an, setzt er nur `Crate.SetIsOpened`.
+lokal Deckel-Animation (`OnPlayCrateOpenImpl`), Ton (`OpenSoundEvent`) und an der Schwelle des Blueprints den Ausstoß `NS_LtBox_Open`;
+trifft er sie schon offen an, setzt er nur `Crate.SetIsOpened`.
 Ein Client mit Version 25 lehnt Bilder mit Flag `32` ab, deshalb steigt die Version.
 
 ## Handshake

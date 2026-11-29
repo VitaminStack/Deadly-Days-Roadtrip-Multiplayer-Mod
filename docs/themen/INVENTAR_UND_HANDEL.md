@@ -21,11 +21,12 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   `…_loottoolbox_C` erzeugt nur der Host (`BP_MapCratesSpawner_C`, eingestellt auf 1 bis 3 je Karte). Er schaltet ihre Actor-Replikation ein, der Ort
   kommt nativ an; eine geöffnete Kiste bleibt stehen. Öffnen und Inhalt laufen nur beim Host, auch wenn die Client-Figur die Kiste berührt. Den Öffnungszustand
   trägt der Host in die Kistenliste des Fortschrittsbilds ein ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#kartenkisten-mod-kompatibilität-26)).
-  Öffnet der Host eine Kiste, die der Client geschlossen gesehen hat, spielt der Client Deckel-Animation und Ton selbst; danach nimmt er den
-  leuchtenden Inhalt (`NS_LtBoxSquare_Opened_Common`) weg, den beim Host der Blueprint nur mit Autorität zerstört. Eine schon offene Kiste
-  zeigt er ohne Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der
-  Seltenheit, die der Host im Bild mitschickt. Abweichungen: Der Partikelausstoß aus `SpawnLoot` fehlt beim Client, und sein Deckel öffnet
-  sich etwas langsamer als beim Host.
+  Öffnet der Host eine Kiste, die der Client geschlossen gesehen hat, spielt der Client Deckel-Animation und Ton selbst. Erreicht die Spur
+  der Deckel-Timeline `SpawnLootProgressThreshold`, startet er wie `SpawnLoot` beim Host den Ausstoß `NS_LtBox_Open`, ohne Inhalt, und ruft
+  `SetIsOpened`; die Schwelle prüft er jedes Bild (`TickMapCrateOpenings`). Danach nimmt er den leuchtenden Inhalt
+  (`NS_LtBoxSquare_Opened_Common`) weg, den beim Host der Blueprint nur mit Autorität zerstört. Eine schon offene Kiste zeigt er ohne
+  Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der Seltenheit,
+  die der Host im Bild mitschickt.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
 - Item-Fähigkeiten der Client-Figur (Heil-Kit, Granate, Roboterarm) laufen beim Host, weil das Spiel sie nur für lokal gesteuerte Figuren ausführt.
 - Power-ups (`opt-powerups-client`): Die Slots aller Figuren füllt und löst der Host aus, Power-up-Fähigkeiten (Dosenessen, Level-Up) stellt

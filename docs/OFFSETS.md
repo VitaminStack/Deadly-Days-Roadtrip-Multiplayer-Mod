@@ -475,9 +475,8 @@ Hook-Präfixe: OpenCrate `48 89 5C 24 08 48 89 6C 24 10`, OpenChoices
 `48 89 5C 24 08 57 48 83 EC 20`. Beide werden vor der Installation geprüft.
 Hooks unterdrücken nur Airdrop-Gameplay auf Netzwerkclients bzw. Nichtautorität;
 andere Kistentypen bleiben unverändert. Anzeige verwendet `Crate.SetIsOpened`,
-nicht `OpenCrate`/`OpenAirdropChoices`. Kartenkisten (`ACrate` ohne `ARewardChest`, `client-truhe-fehlt`) lesen und
-schreiben nur `bIsOpened` (`0x2A8`, Client direkt nach `OnPlayCrateOpenImpl`, `SetIsOpened` beendet die Animation). Weitere Felder
-liest die Mod per Reflexion. Fehlende Host-Actors werden nur verborgen,
+nicht `OpenCrate`/`OpenAirdropChoices`. Kartenkisten (`ACrate` ohne `ARewardChest`, `client-truhe-fehlt`) lesen
+nur `bIsOpened` (`0x2A8`), weitere Felder per Reflexion. Fehlende Host-Actors werden nur verborgen,
 nicht zur Erzeugung von Rewards oder künstlichen Öffnungsereignissen benutzt.
 
 XP-Bälle, Build `26187885`, 05.11.2026, aus Aufrufzielen und Laufzeitprüfung:
