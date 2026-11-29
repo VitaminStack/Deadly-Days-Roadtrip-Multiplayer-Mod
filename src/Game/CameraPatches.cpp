@@ -2,6 +2,9 @@
 #include <windows.h>
 
 #include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 #include "Core/Hooks.h"
 #include "Core/Log.h"
@@ -11,6 +14,8 @@
 #include "Game/Offsets.h"
 #include "Game/PatchPolicy.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
+#include "Game/TileFloorPolicy.h"
 
 namespace Game::Patches
 {
@@ -45,6 +50,9 @@ struct PointerArray
 using CameraPlayersFn = PointerArray*(__fastcall*)(uintptr_t, PointerArray*);
 CameraPlayersFn OriginalCameraPlayers = nullptr;
 
+// Späte Umstellungen je Besitzerklasse, nur die erste ins Log (opt-kamera-ruck).
+std::unordered_map<std::string, uint32_t> LateFloors;
+
 // Bewegliche Böden lassen den Client relativ zum Boden senden. Die Bodenkacheln sind nicht repliziert, der Host liest
 // die Werte als Weltposition. Static erzwingt Weltkoordinaten.
 void MakeFloorStatic(uintptr_t Pawn)
@@ -56,6 +64,77 @@ void MakeFloorStatic(uintptr_t Pawn)
     if (Memory::Read<uint8_t>(*Owner + ActorReplicatesBits).value_or(ReplicatesBit) & ReplicatesBit)
         return;
     Memory::WriteBytes(*Floor + ComponentMobility, &MobilityStatic, 1);
+    const std::string OwnerClass = Memory::NameOf(Memory::ReadPointer(*Owner + Offsets::UObject::Class).value_or(0));
+    if (LateFloors.size() < 256 && ++LateFloors[OwnerClass] == 1)
+        Core::Log::Info("Kamera: Boden erst unter der Figur statisch gemacht, {} ({}), Bauteil {}, MapTile {}", OwnerClass,
+                        Memory::NameOf(*Owner), Memory::NameOf(Memory::ReadPointer(*Floor + Offsets::UObject::Class).value_or(0)),
+                        Objects::IsA(*Owner, "MapTile"));
+}
+
+const Reflection::FieldSpec RootComponentSpec{"/Script/Engine", "Actor", "RootComponent", "ObjectProperty", 8};
+const Reflection::FieldSpec AttachChildrenSpec{"/Script/Engine", "SceneComponent", "AttachChildren", "ArrayProperty", 16};
+constexpr size_t TilePartLimit = 4096;
+
+// Kacheln der aktuellen Welt, die schon vorbereitet sind.
+struct PreparedTiles
+{
+    uintptr_t World = 0;
+    std::unordered_set<uintptr_t> Done;
+};
+PreparedTiles Tiles;
+
+// Mesh-Bauteile einer Kachel statisch, vom RootComponent über AttachChildren, nur solche mit der Kachel als Outer.
+// Liefert die Zahl der umgestellten Bauteile.
+size_t PrepareTile(uintptr_t Tile)
+{
+    const auto Root = Reflection::Property(RootComponentSpec);
+    const auto Children = Reflection::Property(AttachChildrenSpec);
+    const uintptr_t First = Root ? Memory::ReadPointer(Tile + Root->Offset).value_or(0) : 0;
+    if (!First || !Children)
+        return 0;
+    size_t Changed = 0;
+    std::vector<uintptr_t> Open{First};
+    for (size_t i = 0; i < Open.size(); ++i)
+    {
+        const uintptr_t Node = Open[i];
+        const bool Own = Memory::ReadPointer(Node + Offsets::UObject::Outer).value_or(0) == Tile;
+        const uint8_t Mobility = Memory::Read<uint8_t>(Node + ComponentMobility).value_or(MobilityStatic);
+        if (PrepareTilePart(Mobility, Own, Memory::NameOf(Memory::ReadPointer(Node + Offsets::UObject::Class).value_or(0))) &&
+            Memory::WriteBytes(Node + ComponentMobility, &MobilityStatic, 1))
+            ++Changed;
+        if (!Own)
+            continue; // Bauteile eines Kind-Actors bleiben, wie sie sind
+        const uintptr_t Data = Memory::ReadPointer(Node + Children->Offset).value_or(0);
+        const int32_t Num = Memory::Read<int32_t>(Node + Children->Offset + 8).value_or(0);
+        for (int32_t c = 0; Data && c < Num && Open.size() < TilePartLimit; ++c)
+            if (const uintptr_t Child = Memory::ReadPointer(Data + 8 * c).value_or(0))
+                Open.push_back(Child);
+    }
+    return Changed;
+}
+
+// Client, jede Sekunde: neue Kacheln der Welt vorbereiten, bevor eine Figur sie betritt. MakeFloorStatic bleibt als
+// Rückfall für andere Böden und für Kacheln, die schon vor dem ersten Durchlauf betreten wurden.
+void PrepareTiles(uintptr_t World, uintptr_t Level)
+{
+    if (Tiles.World != World)
+        Tiles = {World, {}};
+    size_t NewTiles = 0, Parts = 0;
+    Objects::ForEachLevelActor(Level, [&](uintptr_t Actor)
+    {
+        if (Tiles.Done.contains(Actor))
+            return;
+        const bool Replicates = Memory::Read<uint8_t>(Actor + ActorReplicatesBits).value_or(ReplicatesBit) & ReplicatesBit;
+        const std::string Class = Memory::NameOf(Memory::ReadPointer(Actor + Offsets::UObject::Class).value_or(0));
+        if (!TileActor(Class, Objects::IsA(Actor, "MapTile"), Replicates))
+            return;
+        Tiles.Done.insert(Actor);
+        ++NewTiles;
+        Parts += PrepareTile(Actor);
+    });
+    if (NewTiles)
+        Core::Log::Info("Kamera: {} Kacheln vorab statisch gemacht, {} Bauteile (zusammen {} Kacheln in dieser Welt)", NewTiles,
+                        Parts, Tiles.Done.size());
 }
 
 // Die Kamera holt ihre Spieler aus GameMode->SpawnedPlayers. Der Client hat keinen GameMode, also kommen sie aus der
@@ -218,6 +297,7 @@ void TickClientCamera()
             FindRestrictor = false;
         }
     }
+    PrepareTiles(World, Level);
     ViewThroughSharedCamera(Camera, Controller);
     RepairRestrictor(Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0));
 }
