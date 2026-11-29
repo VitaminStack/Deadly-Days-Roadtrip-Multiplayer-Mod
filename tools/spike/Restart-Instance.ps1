@@ -41,7 +41,7 @@ $Arguments = @('-windowed', '-ResX=800', '-ResY=450', "-WinX=$(820 + $OriginX)",
 if ($Tunnel -eq 'Mod') { $Arguments += '-ddcoop_transport=loopback' }
 # Gleiches Netzprofil wie beim Start der Sitzung.
 if ($Session.PSObject.Properties['NetSim'] -and $Session.NetSim) { $Arguments += "-ddcoop_netsim=$($Session.NetSim)" }
-if ($Session.PSObject.Properties['Control'] -and $Session.Control) { $Arguments += '-ddcoop_control' }
+if ($Session.PSObject.Properties['Control'] -and $Session.Control) { $Arguments += '-ddcoop_control', '-ddcoop_nofocus' }
 # Ohne Aktivierung starten, damit das Spielfenster dem Nutzer nicht den Fokus nimmt.
 $Client = Start-GameProcess $Exe $Arguments
 $Session.Client = $Client.Id

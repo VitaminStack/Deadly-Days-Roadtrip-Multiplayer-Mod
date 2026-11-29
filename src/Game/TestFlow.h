@@ -3,8 +3,8 @@
 #include <string>
 
 // Nur für den Testkanal (test-ohne-eingabe): bedient den Spielablauf ohne Maus, Tastatur und Fensterfokus. Statt Koordinaten im
-// Fenster zu klicken, ruft die Mod den Einstieg des Spiels selbst auf: DefaultFocusableButton.OnButtonClicked (dieselbe Funktion,
-// die der Klick auf einen Spielknopf auslöst) und WorldspacePOI.TriggerCollisionActionForPlayer (der Startring der MetaBase).
+// Fenster zu klicken, ruft die Mod den Einstieg des Spiels selbst auf: die Empfänger von UButton.OnClicked im Spielknopf
+// (dieselbe Liste, die Slate bei einem Mausklick ruft) und WorldspacePOI.TriggerCollisionActionForPlayer (Startring der MetaBase).
 // Alles lokal in dieser Instanz, keine neue Nachricht und kein neuer Sync-Pfad; ohne -ddcoop_control nie erreichbar.
 namespace Game
 {

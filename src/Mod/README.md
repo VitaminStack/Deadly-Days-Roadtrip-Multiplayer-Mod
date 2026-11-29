@@ -13,7 +13,7 @@ Läuft einmal auf dem Thread des Loaders:
 5. Hooks vorbereiten.
 6. `Game::SaveRedirect::Install` trennt die Spielstände der Mod vom normalen Spielstand. Scheitert es, startet die Mod nicht.
 7. `Mod::Lobby::Install` hängt den Lobby-Tick an den Game-Thread-Takt, das geht nur vor `Game::Start`. `Mod::Control::Install` öffnet danach
-   mit dem Schalter `-ddcoop_control` den Testkanal, siehe [Testkanal der Mod](../../docs/TESTING.md#testkanal-der-mod).
+   mit dem Schalter `-ddcoop_control` den Testkanal, siehe [Testkanal der Mod](../../docs/TESTING.md#testkanal-der-mod), und mit `-ddcoop_nofocus` die Sperre, mit der das Spiel sein Fenster nicht von selbst aktiviert, siehe [Ohne Maus und Tastatur](../../docs/TESTING.md#ohne-maus-und-tastatur).
 8. `Game::Start`, `Net::Start`, `Sync::Start` und `UI::Start` aufrufen.
 
 Keine Ausnahme verlässt `ModStart`. Das Spiel läuft in jedem Fall normal weiter, nur ohne Mod.

@@ -10,6 +10,7 @@
 #include <thread>
 
 #include "Core/Dispatcher.h"
+#include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Mod/Lobby.h"
 #include "Net/ControlProtocol.h"
@@ -104,9 +105,118 @@ void Serve(std::wstring Name)
 }
 }
 
+namespace
+{
+// -ddcoop_nofocus (test-ohne-eingabe): Das Spiel holt sich beim Start und nach dem Laden selbst den Vordergrund. In Testsitzungen
+// arbeitet der Nutzer am selben PC weiter, darum aktiviert das Spiel sein Fenster dann nie von sich aus. Solange ein Fenster dieses
+// Prozesses schon im Vordergrund ist (der Nutzer hat hineingeklickt), bleibt alles unveraendert; Klicken und Alt-Tab gehen weiter.
+BOOL(WINAPI* OriginalSetForegroundWindow)(HWND) = nullptr;
+BOOL(WINAPI* OriginalBringWindowToTop)(HWND) = nullptr;
+BOOL(WINAPI* OriginalShowWindow)(HWND, int) = nullptr;
+BOOL(WINAPI* OriginalSetWindowPos)(HWND, HWND, int, int, int, int, UINT) = nullptr;
+HWND(WINAPI* OriginalSetActiveWindow)(HWND) = nullptr;
+
+bool OwnForeground()
+{
+    DWORD Process = 0;
+    if (const HWND Foreground = GetForegroundWindow())
+        GetWindowThreadProcessId(Foreground, &Process);
+    return Process == GetCurrentProcessId();
+}
+
+BOOL WINAPI QuietSetForegroundWindow(HWND Window)
+{
+    return OwnForeground() ? OriginalSetForegroundWindow(Window) : TRUE;
+}
+
+BOOL WINAPI QuietBringWindowToTop(HWND Window)
+{
+    return OwnForeground() ? OriginalBringWindowToTop(Window) : TRUE;
+}
+
+HWND WINAPI QuietSetActiveWindow(HWND Window)
+{
+    return OwnForeground() ? OriginalSetActiveWindow(Window) : GetActiveWindow();
+}
+
+BOOL WINAPI QuietShowWindow(HWND Window, int Command)
+{
+    if (!OwnForeground())
+    {
+        if (Command == SW_SHOW)
+            Command = SW_SHOWNA;
+        else if (Command == SW_SHOWNORMAL || Command == SW_SHOWDEFAULT || Command == SW_RESTORE)
+            Command = SW_SHOWNOACTIVATE;
+    }
+    return OriginalShowWindow(Window, Command);
+}
+
+BOOL WINAPI QuietSetWindowPos(HWND Window, HWND After, int X, int Y, int Width, int Height, UINT Flags)
+{
+    if (!OwnForeground())
+    {
+        Flags |= SWP_NOACTIVATE;
+        // Nach vorn sortieren waere ohne Aktivierung ein Fenster ueber der Arbeit des Nutzers.
+        if (After == HWND_TOP)
+            Flags |= SWP_NOZORDER;
+    }
+    return OriginalSetWindowPos(Window, After, X, Y, Width, Height, Flags);
+}
+
+// Die Hooks oben fangen nur Aufrufe ueber user32 ab; im Test am 29.11.2026 kam das Fenster trotzdem nach vorn. Der CBT-Hook
+// sieht jede Aktivierung eines Fensters dieses Threads, egal ueber welchen Weg, und lehnt sie ab. Durchgelassen wird nur, was
+// vom Nutzer kommt: ein Mausklick ins Fenster oder eine Eingabe in den letzten Sekundenbruchteilen (Alt-Tab, Taskleiste). Arbeitet
+// der Nutzer gerade in einem anderen Programm, verhindert Windows selbst, dass ein Hintergrundprozess den Vordergrund nimmt.
+HWND(WINAPI* OriginalCreateWindowExW)(DWORD, LPCWSTR, LPCWSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID) = nullptr;
+constexpr DWORD kUserInputWindowMs = 700;
+
+LRESULT CALLBACK QuietCbt(int Code, WPARAM WParam, LPARAM LParam)
+{
+    if (Code == HCBT_ACTIVATE && !OwnForeground())
+    {
+        const auto* Info = reinterpret_cast<const CBTACTIVATESTRUCT*>(LParam);
+        LASTINPUTINFO Last{sizeof(Last), 0};
+        const bool RecentInput = GetLastInputInfo(&Last) && GetTickCount() - Last.dwTime < kUserInputWindowMs;
+        if (!(Info && Info->fMouse) && !RecentInput)
+            return 1;
+    }
+    return CallNextHookEx(nullptr, Code, WParam, LParam);
+}
+
+// Je Thread, der ein Fenster anlegt, einmal: vor dem ersten Fenster, damit keine Aktivierung durchrutscht.
+HWND WINAPI QuietCreateWindowExW(DWORD ExStyle, LPCWSTR Class, LPCWSTR Title, DWORD Style, int X, int Y, int Width, int Height, HWND Parent, HMENU Menu,
+                                 HINSTANCE Instance, LPVOID Param)
+{
+    thread_local bool Hooked = false;
+    if (!Hooked)
+    {
+        Hooked = true;
+        if (!SetWindowsHookExW(WH_CBT, &QuietCbt, nullptr, GetCurrentThreadId()))
+            Core::Log::Error("Testsitzung: CBT-Hook fuer Thread {} nicht gesetzt (Fehler {})", GetCurrentThreadId(), GetLastError());
+    }
+    return OriginalCreateWindowExW(ExStyle, Class, Title, Style, X, Y, Width, Height, Parent, Menu, Instance, Param);
+}
+
+void InstallQuietWindows()
+{
+    const bool Ok = Core::Hooks::Install(&CreateWindowExW, &QuietCreateWindowExW, &OriginalCreateWindowExW) &&
+                    Core::Hooks::Install(&SetForegroundWindow, &QuietSetForegroundWindow, &OriginalSetForegroundWindow) &&
+                    Core::Hooks::Install(&BringWindowToTop, &QuietBringWindowToTop, &OriginalBringWindowToTop) &&
+                    Core::Hooks::Install(&SetActiveWindow, &QuietSetActiveWindow, &OriginalSetActiveWindow) &&
+                    Core::Hooks::Install(&ShowWindow, &QuietShowWindow, &OriginalShowWindow) &&
+                    Core::Hooks::Install(&SetWindowPos, &QuietSetWindowPos, &OriginalSetWindowPos);
+    if (Ok)
+        Core::Log::Warn("Testsitzung: Spiel aktiviert sein Fenster nicht von selbst (-ddcoop_nofocus), nur fuer Tests");
+    else
+        Core::Log::Error("Testsitzung: Fenster-Hooks fuer -ddcoop_nofocus nicht gesetzt");
+}
+}
+
 void Install()
 {
     const std::wstring CommandLine = GetCommandLineW();
+    if (CommandLine.find(L"-ddcoop_nofocus") != std::wstring::npos)
+        InstallQuietWindows();
     if (CommandLine.find(L"-ddcoop_control") == std::wstring::npos)
         return;
     const std::wstring Name = L"\\\\.\\pipe\\ddcoop-ctl-" + std::to_wstring(GetCurrentProcessId());

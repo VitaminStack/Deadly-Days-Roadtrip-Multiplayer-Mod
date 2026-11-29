@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <format>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Core/Log.h"
@@ -25,6 +26,8 @@ constexpr int MaxWidgetDepth = 64;
 constexpr int MaxButtons = 400;
 
 constexpr Reflection::FieldSpec ButtonParentPanel{GamePackage, "DefaultFocusableButton", "ParentPanel", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec ButtonComponent{GamePackage, "DefaultFocusableButton", "ButtonComponent", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec ButtonOnClicked{"/Script/UMG", "Button", "OnClicked", "MulticastInlineDelegateProperty", 16};
 constexpr Reflection::FieldSpec PoiPanelClass{GamePackage, "WorldspacePOI", "PanelClass", "ClassProperty", 8};
 
 uintptr_t Pointer(uintptr_t Address)
@@ -78,21 +81,41 @@ uintptr_t CallPointer(uintptr_t Object, uintptr_t Func)
 }
 
 // Sichtbar auf dem Bildschirm: das Widget und alle Eltern sind sichtbar, ein WidgetSwitcher zeigt gerade diesen Zweig, und das
-// oberste UserWidget hängt im Viewport. Vorlagen in Paketen haben kein Slate-Widget und fallen schon bei IsVisible heraus.
+// oberste UserWidget hängt im Viewport, soweit die Engine das verrät. Vorlagen in Paketen haben kein Slate-Widget und fallen
+// schon bei IsVisible heraus.
+// Diagnose fuer ui buttons: warum Knoepfe nicht als sichtbar gelten.
+struct ScreenStats
+{
+    int Hidden = 0, Switched = 0, Orphan = 0, OffViewport = 0, Deep = 0, Missing = 0;
+    std::string LastTop;
+};
+ScreenStats Stats;
+
 bool OnScreen(uintptr_t Widget)
 {
     static uintptr_t IsVisible = 0, GetParent = 0, IsInViewport = 0, GetActiveWidget = 0;
-    if (!Function(IsVisible, "IsVisible", "Widget") || !Function(GetParent, "GetParent", "Widget") ||
-        !Function(IsInViewport, "IsInViewport", "UserWidget") || !Function(GetActiveWidget, "GetActiveWidget", "WidgetSwitcher"))
+    // Beide optional: IsInViewport ist auf Build 26786272 nicht als UFunction zu finden, dann gilt das oberste UserWidget als sichtbar.
+    Function(IsInViewport, "IsInViewport", "UserWidget");
+    Function(GetActiveWidget, "GetActiveWidget", "WidgetSwitcher");
+    if (!Function(IsVisible, "IsVisible", "Widget") || !Function(GetParent, "GetParent", "Widget"))
+    {
+        ++Stats.Missing;
         return false;
+    }
     for (int Depth = 0; Depth < MaxWidgetDepth; ++Depth)
     {
         if (!Alive(Widget) || !CallBool(Widget, IsVisible))
+        {
+            ++Stats.Hidden;
             return false;
+        }
         if (const uintptr_t Parent = CallPointer(Widget, GetParent))
         {
-            if (Objects::IsA(Parent, "WidgetSwitcher") && CallPointer(Parent, GetActiveWidget) != Widget)
+            if (GetActiveWidget && Objects::IsA(Parent, "WidgetSwitcher") && CallPointer(Parent, GetActiveWidget) != Widget)
+            {
+                ++Stats.Switched;
                 return false;
+            }
             Widget = Parent;
             continue;
         }
@@ -101,12 +124,20 @@ bool OnScreen(uintptr_t Widget)
         {
             const uintptr_t Owner = Pointer(Outer + Offsets::UObject::Outer);
             if (!Owner || !Objects::IsA(Owner, "UserWidget"))
+            {
+                ++Stats.Orphan;
                 return false;
+            }
             Widget = Owner;
             continue;
         }
-        return Objects::IsA(Widget, "UserWidget") && CallBool(Widget, IsInViewport);
+        if (Objects::IsA(Widget, "UserWidget") && (!IsInViewport || CallBool(Widget, IsInViewport)))
+            return true;
+        ++Stats.OffViewport;
+        Stats.LastTop = ClassNameOf(Widget) + " in " + ClassNameOf(Outer);
+        return false;
     }
+    ++Stats.Deep;
     return false;
 }
 
@@ -221,17 +252,69 @@ long Round(double Value)
     return std::lround(Value);
 }
 
-// Der Einstieg eines Klicks: Der UButton im Spielknopf ruft bei OnClicked genau diese Funktion.
+std::string RuntimeName(int32_t Index, int32_t Number)
+{
+    std::string Name = Memory::NameFromIndex(Index);
+    if (!Name.empty() && Number > 0)
+        Name += "_" + std::to_string(Number - 1);
+    return Name;
+}
+
+// Ruft alle Empfaenger eines Blueprint-Multicast-Delegates, wie Broadcast: TArray aus FScriptDelegate (schwacher Objektzeiger
+// aus Index und Serial, dann der Funktionsname). Liefert die Zahl der gerufenen Empfaenger.
+int Broadcast(uintptr_t Delegate)
+{
+    struct Entry
+    {
+        int32_t ObjectIndex, Serial, NameIndex, NameNumber;
+    };
+    const uintptr_t Data = Pointer(Delegate);
+    const int32_t Count = Memory::Read<int32_t>(Delegate + 8).value_or(0);
+    if (!Data || Count <= 0 || Count > 16)
+        return 0;
+    // Erst kopieren: Ein Empfaenger darf die Liste aendern, etwa wenn er das Panel schliesst.
+    std::vector<Entry> Entries;
+    for (int32_t Index = 0; Index < Count; ++Index)
+        if (const auto Item = Memory::Read<Entry>(Data + Index * sizeof(Entry)))
+            Entries.push_back(*Item);
+    int Called = 0;
+    for (const Entry& Item : Entries)
+    {
+        const uintptr_t Object = Objects::At(Item.ObjectIndex);
+        if (!Alive(Object) || Objects::RefTo(Object).Serial != static_cast<uint32_t>(Item.Serial))
+            continue;
+        const uintptr_t Func = Reflection::FindFunction(Pointer(Object + Offsets::UObject::Class), RuntimeName(Item.NameIndex, Item.NameNumber), &RuntimeName);
+        if (!Func)
+            continue;
+        Objects::ProcessEvent(Object, Func, nullptr);
+        ++Called;
+    }
+    return Called;
+}
+
+// Druck auf einen Spielknopf wie ein Mausklick, nur ohne Maus: Slate meldet einen Klick ueber UButton.OnClicked an alle
+// gebundenen Empfaenger (die native OnButtonClicked des Spielknopfs und die Blueprint-Ereignisse). Genau diese Liste ruft die Mod.
+// OnButtonClicked allein reichte nicht: Am Knopf der Seite "So wird gespielt" blieb es ohne Wirkung (29.11.2026).
 FlowResult Press(const Button& Item, std::string_view What)
 {
-    static uintptr_t OnButtonClicked = 0;
-    if (!Function(OnButtonClicked, "OnButtonClicked", "DefaultFocusableButton"))
-        return {false, "DefaultFocusableButton.OnButtonClicked nicht gefunden"};
     if (!Item.Enabled)
         return {false, std::format("{}: Knopf {} ist deaktiviert", What, Item.Name)};
-    Core::Log::Info("Testkanal: {} ueber Knopf {} ({}) in {}", What, Item.Name, Item.Class, Item.Owner);
-    Objects::ProcessEvent(Item.Object, OnButtonClicked, nullptr);
-    return {true, std::format("\"pressed\":{},\"class\":{},\"owner\":{}", Json(Item.Name), Json(Item.Class), Json(Item.Owner))};
+    const auto Component = Reflection::Property(ButtonComponent);
+    const auto OnClicked = Reflection::Property(ButtonOnClicked);
+    const uintptr_t Inner = Component ? Pointer(Item.Object + Component->Offset) : 0;
+    int Called = 0;
+    if (Alive(Inner) && OnClicked)
+        Called = Broadcast(Inner + OnClicked->Offset);
+    if (!Called)
+    {
+        // Knopf ohne inneren UButton oder ohne Empfaenger: der native Einstieg des Spielknopfs.
+        static uintptr_t OnButtonClicked = 0;
+        if (!Function(OnButtonClicked, "OnButtonClicked", "DefaultFocusableButton"))
+            return {false, "weder UButton.OnClicked noch DefaultFocusableButton.OnButtonClicked gefunden"};
+        Objects::ProcessEvent(Item.Object, OnButtonClicked, nullptr);
+    }
+    Core::Log::Info("Testkanal: {} ueber Knopf {} ({}) in {}, {} Empfaenger von OnClicked", What, Item.Name, Item.Class, Item.Owner, Called);
+    return {true, std::format("\"pressed\":{},\"class\":{},\"owner\":{},\"listeners\":{}", Json(Item.Name), Json(Item.Class), Json(Item.Owner), Called)};
 }
 
 bool IsContinue(const Button& Item)
@@ -358,8 +441,8 @@ FlowResult FlowStartRun()
         return {false, "kein lokaler PlayerController"};
     for (const auto& Item : WorldPois())
     {
-        // Der Startring neben dem Bus öffnet das Bus-Panel mit der Routenkarte.
-        if (Item.Panel.find("BusScreen") == std::string::npos)
+        // Der Startring neben dem Bus öffnet die Missionswahl mit der Routenkarte (WP_MissionSelectMetaBaseWrapper_C).
+        if (Item.Panel.find("MissionSelect") == std::string::npos)
             continue;
         if (!Item.Usable)
             return {false, std::format("Bus-POI {} ist nicht benutzbar", Item.Actor)};
@@ -404,6 +487,7 @@ FlowResult FlowConfirm()
 
 FlowResult FlowButtons()
 {
+    Stats = {};
     std::string Text = "\"buttons\":[";
     bool First = true;
     for (const auto& Item : VisibleButtons())
@@ -411,7 +495,11 @@ FlowResult FlowButtons()
         Text += (First ? "" : ",") + DescribeButton(Item);
         First = false;
     }
-    return {true, Text + "]"};
+    // Wie viele Knoepfe woran scheiterten: selbst oder ein Elternteil unsichtbar, anderer Zweig eines Umschalters, Vorlage ohne
+    // Besitzer, oberstes Widget nicht im Viewport (mit dessen Klasse), Kette zu tief, Engine-Funktion fehlt.
+    Text += std::format("],\"skipped\":{{\"hidden\":{},\"switched\":{},\"orphan\":{},\"offViewport\":{},\"deep\":{},\"missing\":{},\"lastTop\":{}}}", Stats.Hidden,
+                        Stats.Switched, Stats.Orphan, Stats.OffViewport, Stats.Deep, Stats.Missing, Json(Stats.LastTop));
+    return {true, Text};
 }
 
 FlowResult FlowPress(int X, int Y)

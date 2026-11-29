@@ -170,7 +170,8 @@ function Start-Instance([string]$Name, [int]$X, [int]$Y = 0, [int]$ClientPort = 
     if ($ClientPort) { $Arguments += "-ddcoop_clientport=$ClientPort" }
     if ($NetSim) { $Arguments += "-ddcoop_netsim=$NetSim" }
     # Testkanal der Mod (Pipe mit Antworten), siehe Common.ps1 Test-ModControl.
-    if ($Mod) { $Arguments += '-ddcoop_control' }
+    # -ddcoop_nofocus: Das Spiel aktiviert sein Fenster nicht von selbst, der Nutzer arbeitet am selben PC weiter (test-ohne-eingabe).
+    if ($Mod) { $Arguments += '-ddcoop_control', '-ddcoop_nofocus' }
     # Beide Instanzen laufen unter einem Konto, der Client kommt nur ueber 127.0.0.1. Das erlaubt der Host nur im Testmodus.
     if ($Tunnel -eq 'Lobby' -and $Role -eq 'Both' -and $Name -eq 'host') { $Arguments += '-ddcoop_localtest' }
     # Ohne Aktivierung starten, damit das Spielfenster dem Nutzer nicht den Fokus nimmt.
