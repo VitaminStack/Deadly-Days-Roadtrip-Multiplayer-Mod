@@ -238,6 +238,11 @@ Einen Händler-Besuch beendet der Client ohne Eingaben über den Zurück-Knopf
 und `!shop confirm <n>` am Panel, dessen Outer-Kette `WI_MerchantPanel_C` enthält; dazwischen läuft `!shop upgrade` wie an der Werkbank
 (gemessen am 23.11.2026, `update-26786272-run`).
 
+**Werkbank-Rezepte ohne Eingaben** (gemessen am 28.11.2026 auf `26786272`, `lager-rezepte-client`): Zutaten beim Host mit
+`!give <ItemData> <Rarity>` (geht an jedes Spielerinventar), `!shop recipes` listet die 20 Rezepte mit Zutaten und Vorgaben. Im Lager
+nach `!finish` beim Client `!shop craft <ItemData der Ausgabe>` je Rezept, dazu `!shop upgrade` für Ablegen; alles bleibt eine
+Bearbeitung bis `!shop confirm <n>`. Die Seltenheiten im eigenen Inventar zeigt `!shop list`.
+
 **Kopierladen ohne Eingaben** (gemessen am 26.11.2026 auf `26786272`, `opt-kopierladen`): Profil
 `/Game/Map_Generation/Blueprints/MapEvents/MGP_CopyShopEvent.MGP_CopyShopEvent`. `!shop go 0` erreicht den POI nicht, die Tür blockiert;
 erst `!shop to 2300 4700` vor den Laden, dann den Dialog mit `!shop call WBP_DialogOverlayWidget_C StopCurrentSpeech` weiterschalten, bis

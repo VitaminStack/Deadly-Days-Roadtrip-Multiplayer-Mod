@@ -289,6 +289,56 @@ TEST_CASE("Rezept der Werkbank: Zutaten in beliebiger Reihenfolge, Seltenheit nu
     CHECK_FALSE(IsRecipe({}, {{3, 10}}, {60, 77}));
 }
 
+TEST_CASE("lager-rezepte-client: Werkbank ohne Seltenheit, wie die Minigun im Live-Test am 28.11.2026")
+{
+    // AK47, SMG und Magazine zur Minigun, Rezept ohne Vorgabe. Die Werkbank ruft UpgradeItems ohne Seltenheit, die Ausgabe kam
+    // als {Minigun, 0}; der Host lehnte jede solche Bearbeitung ab.
+    const std::vector<Recipe> Recipes{{{70, 0}, {{1, 0}, {2, 0}, {3, 0}}}, {{60, 77}, {{3, 0}}}};
+    CHECK(IsRecipe(Recipes, {{1, 12}, {2, 11}, {3, 10}}, {70, 0}));
+    CHECK(IsRecipe(Recipes, {{3, 10}, {1, 12}, {2, 11}}, {70, 0}));
+    CHECK_FALSE(IsRecipe(Recipes, {{1, 12}, {2, 11}}, {70, 0}));        // Zutat fehlt
+    CHECK_FALSE(IsRecipe(Recipes, {{1, 12}, {2, 11}, {1, 10}}, {70, 0})); // falsche Zutat
+    CHECK_FALSE(IsRecipe(Recipes, {{3, 10}}, {60, 0}));                    // vorgegebene Seltenheit fehlt
+    CHECK_FALSE(IsRecipe(Recipes, {{3, 10}}, {80, 0}));                    // kein Rezept zu dieser Ausgabe
+}
+
+namespace
+{
+// Kette aus Count Aufwertungen über Count + 1 Ausgangs-Items: die erste legt Item 0 auf Item 1, jede weitere ihre Vorgängerin auf das
+// nächste Item. Nur die letzte Ausgabe bleibt, im Rucksack.
+Edit Chain(size_t Count)
+{
+    Edit Value;
+    Value.Id = 1;
+    for (uint16_t i = 0; i <= Count; ++i)
+        Value.Items.push_back(Gone(Stored(i)));
+    for (size_t K = 0; K < Count; ++K)
+    {
+        Upgrade Next;
+        Next.Inputs = {K == 0 ? uint16_t{0} : UpgradeSource(K - 1), static_cast<uint16_t>(K + 1)};
+        Next.Data = "ItemData_Knife";
+        Next.Rarity = "Rarity_1_Uncommon";
+        Next.Output = Gone(Stored(UpgradeSource(K)));
+        if (K + 1 == Count)
+            Next.Output = Placed(UpgradeSource(K), {{0, 0}});
+        Next.Output.DataHash = NameHash(Next.Data);
+        Value.Upgrades.push_back(std::move(Next));
+    }
+    return Value;
+}
+}
+
+TEST_CASE("lager-rezepte-client: mehr als 8 Aufwertungen in einem Edit, Grenze erst über allen Quellen")
+{
+    // Live-Test am 28.11.2026: Bei 9 Aufwertungen verwarf der Client die ganze Bearbeitung („Grenze überschritten“).
+    CHECK(Malformed(Chain(9)) == nullptr);
+    CHECK(Malformed(Chain(MaxItems - 1)) == nullptr); // jedes Ausgangs-Item verbraucht
+    static_assert(MaxUpgrades == MaxItems + MaxPurchases + MaxCopies);
+    Edit TooMany = Chain(9);
+    TooMany.Upgrades.resize(MaxUpgrades + 1, TooMany.Upgrades.back());
+    CHECK(std::string(Malformed(TooMany)) == "Grenze überschritten");
+}
+
 TEST_CASE("lager-handel-client: Reparatur steht im Edit, Plan repariert vor dem Ablegen")
 {
     ItemState Broken = Stored(0);

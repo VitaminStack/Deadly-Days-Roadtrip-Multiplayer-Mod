@@ -479,8 +479,9 @@ beiden Pistolen. Der Host wertete im selben Lauf seine eigenen Pistolen ohne Feh
   Items, nicht während einer Bearbeitung.
 - **Entscheidet:** Der Host. Er prüft jede Aufwertung, bevor sich etwas ändert: Ablegen nur mit zwei Eingaben gleicher Daten, Ausgabe mit
   denselben Daten in `URarity.NextUpgradableRarity` (`+0x58`) einer Eingabe, und nativ `CanItemsBeUpgradedTogether`. Sonst muss sie zu
-  einem Rezept aus `DT_RecipeTable` passen (Zutaten nach Daten und, falls vorgegeben, Seltenheit; Ausgabe mit der vorgegebenen Seltenheit
-  oder der einer Zutat). Dann ruft er `UpgradeItems` selbst am Clientinventar auf und setzt die Ausgaben wie jedes andere Item des Edits.
+  einem Rezept aus `DT_RecipeTable` passen (Zutaten nach Daten und, falls vorgegeben, Seltenheit; Ausgabe mit Vorgabe
+  oder leer, [Fall](../../docs/faelle/lager-rezepte-client.md)). Dann ruft er `UpgradeItems` am
+  Clientinventar auf und setzt die Ausgaben wie jedes andere Item des Edits.
   Die Eingaben entfernt `UpgradeItems`, nicht der Plan. Liegt eine Eingabe beim Host noch im Rucksack, nimmt er sie vorher nativ heraus
   (`opt-schuss-animation`): Sonst blieb ihre Waffe als Geisterwaffe an den Händen der Client-Figur, siehe
   [Befund](../../docs/archive/GAME_ANALYSIS.md#schuss-animation-und-geisterwaffen-opt-schuss-animation). Im Spiel noch nicht bestätigt.

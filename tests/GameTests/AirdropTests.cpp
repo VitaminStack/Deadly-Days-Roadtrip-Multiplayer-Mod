@@ -11,6 +11,57 @@ TEST_CASE("Airdrop-Rewards laufen nur auf Autoritaetsactor des Hosts, nicht auf 
     }
 }
 
+TEST_CASE("client-truhe-fehlt: nur der Host schaltet die Replikation seiner Kartenkisten ein, Airdrops haben ihren eigenen Weg")
+{
+    for (uint8_t Role = 0; Role < 4; ++Role)
+    {
+        CHECK(Game::MapCrateNeedsReplication(true, false, Role, true, false) == (Role == 3));
+        CHECK_FALSE(Game::MapCrateNeedsReplication(true, false, Role, false, false)); // Client: Kopien nie selbst replizieren
+        CHECK_FALSE(Game::MapCrateNeedsReplication(true, true, Role, true, false));   // Airdrop (RewardChest)
+        CHECK_FALSE(Game::MapCrateNeedsReplication(false, false, Role, true, false)); // keine Kiste
+        CHECK_FALSE(Game::MapCrateNeedsReplication(true, false, Role, true, true));   // schon repliziert
+    }
+}
+
+TEST_CASE("client-truhe-fehlt: Client öffnet seine Kopie nur nach dem Host, nur von geschlossen nach offen")
+{
+    using Game::MapCrateOpen;
+    bool SeenClosed = false;
+    CHECK(Game::MapCrateOpenAction(SeenClosed, false, false, 1) == MapCrateOpen::None); // Host noch zu: nichts erfinden
+    CHECK(SeenClosed);
+    CHECK(Game::MapCrateOpenAction(SeenClosed, true, false, 1) == MapCrateOpen::Play);  // live geöffnet: Animation und Ton
+    CHECK(Game::MapCrateOpenAction(SeenClosed, true, true, 1) == MapCrateOpen::None);   // schon offen, nicht doppelt
+    CHECK(Game::MapCrateOpenAction(SeenClosed, false, true, 1) == MapCrateOpen::None);  // nie zurück schließen
+
+    bool Late = false; // Beitritt, Reise oder spät in Reichweite: Kiste schon offen
+    CHECK(Game::MapCrateOpenAction(Late, true, false, 1) == MapCrateOpen::Snap);
+    CHECK_FALSE(Late);
+
+    constexpr uint8_t NotCopies[] = {0, 3};
+    for (const uint8_t Role : NotCopies) // nur Kopien (Simulated, Autonomous), nie ein Actor mit Autorität
+    {
+        bool Seen = true;
+        CHECK(Game::MapCrateOpenAction(Seen, true, false, Role) == MapCrateOpen::None);
+    }
+}
+
+TEST_CASE("client-truhe-fehlt: Seltenheit nur an geschlossener Kopie, einmal je Wert")
+{
+    CHECK(Game::MapCrateApplyRarity(7, 0, false));
+    CHECK_FALSE(Game::MapCrateApplyRarity(7, 0, true));  // offen: Effekt ist beim Host weg
+    CHECK_FALSE(Game::MapCrateApplyRarity(7, 7, false)); // schon gesetzt
+    CHECK_FALSE(Game::MapCrateApplyRarity(0, 0, false)); // keine Seltenheit
+    CHECK(Game::MapCrateApplyRarity(9, 7, false));       // geänderter Inhalt
+}
+
+TEST_CASE("client-truhe-fehlt: Ausstoß und Ende der Deckel-Animation an derselben Schwelle wie beim Host")
+{
+    CHECK_FALSE(Game::MapCrateBurstDue(0.1f, 0.5, true));
+    CHECK(Game::MapCrateBurstDue(0.5f, 0.5, true));  // Schwelle erreicht, wie GreaterEqual im Blueprint
+    CHECK(Game::MapCrateBurstDue(0.9f, 0.5, true));
+    CHECK(Game::MapCrateBurstDue(0.1f, 0.5, false)); // Timeline steht schon (Bild kam spät): trotzdem einmal nachholen
+}
+
 TEST_CASE("opt-airdrop-sound: Landesound genau einmal, wenn die Fallanimation die Landung erreicht")
 {
     Game::AirdropLanding Crate;
