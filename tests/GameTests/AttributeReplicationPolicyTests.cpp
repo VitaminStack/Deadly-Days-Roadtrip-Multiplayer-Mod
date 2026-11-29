@@ -37,3 +37,13 @@ TEST_CASE("lager-hp-abweichung: im OnRep der fremden Figur klemmt der Client ihr
     CHECK_FALSE(SkipClampDuringForeignOnRep(false, true, false));
     CHECK_FALSE(SkipClampDuringForeignOnRep(true, true, true));
 }
+
+TEST_CASE("lager-hp-abweichung: der Host stößt in der Pause die Replikation geänderter HP an")
+{
+    // Gemessen 29.11.2026: Herz im Lager heraus, Host klemmt 150 auf 100, der Client sah bis zur Reise 150.
+    CHECK(NudgeHealthReplication(true, true, true, false));
+    CHECK_FALSE(NudgeHealthReplication(true, false, true, false)); // in der Mission repliziert der PlayerState von selbst
+    CHECK_FALSE(NudgeHealthReplication(true, true, false, false)); // nichts geändert
+    CHECK_FALSE(NudgeHealthReplication(false, true, true, false)); // nur der Host bucht HP
+    CHECK_FALSE(NudgeHealthReplication(true, true, true, true));  // Gegentest nativ
+}

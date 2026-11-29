@@ -20,6 +20,7 @@
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/RemoteP2Policy.h"
 
 namespace Game::Patches
 {
@@ -353,5 +354,54 @@ const Patch List[] = {
 std::span<const Patch> HealthBarPatches()
 {
     return List;
+}
+
+// lager-hp-abweichung, Host: HP und MaxHP jedes Spielers (DDPlayerState.HealthAttributeSet) je Takt; ändern sie sich in der Pause,
+// ForceNetUpdate am PlayerState. Das bucht nichts, es schickt nur den Wert, den der Host ohnehin hat.
+void TickHealthReplication(NetRole Role)
+{
+    constexpr uintptr_t PlayerStateHealthSet = 0x380, LevelWorldSettings = 0x2B8, WorldSettingsDilation = 0x3E0,
+                        WorldSettingsPauser = 0x4A8;
+    static std::map<uintptr_t, std::pair<float, float>> Seen;
+    static uintptr_t SeenWorld = 0, ForceNetUpdate = 0;
+    const uintptr_t World = Role == NetRole::Host ? CurrentWorld() : 0;
+    if (World != SeenWorld)
+    {
+        Seen.clear();
+        SeenWorld = World;
+    }
+    if (!World)
+        return;
+    const uintptr_t Level = Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel).value_or(0);
+    const uintptr_t Settings = Level ? Memory::ReadPointer(Level + LevelWorldSettings).value_or(0) : 0;
+    const auto Dilation = Settings ? Memory::Read<float>(Settings + WorldSettingsDilation) : std::nullopt;
+    const bool Paused = Settings && (Memory::ReadPointer(Settings + WorldSettingsPauser).value_or(0) || (Dilation && *Dilation < 0.01f));
+    const uintptr_t State = Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0);
+    const uintptr_t Players = State ? Memory::ReadPointer(State + Offsets::AGameStateBase::PlayerArray).value_or(0) : 0;
+    const int32_t Count = State ? Memory::Read<int32_t>(State + Offsets::AGameStateBase::PlayerArray + 8).value_or(0) : 0;
+    for (int32_t i = 0; Players && i < Count && i < MaxPlayers; ++i)
+    {
+        const uintptr_t Player = Memory::ReadPointer(Players + 8 * i).value_or(0);
+        const uintptr_t Set = Player ? Memory::ReadPointer(Player + PlayerStateHealthSet).value_or(0) : 0;
+        const auto Hp = Set ? Memory::Read<float>(Set + Health + AttributeCurrentValue) : std::nullopt;
+        const auto Max = Set ? Memory::Read<float>(Set + MaxHealth + AttributeCurrentValue) : std::nullopt;
+        if (!Hp || !Max)
+            continue;
+        const auto It = Seen.find(Player);
+        const bool Changed = It != Seen.end() && It->second != std::make_pair(*Hp, *Max);
+        Seen[Player] = {*Hp, *Max};
+        if (!NudgeHealthReplication(true, Paused, Changed, ForeignHealthNative()))
+            continue;
+        if (!ForceNetUpdate)
+            ForceNetUpdate = Objects::FindObject("ForceNetUpdate", "Actor");
+        uint8_t Params[8]{};
+        if (ForceNetUpdate)
+            Objects::ProcessEvent(Player, ForceNetUpdate, Params);
+        static int Reports = 0;
+        if (Reports < 20 && ++Reports)
+            Core::Log::Info("Attribut beim Host: Spieler {} in der Pause HP {} von {}, Replikation angestoßen{}",
+                            Memory::Read<int32_t>(Player + PlayerStatePlayerId).value_or(-1), *Hp, *Max,
+                            ForceNetUpdate ? "" : " (ForceNetUpdate fehlt)");
+    }
 }
 }

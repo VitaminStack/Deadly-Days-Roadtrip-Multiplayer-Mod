@@ -77,6 +77,8 @@ void TickPlayers(NetRole Role, bool Second);
 void TickCamera(NetRole Role, bool Second);
 // opt-busbalken, Client: Ladebalken der Busabfahrt aus replizierten Daten.
 void TickBusBar(NetRole Role);
+// lager-hp-abweichung, HealthBarPatches.cpp: Host stößt in der Pause die Replikation geänderter Spieler-HP an.
+void TickHealthReplication(NetRole Role);
 // opt-lootbalken, Client: Fortschrittsbalken der Lootstellen aus dem replizierten Wert.
 void TickLootBar(NetRole Role);
 // opt-dash-aufprall, aus CrateSoundPatches.cpp: Client spielt den Bruchton der Power-up-Kiste bei ShowEffect selbst. Nur Game Thread.

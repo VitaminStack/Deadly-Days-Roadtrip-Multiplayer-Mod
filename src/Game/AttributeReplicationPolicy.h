@@ -35,4 +35,12 @@ constexpr bool SkipClampDuringForeignOnRep(bool Client, bool InForeignOnRep, boo
 {
     return Client && InForeignOnRep && !Native;
 }
+
+// Host: In der Pause (Lager, Routenkarte) repliziert der PlayerState nur, wenn etwas ihn anstößt (gemessen: ein neuer Effekt ja,
+// eine reine Änderung des Attributs nein). Klemmt das Spiel die HP auf ein gesunkenes Maximum, sah der Client die alten HP bis
+// zur nächsten Reise. Ändern sich HP oder MaxHP eines Spielers in der Pause, stößt die Mod darum die Replikation an (ForceNetUpdate).
+constexpr bool NudgeHealthReplication(bool Host, bool Paused, bool Changed, bool Native)
+{
+    return Host && Paused && Changed && !Native;
+}
 }
