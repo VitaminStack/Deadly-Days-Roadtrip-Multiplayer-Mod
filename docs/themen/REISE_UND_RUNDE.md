@@ -7,9 +7,10 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Die lokale Reise des Spiels (`SeamlessTravelToLevel`) wird beim Host zu `servertravel`, damit der Client mitkommt. Allein und ins Hauptmenü reist das Spiel wie gewohnt.
   Umgeleitet wird nur der innere Reiseschritt, der Ladeablauf des Spiels läuft beim Host nativ: Ladepause, Abräumen der Zeitanfragen,
   `OnLoadingStarted` und nach der Ankunft `OnLoadingFinished` an alle Empfänger, wie allein ([coop-nacht-fehlt](../faelle/coop-nacht-fehlt.md)).
-  Ein direktes `servertravel` (Testkanal `travel`, `Start-Session.ps1 -Map`) läuft an diesem Ablauf vorbei, dort kommt keine Nacht.
+  Der Testkanal `travel` (auch `Start-Session.ps1 -Map`) reist ebenso über `SeamlessTravelToLevel`; nur ein Konsolenbefehl `servertravel` läuft am Ablauf vorbei.
 - Die Nacht startet nativ aus `OnLoadingFinished` (Übergang, Basis 150 s). Ihr Zustand repliziert nicht. Der Host meldet ihn (`0xF00`),
-  der Client startet damit den nativen Übergang seiner eigenen Komponente mit der Restzeit des Hosts. Die Gefahr der Nacht bucht nur der
+  der Client startet damit den nativen Übergang seiner eigenen Komponente mit der Restzeit des Hosts, stellt ihn bei mehr als 1 s
+  Abweichung neu und beendet ihn, wenn der Host Tag meldet. Die Gefahr der Nacht bucht nur der
   Host, der Nacht-Takt ist beim Client gesperrt. Die Widgets der Haupt-UI warten beim Client auf den GameState; erst dann bindet sich die
   Stoppuhr an die Nacht. Die übrigen Empfänger von `OnLoadingFinished` bekommt der Client nicht ([client-ladeende](../faelle/coop-nacht-fehlt.md#übrige-empfänger-von-onloadingfinished-im-coop)).
 - Beide erzeugen dieselbe Karte: Der Host meldet Seed, Profil, Größe, Tags und PCG-Graph seiner Erzeugung über den Kontrollkanal, die Erzeugung des Clients wartet darauf.

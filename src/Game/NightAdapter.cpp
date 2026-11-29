@@ -171,22 +171,28 @@ void ApplyHostNight(const NightView& View)
     const auto Phase = Current ? PhaseOf(Current->Night) : std::nullopt;
     if (!Phase || Current->Day != View.Day)
         return; // noch keine Mission oder ein Stand der alten Welt: Der Host wiederholt den Stand.
-    const NightStep Step = ClientNightStep(View, Current->Day, *Phase);
+    const float LocalRemaining = *Phase == NightPhase::Transition ? TransitionRemaining(Current->Night).value_or(-1) : -1;
+    const NightStep Step = ClientNightStep(View, Current->Day, *Phase, LocalRemaining);
     if (Step.Action == NightAction::None)
         return;
     static const auto ControllerField = Reflection::Property({Package, "NightModeComponent", "ActiveNightController", "ObjectProperty", 8});
     const uintptr_t Controller = ControllerField ? Memory::ReadPointer(Current->Night + ControllerField->Offset).value_or(0) : 0;
     if (!Controller)
         return;
-    if (Step.Action == NightAction::Stop)
+    if (Step.Action == NightAction::Stop || Step.Action == NightAction::Restart)
     {
-        if (const uintptr_t Stop = Reflection::Function(Package, "ManualNightController", "StopNightMode"))
+        const uintptr_t Stop = Reflection::Function(Package, "ManualNightController", "StopNightMode");
+        if (!Stop)
+            return;
+        alignas(16) uint8_t Params[16]{};
+        Objects::ProcessEvent(Controller, Stop, Params);
+        if (Step.Action == NightAction::Stop)
         {
-            alignas(16) uint8_t Params[16]{};
-            Objects::ProcessEvent(Controller, Stop, Params);
             Core::Log::Info("Nacht Client: Host hat Tag, eigene Nacht beendet (Tag {})", View.Day);
+            return;
         }
-        return;
+        Core::Log::Info("Nacht Client: eigener Übergang wich ab (Rest {:.1f} s, Host Phase {} Rest {:.1f} s), neu gestellt", LocalRemaining,
+                        static_cast<int>(View.Phase), View.Remaining);
     }
     const uintptr_t Trigger = Reflection::Function(Package, "ManualNightController", "TriggerNightModeTransition");
     if (!Trigger)

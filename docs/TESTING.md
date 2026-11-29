@@ -131,7 +131,7 @@ Zeile JSON-Antwort, Protokoll in [`src/Net/ControlProtocol.h`](../src/Net/Contro
 | `lobby mode own`, `lobby mode shared` | Koop-Modus für die nächste Lobby wie die Auswahl im Overlay, nur ohne Sitzung und im Hauptmenü oder in der MetaBase, sonst Fehler mit Grund. `state` nennt `coopMode`, `coopModeLocked` und `canChooseMode`. `Start-Session.ps1 -CoopMode Shared` und `Overlay.ps1 Host mode -Mode Shared` nutzen ihn |
 | `day` | Nur lesen: alle skalaren Reflexionsfelder des GameState, seiner Unterobjekte (Tank, Nacht, Gefahr, Wallets) und aller `DDObjective`. `py tools/spike/day_state.py <host-pid> <client-pid>` vergleicht beide Seiten, `Run-Route.ps1 -DayState [-DaySeconds 200]` nach jeder Ankunft, spät am Tag und auf der Routenkarte |
 | `console <text>` | Konsolenbefehl des Spiels, etwa `open 127.0.0.1:7778` |
-| `travel <Karte>` | `servertravel <Karte>?listen`, nur als Host |
+| `travel <Karte>` | Reise wie das Spiel über `SeamlessTravelToLevel` (Ladeablauf, Nacht), nur als Host; geht das nicht, `servertravel <Karte>?listen` |
 | `run state` | Spielablauf, nur lesen: `continue` (Fortsetzen der Rundenübersicht sichtbar und aktiv), `confirm` (Bestätigen im Lager), `route` (Routenkarte offen), `nodes` (Routenknoten mit `i`, `x`, `y`), `pois` (POIs der MetaBase mit Panel) |
 | `run start` | Löst den Startring der MetaBase für den lokalen Spieler aus, die Figur bleibt stehen. Öffnet die Routenkarte, bei einem frischen Spielstand zuerst die Seite „So wird gespielt“ |
 | `run node <n>` | Wählt den Routenknoten `n` aus `run state` |

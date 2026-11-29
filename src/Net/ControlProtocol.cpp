@@ -61,6 +61,14 @@ std::string TravelConsoleCommand(std::string_view Map)
     return std::format("servertravel {}?listen", Map);
 }
 
+std::string TravelLevelPath(std::string_view Map)
+{
+    if (Map.find('.') != std::string_view::npos)
+        return std::string(Map);
+    const size_t Slash = Map.rfind('/');
+    return std::format("{}.{}", Map, Slash == std::string_view::npos ? Map : Map.substr(Slash + 1));
+}
+
 std::optional<Command> ParseCommand(std::string_view Line, std::string* Error)
 {
     const auto Text = Trim(Line);

@@ -66,3 +66,17 @@ TEST_CASE("Nacht beim Client: Stand eines anderen Tags oder ungültig wird verwo
     CHECK(ClientNightStep({3, NightPhase::Day, 0, 0}, 4, NightPhase::Night) == NightStep{});
     CHECK(ClientNightStep({4, NightPhase::Transition, -1, 150}, 4, NightPhase::Day) == NightStep{});
 }
+
+TEST_CASE("Nacht beim Client: weicht der eigene Übergang mehr als NightDriftMax ab, stellt er ihn neu")
+{
+    const NightView Going{4, NightPhase::Transition, 100, 150};
+    CHECK(ClientNightStep(Going, 4, NightPhase::Transition, 100.4f) == NightStep{});          // Laufzeit des Pakets
+    CHECK(ClientNightStep(Going, 4, NightPhase::Transition, 99.2f) == NightStep{});
+    CHECK(ClientNightStep(Going, 4, NightPhase::Transition, 130) == NightStep{NightAction::Restart, 100}); // zu spät
+    CHECK(ClientNightStep(Going, 4, NightPhase::Transition, 60) == NightStep{NightAction::Restart, 100});  // zu früh
+    CHECK(ClientNightStep(Going, 4, NightPhase::Transition, -1) == NightStep{});              // eigene Restzeit unbekannt
+    // Host hat schon Nacht: Ein Rest unter NightDriftMax läuft aus, ein größerer startet die Nacht sofort.
+    CHECK(ClientNightStep({4, NightPhase::Night, 0, 150}, 4, NightPhase::Transition, 0.5f) == NightStep{});
+    CHECK(ClientNightStep({4, NightPhase::Night, 0, 150}, 4, NightPhase::Transition, 40) == NightStep{NightAction::Restart, NightMinDelay});
+    CHECK(ClientNightStep({4, NightPhase::Night, 0, 150}, 4, NightPhase::Night, -1) == NightStep{});
+}

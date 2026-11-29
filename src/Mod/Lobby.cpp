@@ -365,6 +365,9 @@ std::string Execute(const Net::Control::Command& Command)
             const auto World = Game::ReadWorld();
             if (!World || World->Role != Game::NetRole::Host)
                 return Net::Control::ErrorReply("travel geht nur als Host");
+            // Wie das Spiel über den Ladeablauf, sonst fehlen OnLoadingFinished und die Nacht (coop-nacht-fehlt).
+            if (Game::TravelWithLoading(Net::Control::TravelLevelPath(Command.Text)))
+                return Done(true, "");
         }
         const std::string Text = Command.Kind == CommandKind::Travel ? Net::Control::TravelConsoleCommand(Command.Text) : Command.Text;
         Core::Log::Info("Testkanal: Konsole '{}'", Text);

@@ -574,9 +574,9 @@ der Nacht bucht nur der Host, beim Client ist der Nacht-Takt gesperrt.
 (`DayNum`, `int32`, 0 bis 100000), Phase (`uint8`: 0 Tag, 1 Übergang, 2 Nacht), Restzeit bis zur Nacht in Sekunden (`float`, nur in
 Phase 1, sonst 0) und Startzeit der Nacht in Sekunden (`float`, Ergebnis von `GetNightStartAfterSeconds`, in Phase 0 auch 0). Beide
 Zeiten endlich und von 0 bis 3600, andere Längen und Werte werden abgelehnt. Der Client nimmt den neuesten Stand und wendet ihn nur an,
-wenn der Tag zu seinem `GameState` passt. Ist er selbst noch im Tag, startet er den Übergang mit der Restzeit (in Phase 2 mit 0,1 s);
-läuft sein Übergang schon, wartet er; meldet der Host Tag, während beim Client Übergang oder Nacht laufen, beendet er sie mit
-`StopNightMode`. Keine Antwort.
+wenn der Tag zu seinem `GameState` passt. Ist er selbst noch im Tag, startet er den Übergang mit der Restzeit (in Phase 2 mit 0,1 s).
+Läuft sein Übergang schon und weicht seine Restzeit um mehr als 1 s ab, stellt er ihn neu (`StopNightMode`, dann Übergang), sonst
+wartet er. Meldet der Host Tag, während beim Client Übergang oder Nacht laufen, beendet er sie mit `StopNightMode`. Keine Antwort.
 
 Ein Client ab Version 28 sperrt außerdem den Nacht-Takt seiner Komponente, der sonst die Gefahr lokal erhöhte. Ein älterer Client
 bekommt keine Nacht, ein älterer Host keine Ladeabläufe; darum steigt die Version.

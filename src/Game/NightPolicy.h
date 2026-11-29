@@ -18,6 +18,9 @@ inline constexpr int32_t NightDayMax = 100000;
 inline constexpr float NightSecondsMax = 3600.0f;
 // Kleinste Restzeit für den Zeitgeber des Clients. Null würde den Zeitgeber nicht stellen; so beginnt die Nacht im nächsten Takt.
 inline constexpr float NightMinDelay = 0.1f;
+// Weicht die Restzeit des eigenen Übergangs um mehr als das von der des Hosts ab, stellt der Client ihn neu. Darunter liegen
+// Laufzeit des Pakets und Lesetakt des Hosts.
+inline constexpr float NightDriftMax = 1.0f;
 // Der Host wiederholt den unveränderten Stand in diesem Abstand, für verlorene Pakete, späten Beitritt und eine Komponente,
 // die beim Client noch fehlte.
 inline constexpr uint64_t NightRepeatMs = 2000;
@@ -55,6 +58,7 @@ enum class NightAction : uint8_t
 {
     None,
     StartTransition, // nativer Übergang mit Delay als Zeitgeber
+    Restart,         // StopNightMode, dann Übergang mit Delay: eigener Zeitgeber weicht ab
     Stop,            // StopNightMode
 };
 
@@ -66,18 +70,23 @@ struct NightStep
 };
 
 // Client: Was die eigene Komponente für einen Stand des Hosts tun soll. LocalDay ist DayNum des eigenen GameState, Local die
-// eigene Phase. Jede Aktion ändert die eigene Phase, ein wiederholter Stand tut danach nichts mehr. Ein Stand eines anderen Tags
-// (etwa aus der alten Welt) wird verworfen. Läuft der eigene Übergang schon, wartet der Client auch dann, wenn der Host schon Nacht
-// hat: Der eigene Zeitgeber ist höchstens um die Laufzeit des Pakets später, ein zweiter Start der Nacht wäre doppelt.
-constexpr NightStep ClientNightStep(const NightView& Host, int32_t LocalDay, NightPhase Local)
+// eigene Phase, LocalRemaining die Restzeit des eigenen Übergangs (negativ, wenn unbekannt). Ein Stand eines anderen Tags (etwa aus
+// der alten Welt) wird verworfen. Läuft der eigene Übergang schon, gleicht der Client nur nach, wenn er mehr als NightDriftMax vom
+// Host abweicht, auch wenn der Host schon Nacht hat; darunter wartet er, ein zweiter Start der Nacht wäre doppelt. Nach jeder
+// Aktion passt die eigene Phase zum Host, ein wiederholter Stand tut dann nichts mehr.
+constexpr NightStep ClientNightStep(const NightView& Host, int32_t LocalDay, NightPhase Local, float LocalRemaining = -1)
 {
     if (!NightViewValid(Host) || Host.Day != LocalDay)
         return {};
     if (Host.Phase == NightPhase::Day)
         return Local == NightPhase::Day ? NightStep{} : NightStep{NightAction::Stop, 0};
-    if (Local != NightPhase::Day)
-        return {};
     const float Delay = Host.Phase == NightPhase::Transition && Host.Remaining > NightMinDelay ? Host.Remaining : NightMinDelay;
-    return {NightAction::StartTransition, Delay};
+    if (Local == NightPhase::Day)
+        return {NightAction::StartTransition, Delay};
+    if (Local == NightPhase::Night || LocalRemaining < 0)
+        return {};
+    const float Target = Host.Phase == NightPhase::Night ? 0 : Host.Remaining;
+    const float Drift = LocalRemaining > Target ? LocalRemaining - Target : Target - LocalRemaining;
+    return Drift > NightDriftMax ? NightStep{NightAction::Restart, Delay} : NightStep{};
 }
 }

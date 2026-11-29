@@ -111,6 +111,14 @@ probeweisem `FinishedLoading` beim Client; vorher war es auf beiden Seiten leer.
 - Endstand ohne Spike (ohne `FinishedLoading` beim Client): Übergang Host 19:11:58,62, Client 19:11:58,64; Nachtbeginn Client
   19:14:28,46, Host im Lesetakt 19:14:28,57; beide Stoppuhren rot, `day_state.py` „gleich“. Wiederbeitritt in der Nacht: Nacht beim
   Client 0,1 s nach dem Stand des Hosts, Stoppuhr rot, kein Absturz.
+- Nachgleichen: Übergang beim Client absichtlich auf 30 s gestellt (Cache geschrieben, Übergang neu gestartet). Mit dem nächsten Stand
+  des Hosts: „wich ab (Rest 29,0 s, Host Rest 98,3 s), neu gestellt“, danach Übergang mit 98,3 s.
+- `StopNightMode`: Host per Spike zurück auf Tag (19:36:51,67), Client beendet seinen Übergang 19:36:51,70; neuer Übergang beim Host
+  19:36:56,74, beim Client 19:36:56,76.
+- Testkanal `travel` und `Start-Session.ps1 -Map` reisen jetzt über `SeamlessTravelToLevel` mit denselben Einstellungen wie die
+  Routenkarte (gemessen: Ladebild, Eingabe gesperrt, Leistung, PCG in der Pause, 0,5 s Verzögerung). Mit Stadtprofil
+  (`DDCOOP_TEST_MAP_PROFILE`) Übergang beim Host nach 2,6 s, beim Client 2 s später mit 148,1 s Rest, Nacht 150 auf beiden Seiten. Ohne Profil landete `-Map` auf einer
+  Boss-Karte: Dort ist der `ManualNightController` aktiv, die Nacht startet nur der Bossablauf, nativ wie allein.
 
 ## Abnahme
 
@@ -119,12 +127,10 @@ nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den Host.
 
 ## Grenzen und offene Punkte
 
-- Ein direktes `servertravel` (Testkanal `travel`, `Start-Session.ps1 -Map`) läuft am Ladeablauf vorbei: keine Nacht beim Host.
+- Nur ein Konsolenbefehl `servertravel` läuft noch am Ladeablauf vorbei; der Testkanal nimmt ihn nur, wenn `SeamlessTravelToLevel` fehlt.
 - [Vermutung, nicht gemessen] Scheitert die umgeleitete Reise, nachdem das Original den Ladezustand gesetzt hat, bliebe der Host im
   Laden und pausiert. Der Konsolenbefehl scheitert nur ohne Welt oder ohne `KismetSystemLibrary`; im Test nie gesehen.
-- Offen: Absturz des Hosts beim Beitritt des Clients in der MetaBase (`0x5906F08`, Nullzeiger, einmal in acht Sitzungsstarts mit der
-  Nacht-Abfrage, vor jeder Mission). Der Ladeablauf lief dort nicht, die Abfrage des Hosts (`ReadHostNight`, nur lesende Getter) schon.
-  Ursache nicht untersucht.
-- Nicht im Spiel gelaufen: `StopNightMode` beim Client (Host meldet Tag, Client hat Nacht).
-- Der Client übernimmt die Restzeit des Hosts einmal und gleicht danach nicht nach. Gemessen in ungestörten Läufen unter 0,2 s
-  Versatz; der erste gesperrte Gefahr-Takt („Nacht Client: Nacht begonnen“) markiert den Nachtbeginn beim Client je Welt.
+- Offen, eigene Aufgabe `metabase-beitritt-absturz`: Absturz des Hosts beim Beitritt des Clients in der MetaBase (`0x5906F08`,
+  Nullzeiger, einmal in acht Sitzungsstarts, vor jeder Mission). Der Ladeablauf lief dort nicht, die Abfrage des Hosts schon.
+- Der Client gleicht nur Abweichungen über 1 s nach. Gemessen in ungestörten Läufen unter 0,2 s Versatz; „Nacht Client: Nacht
+  begonnen“ markiert den Nachtbeginn beim Client je Welt.

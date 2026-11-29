@@ -19,6 +19,7 @@ constexpr uintptr_t SetClientTravel = 0x3262A00;
 constexpr uintptr_t SeamlessTravelToLevel = 0x597D860;
 constexpr uintptr_t LevelTravel = 0x5983540; // ULoadingSubSystem, innerer Schritt: reist lokal (UWorld::SeamlessTravel)
 constexpr uintptr_t LoadSettingsPackage = 0x10;
+constexpr uintptr_t LoadSettingsDelay = 0x30; // FLoadLevelSettings::StartLoadingDelay
 constexpr uintptr_t SoftPathPackage = 0x8; // FSoftObjectPath, Paket-FName nach dem ersten Feld
 
 using SetClientTravelFn = void(__fastcall*)(uintptr_t, uintptr_t, const wchar_t*, uint32_t);
@@ -93,6 +94,10 @@ void __fastcall SeamlessTravelHook(uintptr_t Subsystem, uintptr_t Settings)
         Core::Log::Info("Reise: Client wollte selbst nach {} reisen, unterdrückt, der Host wählt", Package);
         return;
     }
+    uint8_t Flags[4]{};
+    Memory::ReadBytes(Settings, Flags, sizeof(Flags));
+    Core::Log::Info("Reise: Ladeablauf nach {} (Ladebild {}, Eingabe gesperrt {}, Leistung {}, PCG in der Pause {}, Verzögerung {:.1f} s)", Package,
+                    Flags[0], Flags[1], Flags[2], Flags[3], Memory::Read<float>(Settings + LoadSettingsDelay).value_or(-1));
     OriginalSeamlessTravel(Subsystem, Settings);
 }
 
