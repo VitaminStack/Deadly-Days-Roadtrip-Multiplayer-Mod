@@ -14,6 +14,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 <!-- frei:start -->
 | Kennung | Prio | Phase | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
+| `coop-nacht-fehlt` | P1 | [Problem](#probleme) | zentral | mittel |
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
 | `client-buspfeil` | P2 | [Problem](#probleme) | parallel | wenig |
@@ -51,6 +52,7 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
+| `coop-nacht-fehlt` | P1 | Im Coop wird es nie Nacht (Live-Tests 26. und 28.11.2026, Zonen bis 295 s ohne Pause). Vermutung aus Code und Exe, nicht gemessen: `SeamlessTravelHook` (`src/Game/TravelPatches.cpp`) leitet die Reise auf `servertravel` um, ohne das Original aufzurufen; dadurch fehlt `OnLoadingFinished`, und der Nacht-Controller stellt seinen Timer (Basis 150 s) nie. **Fertig, wenn** die Ursache gemessen ist und auf einem PC mit zwei Instanzen Host und Client zur selben Zeit Nacht haben (auch nach Zonenwechsel und Wiederbeitritt), nur der Host die Gefahr bucht, Solo unverändert bleibt und die übrigen Empfänger von `OnLoadingFinished` im Coop geprüft sind. **Einstieg** `src/Game/TravelPatches.cpp`, Testweg `tools/spike/day_state.py` | zentral | mittel |
 | `client-buspfeil` | P2 | Beim Client fehlt der Richtungspfeil zum Bus am Bildschirmrand, laut Tester seit längerem (Live-Test 28.11.2026). **Fertig, wenn** der Client den Pfeil zum Bus wie der Host sieht, auch nach Zonenwechsel und Wiederbeitritt, auf einem PC mit zwei Instanzen belegt. | parallel | wenig |
 | `client-treffer-blut` | P2 | Bestätigungstest von `opt-blut` am 28.11.2026 fehlgeschlagen: Blut bei Treffern erscheint beim Client nicht, Todeseffekte kommen leicht verzögert. **Fertig, wenn** der Client Treffereffekte eigener und fremder Treffer wie der Host sieht, auf einem PC mit zwei Instanzen belegt. **Einstieg** `docs/ERLEDIGT.md` (`opt-blut`) | parallel | wenig |
 | `opt-highway-ziel` | P2 | Im Event „Räume den Highway!“ erschien kein Benzin, das Ziel verlangte einen Abschluss (2/10). **Fertig, wenn** im Vergleich ohne Mod belegt ist, ob das natives Verhalten ist, und mit Mod das Ziel bei Host und Client gleich zählt und die Runde regulär endet. **Einstieg** [Live-Test 13.11.](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-13112026-livetest-1311) | parallel | wenig |
