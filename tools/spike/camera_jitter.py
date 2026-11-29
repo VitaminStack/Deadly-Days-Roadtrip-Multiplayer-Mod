@@ -6,7 +6,7 @@ CMC-Tempo und Klasse der Unterlage (MovementBase). Gleiche aufeinanderfolgende P
 --back Einheiten) und Einzelschritte ueber --step Einheiten, je Blickort Bilder, groesste Luecke, groessten Schritt und Umkehr.
 Der Blickort steht mitten in der Kamera-Berechnung kurz auf Zwischenwerten (0, 0, 0 oder ein wiederkehrender Wert); Nullen
 fallen weg, Umkehr nur aus einem einzigen Bild darum mit Vorsicht lesen.
-Schreibt nichts, ruft nichts. Offsets: docs/OFFSETS.md (Kamera, Bewegung). Befund: docs/faelle/opt-kamera-ruck.md."""
+Schreibt nichts, ruft nichts. Offsets: docs/OFFSETS.md (Kamera, Bewegung). Befund: opt-kamera-ruck, docs/themen/SPIELER_UND_KAMERA.md."""
 import argparse
 import csv
 import math

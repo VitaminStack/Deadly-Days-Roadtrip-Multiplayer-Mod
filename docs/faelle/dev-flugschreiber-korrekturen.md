@@ -3,7 +3,7 @@
 ## Reproduktion
 
 Live-Sitzung 28.11.2026, zwei PCs, Host mit Dev-Build (`tools/Install-Dev.cmd`), Auswertung der Host-Aufzeichnung mit
-`tools/live_analyze.py` und `tools/spike/rec_excursions.py`. Befunde dazu in [opt-kamera-ruck](opt-kamera-ruck.md).
+`tools/live_analyze.py` und `tools/spike/rec_excursions.py`. Befunde dazu in [opt-dash-ruecksprung-host](opt-dash-ruecksprung-host.md).
 
 ## Belege
 
@@ -11,7 +11,8 @@ Live-Sitzung 28.11.2026, zwei PCs, Host mit Dev-Build (`tools/Install-Dev.cmd`),
   (`back`, 3120 in der Sitzung) lassen sich darum nicht von Korrekturen trennen.
 - [Belegt] Orte der Figuren und des Kamera-Actors stammen aus `SceneComponent.RelativeLocation` (`src/Game/FlightRecorder.cpp`,
   `LocationField`). Das ist bei angehängten Actors relativ zum Elternteil ([OFFSETS.md](../OFFSETS.md)); die Weltposition steht
-  in `ComponentToWorld.Translation` (`0x210`). Ob die 279 Ausflüge nahe dem Weltursprung echt sind, bleibt so offen.
+  in `ComponentToWorld.Translation` (`0x210`). Die Ausflüge nahe dem Weltursprung aus `opt-kamera-ruck` waren echt (sie verschwanden mit dem Fix); bei anderen Sprüngen lässt sich ein
+  Messartefakt so nicht ausschließen.
 - [Belegt] Der Blickort kommt aus dem Kamera-Actor, nicht aus dem `PlayerCameraManager`.
 - [Belegt] `live_analyze.py` erkennt kurze Ausflüge (Sprung über 2000, Rückkehr binnen 300 ms) nicht getrennt von Rücksprüngen und
   ordnet sie keiner Unterlage (Ereignis `base`) zu; das leistet bisher nur `tools/spike/rec_excursions.py`.
