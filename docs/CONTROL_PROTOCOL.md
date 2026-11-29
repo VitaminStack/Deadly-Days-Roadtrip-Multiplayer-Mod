@@ -34,7 +34,9 @@ siehe [Koop-Modus](#koop-modus-mod-kompatibilität-23). Ein neuer Schlüssel ode
 Aufgabe `client-truhe-fehlt`. Kartenkisten (`ACrate` ohne `ARewardChest`, etwa `BP_MAIN_lootbox2_C` und die `BP_INST_loot*`-Varianten)
 erzeugt nur der Host. Er schaltet ihre Actor-Replikation ein, der Ort kommt nativ beim Client an.
 Der Öffnungszustand `bIsOpened` repliziert nicht: Der Host trägt jede replizierte Kartenkiste in die Kistenliste von `0x101` ein.
-Ein Eintrag bleibt 13 Byte lang: NetGUID, Flagbyte mit dem neuen Flag `32` (Kartenkiste) und `1` (geöffnet), dazu 4 Byte Position `0`.
+Ein Eintrag bleibt 13 Byte lang: NetGUID, Flagbyte mit dem neuen Flag `32` (Kartenkiste) und `1` (geöffnet), dann statt der
+Animationsposition 4 Byte Seltenheit des Inhalts: `NameHash` des Objektnamens der `URarity` am `ChestLootSpot` des Hosts, `0` für keine.
+Der Client färbt damit den Schimmer seiner geschlossenen Kopie (Niagara-Parameter `RarityColor` aus `URarity.RarityColor`).
 An einer Kartenkiste sind die Airdrop-Flags `2`, `4`, `8` und `16` ungültig, die Flags `64` und `128` sind überall ungültig.
 Der Client ruft nie `OpenCrate`, Inhalt erzeugt und bucht nur der Host. Sieht er eine Kiste erst geschlossen und dann offen, spielt er
 lokal Deckel-Animation (`OnPlayCrateOpenImpl`) und Ton (`OpenSoundEvent`); trifft er sie schon offen an, setzt er nur `Crate.SetIsOpened`.

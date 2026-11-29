@@ -40,7 +40,7 @@ constexpr MapCrateOpen MapCrateOpenAction(bool& SeenClosed, bool HostOpened, boo
     return SeenClosed ? MapCrateOpen::Play : MapCrateOpen::Snap;
 }
 
-// Seltenheitsschimmer der Kopie: SetMapLootContainedRarity färbt ihren Niagara-Effekt. Nur an geschlossenen Kisten (offen ist der
+// Seltenheitsschimmer der Kopie: Niagara-Parameter RarityColor ihres Effekts. Nur an geschlossenen Kisten (offen ist der
 // Effekt beim Host weg) und nur einmal je Seltenheit.
 constexpr bool MapCrateApplyRarity(uint32_t HostRarity, uint32_t AppliedRarity, bool HostOpened)
 {
