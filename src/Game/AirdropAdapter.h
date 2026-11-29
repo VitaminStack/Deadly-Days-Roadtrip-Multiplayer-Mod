@@ -21,4 +21,6 @@ struct AirdropView
 void PrepareAirdropReplication();
 std::optional<std::vector<AirdropView>> ReadAirdropViews();
 unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t LocalGeneration);
+// client-truhe-fehlt, Client, jedes Bild: laufende Öffnungen von Kartenkisten an der Schwelle des Hosts abschließen.
+void TickMapCrateOpenings();
 }

@@ -334,6 +334,37 @@ bool SetGlowColor(uintptr_t Effect, uintptr_t Rarity)
     return true;
 }
 
+bool TimelinePlaying(uintptr_t Crate)
+{
+    const auto Timeline = Reflection::Property(CrateTimeline);
+    bool Playing = false;
+    if (const uintptr_t Lid = Timeline ? Memory::ReadPointer(Crate + Timeline->Offset).value_or(0) : 0; Lid)
+        Call(Lid, "TimelineComponent", "IsPlaying", &Playing);
+    return Playing;
+}
+
+// Laufende Öffnung: an der Schwelle wie beim Host Ausstoß, dann SetIsOpened, das die Timeline ans Ende setzt. Wahr, wenn erledigt.
+bool FinishOpening(uintptr_t Crate, MapCrateCopy& Copy)
+{
+    if (!Copy.Opening)
+        return true;
+    const auto Track = Reflection::Property(CrateLidTrack);
+    const auto Threshold = Reflection::Property(CrateBurstThreshold);
+    const float Lid = Track ? Memory::Read<float>(Crate + Track->Offset).value_or(0.f) : 1.f;
+    const double At = Threshold ? Memory::Read<double>(Crate + Threshold->Offset).value_or(0.0) : 0.0;
+    if (!MapCrateBurstDue(Lid, At, TimelinePlaying(Crate)))
+        return false;
+    Copy.Opening = false;
+    const bool Burst = PlayBurst(Crate);
+    Call(Crate, "Crate", "SetIsOpened");
+    Core::Log::Info("Kartenkiste: Ausstoß beim Client {} (Deckel {:.2f}, Schwelle {:.2f})", Burst ? "gestartet" : "fehlt", Lid, At);
+    return true;
+}
+
+// Kopien und laufende Öffnungen der aktuellen Lebensdauer; der Frame-Takt prüft die Schwelle jedes Bild (Sync nur alle 250 ms).
+std::map<uint64_t, MapCrateCopy> CrateCopies;
+std::vector<std::pair<Objects::Ref, uint64_t>> Openings;
+
 // client-truhe-fehlt, Client: Kopie einer Kartenkiste nach dem Bild des Hosts. Nie OpenCrate; den Inhalt erzeugt und bucht der Host.
 void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
 {
@@ -346,10 +377,6 @@ void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
             Copy.AppliedRarity = Value.Rarity;
             Core::Log::Info("Kartenkiste: Seltenheit {} vom Host übernommen", Memory::NameOf(Rarity));
         }
-    const auto Timeline = Reflection::Property(CrateTimeline);
-    bool Playing = false;
-    if (const uintptr_t Lid = Blueprint && Timeline ? Memory::ReadPointer(Crate + Timeline->Offset).value_or(0) : 0; Lid)
-        Call(Lid, "TimelineComponent", "IsPlaying", &Playing);
     const auto Action = Copy.Opening ? MapCrateOpen::None
                                      : MapCrateOpenAction(Copy.SeenClosed, Value.Opened, Memory::Read<uint8_t>(Crate + 0x2A8).value_or(1) != 0,
                                                           Memory::Read<uint8_t>(Crate + 0x168).value_or(3));
@@ -361,35 +388,35 @@ void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
         const auto Sound = Reflection::Property(CrateOpenSound);
         const bool Played = Sound && FmodSound::PlayAtActor(Crate, Memory::ReadPointer(Crate + Sound->Offset).value_or(0));
         Copy.Opening = true;
-        Playing = true;
+        if (Openings.size() < 16)
+            Openings.push_back({Objects::RefTo(Crate), Value.Guid});
         Core::Log::Info("Kartenkiste: vom Host geöffnet, Kopie des Clients öffnet mit Animation, Ton {}", Played ? "gespielt" : "fehlt");
+        return;
     }
-    else if (Action != MapCrateOpen::None && Call(Crate, "Crate", "SetIsOpened"))
+    if (Action != MapCrateOpen::None && Call(Crate, "Crate", "SetIsOpened"))
         Core::Log::Info("Kartenkiste: schon offen angetroffen, Kopie des Clients zeigt sie offen");
-    if (Copy.Opening)
-    {
-        const auto Track = Reflection::Property(CrateLidTrack);
-        const auto Threshold = Reflection::Property(CrateBurstThreshold);
-        const float Lid = Track ? Memory::Read<float>(Crate + Track->Offset).value_or(0.f) : 1.f;
-        const double At = Threshold ? Memory::Read<double>(Crate + Threshold->Offset).value_or(0.0) : 0.0;
-        if (!MapCrateBurstDue(Lid, At, Playing))
-            return;
-        // Wie beim Host an der Schwelle: Ausstoß, dann SetIsOpened, das die Timeline ans Ende setzt.
-        Copy.Opening = false;
-        const bool Burst = PlayBurst(Crate);
-        Call(Crate, "Crate", "SetIsOpened");
-        Core::Log::Info("Kartenkiste: Ausstoß beim Client {} (Deckel {:.2f}, Schwelle {:.2f})", Burst ? "gestartet" : "fehlt", Lid, At);
-        Playing = true; // die Timeline läuft jetzt ans Ende, den leuchtenden Inhalt im nächsten Bild entfernen
-    }
+    if (!FinishOpening(Crate, Copy))
+        return;
     // Den leuchtenden Inhalt (Niagara) zerstört beim Host der Blueprint nur mit Autorität, wenn die Deckel-Timeline endet. Der
     // Client nimmt ihn an seiner offenen Kopie weg, sobald seine Timeline steht.
-    if (!Blueprint || !Effect || !Timeline || !Memory::Read<uint8_t>(Crate + 0x2A8).value_or(0))
+    if (!Blueprint || !Effect || !Memory::Read<uint8_t>(Crate + 0x2A8).value_or(0) || TimelinePlaying(Crate))
         return;
     const bool Gone = (Memory::Read<uint32_t>(Effect + Offsets::UObject::Flags).value_or(0x40000000) & 0x40018000) != 0; // bis zur GC
     uintptr_t Self = Effect;
-    if (!Gone && !Playing && Call(Effect, "ActorComponent", "K2_DestroyComponent", &Self))
+    if (!Gone && Call(Effect, "ActorComponent", "K2_DestroyComponent", &Self))
         Core::Log::Info("Kartenkiste: leuchtenden Inhalt der offenen Kopie entfernt");
 }
+}
+
+void TickMapCrateOpenings()
+{
+    if (Openings.empty() || !Ready(NetRole::Client))
+        return;
+    std::erase_if(Openings, [](const auto& Entry)
+    {
+        const auto Copy = CrateCopies.find(Entry.second);
+        return !Objects::IsLive(Entry.first) || Copy == CrateCopies.end() || FinishOpening(Entry.first.Object, Copy->second);
+    });
 }
 
 unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t LocalGeneration)
@@ -402,12 +429,12 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
     static uint64_t Generation = 0;
     static std::set<uint64_t> Controlled;
     static std::map<uint64_t, AirdropLanding> Landings;
-    static std::map<uint64_t, MapCrateCopy> CrateCopies;
     if (Generation != LocalGeneration)
     {
         Controlled.clear();
         Landings.clear();
         CrateCopies.clear();
+        Openings.clear();
         Generation = LocalGeneration;
     }
     std::set<uint64_t> Present;
