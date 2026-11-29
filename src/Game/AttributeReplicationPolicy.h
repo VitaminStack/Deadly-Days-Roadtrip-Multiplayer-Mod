@@ -4,9 +4,9 @@
 #include <cstdint>
 #include <optional>
 
-// lager-hp-abweichung, Client: Der Host repliziert die GameplayEffects einer Figur nur an ihren eigenen Client (Modus Mixed).
-// Beim OnRep_MaxHealth der fremden Figur rechnet das Spiel den aktuellen Wert aus dem replizierten Basiswert neu, ohne die
-// Effekte des Hosts, und überschreibt den replizierten aktuellen Wert (gemessen: Host 200, Client danach 100). Der Host bucht
+// lager-hp-abweichung, Client: Die GameplayEffects der fremden Figur kennt der Client nicht (gemessen: 0 aktive Effekte; vermutlich
+// repliziert der Host sie nur an ihren eigenen Client). Beim OnRep_MaxHealth der fremden Figur setzt das Spiel den replizierten
+// aktuellen Wert darum ohne diese Effekte zurück (gemessen: repliziert 200, nach dem OnRep 100). Der Host bucht
 // das Attribut, darum gilt beim Client sein replizierter Wert. Regeln ohne Spiel, getestet in tests/GameTests.
 namespace Game::Patches
 {

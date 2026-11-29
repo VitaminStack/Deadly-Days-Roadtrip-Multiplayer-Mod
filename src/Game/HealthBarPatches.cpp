@@ -22,6 +22,23 @@
 #include "Game/PatchRuntime.h"
 #include "Game/RemoteP2Policy.h"
 
+#ifdef DDCOOP_WITH_SDK
+#pragma warning(push, 0)
+#include <SDK/Engine_classes.hpp>
+#include <SDK/DDSurvivors_classes.hpp>
+#pragma warning(pop)
+static_assert(offsetof(SDK::ADDPlayerState, HealthAttributeSet) == 0x380);
+static_assert(offsetof(SDK::APlayerState, PlayerId) == 0x2AC);
+static_assert(offsetof(SDK::APlayerState, PawnPrivate) == 0x320);
+static_assert(offsetof(SDK::AActor, Role) == 0x168);
+static_assert(offsetof(SDK::UCommonAttributeSet, Health) == 0xA0);
+static_assert(offsetof(SDK::UCommonAttributeSet, MaxHealth) == 0x30);
+static_assert(offsetof(SDK::FGameplayAttributeData, BaseValue) == 0x08);
+static_assert(offsetof(SDK::ULevel, WorldSettings) == 0x2B8);
+static_assert(offsetof(SDK::AWorldSettings, TimeDilation) == 0x3E0);
+static_assert(offsetof(SDK::AWorldSettings, PauserPlayerState) == 0x4A8);
+#endif
+
 namespace Game::Patches
 {
 namespace
