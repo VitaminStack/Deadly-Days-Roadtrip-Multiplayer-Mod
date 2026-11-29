@@ -7,6 +7,9 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod spielt diese Darstellung beim Client lokal nach, ohne zweite Autorität:
 
 - Lebens-, Ausdauer-, Rüstungs-, Bus- und Lootbalken aus replizierten Werten.
+- MaxHP der fremden Figur: Der Client kennt ihre GameplayEffects nicht. Das native `OnRep_MaxHealth` setzt den replizierten Wert darum ohne Items wie Faules Herz oder Pizzastück zurück (gemessen: repliziert 200, danach 100). Der Client setzt den replizierten Wert wieder ein und klemmt ihre HP in diesem OnRep nicht selbst.
+- In der Pause (Lager, Routenkarte) schickt der Host einen PlayerState erst, wenn etwas ihn anstößt (gemessen: ein neuer Effekt ja, eine reine Änderung des Attributs nein). Ändern sich HP oder MaxHP eines Spielers in der Pause, ruft der Host `ForceNetUpdate`; sonst sah der Client geklemmte HP erst nach der Reise.
+- Gegentest für beides: `DDCOOP_FOREIGN_HEALTH_NATIVE=1`, im Spiel noch nicht mit sichtbarem Unterschied gefahren (nach einem Neustart nur des Clients überschreibt auch das native OnRep nichts).
 - Blut, Fleisch und Körperteile beim Tod eines Gegners, XP-Bälle, Schuss- und Nachladesound, Aufsammelsound.
 - Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
@@ -16,7 +19,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 
 | Datei | Aufgabe | Test |
 |---|---|---|
-| `src/Game/HealthBarPatches.cpp` | Lebensleisten nach `OnRep_Health` | – |
+| `src/Game/HealthBarPatches.cpp`, `src/Game/AttributeReplicationPolicy.h` | Lebensleisten nach `OnRep_Health`, MaxHP der fremden Figur, HP-Replikation in der Pause | `tests/GameTests/AttributeReplicationPolicyTests.cpp` |
 | `src/Game/BusBarPatches.cpp`, `src/Game/LootBarPatches.cpp` | Bus- und Lootbalken | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/BloodPatches.cpp`, `src/Game/BloodPolicy.h`, `src/Game/BodyPartPatches.cpp` | Blut und Körperteile | `tests/GameTests/BloodPolicyTests.cpp` |
 | `src/Game/ExpPatches.cpp`, `src/Game/ExpBounds.h` | XP-Bälle | `tests/GameTests/ExpBoundsTests.cpp` |

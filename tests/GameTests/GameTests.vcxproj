@@ -28,6 +28,7 @@
     <ClCompile Include="PatchTests.cpp" />
     <ClCompile Include="AddressMapTests.cpp" />
     <ClCompile Include="ReflectionTests.cpp" />
+    <ClCompile Include="AttributeReplicationPolicyTests.cpp" />
     <ClCompile Include="BusFloorPolicyTests.cpp" />
     <ClCompile Include="TileFloorPolicyTests.cpp" />
     <ClCompile Include="InventoryEditTests.cpp" />
