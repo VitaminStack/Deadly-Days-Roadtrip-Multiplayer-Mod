@@ -38,6 +38,7 @@
     <ClCompile Include="TelegraphTests.cpp" />
     <ClCompile Include="SessionLogTests.cpp" />
     <ClCompile Include="LobbyMembershipTests.cpp" />
+    <ClCompile Include="NightTests.cpp" />
     <ClCompile Include="ThreatTests.cpp" />
     <ClCompile Include="PowerUpTests.cpp" />
     <ClCompile Include="ZoneGoalTests.cpp" />

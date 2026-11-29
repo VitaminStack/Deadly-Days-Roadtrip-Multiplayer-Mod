@@ -108,6 +108,9 @@ Fremde Änderungen an den Einsprungbytes müssen weiterhin zur Ablehnung führen
 | `CreateItemInstance`, `CreateSlotInstance` | `0x5959700`, `0x5959900`; nur im Diagnoseversuch gehookt, nicht im Teilfix |
 | `AItemLoot::Loot` (nativer Interface-Pfad) | `0x59AB040`; `this` ist `Actor+0x2A8`, ItemData bei `Actor+0x2E0`, Role bei `Actor+0x168`. Exec-Thunk `0x57145E0`, Item-Erzeugung bei `0x59AB0AE`. Bytegeprüfter Hook in `InventoryPatches.cpp`, [Befund](../research/spikes/itemsack-absturz/README.md) |
 
+`26786272` ([coop-nacht-fehlt](faelle/coop-nacht-fehlt.md)): SeamlessTravelToLevel `0x597D860`, Reiseschritt `0x5983540`,
+Gefahr-Takt `0x5932890`; `UNightModeComponent`: Cache `0x168`, Zeitgeber `0x170`.
+
 ### Trennen
 
 Ablauf siehe [Trennen ins Hauptmenü](archive/GAME_ANALYSIS.md#trennen-ins-hauptmenü-trennen).
@@ -282,7 +285,6 @@ Ablauf siehe [Pausierte Welt und Busplatz](archive/GAME_ANALYSIS.md#pausierte-we
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| Ladestart von `ULoadingSubSystem` | `0x595C910` | Fordert eigene Pause an (Priorität 1000) und ruft `ClearAllRequests(Exclude=[self])`. Aufrufer `0x596BB14`, `0x596BB2E`, `0x5976BF4`, `0x5976C0E` |
 | `UTimescaleManager::ClearAllRequests(TArray<UObject*>)` | `0x46A5320` | Exec-Thunk `0x46A4830` |
 | `UTimescaleManager::RequestTimescale` | `0x46A5980` | |
 | `UCommonAttributeSet::OnRep_Health`, `OnRep_MaxHealth` | `0x57DC840`, `0x57DCEA0` | Implementierungen hinter den exec-Thunks `0x5696760`, `0x56968C0`; Spike-Hook `HealthBars.cpp` |

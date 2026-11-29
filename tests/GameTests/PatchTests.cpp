@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 #include "Game/CodeCave.h"
 #include "Game/LocalDevicePolicy.h"
@@ -470,9 +471,73 @@ TEST_CASE("Patches: Coop auf einem weiteren Build nur mit den Kernlisten")
     CHECK_FALSE(CoopBlocked(State::Partial, 26669225, true));
     CHECK_FALSE(CoopBlocked(State::Active, 26669225, true));
     CHECK_FALSE(CoopBlocked(State::Pending, 26669225, false));
-    CHECK_FALSE(CoopBlocked(State::Inactive, 26786272, false)); // Referenz-Build unverändert
-    CHECK_FALSE(CoopBlocked(State::Partial, 26786272, false));
+    // metabase-beitritt-absturz: Auch auf dem Referenz-Build stürzt der Host ohne Patches beim Beitritt ab.
+    CHECK(CoopBlocked(State::Inactive, 26786272, false));
+    CHECK(CoopBlocked(State::Partial, 26786272, false));
+    CHECK_FALSE(CoopBlocked(State::Active, 26786272, false));
+    CHECK_FALSE(CoopBlocked(State::Pending, 26786272, false));
     CHECK_FALSE(CoopBlocked(State::Inactive, 0, false));
+}
+
+TEST_CASE("Code-Höhle: beide Fenster halten jede Stelle der Exe in rel32-Weite (metabase-beitritt-absturz)")
+{
+    constexpr uintptr_t Base = 0x7FF6036E0000, Image = 0xB750000; // Lage und Größe der Exe im Absturz vom 29.11.2026
+    constexpr size_t Size = 0x2000;
+    const Code::CaveWindow Below = Code::CaveWindowBelow(Base, Image, Size);
+    const Code::CaveWindow Above = Code::CaveWindowAbove(Base, Image, Size);
+    REQUIRE(Below.Low < Below.High);
+    REQUIRE(Above.Low < Above.High);
+    // Unten: Höhle endet vor der Exe, ihr Anfang erreicht noch das Ende der Exe.
+    CHECK(Below.High - 1 + Size <= Base);
+    CHECK(Code::Rel32(Below.Low, Base + Image));
+    CHECK(Code::Rel32(Base + Image, Below.Low));
+    CHECK(Below.Low % Code::CaveGranularity == 0);
+    // Oben: Höhle beginnt hinter der Exe, ihr Ende erreicht noch den Anfang der Exe.
+    CHECK(Above.Low >= Base + Image);
+    CHECK(Code::Rel32(Above.High - 1 + Size, Base));
+    CHECK(Code::Rel32(Base, Above.High - 1 + Size));
+    // Früher nur 0x10000000 bis 0x70000000 unter der Exe: Die neuen Fenster sind größer und umfassen es.
+    CHECK(Below.Low <= Base - 0x70000000);
+    CHECK(Below.High > Base - 0x10000000);
+    // Exe nahe am Adressanfang: unten nichts Negatives
+    const Code::CaveWindow Low = Code::CaveWindowBelow(0x400000, Image, Size);
+    CHECK(Low.Low == Code::CaveGranularity);
+    CHECK(Code::CaveWindowBelow(0x1000, 0x1000, Size).Low >= Code::CaveWindowBelow(0x1000, 0x1000, Size).High);
+}
+
+TEST_CASE("Code-Höhle: ist unter der Exe alles belegt, liegt sie darüber (metabase-beitritt-absturz)")
+{
+    // Dieser Testprozess als Exe. Alle freien Bereiche des unteren Fensters nur reservieren, dann muss die Höhle oben landen.
+    const auto Base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
+    const auto* Dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(Base);
+    const auto* Nt = reinterpret_cast<const IMAGE_NT_HEADERS64*>(Base + Dos->e_lfanew);
+    const uintptr_t Image = Nt->OptionalHeader.SizeOfImage;
+    const Code::CaveWindow Below = Code::CaveWindowBelow(Base, Image, 0x2000);
+    std::vector<void*> Blocked;
+    for (uintptr_t At = Below.Low; At < Below.High + 0x2000;)
+    {
+        MEMORY_BASIC_INFORMATION Info{};
+        if (!VirtualQuery(reinterpret_cast<void*>(At), &Info, sizeof(Info)))
+            break;
+        const uintptr_t End = reinterpret_cast<uintptr_t>(Info.BaseAddress) + Info.RegionSize;
+        if (Info.State == MEM_FREE)
+        {
+            const uintptr_t Start = (At + 0xFFFF) & ~uintptr_t(0xFFFF);
+            if (Start < End)
+                if (void* Taken = VirtualAlloc(reinterpret_cast<void*>(Start), End - Start, MEM_RESERVE, PAGE_NOACCESS))
+                    Blocked.push_back(Taken);
+        }
+        At = End;
+    }
+    Code::Writer Code;
+    const bool Allocated = Code.AllocateNear(Base, Image);
+    const auto Cave = reinterpret_cast<uintptr_t>(Code.Here());
+    for (void* Taken : Blocked)
+        VirtualFree(Taken, 0, MEM_RELEASE);
+    REQUIRE(Allocated);
+    CHECK(Cave >= Base + Image);
+    CHECK(Code::Rel32(Cave + 0x2000, Base));
+    VirtualFree(reinterpret_cast<void*>(Cave), 0, MEM_RELEASE);
 }
 
 TEST_CASE("Patches: ein voller Code-Puffer gilt als gescheitertes Setzen")
@@ -881,6 +946,12 @@ TEST_CASE("Sensenmann erzeugt nur der Host (karte-nach-labyrinth-absturz)")
 {
     CHECK(ReaperMaySpawn(false));    // Host und Einzelspieler
     CHECK_FALSE(ReaperMaySpawn(true)); // Netz-Client: kein zweiter, lokaler Sensenmann
+}
+
+TEST_CASE("Gefahr der Nacht bucht nur der Host (coop-nacht-fehlt)")
+{
+    CHECK(NightThreatMayTick(false));      // Host und Einzelspieler: Gefahr steigt in der Nacht wie bisher
+    CHECK_FALSE(NightThreatMayTick(true)); // Netz-Client: Nacht nur für Darstellung, die Stufe meldet der Host (0xC00)
 }
 
 TEST_CASE("Bewegung: Tempo der eigenen Figur folgt dem Attribut (tod-client)")

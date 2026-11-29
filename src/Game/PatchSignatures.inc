@@ -105,6 +105,7 @@
 {0x0590D3BF, 0, "40 84 ED 74 ?? B0 01 EB ?? 32 C0 44 3A F0", 0, "SoloLossTest"}, // RemoteP2Patches.cpp
 {0x0590D3C4, 0, "B0 01 EB ?? 32 C0 44 3A F0 0F 84 ?? ?? ?? ?? 88 87 89 01 00 00", 0, "NeedReconnect"}, // RemoteP2Patches.cpp
 {0x0590D930, 0, "48 83 EC 38 48 8D 44 24 48 48 89 44 24 28 48 8D 54 24 20 48 8D 05 ?? ?? ?? ?? 48 89 44 24 20 E8 ?? ?? ?? ?? 48 83 C4 38 C3 CC CC CC CC CC CC CC 40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 80 BB 10 04 00 00 00 74 ?? F3 0F 10 83 88 03 00 00 F2 0F 10 88 68 08 00 00", 0, "WasFinalMission"}, // RoundStatsPatches.cpp
+{0x05932890, 0, "4C 8B DC 49 89 5B 20 57 48 83 EC 30 48 8B B9 08 01 00 00 48 8B D9", 0, "NightThreatTick"}, // ClientPatches.cpp
 {0x05938CF0, 0, "40 57 48 83 EC 20 48 8B F9 80 FA 01", 0, "RunSaveRoundChanged"}, // ClientPatches.cpp
 {0x05940CB0, 0, "40 53 48 83 EC 20 48 83 3A 00 48 8B D9 74 ?? 48 8B 4A 08", 0, "RunSaveResave"}, // ClientPatches.cpp
 {0x05943B53, 0, "74 ?? 8B 41 64 44 8B D7 39 41 38", 0, "ThreatFreezeBranch"}, // ClientPatches.cpp
@@ -113,6 +114,7 @@
 {0x059702D0, 0, "E9 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 8B 41 08 4C 8B F2 48 8B F9 3B 41 0C 49 63 F0 4C 8D 41 0C 75 ??", 0, "InventoryReadyForReplication"}, // InventoryPatches.cpp
 {0x0597D860, 0, "48 89 5C 24 18 48 89 54 24 10 55 56 57 48 8D 6C 24 B9 48 81 EC 90 00 00 00 48 8B FA", 0, "SeamlessTravelToLevel"}, // TravelPatches.cpp
 {0x059808C0, 0, "48 89 5C 24 18 48 89 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 50 45 8B E8 4C 8B E2", 0, "SetRewardItems"}, // RewardPatches.cpp
+{0x05983540, 0, "48 89 5C 24 10 48 89 7C 24 18 55 48 8B EC 48 83 EC 60 48 8B F9 33 DB 0F 10 42 08", 0, "LevelTravel"}, // TravelPatches.cpp
 {0x059878D0, 0, "48 89 5C 24 08 4C 89 4C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 50 0F 29 74 24 40 4D 8B E8", 0, "UpgradeItems"}, // RewardPatches.cpp
 {0x05998940, 0, "48 89 5C 24 18 55 56 57 41 54 41 55 41 56 41 57 48 8D AC 24 F0 FE FF FF 48 81 EC 10 02 00 00 0F 29 B4 24 00 02 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 F0 00 00 00 4C 8B EA 48 89 55 C0", 0, "ClearSpawnArea"}, // PlayerPatches.cpp
 {0x0599B984, 0, "48 8B 83 B8 01 00 00 48 85 C0 74 ?? 0F 10 88 10 02 00 00 0F 11 4D 20 F2 0F 10 80 20 02 00 00", 0, "LootPawnRead"}, // PlayerPatches.cpp

@@ -95,8 +95,8 @@ private:
 };
 
 // Client: Zeitanfragen der alten Welt nach einer Reise abräumen (boss-client-einfrieren). FinishMission legt beim Client wie
-// beim Host eine Anfrage des GameState an (Priorität 20, Pause). Nativ räumt der Ladestart sie ab, beim Host die Umleitung
-// der Reise. Der Client reist dem Host nur nach und lief an beidem vorbei, je Reise blieb eine verwaiste Anfrage stehen.
+// beim Host eine Anfrage des GameState an (Priorität 20, Pause). Nativ räumt der Ladestart sie ab, beim Host auch mit der
+// Umleitung der Reise. Der Client reist dem Host nur nach und lief daran vorbei, je Reise blieb eine verwaiste Anfrage stehen.
 // Solange eine solche im Manager liegt, stellt RemoveRequest die Zeit nach der letzten gültigen Anfrage nicht wieder her.
 // Rein: Welt als lokale Kennung, Zeit in ms. Die erste gesehene Welt zählt nicht, dort gibt es keine alte Welt. Eine nicht
 // lesbare Welt (0, etwa beim Laden) ist kein Wechsel, sonst räumte der Client mitten in der Mission gültige Anfragen ab.

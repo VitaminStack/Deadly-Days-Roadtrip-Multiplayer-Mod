@@ -48,6 +48,7 @@ constexpr uintptr_t ReaperGameModeStore = 0x5872149;
 constexpr uintptr_t ReaperBindContinue = 0x5872150;
 constexpr uintptr_t ReaperBindSkip = 0x587219B;
 constexpr uintptr_t ReaperSpawn = 0x58C9E20; // AReaperSpawner: Sensenmann erzeugen (Ablauf des Zeitgebers)
+constexpr uintptr_t NightThreatTick = 0x5932890; // UNightModeComponent: Gefahr der Nacht erhöhen (Zeitgeber, Abstand NightThreatIncreaseInterval)
 constexpr uint32_t RfBeginDestroyed = 0x8000, RfFinishDestroyed = 0x10000; // EObjectFlags
 
 constexpr uintptr_t CharacterAttributeSet = 0x7D8;
@@ -109,6 +110,27 @@ void __fastcall ReaperSpawnHook(uintptr_t Spawner)
         return;
     }
     OriginalReaperSpawn(Spawner);
+}
+
+using NightThreatTickFn = void(__fastcall*)(uintptr_t);
+NightThreatTickFn OriginalNightThreatTick = nullptr;
+uintptr_t NightThreatWorld = 0; // nur Game Thread
+
+// Nacht-Takt der NightModeComponent: erhöht die Gefahr an ThreatLevel und stellt sich neu. Der Beginn der Nacht ruft ihn sofort einmal,
+// danach der Zeitgeber. Beim Client nichts davon, die Gefahr bucht der Host und meldet die Stufe (0xC00); der Zeitgeber läuft weiter,
+// sein Takt tut dort nichts. Der erste Takt je Welt steht im Log: Er markiert den Beginn der Nacht beim Client.
+void __fastcall NightThreatTickHook(uintptr_t NightMode)
+{
+    if (!NightThreatMayTick(CurrentRole() == NetRole::Client))
+    {
+        if (const uintptr_t World = CurrentWorld(); World != NightThreatWorld)
+        {
+            NightThreatWorld = World;
+            Core::Log::Info("Nacht Client: Nacht begonnen, Gefahr-Takt beim Client unterdrückt, die Gefahr bucht der Host");
+        }
+        return;
+    }
+    OriginalNightThreatTick(NightMode);
 }
 
 using FinishMissionFn = void(__fastcall*)(uintptr_t, bool);
@@ -505,9 +527,22 @@ bool ApplyReaperSpawn(Code::Writer&)
                                 reinterpret_cast<void**>(&OriginalReaperSpawn));
 }
 
+bool CheckNightThreat()
+{
+    return Code::Expect(At(NightThreatTick), {0x4C, 0x8B, 0xDC, 0x49, 0x89, 0x5B, 0x20, 0x57, 0x48, 0x83, 0xEC, 0x30}, "NightModeComponent, Gefahr-Takt") &&
+           Code::Expect(At(NightThreatTick, 0x1F), {0x80, 0xB9, 0x62, 0x01, 0x00, 0x00, 0x00}, "NightModeComponent, Gefahr in der Nacht");
+}
+
+bool ApplyNightThreat(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(NightThreatTick)), reinterpret_cast<void*>(&NightThreatTickHook),
+                                reinterpret_cast<void**>(&OriginalNightThreatTick));
+}
+
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
 constexpr uintptr_t ReaperSites[] = {ReaperGameModeStore, ReaperBindContinue, ReaperBindSkip};
 constexpr uintptr_t ReaperSpawnSites[] = {ReaperSpawn};
+constexpr uintptr_t NightThreatSites[] = {NightThreatTick};
 constexpr uintptr_t ClientRefreshSites[] = {ClientRefreshCallSite, ClientRefreshFunction};
 constexpr uintptr_t AttributeTickSites[] = {AttributeLookupFunction, AttributeLookupCallSite, AttributeTickExit};
 constexpr uintptr_t AttributeLookupSites[] = {AttributeLookupFunction};
@@ -539,6 +574,7 @@ const Patch List[] = {
     {"Run-Stand gehört dem Host", &CheckRunSave, &ApplyRunSave, RunSaveSites},
     {"Sensenmann ohne GameMode", &CheckReaper, &ApplyReaper, ReaperSites},
     {"Sensenmann erzeugt nur der Host", &CheckReaperSpawn, &ApplyReaperSpawn, ReaperSpawnSites},
+    {"Gefahr der Nacht bucht nur der Host", &CheckNightThreat, &ApplyNightThreat, NightThreatSites},
 };
 }
 

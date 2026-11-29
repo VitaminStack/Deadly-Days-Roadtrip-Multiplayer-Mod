@@ -229,9 +229,10 @@ void PublishHostMap(uintptr_t Generator)
 }
 
 // endboss-spawn: Die Boss-Parzelle entsteht mit der Karte und bindet sich erst dann an GameState.OnMissionStarted. Erst ihr
-// Handler setzt über einen Timer BossSelector.BossfightSpawnPoint, ohne den die Startzone keinen Kampf beginnt. Beim Host zu
-// zweit reist das Spiel per servertravel statt über den eigenen Ladeablauf (TravelPatches.cpp), die Mission läuft dann schon,
-// wenn die Karte fertig ist, und die Parzelle verpasst den Start. Darum den Handler einmal nachholen, nur wenn er fehlt.
+// Handler setzt über einen Timer BossSelector.BossfightSpawnPoint, ohne den die Startzone keinen Kampf beginnt. Früher reiste
+// der Host zu zweit ohne den Ladeablauf des Spiels, die Mission lief dann schon, wenn die Karte fertig war, und die Parzelle
+// verpasste den Start. Seit coop-nacht-fehlt läuft der Ladeablauf nativ (TravelPatches.cpp); der Nachholer bleibt als Rückfall
+// und greift nur, wenn der Handler fehlt.
 void CatchUpBossMission()
 {
     if (!S.BossWorld)

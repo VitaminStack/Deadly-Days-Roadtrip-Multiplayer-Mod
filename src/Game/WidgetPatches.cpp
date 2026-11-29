@@ -41,8 +41,22 @@ bool HasGameState()
     return World && Memory::ReadPointer(World + Offsets::UWorld::GameState);
 }
 
+// Haupt-UI (WP_UI_C) oder ein Widget in ihrem Baum (Outer-Kette WidgetTree < WP_UI_C, auch verschachtelt).
+bool InHud(uintptr_t Object)
+{
+    for (int Depth = 0; Object && Depth < 8; ++Depth)
+    {
+        if (Memory::NameOf(Memory::ReadPointer(Object + Offsets::UObject::Class).value_or(0)) == "WP_UI_C")
+            return true;
+        Object = Memory::ReadPointer(Object + Offsets::UObject::Outer).value_or(0);
+    }
+    return false;
+}
+
 // WP_UI wartet in PreConstruct in einer Schleife auf den GameState. Nach dem zweiten Kartenwechsel entsteht die HUD
-// vor ihm, und in der Schleife kann er nie ankommen. Beide Ereignisse warten deshalb, bis er da ist.
+// vor ihm, und in der Schleife kann er nie ankommen. Beide Ereignisse warten deshalb, bis er da ist. Ebenso die Widgets in ihrem
+// Baum: Die Stoppuhr bindet sich in Construct an Nacht und Gefahr des GameState; ohne ihn blieb sie beim Client ungebunden und
+// zeigte nachts Tag (coop-nacht-fehlt).
 void __fastcall ProcessEventHook(uintptr_t Object, uintptr_t Function, void* Params)
 {
     TraceInventoryEvent(Object, Function, Params);
@@ -58,12 +72,12 @@ void __fastcall ProcessEventHook(uintptr_t Object, uintptr_t Function, void* Par
         return;
     const int32_t Name = Memory::Read<int32_t>(Function + Offsets::UObject::Name).value_or(-1);
     if (Name >= 0 && (Name == ConstructName.load(std::memory_order_relaxed) || Name == PreConstructName.load(std::memory_order_relaxed)) &&
-        CurrentRole() == NetRole::Client && !HasGameState() &&
-        Memory::NameOf(Memory::ReadPointer(Object + Offsets::UObject::Class).value_or(0)) == "WP_UI_C")
+        CurrentRole() == NetRole::Client && !HasGameState() && InHud(Object))
     {
         // Construct und PreConstruct haben höchstens ein bool als Parameter, 8 Byte reichen.
+        if (Deferred.empty())
+            Core::Log::Info("HUD: zurückgehalten, bis der GameState da ist");
         Deferred.push_back({CurrentWorld(), Object, Function, Params ? Memory::Read<uint64_t>(reinterpret_cast<uintptr_t>(Params)).value_or(0) : 0});
-        Core::Log::Info("HUD: zurückgehalten, bis der GameState da ist");
         return;
     }
     OriginalProcessEvent(Object, Function, Params);

@@ -16,7 +16,7 @@
 //   lobby leave           Sitzung verlassen
 //   lobby mode own|shared Koop-Modus für die nächste Lobby (wie die Auswahl im Overlay), nur ohne Sitzung und außerhalb eines Runs
 //   console <text>        Konsolenbefehl des Spiels
-//   travel <Karte>        servertravel <Karte>?listen, nur Host
+//   travel <Karte>        Reise über den Ladeablauf des Spiels, sonst servertravel <Karte>?listen, nur Host
 //   run state             Spielablauf: Fortsetzen/Bestätigen sichtbar, Routenkarte mit Knoten, POIs der MetaBase
 //   run start             Startring der MetaBase auslösen (öffnet die Routenkarte), ohne die Figur zu bewegen
 //   run node <n>          Routenknoten n aus run state wählen
@@ -67,8 +67,12 @@ std::optional<Command> ParseCommand(std::string_view Line, std::string* Error = 
 // damit der Befehl keine weiteren Optionen oder Konsolenbefehle einschleust.
 bool IsValidMapName(std::string_view Name);
 
-// Konsolenbefehl für travel, etwa "servertravel /Game/Maps/DDDynamic_Map?listen".
+// Konsolenbefehl für travel, etwa "servertravel /Game/Maps/DDDynamic_Map?listen". Nur noch Rückfall, siehe TravelLevelPath.
 std::string TravelConsoleCommand(std::string_view Map);
+
+// Objektpfad für die Reise über den Ladeablauf des Spiels: "/Game/Maps/DDDynamic_Map" wird "/Game/Maps/DDDynamic_Map.DDDynamic_Map",
+// ein Pfad mit Punkt bleibt, wie er ist.
+std::string TravelLevelPath(std::string_view Map);
 
 // JSON-Werte. Text wird maskiert (Anführungszeichen, Backslash, Steuerzeichen).
 std::string JsonString(std::string_view Text);

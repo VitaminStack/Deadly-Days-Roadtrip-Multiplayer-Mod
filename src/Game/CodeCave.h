@@ -13,6 +13,36 @@ namespace Game::Code
 // rel32 eines Sprungs oder Aufrufs, dessen nächster Befehl bei Next beginnt. nullopt, wenn Target zu weit weg liegt.
 std::optional<int32_t> Rel32(uintptr_t Next, uintptr_t Target);
 
+// Adressbereich [Low, High), in dem eine Code-Höhle der Größe Size beginnen darf. Leer, wenn Low >= High.
+struct CaveWindow
+{
+    uintptr_t Low = 0;
+    uintptr_t High = 0;
+    constexpr bool operator==(const CaveWindow&) const = default;
+};
+
+// Höchster Abstand zwischen Höhle und Exe, knapp unter der rel32-Weite, damit auch Befehle am Rand noch passen.
+inline constexpr uintptr_t CaveReach = 0x7FF00000;
+inline constexpr uintptr_t CaveGranularity = 0x10000;
+
+// metabase-beitritt-absturz: Die Höhle muss jede Stelle der Exe [Base, Base + ImageSize) per rel32 erreichen. Zwei Fenster: unter
+// der Exe (Ende der Höhle höchstens bei Base) und über ihr (ab Base + ImageSize). Früher nur ein Teil des unteren Fensters; war der
+// belegt, blieben alle Patches aus und der Host stürzte beim Beitritt des Clients ab.
+constexpr CaveWindow CaveWindowBelow(uintptr_t Base, uintptr_t ImageSize, size_t Size)
+{
+    const uintptr_t Far = Base + ImageSize;
+    const uintptr_t Low = Far > CaveReach + CaveGranularity ? (Far - CaveReach + CaveGranularity - 1) & ~(CaveGranularity - 1) : CaveGranularity;
+    const uintptr_t High = Base > Size ? Base - Size + 1 : 0;
+    return {Low, High > Low ? High : Low};
+}
+
+constexpr CaveWindow CaveWindowAbove(uintptr_t Base, uintptr_t ImageSize, size_t Size)
+{
+    const uintptr_t Low = (Base + ImageSize + CaveGranularity - 1) & ~(CaveGranularity - 1);
+    const uintptr_t High = Base + CaveReach - Size + 1;
+    return {Low, High > Low ? High : Low};
+}
+
 // Schreibt Code nacheinander in einen Puffer. Ein voller Puffer oder ein unerreichbares Ziel setzt Failed, danach
 // schreibt der Writer nichts mehr. Sprünge ins Spiel brauchen rel32, der Puffer muss also nahe an der Exe liegen.
 class Writer
@@ -22,8 +52,9 @@ public:
     // Für Tests: fremder, schon ausführbarer Puffer.
     Writer(uint8_t* Buffer, size_t Size);
 
-    // Holt eine ausführbare Seite unterhalb von Anchor, höchstens 1,75 GB entfernt. Falsch, wenn keine frei ist.
-    bool AllocateNear(uintptr_t Anchor, size_t Size = 0x2000);
+    // Holt eine ausführbare Seite in rel32-Weite der Exe [Anchor, Anchor + ImageSize), zuerst darunter, sonst darüber
+    // (CaveWindowBelow, CaveWindowAbove). Falsch, wenn in beiden Fenstern nichts frei ist.
+    bool AllocateNear(uintptr_t Anchor, uintptr_t ImageSize, size_t Size = 0x2000);
 
     uint8_t* Here() const { return Out; }
     bool Failed() const { return Broken; }

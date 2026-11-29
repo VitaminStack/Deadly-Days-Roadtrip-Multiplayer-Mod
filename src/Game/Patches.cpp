@@ -174,7 +174,7 @@ bool PartialInstallAllowed(bool SwitchOn, uint32_t Build)
 
 bool CoopBlocked(State Value, uint32_t Build, bool CoreLists)
 {
-    if (Build == 0 || Build == AddressMap::ReferenceBuild)
+    if (Build == 0)
         return false;
     return Value == State::Inactive || (Value == State::Partial && !CoreLists);
 }
@@ -182,6 +182,12 @@ bool CoopBlocked(State Value, uint32_t Build, bool CoreLists)
 bool CoopBlocked()
 {
     return CoopBlocked(CurrentState(), Core::ActiveBuild(), PartialMode && CoreListsSet);
+}
+
+const char* CoopBlockedText()
+{
+    return Core::ActiveBuild() == AddressMap::ReferenceBuild ? "Die Mod konnte ihre Patches nicht setzen, Coop gesperrt. Spiel neu starten"
+                                                             : "Diese Spielversion wird noch nicht unterstützt, Coop gesperrt";
 }
 
 bool Install()
@@ -197,12 +203,17 @@ bool Install()
     for (const PatchList& List : Lists)
         All.insert(All.end(), List.Patches.begin(), List.Patches.end());
 
-    if (!Caves.AllocateNear(Memory::ImageBase()))
+    // Größe der Exe aus dem PE-Kopf (IMAGE_NT_HEADERS64.OptionalHeader.SizeOfImage), damit jede Stelle in rel32-Weite bleibt.
+    const uintptr_t Base = Memory::ImageBase();
+    const auto Header = Base ? Memory::Read<int32_t>(Base + 0x3C) : std::nullopt;
+    const uint32_t ImageSize = Header ? Memory::Read<uint32_t>(Base + *Header + 0x50).value_or(0) : 0;
+    if (!ImageSize || !Caves.AllocateNear(Base, ImageSize))
     {
-        Core::Log::Error("Patches: kein Speicher für Code-Höhlen in Sprungweite der Exe");
+        Core::Log::Error("Patches: kein Speicher für Code-Höhlen in Sprungweite der Exe (Größe {:#x}), Coop gesperrt", ImageSize);
         Current = State::Inactive;
         return false;
     }
+    Core::Log::Info("Patches: Code-Höhlen {} der Exe", reinterpret_cast<uintptr_t>(Caves.Here()) < Base ? "unter" : "über");
     // Vor dem ersten Hook: danach stehen an den geprüften Stellen andere Bytes.
     Signatures::VerifyAll();
     char Switch[2]{};
@@ -238,7 +249,7 @@ bool Install()
     case InstallResult::CheckFailed:
         Current = State::Inactive;
         Core::Log::Error("Patches: keiner gesetzt, eine Mission zu zweit läuft so nicht");
-        if (CoopBlocked(State::Inactive, Core::ActiveBuild(), false))
+        if (Core::ActiveBuild() != AddressMap::ReferenceBuild && CoopBlocked(State::Inactive, Core::ActiveBuild(), false))
             Core::Log::Error("Patches: Spiel-Build {} ist noch nicht portiert, Lobby erstellen und beitreten gesperrt", Core::ActiveBuild());
         return false;
     default:

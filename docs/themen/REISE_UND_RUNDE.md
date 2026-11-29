@@ -5,6 +5,14 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 ## Überblick
 
 - Die lokale Reise des Spiels (`SeamlessTravelToLevel`) wird beim Host zu `servertravel`, damit der Client mitkommt. Allein und ins Hauptmenü reist das Spiel wie gewohnt.
+  Umgeleitet wird nur der innere Reiseschritt, der Ladeablauf des Spiels läuft beim Host nativ: Ladepause, Abräumen der Zeitanfragen,
+  `OnLoadingStarted` und nach der Ankunft `OnLoadingFinished` an alle Empfänger, wie allein ([coop-nacht-fehlt](../faelle/coop-nacht-fehlt.md)).
+  Der Testkanal `travel` (auch `Start-Session.ps1 -Map`) reist ebenso über `SeamlessTravelToLevel`; nur ein Konsolenbefehl `servertravel` läuft am Ablauf vorbei.
+- Die Nacht startet nativ aus `OnLoadingFinished` (Übergang, Basis 150 s). Ihr Zustand repliziert nicht. Der Host meldet ihn (`0xF00`),
+  der Client startet damit den nativen Übergang seiner eigenen Komponente mit der Restzeit des Hosts, stellt ihn bei mehr als 1 s
+  Abweichung neu und beendet ihn, wenn der Host Tag meldet. Die Gefahr der Nacht bucht nur der
+  Host, der Nacht-Takt ist beim Client gesperrt. Die Widgets der Haupt-UI warten beim Client auf den GameState; erst dann bindet sich die
+  Stoppuhr an die Nacht. Die übrigen Empfänger von `OnLoadingFinished` bekommt der Client nicht ([client-ladeende](../faelle/coop-nacht-fehlt.md#übrige-empfänger-von-onloadingfinished-im-coop)).
 - Beide erzeugen dieselbe Karte: Der Host meldet Seed, Profil, Größe, Tags und PCG-Graph seiner Erzeugung über den Kontrollkanal, die Erzeugung des Clients wartet darauf.
   Jede Erzeugung übernimmt der Client nur einmal, außer bei einem Neuversuch des Spiels oder nach einem Verbindungswechsel: Tritt er ohne Neustart derselben laufenden Mission wieder bei, baut er dieselbe Karte erneut (`ClientMapLedger`, [wiedereintritt-karte](../faelle/wiedereintritt-karte.md)).
   Zusätzlich wartet die Erzeugung des Clients auf seine eigene Figur in der PlayerArray, höchstens 10 s. Sonst fehlt beim Wiederbeitritt sein Busplatz, und die Figur fällt am Startpunkt ([busplatz-vor-figur](../faelle/busplatz-vor-figur.md)).
@@ -23,13 +31,14 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 
 | Datei | Aufgabe | Test |
 |---|---|---|
-| `src/Game/TravelPatches.cpp` | Host: Reise als `servertravel`, vorher Zeitanfragen abräumen | `tests/GameTests/PatchTests.cpp` |
+| `src/Game/TravelPatches.cpp` | Host: Reiseschritt des nativen Ladeablaufs als `servertravel` | `tests/GameTests/PatchTests.cpp` |
+| `src/Game/NightAdapter.cpp`, `src/Game/NightPolicy.h`, `src/Sync/World/NightState.h` | Nacht beim Client nach dem Stand des Hosts | `tests/NetTests/NightTests.cpp` |
 | `src/Game/MapPatches.cpp`, `src/Game/MapPolicy.h`, `src/Sync/World/MapSync.cpp` | Gleiche Karte und Vegetation bei Host und Client, Wiederbeitritt | `tests/NetTests/MapTests.cpp`, `tests/GameTests/PatchTests.cpp` |
 | `src/Game/PauseAdapter.cpp`, `src/Sync/Players/PauseSync.cpp` | Pausen und Pausemenü | `tests/NetTests/PauseTests.cpp` |
 | `src/Game/ProgressAdapter.cpp`, `src/Sync/ProgressSync.cpp`, `src/Game/DayView.cpp` | Rundenphase, Tag und Fortschritt beim Client | `tests/NetTests/ProgressTests.cpp` |
 | `src/Game/RoundStatsPatches.cpp`, `src/Game/RoundStatsPolicy.h`, `src/Sync/World/MapSync.cpp` | Werte der Rundenübersicht: Host liest, Client übernimmt sie vor dem Rundenende; Tagesstempel des Clients | `tests/GameTests/RoundStatsTests.cpp`, `tests/NetTests/MapTests.cpp` |
 | `src/Game/RouteMapPatches.cpp`, `src/Game/RouteMapPolicy.h`, `src/Sync/World/RouteSync.cpp` | Routenkarte des Hosts beim Client, Knotenwahl beim Client gesperrt | `tests/GameTests/RouteMapTests.cpp`, `tests/NetTests/RouteTests.cpp` |
-| `src/Game/WidgetPatches.cpp` | Client: HUD wartet auf den GameState | – |
+| `src/Game/WidgetPatches.cpp` | Client: Haupt-UI und ihre Widgets warten auf den GameState | – |
 | `src/Game/WorldAdapter.cpp` | Zugriff auf Welt und GameState | `tests/GameTests/WorldAdapterTests.cpp` |
 
 ## Offene Fehler

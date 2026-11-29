@@ -112,6 +112,10 @@ TEST_CASE("Testkanal: travel nimmt nur Kartennamen")
     CHECK_FALSE(IsValidMapName(std::string(201, 'a')));
     CHECK(ErrorOf("travel Map?listen&x=1") == "travel braucht einen gültigen Kartennamen");
     CHECK(TravelConsoleCommand("/Game/Maps/DDDynamic_Map") == "servertravel /Game/Maps/DDDynamic_Map?listen");
+    // coop-nacht-fehlt: travel reist über den Ladeablauf des Spiels, dafür ein Objektpfad
+    CHECK(TravelLevelPath("/Game/Maps/DDDynamic_Map") == "/Game/Maps/DDDynamic_Map.DDDynamic_Map");
+    CHECK(TravelLevelPath("/Game/Maps/MetaBase.MetaBase") == "/Game/Maps/MetaBase.MetaBase");
+    CHECK(TravelLevelPath("MetaBase") == "MetaBase.MetaBase");
 }
 
 TEST_CASE("Testkanal: Antworten sind gültiges JSON")
