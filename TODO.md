@@ -14,7 +14,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 <!-- frei:start -->
 | Kennung | Prio | Phase | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
-| `metabase-beitritt-absturz` | P1 | [Problem](#probleme) | zentral | viel |
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
 | `client-buspfeil` | P2 | [Problem](#probleme) | parallel | wenig |
@@ -53,7 +52,6 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
-| `metabase-beitritt-absturz` | P1 | Beim Sitzungsstart stürzte der Host einmal in acht Starts ab, als der Client in der MetaBase beitrat (Nullzeiger, `0x5906F08`, Stack über `0x58FD305`; 29.11.2026, Build mit `coop-nacht-fehlt`, ein PC). Vor jeder Mission, der Ladeablauf lief dort nicht, die Nacht-Abfrage des Hosts schon. Offen, ob es ohne `coop-nacht-fehlt` ebenso vorkommt. **Fertig, wenn** die Ursache belegt und behoben ist oder in genug Starts mit und ohne `coop-nacht-fehlt` belegt ist, dass der Absturz nicht mehr auftritt, auf einem PC mit zwei Instanzen. **Einstieg** `py tools/spike/crashes.py --session`, `src/Game/NightAdapter.cpp` (`ReadHostNight`) | zentral | viel |
 | `client-ladeende` | P2 | Der Client durchläuft den Ladeablauf des Spiels nie, seine Empfänger von `OnLoadingFinished` bekommen es nicht (Liste in [coop-nacht-fehlt](docs/faelle/coop-nacht-fehlt.md#übrige-empfänger-von-onloadingfinished-im-coop), Nacht dort behoben). Gemessen: `InRunDisplayWidget` der Währungen beim Client leer, beim Host gesetzt; `WP_UI_C.FinishedLoading` beim Client änderte nichts. Ungeprüft: Musik, `PetApplier`, Buspfeil. **Fertig, wenn** die lokalen Empfänger beim Client geprüft und fehlende Darstellung nativ nachgeholt ist, ohne Abläufe des Hosts beim Client, auf einem PC mit zwei Instanzen belegt. **Einstieg** `src/Game/NightAdapter.cpp` | parallel | wenig |
 | `client-buspfeil` | P2 | Beim Client fehlt der Richtungspfeil zum Bus am Bildschirmrand, laut Tester seit längerem (Live-Test 28.11.2026). **Fertig, wenn** der Client den Pfeil zum Bus wie der Host sieht, auch nach Zonenwechsel und Wiederbeitritt, auf einem PC mit zwei Instanzen belegt. | parallel | wenig |
 | `client-treffer-blut` | P2 | Bestätigungstest von `opt-blut` am 28.11.2026 fehlgeschlagen: Blut bei Treffern erscheint beim Client nicht, Todeseffekte kommen leicht verzögert. **Fertig, wenn** der Client Treffereffekte eigener und fremder Treffer wie der Host sieht, auf einem PC mit zwei Instanzen belegt. **Einstieg** `docs/ERLEDIGT.md` (`opt-blut`) | parallel | wenig |
