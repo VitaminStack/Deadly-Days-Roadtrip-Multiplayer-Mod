@@ -54,6 +54,14 @@ TEST_CASE("client-truhe-fehlt: Seltenheit nur an geschlossener Kopie, einmal je 
     CHECK(Game::MapCrateApplyRarity(9, 7, false));       // geänderter Inhalt
 }
 
+TEST_CASE("client-truhe-fehlt: Ausstoß und Ende der Deckel-Animation an derselben Schwelle wie beim Host")
+{
+    CHECK_FALSE(Game::MapCrateBurstDue(0.1f, 0.5, true));
+    CHECK(Game::MapCrateBurstDue(0.5f, 0.5, true));  // Schwelle erreicht, wie GreaterEqual im Blueprint
+    CHECK(Game::MapCrateBurstDue(0.9f, 0.5, true));
+    CHECK(Game::MapCrateBurstDue(0.1f, 0.5, false)); // Timeline steht schon (Bild kam spät): trotzdem einmal nachholen
+}
+
 TEST_CASE("opt-airdrop-sound: Landesound genau einmal, wenn die Fallanimation die Landung erreicht")
 {
     Game::AirdropLanding Crate;

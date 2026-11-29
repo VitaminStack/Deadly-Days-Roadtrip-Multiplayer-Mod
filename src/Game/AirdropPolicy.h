@@ -40,6 +40,14 @@ constexpr MapCrateOpen MapCrateOpenAction(bool& SeenClosed, bool HostOpened, boo
     return SeenClosed ? MapCrateOpen::Play : MapCrateOpen::Snap;
 }
 
+// Beim Host läuft die Deckel-Timeline, bis ihre Spur SpawnLootProgressThreshold erreicht. Dann ruft der Blueprint mit Autorität
+// SpawnLoot (Inhalt und Ausstoß NS_LtBox_Open) und SetIsOpened, das die Timeline ans Ende setzt. Der Client macht an derselben
+// Stelle den Ausstoß und SetIsOpened, ohne Inhalt; steht seine Timeline schon, holt er es einmal nach.
+constexpr bool MapCrateBurstDue(float LidTrack, double Threshold, bool TimelinePlaying)
+{
+    return LidTrack >= Threshold || !TimelinePlaying;
+}
+
 // Seltenheitsschimmer der Kopie: Niagara-Parameter RarityColor ihres Effekts. Nur an geschlossenen Kisten (offen ist der
 // Effekt beim Host weg) und nur einmal je Seltenheit.
 constexpr bool MapCrateApplyRarity(uint32_t HostRarity, uint32_t AppliedRarity, bool HostOpened)

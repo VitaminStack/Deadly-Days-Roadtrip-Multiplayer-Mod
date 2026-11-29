@@ -65,6 +65,12 @@ constexpr Reflection::FieldSpec CrateLootGlow{"/Game/DDSurvivors/Blueprints/Loot
                                              "NS_LtBoxSquare_Opened_Common", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec CrateTimeline{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C", "Timeline",
                                               "ObjectProperty", 8};
+constexpr Reflection::FieldSpec CrateLidTrack{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C",
+                                              "Timeline_MovementBounceLid_625118CA4D836062BB93109B1B69E5ED", "FloatProperty", 4};
+constexpr Reflection::FieldSpec CrateBurstThreshold{"/Game/DDSurvivors/Blueprints/Loot/Crates/BP_MAIN_lootbox2", "BP_MAIN_lootbox2_C",
+                                                    "SpawnLootProgressThreshold", "DoubleProperty", 8};
+// Ausstoß, den SpawnLoot beim Host am Ort der Kiste startet (Literal im Blueprint-Graphen).
+constexpr std::string_view CrateBurstPath = "/Game/Vefects/Loot_Box/Shared/Particles/NS_LtBox_Open.NS_LtBox_Open";
 constexpr Reflection::FieldSpec NiagaraAsset{"/Script/Niagara", "NiagaraComponent", "Asset", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec RarityColor{"/Script/DDSurvivors", "Rarity", "RarityColor", "StructProperty", 16};
 constexpr Reflection::FieldSpec ChildActorOf{"/Script/Engine", "ChildActorComponent", "ChildActor", "ObjectProperty", 8};
@@ -251,8 +257,39 @@ namespace
 struct MapCrateCopy
 {
     bool SeenClosed = false;
+    bool Opening = false; // Deckel-Animation läuft, Ausstoß und SetIsOpened stehen noch aus
     uint32_t AppliedRarity = 0;
 };
+
+// Wie SpawnLoot beim Host, ohne Inhalt: NS_LtBox_Open am Ort der Kiste.
+bool PlayBurst(uintptr_t Crate)
+{
+    static Objects::Ref System;
+    if (!Objects::IsLive(System))
+    {
+        const uintptr_t Loaded = Objects::LoadAsset(CrateBurstPath);
+        System = Loaded && Objects::IsA(Loaded, "NiagaraSystem") ? Objects::RefTo(Loaded) : Objects::Ref{};
+    }
+    const uintptr_t Library = Objects::FindNamed("Default__NiagaraFunctionLibrary");
+    double Location[3]{};
+    if (!System.Object || !Library || !Call(Crate, "Actor", "K2_GetActorLocation", Location))
+        return false;
+    struct
+    {
+        uintptr_t WorldContext;
+        uintptr_t System;
+        double Location[3];
+        double Rotation[3];
+        double Scale[3];
+        bool AutoDestroy, AutoActivate;
+        uint8_t Pool;
+        bool PreCull;
+        uint8_t Pad[4];
+        uintptr_t ReturnValue;
+    } Params{Crate, System.Object, {Location[0], Location[1], Location[2]}, {0, 0, 0}, {1, 1, 1}, true, true, 0, true, {}, 0};
+    static_assert(sizeof(Params) == 0x68);
+    return Call(Library, "NiagaraFunctionLibrary", "SpawnSystemAtLocation", &Params) && Params.ReturnValue;
+}
 
 // Niagara-Komponente lebt und hat ihr System; sonst gibt es nichts zu färben.
 bool GlowReady(uintptr_t Effect)
@@ -309,9 +346,13 @@ void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
             Copy.AppliedRarity = Value.Rarity;
             Core::Log::Info("Kartenkiste: Seltenheit {} vom Host übernommen", Memory::NameOf(Rarity));
         }
-    bool& SeenClosed = Copy.SeenClosed;
-    const auto Action = MapCrateOpenAction(SeenClosed, Value.Opened, Memory::Read<uint8_t>(Crate + 0x2A8).value_or(1) != 0,
-                                           Memory::Read<uint8_t>(Crate + 0x168).value_or(3));
+    const auto Timeline = Reflection::Property(CrateTimeline);
+    bool Playing = false;
+    if (const uintptr_t Lid = Blueprint && Timeline ? Memory::ReadPointer(Crate + Timeline->Offset).value_or(0) : 0; Lid)
+        Call(Lid, "TimelineComponent", "IsPlaying", &Playing);
+    const auto Action = Copy.Opening ? MapCrateOpen::None
+                                     : MapCrateOpenAction(Copy.SeenClosed, Value.Opened, Memory::Read<uint8_t>(Crate + 0x2A8).value_or(1) != 0,
+                                                          Memory::Read<uint8_t>(Crate + 0x168).value_or(3));
     if (Action == MapCrateOpen::Play && Blueprint)
     {
         // Deckel-Animation wie beim Host; der Blueprint ruft SpawnLoot nur mit Autorität. Dann der Ton, den beim Host OpenCrate startet.
@@ -319,20 +360,31 @@ void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
         Call(Crate, CrateBlueprint, "OnPlayCrateOpenImpl", &Character);
         const auto Sound = Reflection::Property(CrateOpenSound);
         const bool Played = Sound && FmodSound::PlayAtActor(Crate, Memory::ReadPointer(Crate + Sound->Offset).value_or(0));
-        const uint8_t Opened = 1; // nur der Zustand; SetIsOpened würde die laufende Animation ans Ende setzen
-        Memory::WriteBytes(Crate + 0x2A8, &Opened, 1);
+        Copy.Opening = true;
+        Playing = true;
         Core::Log::Info("Kartenkiste: vom Host geöffnet, Kopie des Clients öffnet mit Animation, Ton {}", Played ? "gespielt" : "fehlt");
     }
     else if (Action != MapCrateOpen::None && Call(Crate, "Crate", "SetIsOpened"))
         Core::Log::Info("Kartenkiste: schon offen angetroffen, Kopie des Clients zeigt sie offen");
-    // Den leuchtenden Inhalt (Niagara) zerstört beim Host der Blueprint nur mit Autorität, wenn das Loot herausfliegt. Der Client
-    // nimmt ihn an seiner offenen Kopie weg, sobald die Deckel-Animation steht.
-    const auto Timeline = Reflection::Property(CrateTimeline);
+    if (Copy.Opening)
+    {
+        const auto Track = Reflection::Property(CrateLidTrack);
+        const auto Threshold = Reflection::Property(CrateBurstThreshold);
+        const float Lid = Track ? Memory::Read<float>(Crate + Track->Offset).value_or(0.f) : 1.f;
+        const double At = Threshold ? Memory::Read<double>(Crate + Threshold->Offset).value_or(0.0) : 0.0;
+        if (!MapCrateBurstDue(Lid, At, Playing))
+            return;
+        // Wie beim Host an der Schwelle: Ausstoß, dann SetIsOpened, das die Timeline ans Ende setzt.
+        Copy.Opening = false;
+        const bool Burst = PlayBurst(Crate);
+        Call(Crate, "Crate", "SetIsOpened");
+        Core::Log::Info("Kartenkiste: Ausstoß beim Client {} (Deckel {:.2f}, Schwelle {:.2f})", Burst ? "gestartet" : "fehlt", Lid, At);
+        Playing = true; // die Timeline läuft jetzt ans Ende, den leuchtenden Inhalt im nächsten Bild entfernen
+    }
+    // Den leuchtenden Inhalt (Niagara) zerstört beim Host der Blueprint nur mit Autorität, wenn die Deckel-Timeline endet. Der
+    // Client nimmt ihn an seiner offenen Kopie weg, sobald seine Timeline steht.
     if (!Blueprint || !Effect || !Timeline || !Memory::Read<uint8_t>(Crate + 0x2A8).value_or(0))
         return;
-    bool Playing = false;
-    if (const uintptr_t Lid = Memory::ReadPointer(Crate + Timeline->Offset).value_or(0); Lid)
-        Call(Lid, "TimelineComponent", "IsPlaying", &Playing);
     const bool Gone = (Memory::Read<uint32_t>(Effect + Offsets::UObject::Flags).value_or(0x40000000) & 0x40018000) != 0; // bis zur GC
     uintptr_t Self = Effect;
     if (!Gone && !Playing && Call(Effect, "ActorComponent", "K2_DestroyComponent", &Self))
