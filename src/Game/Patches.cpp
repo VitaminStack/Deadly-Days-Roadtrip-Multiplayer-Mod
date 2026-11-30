@@ -197,7 +197,7 @@ bool Install()
         {"Player", PlayerPatches()}, {"Client", ClientPatches()}, {"Camera", CameraPatches()}, {"Inventory", InventoryPatches()},
         {"Travel", TravelPatches()}, {"Widget", WidgetPatches()}, {"HealthBar", HealthBarPatches()}, {"Airdrop", AirdropPatches()},
         {"Exp", ExpPatches()}, {"RemoteP2", RemoteP2Patches()}, {"Reward", RewardPatches(), RewardTickOptionalSites()}, {"Map", MapPatches(), RoundStatsTickOptionalSites()},
-        {"LocalDevice", LocalDevicePatches()}, {"Character", CharacterPatches()}, {"BodyPart", BodyPartPatches()}, {"EnemyTelegraph", EnemyTelegraphPatches()}, {"DamageNumber", DamageNumberPatches()}, {"WeaponSound", WeaponSoundPatches()},
+        {"LocalDevice", LocalDevicePatches()}, {"Character", CharacterPatches()}, {"BodyPart", BodyPartPatches()}, {"EnemyTelegraph", EnemyTelegraphPatches()}, {"DamageNumber", DamageNumberPatches(), HitBloodTickOptionalSites()}, {"WeaponSound", WeaponSoundPatches()},
         {"RouteMap", RouteMapPatches()}, {"WalkAnimation", WalkAnimationPatches()}, {"Projectile", ProjectilePatches()},
     }};
     std::vector<Patch> All;

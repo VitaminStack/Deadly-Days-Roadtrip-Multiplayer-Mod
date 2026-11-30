@@ -656,16 +656,15 @@ aus der Reflection (`ActiveGameplayEffect`, `PropertiesSize`) im laufenden Spiel
 
 ## Schadenszahlen (`opt-schadenszahlen`)
 
-Build `26495302`, Disassembly und Live-Speicher, Befund in [Schadenszahlen beim Client](archive/GAME_ANALYSIS.md#schadenszahlen-beim-client-opt-schadenszahlen).
+Build `26786272`, Befund in [Schadenszahlen beim Client](archive/GAME_ANALYSIS.md#schadenszahlen-beim-client-opt-schadenszahlen), Treffer-Blut in der [Fallakte](faelle/client-treffer-blut.md).
 
 | Stelle | Wert |
 |---|---|
-| Schadenszahl-Handler des `ADDPlayerController` | `0x5A22DB0(Controller, FDamageInformation*)`, Prolog `48 8B C4 48 89 58 18 55 56 57`; Aufrufer im Schadenspfad `0x5816538`, `0x5816C42` |
-| `FDamageInformation`, Konstruktor | `0x56591B0`, Prolog `48 89 5C 24 10 48 89 4C 24 08` |
-| `TagMagnitudes` freigeben | `0x12BC260`, Prolog `48 89 5C 24 08 57 48 83 EC 30`; `FMemory::Free` `0x12F85E0`, Prolog `48 85 C9 74 2E 53 48 83 EC 20` |
-| `FDamageInformation` (0xA0) | `Damage` `0x0`, schwache Zeiger `DamagedActor` `0x4`, `DamagedAvatarActor` `0xC`, `InstigatedBy` `0x14`, `DamageCauser` `0x1C`, `SourceObject` `0x24`, `HitDirection` `0x30`, `DamageFlags` `0x48`, `TagMagnitudes` `0x50` |
-| `ADDPlayerController` | `DamageNumberClass` `0x940` (`BP_FloatingText_C`), `EnableDamageNumbersSettingInstance` `0x950`, letzter Ort `0x8C0` |
-| `ShowDamageText` | Exec-Thunk `0x569BCD0`, Implementierung `0x5A94C80`, Pool-Rückruf `0x5A093F0` |
+| Schadenszahl-Handler des `ADDPlayerController` | `0x5A25B30(Controller, FDamageInformation*)`, Aufrufer `0x5817D72` im Treffer-Override von `AEnemyBase` (`0x5817C50`, VTable `+0xA08`) |
+| `FDamageInformation` | Konstruktor `0x5659A70`, `TagMagnitudes` freigeben `0x12BC260`, `FMemory::Free` `0x12F85E0` |
+| `FDamageInformation` (0xA0) | `Damage` `0x0`, schwache Zeiger `DamagedActor` `0x4`, `DamagedAvatarActor` `0xC`, `InstigatedBy` `0x14`, `DamageCauser` `0x1C`, `SourceObject` `0x24`, `DamageFlags` `0x48`, `TagMagnitudes` `0x50` |
+| `ADDPlayerController` | `DamageNumberClass` `0x940` (`BP_FloatingText_C`), `EnableDamageNumbersSettingInstance` `0x950` |
+| VFX-Spawner der Gegner | `0x581ED50(Gegner, System, FVfxSettings*, float Skala)`; `AEnemyBase.HitVfx` `0x7F8`, `HitVfxSettings` `0x800`, Effekt-Skala `0x9E4` (float, belegt bei `0x57FEA24`) |
 
 ## Dev-Tab (`opt-dev-tab`, Entwicklerwerkzeug)
 

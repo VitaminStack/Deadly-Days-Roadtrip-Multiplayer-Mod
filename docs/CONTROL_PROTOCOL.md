@@ -20,7 +20,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 | `0x700` Pause | `0x700` Pausemenü | `Sync/Players/PauseState.h` |
 | `0x800` Figur | `0x800` Charakterwahl als Liste (Spielerkennung, Name), seit `ModVersion` 17 | `Sync/Players/CharacterState.h` |
 | `0x900` Warnanzeigen | `0x900` Anzeige, Arten 5 bis 7 für Anzeigen aus der Niagara-Bibliothek (seit `ModVersion` 24) | `Sync/Enemies/TelegraphState.h` |
-| `0xA00` Schadenszahlen | `0xA00` Treffer | `Sync/Enemies/DamageNumberState.h` |
+| `0xA00` Schadenszahlen | `0xA00` Treffer; Marke Treffer-Blut und Skala seit `ModVersion` 29 ([Treffer-Blut](#treffer-blut-mod-kompatibilität-29)) | `Sync/Enemies/DamageNumberState.h` |
 | `0xB00` Waffensound | `0xB00` Nachladen | `Sync/Combat/WeaponSoundState.h` |
 | `0xC00` Bedrohung | `0xC00` Stufe (`opt-bedrohung-sound`, PR offen) | `Sync/World/ThreatState.h` |
 | `0xD00` Zonenziel | `0xD00` Stand (seit `ModVersion` 21) | `Sync/World/ZoneGoalState.h` |
@@ -429,6 +429,8 @@ Client spielt ihn dann lokal am Ziel, ohne Ziel am gemeldeten Ort, auch wenn er 
 ignoriert. Lokal bleiben Sound-Objekt, Ort und Abspielen, es entscheidet der Host (sein Projektil trifft), keine Wiederholung.
 Befund in [Gegner-Sounds beim Client](archive/GAME_ANALYSIS.md#gegner-sounds-beim-client-opt-gegner-sound).
 
+Seit `client-treffer-blut` (**Mod-Version 29**) ist jeder Treffer 30 Byte lang, siehe [Treffer-Blut](#treffer-blut-mod-kompatibilität-29).
+
 Seit `opt-schadenszahlen-verlust` (13.11.2026, Format und Mod-Version unverändert) wertet der Client `0xA00` auch im Sammelabruf alle
 250 ms aus: Eine Nachricht, die nach dem eigenen Abruf im selben Takt ankam, nahm sonst der Sammelabruf mit, und dort verfiel sie
 ungezählt. Das gilt für jeden Typ, der einzeln abgeholt wird (`0x900` macht es genauso). Die Revision zählt der Host je angenommener
@@ -439,6 +441,19 @@ Warteschlangen des Kontrollkanals (Grenze 128) und wegen voller Warteschlange ab
 voll, weil das Spiel nicht abholt, trennt die Seite mit „Kontrollnachrichten stauen sich (128 warten), das Spiel holt sie nicht ab“,
 nicht mehr mit „Ungueltige oder unerwartete Kontrollnachricht“ (`client-haenger-nach-niederlage`). Befund in
 [GAME_ANALYSIS.md](archive/GAME_ANALYSIS.md#verlorene-schadenszahlen-opt-schadenszahlen-verlust).
+
+## Treffer-Blut (Mod-Kompatibilität 29)
+
+Aufgabe `client-treffer-blut`, Befund in der [Fallakte](faelle/client-treffer-blut.md), Code in `src/Game/BloodPatches.cpp`,
+`src/Game/DamageNumberPatches.cpp` und `src/Sync/Enemies/DamageNumberState.h`. Keine neue Nachricht: `0xA00` trägt je Treffer im
+Byte der Marken zusätzlich Bit 1 (Treffer-Blut) und am Ende die Skala des Bluts (float, 4, endlich, 0 bis 100), also genau
+1 + 30 × Anzahl Bytes. Ohne Bit 1 steht dort 1. Ein Client mit Version 28 lehnt die neue Länge ab, deshalb steigt die Version.
+
+Bit 1 setzt der Host nur, wenn der Treffer-Override seines Gegners für genau diesen gemerkten Treffer `HitVfx` gespawnt hat (Hook
+am VFX-Spawner, Zuordnung zum jüngsten noch unmarkierten Treffer dieses Gegners) und nur mit gültiger Skala. Der Client spawnt dann
+`HitVfx` mit `HitVfxSettings` und dieser Skala am Ziel, wenn es bei ihm ein lebender `EnemyBase` mit `HitVfx` ist, höchstens 32 je Takt,
+und schreibt die Skala in das Feld, mit dem `ActivateDeathVFX` später die Todeseffekte skaliert, außer der Gegner ist eben gestorben. Lokal bleiben Spawner, Partikel und
+Ort. Es entscheidet der Host. Ein verlorenes Paket kostet Blut, keine Wiederholung, keine Antwort.
 
 ## Nachladesound (Mod-Kompatibilität 13)
 

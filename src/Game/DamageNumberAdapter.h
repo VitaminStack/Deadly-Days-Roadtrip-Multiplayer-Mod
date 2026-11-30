@@ -16,13 +16,17 @@ struct DamageNumberHit
     float Damage = 0;
     uint8_t Flags = 0; // FDamageInformation.DamageFlags (Crit, Blocked, ...)
     float X = 0, Y = 0, Z = 0; // Ort des Ziels beim Host, für einen späteren Ersatz, wenn das Ziel beim Client schon weg ist
-    uint8_t Extra = 0; // Marken der Mod, siehe DamageHitImpactSound; unbekannte Bits ignoriert der Client
+    uint8_t Extra = 0; // Marken der Mod, siehe DamageHitImpactSound und DamageHitBlood; unbekannte Bits ignoriert der Client
+    float BloodScale = 1; // client-treffer-blut: Skala des Treffer-Bluts beim Host, nur mit DamageHitBlood bedeutsam
     bool operator==(const DamageNumberHit&) const = default;
 };
 
 // opt-gegner-sound: Der Host hat für diesen Treffer den Einschlagsound des Projektils gespielt (zombie_Hurt), der Client spielt
 // ihn lokal nach, siehe EnemySoundAdapter.h.
 inline constexpr uint8_t DamageHitImpactSound = 0x01;
+// client-treffer-blut: Der Host hat für diesen Treffer das Treffer-Blut des Gegners gespawnt (AEnemyBase.HitVfx mit
+// BloodScale), der Client spawnt es lokal mit derselben Skala, siehe BloodAdapter.h.
+inline constexpr uint8_t DamageHitBlood = 0x02;
 
 inline constexpr size_t MaxDamageNumberHits = 64;
 
@@ -44,4 +48,7 @@ enum class DamageNumberNote : uint8_t
     RevisionGap,  // Client: fehlende Nachrichten laut Revision des Hosts
 };
 void NoteDamageNumbers(DamageNumberNote Note, size_t Count);
+// client-treffer-blut, Host, aus dem Hook am VFX-Spawner: Der native Treffer-Override hat für Enemy eben HitVfx mit Scale
+// gespawnt. Markiert den jüngsten noch unmarkierten gemerkten Treffer dieses Gegners. Nur Game Thread.
+void NoteHostHitBlood(uintptr_t Enemy, float Scale);
 }

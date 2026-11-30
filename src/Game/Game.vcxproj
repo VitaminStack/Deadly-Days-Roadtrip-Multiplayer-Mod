@@ -181,6 +181,7 @@
     <ClInclude Include="ZoneGoalPolicy.h" />
     <ClInclude Include="ReaperAnnouncementAdapter.h" />
     <ClInclude Include="ReaperAnnouncementPolicy.h" />
+    <ClInclude Include="BloodAdapter.h" />
     <ClInclude Include="BloodPolicy.h" />
     <ClInclude Include="EnemySoundAdapter.h" />
     <ClInclude Include="EnemySoundPolicy.h" />
