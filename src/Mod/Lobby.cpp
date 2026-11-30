@@ -429,7 +429,7 @@ void Install()
         LogInvitedStart("Kommandozeile");
     }
     UI::OverlayStatus Waiting;
-    Waiting.Message = "Wartet auf Steam";
+    Waiting.Message = "Waiting for Steam";
     UI::Overlay().Publish(Waiting);
     Game::GameThread::AddTick(Tick, "Lobby");
 }

@@ -32,7 +32,7 @@ struct OverlayStatus
 {
     SessionState State = SessionState::Unavailable;
     SessionRole Role = SessionRole::None;
-    std::string Message = "Steam-Lobby und Transport sind noch nicht angebunden.";
+    std::string Message = "Steam lobby and transport are not connected yet.";
     uint64_t LobbyId = 0;
     unsigned Players = 0;
     unsigned PingMs = 0;
@@ -61,7 +61,7 @@ struct OverlaySnapshot
     OverlayStatus Status;
     bool HasBackend = false;
     bool Pending = false;
-    std::string Diagnostics = "Desync: wartet auf Kontrollkanal/Missionswelt";
+    std::string Diagnostics = "Desync: waiting for control channel/mission world";
     // Hinweis über dem Spielbild, unabhängig von F8. Leer: kein Hinweis.
     std::string Notice;
     DevView Dev;

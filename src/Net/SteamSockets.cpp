@@ -284,7 +284,7 @@ std::shared_ptr<SteamSockets> LoadSteamSockets(std::string* Reason)
     };
     const HMODULE Module = GetModuleHandleW(L"steam_api64.dll");
     if (!Module)
-        return Fail("steam_api64.dll ist nicht geladen");
+        return Fail("steam_api64.dll is not loaded");
     FlatApi Api{};
     std::string Missing;
     Resolve(Module, "SteamAPI_SteamNetworkingSockets_SteamAPI_v012", Api.Sockets, Missing);
@@ -306,12 +306,12 @@ std::shared_ptr<SteamSockets> LoadSteamSockets(std::string* Reason)
     Resolve(Module, "SteamAPI_ISteamNetworkingSockets_GetDetailedConnectionStatus", Api.DetailedStatus, Missing);
     Resolve(Module, "SteamAPI_SteamNetworkingMessage_t_Release", Api.Release, Missing);
     if (!Missing.empty())
-        return Fail("Steam-Export fehlt: " + Missing);
+        return Fail("Steam export missing: " + Missing);
     void* Interface = Api.Sockets();
     if (!Interface)
-        return Fail("ISteamNetworkingSockets fehlt, Steam ist im Spiel noch nicht initialisiert");
+        return Fail("ISteamNetworkingSockets missing, Steam is not initialized in the game yet");
     if (Loaded.exchange(true))
-        return Fail("Steam Networking ist schon in Benutzung");
+        return Fail("Steam Networking is already in use");
     return std::make_shared<RealSockets>(Api, Interface);
 }
 
@@ -343,7 +343,7 @@ std::string RouteSummary(const std::string& DetailedStatus)
     if (std::regex_search(DetailedStatus, Match, Router))
         return "Relay " + Match[1].str();
     if (DetailedStatus.empty())
-        return "unbekannt";
-    return "ohne Relay";
+        return "unknown";
+    return "no relay";
 }
 }

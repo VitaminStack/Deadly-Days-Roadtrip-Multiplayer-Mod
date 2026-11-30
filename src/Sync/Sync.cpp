@@ -57,8 +57,8 @@ const char* DevName(Game::DevAction Action)
     case Game::DevAction::ToggleGodmode: return "Godmode";
     case Game::DevAction::SpawnZombies: return "Spawn Zombies";
     case Game::DevAction::SpawnRandomItem: return "Spawn Random Item";
-    case Game::DevAction::ThreatUp: return "Bedrohung +";
-    case Game::DevAction::ThreatDown: return "Bedrohung -";
+    case Game::DevAction::ThreatUp: return "Threat +";
+    case Game::DevAction::ThreatDown: return "Threat -";
     }
     return "?";
 }
@@ -100,18 +100,18 @@ void TickDev(Net::Transport* Transport)
             const bool Done = Game::RunDevAction(Action, 0, Target);
             if (Done && Action == Game::DevAction::ToggleGodmode)
                 Godmode.Toggle();
-            Report(Done ? "ausgefuehrt" : "fehlgeschlagen (nur in Mission)");
+            Report(Done ? "done" : "failed (only in a mission)");
             continue;
         }
         if (Game::DevPolicy::HostOnly(Action))
         {
-            Report("nur beim Host");
+            Report("host only");
             continue;
         }
         if (Action == Game::DevAction::SpawnZombies && !Target)
         {
             Core::Log::Warn("Dev: kein Cursorpunkt fuer Spawn Zombies");
-            Report("kein Cursorpunkt im Spielbild");
+            Report("no cursor point in the game view");
             continue;
         }
         const auto Peers = Transport ? Transport->ControlPeers() : std::vector<uint64_t>{};
@@ -120,7 +120,7 @@ void TickDev(Net::Transport* Transport)
             Transport->SendControl(Peers[0], {1, 1, ++Revision, Dev::Request, Dev::Encode({Action, Target})});
         if (Sent && Action == Game::DevAction::ToggleGodmode)
             Godmode.Toggle();
-        Report(Sent ? "an den Host gesendet" : "nicht gesendet (kein Host)");
+        Report(Sent ? "sent to the host" : "not sent (no host)");
     }
     // Viermal je Sekunde: eigene Figur und Bedrohungsstufe lesen; sofort nach einem Knopf.
     const auto Now = std::chrono::steady_clock::now();

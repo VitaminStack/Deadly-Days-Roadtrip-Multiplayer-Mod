@@ -105,13 +105,13 @@ struct Runtime
         {
             View = {};
             HostMonitor = {};
-            Text = "Desync: wartet auf frische Gegenmessung";
+            Text = "Desync: waiting for a fresh measurement from the other side";
         }
-        else if (View.Alerts) Text = "Desync: ABWEICHUNG " + Fields(View.Alerts);
+        else if (View.Alerts) Text = "Desync: MISMATCH " + Fields(View.Alerts);
         else if (Required && View.Comparable == Required && !View.Different) Text = "Desync: OK " + Fields(Required);
-        else Text = "Desync: Abgleich; offen " + Fields(static_cast<uint8_t>((Required & ~View.Comparable) | View.Different));
-        Text += "\nAusgenommen: " + Fields(Exclusions);
-        if (Held) Text += "\nBearbeitung offen, nicht gewertet: " + Fields(Held);
+        else Text = "Desync: comparing; pending " + Fields(static_cast<uint8_t>((Required & ~View.Comparable) | View.Different));
+        Text += "\nExcluded: " + Fields(Exclusions);
+        if (Held) Text += "\nEditing open, not counted: " + Fields(Held);
         Publish(std::move(Text), Now);
     }
 };
@@ -128,7 +128,7 @@ void ConfigureDesync(const Core::Config& Config, DiagnosticSink Diagnostics)
         if (Config.GetBool(Keys[i], (DefaultIgnored & Bit(i)) != 0)) Ignored |= Bit(i);
     Core::Log::Info("Desync: {} (diagnostisch, keine Zustandskorrektur); ausgenommen: {}",
                     Enabled ? "aktiv" : "aus", Fields(Ignored));
-    if (!Enabled && PublishDiagnostics) PublishDiagnostics("Desync: deaktiviert (ddcoop.ini)");
+    if (!Enabled && PublishDiagnostics) PublishDiagnostics("Desync: disabled (ddcoop.ini)");
 }
 
 void TickDesync(std::span<const Net::ControlMessage> Messages)
@@ -164,7 +164,7 @@ void TickDesync(std::span<const Net::ControlMessage> Messages)
     }
     if (!Active)
     {
-        R.Publish("Desync: wartet auf Kontrollkanal/Missionswelt", Now);
+        R.Publish("Desync: waiting for control channel/mission world", Now);
         return;
     }
     if (Now >= R.NextCapture)
@@ -192,7 +192,7 @@ void TickDesync(std::span<const Net::ControlMessage> Messages)
     if (!R.Capture)
     {
         R.View = {}; R.LastReply = 0;
-        R.Publish("Desync: lokale Messung unvollstaendig; kein Gleichheitsnachweis", Now);
+        R.Publish("Desync: local measurement incomplete; no proof of equality", Now);
         return;
     }
     for (const auto& Message : Messages)

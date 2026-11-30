@@ -46,7 +46,7 @@ function Measure-Rejoin([string]$Case) {
         Join-HostLobby $HostId $ClientId | Out-Null
         $World = (Get-NetState $HostId).world
         Wait-Condition { Test-World $ClientId $World 2 } 'Client wieder in der Welt des Hosts' 60 @($HostId, $ClientId) 500
-        Add-Result $Case 'Neubeitritt per Lobby-ID' $Timer.Elapsed.TotalSeconds 'Im Spiel' $true
+        Add-Result $Case 'Neubeitritt per Lobby-ID' $Timer.Elapsed.TotalSeconds 'In game' $true
     }
     catch { Add-Result $Case 'Neubeitritt per Lobby-ID' $null "$_" $false }
 }
@@ -59,7 +59,7 @@ foreach ($Case in $Cases) {
     switch ($Case) {
         'a' {
             Invoke-OverlayAction $HostId Leave
-            $T = Measure-Until { Test-Overlay $ClientId 'Der Host hat die Sitzung verlassen' }
+            $T = Measure-Until { Test-Overlay $ClientId 'The host left the session' }
             Add-Result 'a' 'Host verlaesst: Meldung beim Client' $T $script:Seen ($null -ne $T)
             $T = Measure-Until { Test-World $ClientId 'MainMenu' }
             Add-Result 'a' 'Client im Hauptmenue' $T $script:Seen ($null -ne $T)
@@ -67,7 +67,7 @@ foreach ($Case in $Cases) {
         }
         'b' {
             Invoke-OverlayAction $ClientId Leave
-            $T = Measure-Until { Test-Overlay $HostId 'Der Mitspieler hat die Sitzung verlassen' }
+            $T = Measure-Until { Test-Overlay $HostId 'Your teammate left the session' }
             Add-Result 'b' 'Client verlaesst: Meldung beim Host' $T $script:Seen ($null -ne $T)
             $T = Measure-Until { Test-World $HostId (Get-NetState $HostId).world 1 }
             Add-Result 'b' 'P2 beim Host entfernt' $T $script:Seen ($null -ne $T)

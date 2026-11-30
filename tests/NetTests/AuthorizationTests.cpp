@@ -52,7 +52,7 @@ bool WaitFor(const std::function<bool()>& Condition, int Milliseconds = 3000)
     return Condition();
 }
 
-constexpr const char* kNotMember = "Der Host hat die Verbindung abgelehnt: nicht Mitglied seiner Lobby";
+constexpr const char* kNotMember = "The host refused the connection: not a member of its lobby";
 
 // Wie die Sitzung je Frame: Jeder Aufruf ist eine neue Liste von Steam. Nur neue Listen bringen eine Trennung voran.
 bool FeedUntil(Transport& Host, const std::vector<uint64_t>& Members, const std::function<bool()>& Condition,
@@ -188,7 +188,7 @@ TEST_CASE("Zugriff: Fremder Versuch vor dem Freund belegt keinen Platz")
         Transport Second(Network->Account(kSecondFriend), OtherClient(Options, 20));
         REQUIRE(Second.StartClient(kHostId));
         REQUIRE(WaitFor([&] { return Second.Stats().State == TransportState::Failed; }));
-        CHECK(Second.Stats().Message == "Die Sitzung des Hosts ist voll");
+        CHECK(Second.Stats().Message == "The host's session is full");
         CHECK(Friend.Stats().State == TransportState::Connected);
     }
 }

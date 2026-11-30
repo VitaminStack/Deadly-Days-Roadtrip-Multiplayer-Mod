@@ -201,7 +201,7 @@ function Connect-ModTransport([int]$ProcessId) {
 # Die Fixes fuer den Beitritt (Host 0x5903C28, Client 0x56B1F99) setzt die Mod beim Spielstart, ein Spike ist dafuer nicht noetig.
 function Join-Lobby([int]$ProcessId, [string]$LobbyId) {
     $State = Join-OverlayLobby $ProcessId $LobbyId
-    if ($State.State -ne 'Im Spiel') { throw "Beitritt zur Lobby gescheitert: $($State.Message)" }
+    if ($State.State -ne 'In game') { throw "Beitritt zur Lobby gescheitert: $($State.Message)" }
     Write-Output 'Lobby beigetreten, Spiel verbindet sich ueber den Tunnel der Mod.'
 }
 # Wartet auf das Spiel, das Steam aus seiner Installation startet. Andere Pfade zaehlen nicht.

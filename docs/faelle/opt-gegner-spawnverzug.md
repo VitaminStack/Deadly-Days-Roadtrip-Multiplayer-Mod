@@ -24,7 +24,7 @@ beim Client an ganz anderen Stellen als beim Host.
   Client-Verbindung auf 1000000 gesetzt (direkter Speicherschreibzugriff, nur Diagnose): beim Client nun etwa 2740 Gegner-Updates
   je Sekunde (Median 9 je Gegner) und etwa 690 Projektil-Updates.
 - [Widerlegt, ein PC, 30.11.2026] „Auf einem PC ohne Steam-Tunnel“: Mit `-Tunnel Lobby` verbindet der Client über Steam Networking
-  Sockets mit 127.0.0.1 (Testmodus, „Route ohne Relay“). Die Senderate der Steam-Verbindung gilt also auch auf einem PC, der Relay nicht.
+  Sockets mit 127.0.0.1 (Testmodus, Route „no relay“, damals „ohne Relay“). Die Senderate der Steam-Verbindung gilt also auch auf einem PC, der Relay nicht.
 - [Belegt, ein PC, 30.11.2026, Figur bewegt, `-RealSave`] Vergleich in einer Sitzung, Rate zur Laufzeit beim Host in `MaxClientRate`,
   `MaxInternetClientRate` und `CurrentNetSpeed` geschrieben (Diagnose, mit `DDCOOP_TEST_NET_RATE=0`), je 20 s ohne Pause, etwa 360 bis
   500 Gegner, Bedrohungsstufe 60 über `DD_SetThreatLevel`:

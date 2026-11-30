@@ -15,7 +15,7 @@ struct OverlayModel::SharedState
     uint64_t Ticket = 0;
     bool Pending = false;
     uint32_t DevMask = 0;
-    std::string Diagnostics = "Desync: wartet auf Kontrollkanal/Missionswelt";
+    std::string Diagnostics = "Desync: waiting for control channel/mission world";
     std::string Notice;
     DevView Dev;
 };

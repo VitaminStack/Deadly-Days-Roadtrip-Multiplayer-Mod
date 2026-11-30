@@ -4,9 +4,9 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 
 ## Überblick
 
-- Koop-Modus (`coop-modus-wahl`): Der Host wählt im Overlay (F8) über „Lobby erstellen“ zwischen „Eigene Inventare“ (Standard) und
-  „Geteiltes Inventar“. Der Modus steht in den Lobby-Daten (`ddcoop_mode`), jeder Client liest ihn beim Beitritt; Host und Client
-  zeigen ihn im Overlay und schreiben ihn ins Log. Fest ist er ab „Lobby erstellen“ bis zum Ende der Sitzung und während eines Runs
+- Koop-Modus (`coop-modus-wahl`): Der Host wählt im Overlay (F8) über „Create lobby“ zwischen „Own inventories“ (Standard) und
+  „Shared inventory“. Der Modus steht in den Lobby-Daten (`ddcoop_mode`), jeder Client liest ihn beim Beitritt; Host und Client
+  zeigen ihn im Overlay und schreiben ihn ins Log. Fest ist er ab „Create lobby“ bis zum Ende der Sitzung und während eines Runs
   (außerhalb von Hauptmenü und MetaBase). **Ist-Zustand:** Ein geteiltes Inventar gibt es noch nicht, im Modus „Geteiltes Inventar“
   hat weiter jeder Spieler sein eigenes Inventar wie unten beschrieben. Der Modus steht nicht im Spielstand: Nach einem Neustart des
   Spiels steht er auf „Eigene Inventare“, im Hauptmenü ist er wieder wählbar. **Vermutung, nicht geprüft:** Setzt der Host einen

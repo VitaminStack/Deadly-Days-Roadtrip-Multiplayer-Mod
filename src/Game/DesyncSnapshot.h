@@ -12,7 +12,7 @@ namespace Game::Desync
 enum Field : unsigned { Day, Phase, Players, Health, Enemies, Inventory, Count };
 inline constexpr uint8_t All = (1u << Count) - 1;
 constexpr uint8_t Bit(unsigned Index) { return static_cast<uint8_t>(1u << Index); }
-inline constexpr std::array<std::string_view, Count> Names{"Tag", "Phase", "Spieler", "HP", "Gegner", "Inventar"};
+inline constexpr std::array<std::string_view, Count> Names{"Day", "Phase", "Players", "HP", "Enemies", "Inventory"};
 // EObjectFlags, NICHT die internen GUObjectArray-Flags: 0x00200000 ist LoadCompleted.
 inline constexpr uint32_t ExcludedObjectFlags = 0x30u | 0x8000u | 0x10000u | 0x40000000u;
 constexpr bool LiveObjectFlags(uint32_t Flags) { return !(Flags & ExcludedObjectFlags); }
