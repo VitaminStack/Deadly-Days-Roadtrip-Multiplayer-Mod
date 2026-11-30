@@ -354,6 +354,33 @@ constexpr bool BusTakeOffMayDecide(bool IsNetClient)
     return !IsNetClient;
 }
 
+// Die native Prüfung läuft trotzdem auch beim Client: Ist die Bedingung erfüllt (Tank voll), setzt sie die Freigabe des Busses
+// und meldet sie an OnClearedExtractionCondition, daran fordern die Figuren den Buspfeil an (client-buspfeil). Ihre Antwort gilt
+// beim Client nie, abfahren lässt nur der Host.
+constexpr bool BusTakeOffAnswer(bool IsNetClient, bool NativeAnswer)
+{
+    return BusTakeOffMayDecide(IsNetClient) && NativeAnswer;
+}
+
+// UFuelMeter::BeginPlay setzt CurrentFuel auf 0. Beim Beitritt kommt der Tank des Hosts beim Client schon vorher über die
+// Replikation an und ginge bis zur nächsten Änderung verloren, mit ihm Freigabe und Buspfeil (client-buspfeil). Der Client
+// behält den empfangenen Wert; allein und beim Host bleibt der native Start. Nur der Gruppentank am GameState: Die Tanks am
+// PlayerState sind ungenutzt, ihre Vorlage hat CurrentFuel 3000, das wäre kein empfangener Wert.
+inline bool FuelMeterKeepsReceivedFuel(bool IsNetClient, bool IsGroupTank, float Received)
+{
+    return IsNetClient && IsGroupTank && std::isfinite(Received) && Received > 0.0f;
+}
+
+// Nach dem behaltenen Tank: erneut melden, sobald Anzeigen gebunden sind und eine Sekunde lang keine weitere dazukam (die HUD bindet
+// Leiste und zwei Tankanzeigen nacheinander, erst wenn der GameState da ist). Nach 30 s ohne Anzeige aufgeben.
+enum class FuelAnnounceStep { Wait, Announce, GiveUp };
+constexpr FuelAnnounceStep NextFuelAnnounceStep(int32_t Listeners, uint64_t SinceStartMs, uint64_t SinceChangeMs)
+{
+    if (Listeners > 0 && SinceChangeMs >= 1000)
+        return FuelAnnounceStep::Announce;
+    return SinceStartMs > 30000 ? FuelAnnounceStep::GiveUp : FuelAnnounceStep::Wait;
+}
+
 // Den Sensenmann erzeugt nur der Host. Der AReaperSpawner des Clients hat denselben Zeitgeber und legte ohne Autoritätsprüfung
 // einen zweiten, nur lokalen Sensenmann an (karte-nach-labyrinth-absturz). Der des Hosts kommt über die Replikation.
 constexpr bool ReaperMaySpawn(bool IsNetClient)
@@ -366,6 +393,54 @@ constexpr bool ReaperMaySpawn(bool IsNetClient)
 constexpr bool NightThreatMayTick(bool IsNetClient)
 {
     return !IsNetClient;
+}
+
+// client-ladeende: UCurrencyDisplay::NativeConstruct holt seine Währung (GameState oder PlayerState) und bindet sich nur dann an
+// sie: Betrag, Änderungsmeldung und InRunDisplayWidget. Beim Client entstehen HUD und Inventar oft vor dem GameState, die Anzeige
+// blieb dann für die ganze Welt leer (Reroll zeigte 140000 statt 4). Der Client hält den ganzen nativen Aufbau zurück, bis die
+// Währung da ist, höchstens CurrencyDisplayWaitMs; danach läuft er wie bisher. Allein und beim Host unverändert.
+inline constexpr uint64_t CurrencyDisplayWaitMs = 10000;
+constexpr bool CurrencyDisplayWaits(bool IsNetClient, bool HasCurrency)
+{
+    return IsNetClient && !HasCurrency;
+}
+enum class CurrencyDisplayStep { Wait, Release, Drop };
+// Für eine zurückgehaltene Anzeige: verwerfen, wenn sie zu einer anderen Welt gehört oder nicht mehr lebt, freigeben mit Währung
+// oder nach Ablauf der Wartezeit.
+constexpr CurrencyDisplayStep NextCurrencyDisplayStep(bool SameWorld, bool Live, bool HasCurrency, uint64_t WaitedMs)
+{
+    if (!SameWorld || !Live)
+        return CurrencyDisplayStep::Drop;
+    return HasCurrency || WaitedMs >= CurrencyDisplayWaitMs ? CurrencyDisplayStep::Release : CurrencyDisplayStep::Wait;
+}
+
+// client-ladeende: Der Client durchläuft den Ladeablauf des Spiels nicht, OnLoadingFinished seines LoadingSubSystem kommt nie.
+// Nachgeholt werden nur Empfänger mit lokaler Darstellung, deren fehlende Wirkung belegt ist: Die Levelmusik startet ihre Musik
+// (sonst bleibt die der MetaBase), ihr FMOD-Parameterbaustein gibt seine Parameter frei. Beide melden sich danach selbst ab.
+// Alles andere bleibt aus: Gegner, Sensenmann, Airdrop, GameMode, Bus und Schwierigkeit bucht der Host, das Haustier repliziert
+// vom Host, die Nacht stellt NightAdapter nach dem Stand des Hosts. Klasse ist die, die die Funktion deklariert.
+struct LoadingEndReceiver
+{
+    std::string_view Class;
+    std::string_view Function;
+};
+inline constexpr LoadingEndReceiver ClientLoadingEndReceivers[] = {
+    {"LevelMusic", "OnLoadingFinished"},
+    {"FMODAudioParameterComponent", "OnLoadingFinished"},
+};
+constexpr bool ClientRunsLoadingEnd(std::string_view Class, std::string_view Function)
+{
+    for (const LoadingEndReceiver& Receiver : ClientLoadingEndReceivers)
+        if (Receiver.Class == Class && Receiver.Function == Function)
+            return true;
+    return false;
+}
+// Wie beim Host rund 2 s nach der Ankunft (Ende des Ladens plus 0,5 s Zeitgeber), gezählt ab dem GameState: Erst mit ihm sind
+// die Actors der Welt da und gebunden. Einmal je Welt.
+inline constexpr uint64_t ClientLoadingEndDelayMs = 2000;
+constexpr bool ClientLoadingEndDue(bool IsNetClient, bool HasGameState, uint64_t SinceGameStateMs, bool DoneForWorld)
+{
+    return IsNetClient && HasGameState && !DoneForWorld && SinceGameStateMs >= ClientLoadingEndDelayMs;
 }
 
 // opt-busbalken: Der Client zeigt die Abfahrt, wenn der Tank voll ist und alle Figuren im Busbereich stehen, wie die Bedingungen

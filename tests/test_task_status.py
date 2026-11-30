@@ -406,6 +406,14 @@ class ConfirmationTests(unittest.TestCase):
         self.assertIn('## ' + source.INFO_SECTION, done_part)
         self.assertIn('| `first` | Test auf zwei PCs steht aus |', done_part)
 
+    def test_pending_rewrites_links_for_done_file(self):
+        row = '| `linked` | P2 | Siehe [Akte](docs/faelle/x.md), [Werkzeug](tools/a.py), [Web](https://e.org) und [hier](#probleme) | parallel | wenig |\n'
+        _, done_part = source.split(source.confirmation_update(todo(row), ['linked'], 'pending', 'Stand'))
+        self.assertIn('[Akte](faelle/x.md)', done_part)
+        self.assertIn('[Werkzeug](../tools/a.py)', done_part)
+        self.assertIn('[Web](https://e.org)', done_part)
+        self.assertIn('[hier](#probleme)', done_part)
+
     def test_no_limit_for_pending_tests(self):
         rows = ''.join(f'| `t{i}` | P1 | Text | parallel | wenig |\n' for i in range(6))
         parsed = source.parse(source.confirmation_update(todo(rows), [f't{i}' for i in range(6)], 'pending', 'Stand'))

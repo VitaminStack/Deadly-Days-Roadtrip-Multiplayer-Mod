@@ -62,6 +62,9 @@ std::span<const Patch> DamageNumberPatches();
 std::span<const Patch> WeaponSoundPatches();
 // opt-routenkarte: Routenkarte des Hosts beim Client (RouteMapAdapter.h).
 std::span<const Patch> RouteMapPatches();
+std::span<const Patch> WalkAnimationPatches();
+// opt-schuss-animation: Client übernimmt das replizierte Tempo der Projektile (ProjectilePatches.cpp).
+std::span<const Patch> ProjectilePatches();
 // Host: Figur, die bei RewardChest.OpenAirdropChoices die native Auswahl bekommt (die des Hosts statt des Remote-P2).
 uintptr_t RewardCharacter(uintptr_t Character);
 // Client: Wahr, wenn ProcessEvent einen Server-RPC mit einer lokalen Anzeige-Instanz der Airdrop-Auswahl nicht senden soll.
@@ -134,6 +137,9 @@ void TickEnemyTelegraphs(NetRole Role);
 void NoteHostRoundEnd(bool Lost = false);
 // run-ende, Host, aus MapPatches.cpp: Das gemerkte Rundenende der aktuellen Welt ist der Sieg am letzten Tag.
 void NoteHostRunWon();
+// client-buspfeil, Client, aus ClientPatches.cpp: meldet den nach einem Wiederbeitritt behaltenen Tank des Hosts noch einmal, sobald
+// die Anzeigen der HUD daran gebunden sind.
+void TickFuelAnnouncement(NetRole Role);
 // Client, aus ClientPatches.cpp: lokales FinishMission wie beim Bus, damit Rundenübersicht, Lager und Routenkarte beim
 // Client selbst aufgehen. Falsch ohne Missions-GameState. Nur Game Thread.
 bool FollowHostRoundEnd();

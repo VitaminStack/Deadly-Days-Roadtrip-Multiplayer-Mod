@@ -127,7 +127,15 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     SetWindowTextW(GetDlgItem(Window, 105), L"42");
     SendMessageW(Window, WM_TIMER, 1, 0);
     CHECK(IsWindowEnabled(GetDlgItem(Window, 102)));
-    SendMessageW(GetDlgItem(Window, 102), BM_CLICK, 0, 0);
+    // Click as the button reports it, not BM_CLICK: that simulates a mouse click and activates the overlay, so the
+    // test run took the foreground from the user's game (uitests-fokus).
+    SendMessageW(Window, WM_COMMAND, MAKEWPARAM(102, BN_CLICKED), reinterpret_cast<LPARAM>(GetDlgItem(Window, 102)));
+    // Independent of the foreground lock: the overlay thread itself has no active window and no focus.
+    GUITHREADINFO Gui{ sizeof(GUITHREADINFO) };
+    REQUIRE(GetGUIThreadInfo(GetWindowThreadProcessId(Window, nullptr), &Gui));
+    CHECK(Gui.hwndActive == nullptr);
+    CHECK(Gui.hwndFocus == nullptr);
+    CHECK(GetForegroundWindow() != Window);
     CHECK(Calls == 0);
     SendMessageW(Window, WM_TIMER, 1, 0);
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 101)));

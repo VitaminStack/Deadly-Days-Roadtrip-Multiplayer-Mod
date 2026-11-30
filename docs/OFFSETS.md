@@ -185,12 +185,11 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `RewardChest.OpenAirdropChoices` | `0x5A42F50` | Hook in `AirdropPatches.cpp` |
 | `InventoryComponent::SetRewardItems` | `0x5979B30` | `(this, TArray*, Level)`, öffnet das Panel |
 | `InventoryPanel.HandleConfirmButton` | `0x5A6CB20` | liest `+0x7A0`, dann `+0x3E0`; bricht bei `IsDragging` (`+0x790`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
-| `HandleConfirmButton` in `26495302` | `0x5A71900`, Aufruf `0x5A71960` → `0x5AF5030` | lädt `[[Panel+0x798]+0x3E0]` und springt über dessen VTable-Slot `+0x2A8`; bei freigegebenem Panel Sprung nach 0 (`lager-bestaetigen-absturz`) |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
 | `InventoryPanel.SetupInventory` | `0x5A941D0` | liest `InventoryComponent` bei `+0x370` ohne Prüfung; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus (`airdrop-dodge-absturz`) |
 | `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | `void(this)`; ruft `SetupInventory`, lädt danach `[this+0x370]` und gibt es an `0x59660C0` weiter (addiert `0x100`, liest `[+8]`): ohne Inventar Lesen bei `0x108`. Sechs direkte Aufrufer. Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus (`airdrop-auswahl-absturz`) |
 | `DefaultFocusableButton.ParentPanel` | `+0x3A8` | Panel des Knopfs (UUserWidget); der Bestätigen-Knopf des Inventar-Panels heißt `MainButton`, gefärbt über `UserWidget.SetColorAndOpacity` (`bestaetigen-alle`) |
-| `InventoryPanel.SnapRepresentationToTile` | `0x5A92030` (Build `26495302`: `0x5A96EF0`, Aufrufer `0x5A6A23A`, `0x5A8105E`, Exec-Thunk `0x571C283`) | richtet UI und Pixelpositions-Cache an einem Feld aus (Feld mal 66 px, Ausgleich nur bei Drehung 1 und 3); der native Ablage-Weg übergibt nicht den Pivot, vermutlich die obere linke Ecke der belegten Fläche; reflektierte Parameter: ItemRepresentation `+0`, FIntVector2 `+8`, CanvasPanel `+0x10`, Größe `0x18` |
+| `InventoryPanel.SnapRepresentationToTile` | `0x5A92030` | richtet UI und Pixelpositions-Cache an einem Feld aus (Feld mal 66 px, Ausgleich nur bei Drehung 1 und 3); der native Ablage-Weg übergibt nicht den Pivot, vermutlich die obere linke Ecke der belegten Fläche; reflektierte Parameter: ItemRepresentation `+0`, FIntVector2 `+8`, CanvasPanel `+0x10`, Größe `0x18` |
 | `UItemRepresentation`, Größe aus der Itemform | `0x5AB5120` | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
 | `InventoryItemInstance.SetZeroPivotTile` | `0x5979ED0` | schreibt ausschließlich `+0x28`; berechnet den Pixelpositions-Cache nicht neu |
 | `InventoryComponent::CreateItemInstance` | `0x5959700` | `(this, ItemData, FlagAsNew, Rarity)`, nativ; UFunction `BlueprintAuthorityOnly` |
@@ -260,8 +259,8 @@ Funktionen von `ULocalCoopSubsystem` und ihre Aufrufer, Ablauf siehe [Coop-Ablau
 | `DDMissionGameInstance.TriggerStartRun` | `0x5908150` | Exec-Thunk `0x56CB140`; ruft zuerst `PrepareForNewRun`, am Ende `0x591F1D0` am `RunPersistencyManager` (`opt-metabase-inventar`) |
 | `DDMissionGameInstance.PrepareForNewRun` | `0x58FB3E0` | Exec-Thunk `0x56C6BF0`; leert `PendingGameStateComponentTravelStates` (`+0x248`, Helfer `0x58FEA50`), `+0x298` (Wort, samt `LastRoundChangeReason`), Seed aus `+0x398`. Leert den Run-Container nicht |
 | `DDMissionGameInstance.FinalizeRunStart` | `0x58E9D80` | Exec-Thunk `0x56BC230`, nur aus Blueprints |
-| `URunPersistencyManager::OnRoundChanged` | `0x5936BE0` | Exec-Thunk `0x57974E0`. `NewDay`: Container `+0x80` neu, `RunDataState` (`+0x88`) `EndOfDay`, Persistables serialisieren, speichern. `Win`/`Lose`: Container leeren (`0x591F280`), `OriginalVersion` (`+0x148`) −2, speichern. Einziger Aufrufer ist der Thunk. `26669225`: `0x5937870`. Hook der Mod: Bei einem Netz-Client läuft es nicht (`client-runstand-abbruch`) |
-| `URunPersistencyManager::ResavePersistable` | `0x593EBA0` | Exec-Thunk `0x57989A0`, dazu fünf native Aufrufer (`0x5854E11`, `0x5854E9F`, `0x59076BE`, `0x595DA0E`, `0x5A02907`). `(this, TScriptInterface&)`: Nur wenn `RunDataState` (`+0x88`) nicht 0 ist, serialisiert die Komponente in den Container (`+0x80`) und speichert. `26669225`: `0x593F830`. Hook der Mod wie bei `OnRoundChanged` |
+| `URunPersistencyManager::OnRoundChanged` | `0x5936BE0` | Exec-Thunk `0x57974E0`. `NewDay`: Container `+0x80` neu, `RunDataState` (`+0x88`) `EndOfDay`, Persistables serialisieren, speichern. `Win`/`Lose`: Container leeren (`0x591F280`), `OriginalVersion` (`+0x148`) −2, speichern. Einziger Aufrufer ist der Thunk. Hook der Mod: Bei einem Netz-Client läuft es nicht (`client-runstand-abbruch`) |
+| `URunPersistencyManager::ResavePersistable` | `0x593EBA0` | Exec-Thunk `0x57989A0`, dazu fünf native Aufrufer (`0x5854E11`, `0x5854E9F`, `0x59076BE`, `0x595DA0E`, `0x5A02907`). `(this, TScriptInterface&)`: Nur wenn `RunDataState` (`+0x88`) nicht 0 ist, serialisiert die Komponente in den Container (`+0x80`) und speichert. Hook der Mod wie bei `OnRoundChanged` |
 | Native-Tabelle `{Name, Exec-Thunk}` von `URunPersistencyManager` | Thunks `0x5792500` bis `0x579B3B0` | 18 Einträge, darunter `RegisterPersistable` (Rumpf `0x593CE40`), `LoadRunData` (`0x5934760`), `SaveRun`, `TryContinueRun`, `IsSavedRunCoop` (`0x5934010`). `ERunDataState` im Spielstand: ohne Feld (leer), `BeginOfDay`, `EndOfDay` |
 | `URunPersistencyManager.ClearRunData` | `0x591FD50` | Exec-Thunk `0x57927A0`; nativ nur von `DD_CleanRunSave` (`0x58DF610`) aufgerufen |
 | Handler je Controller beim Run-Ende | `0x584CD20` | `GetLocalPlayer()` und `+0x330` ohne Nullprüfung bei `0x584CD82`, weiter bei `0x584CD90`. Spike-Patch `RunEnd.cpp` |
@@ -421,7 +420,7 @@ Was die Mod nutzt, steht zusätzlich in `src/Game/Offsets.h` und wird dort beim 
 
 In einem TSet ist ein freier Platz daran zu erkennen, dass der Wert hohe Bits gesetzt hat.
 
-`CurrentRoute` ist eine **eingebettete Struktur**, kein UObject-Zeiger. Ihre ersten acht Bytes sind `RouteMissionStructureIdentifier`. Die Num bei `0x2B8` darf nicht aus einem vermeintlichen Zeiger bei `0x2A8` abgeleitet werden. Im `rundenende`-Test: Host Num 1 / Index 0, Client Num 0 / Index -1. Die reflektierten Funktionen `FinishMission`, `TriggerEndRound`, `SetFreezeTime` tragen kein `FUNC_Net` (`0x40`); ihre lokalen Aufrufe sind kein Client-Transport.
+`CurrentRoute` ist eine **eingebettete Struktur**, kein UObject-Zeiger. Ihre ersten acht Bytes sind `RouteMissionStructureIdentifier`. Die Num bei `0x2B8` darf nicht aus einem vermeintlichen Zeiger bei `0x2A8` abgeleitet werden. Die reflektierten Funktionen `FinishMission`, `TriggerEndRound`, `SetFreezeTime` tragen kein `FUNC_Net` (`0x40`); ihre lokalen Aufrufe sind kein Client-Transport.
 
 ## Blueprint-Referenzinventar (`blueprint-logik`)
 
@@ -498,11 +497,10 @@ Farbe `4×float` @0x38, Zusatz `double` @0x48, Zusatz `float` @0x50. Die beiden 
 in ihrer Bedeutung offen und werden bitgenau übertragen. Hook-Präfixe: Spawn-Anfrage
 `48 89 5C 24 08 48 89 6C 24 10`, ReceiveExp `48 89 5C 24 18 55 56 57 48 83 EC 30`.
 
-Projektile: `AProjectile.OnTakeFromPool_BP` läuft bei jeder Pool-Entnahme über ProcessEvent,
-auch ohne Blueprint-Implementierung. Daran schaltet der Host `Actor.SetReplicateMovement(true)`
-einmal je Actor ein. Keine neue RVA. **Korrektur 05.11.2026 (`kampf`):** Beim Host wurde der Aufruf über
-ProcessEvent nie gesehen. Der Host erfasst neue Projektile stattdessen am Ende von `Level->Actors`, siehe
-[Kampf beim Client](archive/GAME_ANALYSIS.md#kampf-beim-client-kampf).
+Projektile: Der Host erfasst neue Projektile am Ende von `Level->Actors` und schaltet `SetReplicateMovement` ein, siehe
+[Kampf beim Client](archive/GAME_ANALYSIS.md#kampf-beim-client-kampf). Client: Hook auf `AActor::OnRep_ReplicatedMovement`
+`0x2626990` (vtable `0x4C0`, gemeinsam für alle Projektilklassen, Prolog `48 8B C4 56 48 81 EC E0 00 00 00`), Felder per Reflexion
+(`ReplicatedMovement.LinearVelocity`, `Projectile.ProjectileMovementComponent`, `MovementComponent.Velocity`).
 
 Arraygrößen sind gespeicherte CPU-Daten, keine lebenden GPU-Partikelzahlen.
 [Beobachtungen und verworfener Schalterversuch](../research/spikes/client-visuell/README.md).
@@ -604,11 +602,19 @@ NetGUID-Cache und neue Actors, `tageswechsel`, nur Build `26187885`:
 
 `ERoundChangeReason`: `NoReason` 0, `NewDay` 1, `Win` 2, `Lose` 3.
 
-## Tank (`rundenende-absturz`)
+## Tank und Buspfeil
 
 | Stelle | Wert |
 |---|---|
-| `UFuelMeter` | `MaxRequiredFuel` `0xF4`, `CurrentFuel` `0xF8` (Net) |
+| `UFuelMeter` | `MaxRequiredFuel` `0xF4`, `CurrentFuel` `0xF8` (Net), `BeginPlay` `0x58DCD30` setzt 0, `OnRep_CurrentFuel` `0x58FC320` |
+| `AExtractionPointBase` | `CanBusTakeOff` `0x59CAD40`, Freigabe `0x371`, `OnClearedExtractionCondition` `0x320`, Bus-Tank `0x378` |
+
+## Ladeende des Clients (`client-ladeende`)
+
+| Stelle | Wert |
+|---|---|
+| `UCurrencyDisplay` | `NativeConstruct` `0x5A79750`, `NativeDestruct` `0x5A7C250`; Währung über VTable `+0x4D8` (`NativeConstruct+0x4D`) |
+| `ULoadingSubSystem` | `OnLoadingFinished` `0xF8`, Einträge `0x10` |
 
 ## Ausdauerbalken (`opt-ausdauerbalken`)
 
@@ -709,7 +715,7 @@ Build `26495302`, [Befund](archive/GAME_ANALYSIS.md#laufanimation-beim-client-op
 | `ADDCharacter` | `WobbleAnimation` `0x780` |
 | `UWobbleAnimationComponent` | `Progress` `0x258`, `MaxInputVelocity` `0x25C`, `VelocityToProgressFactor` `0x260`, `MaxSpeed` `0x264`, `OverrideVelocity` `0x268`, `OverrideVelocityToProgressFactor` `0x26C`, `VelocityProvider` `0x288`, `bCanStretch` `0x308` |
 | `UPlayerAnimationVelocityProvider` (0xF8 Byte) | Schalter „manuell“ `0xC0` (bool), gemessenes Tempo `0xC8` (FVector), letzter Ort `0xE0` (FVector); Owner `0xA8` |
-| RVA `0x5848450` | natives `UPlayerAnimationVelocityProvider::GetVelocity`: manuell → `+0xC8`, sonst `Owner->GetVelocity()` (vtable `+0x340`); gerufen nur vom Exec-Thunk `0x5770E80`, vom Richtungs-Mesh (`0x586BF17`) und vom Wackeln (`0x5B1BF2B`) |
+| RVA `0x58495A0` (Build `26786272`, Hook) | `GetVelocity(FVector* Out)`: manuell `+0xC8`, sonst `Owner->GetVelocity()`; Aufrufer Exec-Thunk `0x5771C93`, Richtungs-Mesh `0x586D067`, Wackeln `0x5B2182B` |
 | RVA `0x5857890` | natives `SetManualTrackingActive`: setzt `+0xC0`, `+0xE0` = Ort der Root-Komponente (`+0x210`), dann vtable `+0x410`; einziger Aufrufer ist der Exec-Thunk `0x57761F0` |
 
 ## Schuss-Animation (`opt-schuss-animation`)

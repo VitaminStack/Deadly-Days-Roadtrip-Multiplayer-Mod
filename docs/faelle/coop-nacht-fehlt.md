@@ -66,19 +66,10 @@ reist dem Host nur nach und durchläuft den Ablauf nie, auch nicht allein mit de
 
 ## Übrige Empfänger von `OnLoadingFinished` im Coop
 
-Beim Host bekommen jetzt alle Empfänger `OnLoadingFinished` wie allein (Logs Tag 1 und Tag 2, Reihenfolge wie allein). Darunter fehlten
-vorher auch `BP_Airdrop_Rewarder`, `GM_DDMissionMode_C`, `BP_LevelMusic_C`, `PetApplier`, `DayModifierRule` und `WP_UI_C`; was jeder
-davon im Coop ausgelassen hat, ist nicht einzeln gemessen. Beim Client:
-
-| Empfänger | Beim Client | Grund |
-|---|---|---|
-| `AutoNightController`, `ManualNightController` | Übergang nach dem Stand des Hosts (`0xF00`) | Zeitpunkt bucht der Host |
-| `WP_UI_C.FinishedLoading` | bleibt aus | Probeweise beim Client gerufen: keine messbare Wirkung (Stoppuhr und Währungsanzeigen unverändert), darum entfernt. Aufgabe `client-ladeende` |
-| `BP_EnemySpawner`, `ReaperSpawner`, `BP_Airdrop_Rewarder`, `GM_DDMissionMode_C`, `BP_SpawnAndLeaveBus`, Blockaden | bleibt aus | Abläufe des Hosts; Blockade und Sensenmann sind ohnehin gesperrt |
-| `BP_MusicManagerSubsystem_C`, `BP_LevelMusic_C`, `AudioParameterComponent`, `PetApplier`, `BusTargetIndicatorRequestor`, `ExpEmissionHandler`, `BP_DifficultyModifierSubsystem_C`, `DayModifierRule`, `LocalCoopSubsystem`, Einstellungen (Vegetation, Effektdichte) | bleibt aus, nicht geprüft | [Vermutung] Teils lokale Darstellung (Musik, Haustier, Buspfeil, vgl. `client-buspfeil`). Aufgabe `client-ladeende` |
-
-[Belegt] `AbstractCurrency.InRunDisplayWidget` der drei Währungen ist seit dem Fix beim Host gesetzt, beim Client leer, auch mit
-probeweisem `FinishedLoading` beim Client; vorher war es auf beiden Seiten leer. Im Bild kein Unterschied. `day_state.py` führt es als bekannte Abweichung, Aufgabe `client-ladeende`.
+Beim Host bekommen jetzt alle Empfänger `OnLoadingFinished` wie allein (Logs Tag 1 und Tag 2, Reihenfolge wie allein). Beim Client
+startet die Nacht nach dem Stand des Hosts (`0xF00`); welche übrigen Empfänger er selbst ruft und welche ausbleiben, steht in
+[client-ladeende](client-ladeende.md#übrige-empfänger-beim-client). Die Währungsanzeigen des Clients hatten eine andere Ursache
+(Aufbau vor dem GameState), ebenfalls dort.
 
 ## Ergebnis im Spiel (29.11.2026, `26786272`, ein PC, zwei Instanzen, `-Mod -Tunnel Lobby -Godmode`)
 
@@ -120,10 +111,36 @@ probeweisem `FinishedLoading` beim Client; vorher war es auf beiden Seiten leer.
   (`DDCOOP_TEST_MAP_PROFILE`) Übergang beim Host nach 2,6 s, beim Client 2 s später mit 148,1 s Rest, Nacht 150 auf beiden Seiten. Ohne Profil landete `-Map` auf einer
   Boss-Karte: Dort ist der `ManualNightController` aktiv, die Nacht startet nur der Bossablauf, nativ wie allein.
 
+## Übergang beim Client schlagartig (wieder geöffnet 30.11.2026, behoben)
+
+- [Belegt, Meldung des Menschen beim Zusehen, 30.11.2026, ein PC, zwei Instanzen] Beim Client war der Tag/Nacht-Wechsel nicht
+  fließend: entweder Tag oder Nacht, beim Wechsel schlagartig Nacht. Beim Host fließend.
+- [Belegt, nachgestellt, Bildvergleich beider Fenster] Während der Host abdunkelt (Mond auf der Uhr), zeigt der Client vollen Tag.
+- [Belegt, Log] Ursache: Im Übergang meldete der Host „Nacht Host: Stand nicht lesbar (Phase 1, Rest -1, Start 150), der Client
+  bekommt keinen“ und danach 150 s nichts. Der Client bekam erst Phase 2 und startete den Übergang mit „Nacht in 0.1 s“. Dieselbe
+  Folge in allen Sitzungen vom 30.11.2026 mit Nacht, mit und ohne `DD_SetTimeSinceMissionStart`.
+- [Belegt, Diagnose-Log] Die Restzeit fehlte, weil `TransitionRemaining` die Parameter von `K2_GetTimerRemainingTimeHandle` in
+  statischen Konstanten hielt und die dort leer blieben (Handle leer, Rückgabe leer), obwohl Funktion und Bibliothek gefunden waren
+  und dieselbe Suche im selben Aufruf daneben Handle bei 8 und Rückgabe bei 16 lieferte. Ein Fehlschlag in der statischen
+  Initialisierung blieb für die ganze Sitzung stehen. [Vermutung] Warum die statische Initialisierung leer blieb, ist nicht
+  geklärt; am 29.11.2026 lief derselbe Code mit Restzeit.
+- Behebung: `ResolveTimerCall` löst Bibliothek, Funktion und beide Parameter bei jedem Aufruf neu auf, bis alles gefunden ist, und
+  merkt erst dann das Ergebnis. Fehlt etwas, warnt das Log einmal mit den gefundenen Teilen.
+- [Belegt, 30.11.2026, ein PC, zwei Instanzen, `-Mod -Tunnel Lobby -Godmode`, Tag 1] Host „Tag 1, Phase 1, Rest 150.0 s“, Client
+  2 s später „Übergang gestartet, Nacht in 148.1 s“, Nacht beim Host 12:45:07,15, beim Client 12:45:07,44. Bildvergleich alle 5 s
+  über den Übergang: Beide dunkeln gleichzeitig und fließend ab (mittlere Helligkeit Host 119 → 54, Client 108 → 34, Tiefpunkt bei
+  beiden nach 110 s). Der Client ist schon am Tag gleichmäßig etwas dunkler als der Host, das liegt nicht an der Nacht.
+
+## Nächster Schritt
+
+Live zu zweit: Nacht und Übergang gleichzeitig bei beiden, nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den
+Host.
+
 ## Abnahme
 
-Auf einem PC mit zwei Instanzen erfüllt. Ausstehend als Bestätigungstest zu zweit live: Nacht und Stoppuhr gleichzeitig bei beiden,
-nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den Host.
+Nacht kommt bei beiden (auf einem PC mit zwei Instanzen erfüllt), und der Übergang zur Nacht verläuft beim Client so fließend wie
+beim Host, belegt durch Bildvergleich beider Fenster während des Wechsels. Danach zu zweit live: Nacht und Stoppuhr gleichzeitig bei
+beiden, nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den Host.
 
 ## Grenzen und offene Punkte
 

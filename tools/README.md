@@ -322,7 +322,7 @@ Bauen und Testen des Spikes, die Anleitung steht in [docs/TESTING.md](../docs/TE
 | `round_stats.py` | Liest die Werte der Rundenübersicht (`DDGameStatsSubsystem`, gesamt und je Spieler) aus Host und Client und vergleicht sie je Tag und Typ: `round_stats.py <host-pid> <client-pid>`, Exitcode 0 gleich, 1 Abweichung (`opt-ergebnis-werte`) |
 | `round_stamps.py` | Liest je Instanz die Tagesstempel der offenen Rundenübersicht (Sichtbarkeit, Bild, Animation), dazu Tageskennung, Routenindizes der GameInstance und Figurenwahl: `round_stamps.py <pid> [<pid> ...]` (`opt-rundenstempel`) |
 | `Focus-Window.ps1` | Holt ein Spielfenster nach vorn. Gesperrt, nur mit `-AllowRealInput` nach Zusage des Nutzers |
-| `Watch-Focus.ps1` | Misst während eines Laufs alle 20 ms Vordergrundfenster und Maus und zählt Eingriffe in Richtung Spielfenster, erzeugt selbst keine Eingabe. Exitcode 1 bei einem Wechsel oder Maussprung auf ein Spielfenster |
+| `Watch-Focus.ps1` | Meldet während eines Laufs jeden Vordergrundwechsel (`SetWinEventHook`) und alle 20 ms Maussprünge, erzeugt selbst keine Eingabe. Exitcode 1 bei einem Wechsel auf ein Spielfenster, ein Testprogramm (`-Forbid`) oder einen erst während der Messung gestarteten Prozess und bei einem Maussprung in ein Spielfenster |
 | `Disassemble.ps1` | Zeigt einen RVA-Bereich der Exe |
 | `CrashGuard.ps1` | Crash-Schutz, wird von `Start-Session.ps1` gestartet |
 | `netstate.py` | Welt, GameMode, GameState, Rolle, Spielerzahl |
@@ -332,6 +332,7 @@ Bauen und Testen des Spikes, die Anleitung steht in [docs/TESTING.md](../docs/TE
 | `inventory.py` | Vergleicht die Inventare von Host und Client |
 | `powerups.py` | Power-ups je Figur: Leben, Ausdauer, Regeneration, Loot-Radius, Slots, Fähigkeitsinstanzen und Power-ups in der Welt; `--defs` listet die geladenen Definitionen mit Fähigkeit, Effekt und Ausführungsrichtlinie (`opt-powerups-client`) |
 | `run_save.py` | Liest nur lesend den Run-Stand aus `SaveSlot_DDR_0.sav`: Zustand (`leer`, `BeginOfDay`, `EndOfDay`), Zeitstempel, Komponenten, Level und Items je Spieler, SHA-256 über den Abschnitt; `--json` gibt den Inhalt aus |
+| `loading_end.py` | Ladeende je Instanz, nur lesend: noch gebundene Empfänger von `OnLoadingFinished`, aktive Musik, Währung je Währungsanzeige (`client-ladeende`) |
 | `fuel.py` | Liest den Tank, `--fill` füllt ihn beim Host fast voll, damit ein Kanister das echte Rundenende auslöst |
 | `guidcache.py` | NetGUID-Cache einer Instanz mit Pfad, Zustand und Flags, filterbar nach Pfad |
 | `pause_state.py` | Pausen, Zeitrequests und UI-Sitzungen je Instanz |

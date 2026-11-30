@@ -96,6 +96,7 @@
     <ClCompile Include="SdkChecks.cpp" />
     <ClCompile Include="TelemetryAdapter.cpp" />
     <ClCompile Include="NightAdapter.cpp" />
+    <ClCompile Include="LoadingEndAdapter.cpp" />
     <ClCompile Include="ThreatAdapter.cpp" />
     <ClCompile Include="BossBarAdapter.cpp" />
     <ClCompile Include="ZoneGoalAdapter.cpp" />
@@ -152,6 +153,8 @@
     <ClInclude Include="GameThread.h" />
     <ClInclude Include="StallCapture.h" />
     <ClInclude Include="StallPolicy.h" />
+    <ClInclude Include="WalkVelocityPolicy.h" />
+    <ClInclude Include="ProjectileVelocityPolicy.h" />
     <ClInclude Include="Memory.h" />
     <ClInclude Include="AddressMap.h" />
     <ClInclude Include="PatchSignatures.h" />
@@ -163,6 +166,7 @@
     <ClInclude Include="SaveRedirect.h" />
     <ClInclude Include="TelemetryAdapter.h" />
     <ClInclude Include="NightAdapter.h" />
+    <ClInclude Include="LoadingEndAdapter.h" />
     <ClInclude Include="NightPolicy.h" />
     <ClInclude Include="ThreatAdapter.h" />
     <ClInclude Include="ThreatPolicy.h" />

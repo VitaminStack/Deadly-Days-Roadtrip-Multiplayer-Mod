@@ -9,6 +9,7 @@
 {0x01344650, 0, "45 85 C0 0F 84 ?? ?? ?? ?? 48 89 5C 24 10 57 48 8B 39 48 8B C1 4C 63 D2 41 BB 01 00 00 00 41 8B CA 48 89 74 24 10 41 D3 C3 41 8B D8 4B 8D 0C 92 4C 8D 04 8F 83 78 34 00 74 ??", 0, "MapSparseRemove"}, // RemoteP2Patches.cpp
 {0x01512430, 0, "48 8B 01 48 FF A0 F8 01 00 00 CC CC CC CC CC CC 40 53 48 83 EC 40 0F 10 02 33 C0", 0, "DefaultNetworkingSupport"}, // InventoryPatches.cpp
 {0x024E95F0, 0, "4C 8B DC 53 55 56 57 41 56 48 81 EC A0 00 00 00 48 8B 05 ?? ?? ?? ??", 0, "RegistrationBroadcast"}, // PlayerPatches.cpp
+{0x02626990, 0, "48 8B C4 56 48 81 EC E0 00 00 00 F6 41 58 10", 0, "OnRepReplicatedMovement"}, // ProjectilePatches.cpp
 {0x0288B6E0, 0, "40 55 53 57 41 55 48 8D AC 24 78 FF FF FF 48 81 EC 88 01 00 00", 0, "CreateChildActor"}, // MapPatches.cpp
 {0x0289DD30, 0, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F9 48 81 C1 50 02 00 00", 0, "IsChildActorReplicated"}, // MapPatches.cpp
 {0x02A67AC0, 0, "40 53 55 57 41 54 41 55 41 56 41 57 48 81 EC B0 00 00 00", 0, "BeginDeferredActorSpawnFromClass"}, // ClientPatches.cpp
@@ -51,6 +52,7 @@
 {0x0583C03C, 0, "48 8B 07 48 8D 54 24 60 48 8B CF FF 90 D8 06 00 00", 0, "ComponentControllerRead"}, // ClientPatches.cpp
 {0x0583C1B0, 0, "48 8B 9C 24 B8 00 00 00 48 81 C4 90 00 00 00 5F 5E 5D C3 CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1", 0, "ComponentControllerExit"}, // ClientPatches.cpp
 {0x05841F40, 0, "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 4C 8B FA 48 8B D9 45 33 E4 4C 39 A1 18 01 00 00", 0, "ApplyDefinition"}, // CharacterPatches.cpp
+{0x058495A0, 0, "40 53 48 83 EC 40 80 B9 C0 00 00 00 00", 0, "ProviderGetVelocity"}, // WalkAnimationPatches.cpp
 {0x0584F082, 0, "48 8B C8 48 8B 00 FF 90 30 03 00 00 8B E8", 0, "RunEndLocalPlayerSite"}, // PlayerPatches.cpp
 {0x0584F090, 0, "48 8B BE E8 00 00 00 8B D5 48 8B CF", 0, "RunEndContinue"}, // PlayerPatches.cpp
 {0x0585BFF0, 0, "40 53 48 83 EC 60 48 8B D9 E8 ?? ?? ?? ?? 48 8B 83 D8 00 00 00 45 33 C9", 0, "CameraFollowTick"}, // PlayerPatches.cpp
@@ -83,6 +85,7 @@
 {0x058D3530, 0, "48 89 5C 24 10 48 89 6C 24 18 48 89 74 24 20 57 41 56 41 57 48 83 EC 30 4C 8B F2 49 8B D8 48 8D 54 24 20 48 8B F1 E8 ?? ?? ?? ?? 48 8B 7C 24 28 48 85 FF 74 ?? 41 8B 06 89 07 48 8B 03 48 89 47 04 C7 47 0C FF FF FF FF 8B 46 08 2B 46 34 44 8B 7C 24 20 8B 2F", 0, "MapAdd"}, // RemoteP2Patches.cpp
 {0x058D56F0, 0, "5F C3 CC 40 53 48 83 EC 30 8B 41 08 4D 8B D0 48 8B D9 44 8B DA 3B 41 34 74 ?? 4C 8B 49 40 48 8D 41 38 8B 49 48 4D 85 C9 4C 0F 44 C8 FF C9 49 23 CB 41 8B 04 89 83 F8 FF 74 ?? 41 8B 10 4C 8B 03 0F 1F 00 48 98 48 8D 04 40 48 C1 E0 05 49 03 C0 39 10 74 ?? 8B 40 58 83 F8 FF", 3, "PlayerFindOrAdd"}, // RoundStatsPatches.cpp
 {0x058DBF90, 0, "48 89 5C 24 08 48 89 74 24 10 55 57 41 54 41 56 41 57 48 8B EC 48 83 EC 70 41 8B F0 8B DA 4C 8B F1", 0, "AssignDevice"}, // LocalDevicePatches.cpp
+{0x058DCD30, 0, "40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? C7 83 F8 00 00 00 00 00 00 00 48 83 C4 20", 0, "FuelMeterBeginPlay"}, // ClientPatches.cpp
 {0x058E91A0, 0, "80 B9 88 01 00 00 00 74 ?? 41 8D 40 01", 0, "DraftAssignDevice"}, // LocalDevicePatches.cpp
 {0x058EBFD0, 0, "4C 89 44 24 18 53 48 83 EC 50 0F B6 DA", 0, "StatFind"}, // RoundStatsPatches.cpp
 {0x058EC080, 0, "48 89 5C 24 20 55 56 57 48 83 EC 30 80 B9 10 04 00 00 00", 0, "FinishMission"}, // ClientPatches.cpp
@@ -92,6 +95,7 @@
 {0x058F4420, 0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B E9 49 8B F9 48 81 C1 98 01 00 00", 0, "IncrementImpl"}, // RoundStatsPatches.cpp
 {0x058F4520, 0, "85 D2 78 ?? 48 89 5C 24 08 48 89 74 24 18", 0, "IncrementPlayer"}, // RoundStatsPatches.cpp
 {0x058F45A0, 0, "4C 8B DC 49 89 5B 10 4D 89 43 18 55 56 57 48 83 EC 60 48 8B 05 ?? ?? ?? ??", 0, "StatIncrement"}, // RoundStatsPatches.cpp
+{0x058FC320, 0, "40 53 48 83 EC 20 F3 0F 10 81 F8 00 00 00", 0, "FuelMeterOnRepCurrentFuel"}, // ClientPatches.cpp
 {0x058FC4B0, 0, "48 89 5C 24 08 57 48 83 EC 20 0F B6 DA 48 8B F9 E8 ?? ?? ?? ?? 8D 43 FE 3C 01", 0, "RoundChanged"}, // RoundStatsPatches.cpp
 {0x058FF2E0, 0, "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 20 48 8B DA 48 8B F1 48 85 D2 74 ?? 33 C9 E8 ?? ?? ?? ?? 48 8B 53 10 4C 8D 40 30 48 63 40 38 3B 42 38 7F ?? 48 8B C8 48 8B 42 30 4C 39 04 C8 75 ?? 4C 8B D3 EB ?? 45 33 D2 48 B9 CD 8C 55 ED D7 AF 51 FF 4C 89 54 24 38", 0, "RegisterController"}, // PlayerPatches.cpp
 {0x058FF3DD, 0, "E8 ?? ?? ?? ?? 48 8D 8E 40 03 00 00 48 89 5C 24 30", 0, "At_58FF3DD"}, // PlayerPatches.cpp
@@ -143,7 +147,9 @@
 {0x05A4A3D0, 0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 30 4C 8B E2 48 8B E9 80 B9 A8 02 00 00 00 0F 85 ?? ?? ?? ??", 0, "OpenCrate"}, // AirdropPatches.cpp
 {0x05A70050, 0, "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B F9 E8 ?? ?? ?? ??", 0, "PanelForceUpdate"}, // RewardPatches.cpp
 {0x05A74D50, 0, "48 89 5C 24 18 55 56 57 48 83 EC 40 48 8B F9", 0, "PanelConfirm"}, // RewardPatches.cpp
+{0x05A79750, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40 48 8B F1 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ??", 0, "CurrencyDisplayConstruct"}, // WidgetPatches.cpp
 {0x05A7B75B, 0, "E8 ?? ?? ?? ?? 48 8B 4D 10 48 33 CC E8 ?? ?? ?? ?? 4C 8D 9C 24 30 01 00 00 49 8B 5B 38", 0, "ClientRefreshCallSite"}, // ClientPatches.cpp
+{0x05A7C250, 0, "40 56 41 56 48 83 EC 28 48 8B F1 E8 ?? ?? ?? ?? 48 8D 96 E8 03 00 00", 0, "CurrencyDisplayDestruct"}, // WidgetPatches.cpp
 {0x05A941D0, 0, "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC 50 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 40 48 8B F9 C6 81 00 09 00 00 01 E8 ?? ?? ?? ??", 0, "ClientRefreshFunction"}, // ClientPatches.cpp
 {0x05ABA540, 0, "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 81 EC 80 00 00 00 48 8B F9 83 B9 5C 03 00 00 FF", 0, "OpenPanel"}, // RouteMapPatches.cpp
 {0x05ABA627, 0, "48 8B 07 48 8B CF FF 90 C8 02 00 00 80 B8 68 01 00 00 03", 0, "OpenPanelRoleCheck"}, // RouteMapPatches.cpp

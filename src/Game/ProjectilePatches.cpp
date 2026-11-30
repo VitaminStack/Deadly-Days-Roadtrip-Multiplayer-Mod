@@ -2,20 +2,29 @@
 // Root-Komponente. Der Client sah sie deshalb nur dort, wo der Kanal sie zuerst zeigte, und immer in Grundgroesse:
 // SetBulletSize skaliert beim Host die Root-Komponente, BulletSize selbst ist kein Net-Feld.
 //
-// Lokal zuerst (kampf): Der Client simuliert nichts selbst. Der Host schaltet nur zwei native Replikationen ein:
+// Lokal zuerst (kampf): Schaden, Treffer und Pool bleiben beim Host. Der Host schaltet zwei native Replikationen ein:
 // - bReplicateMovement: Ort und Tempo des Projektils.
 // - bReplicates der Root-Komponente: RelativeScale3D ist ein Net-Feld, damit kommt die Groesse ohne eigene Nachricht an.
 //   Ort und Drehung der Root-Komponente laesst die Engine bei bReplicateMovement weg, es gibt keine Doppelung.
 // Die Root-Komponente erbt bReplicates von der Vorlage im Klassen-Defaultobjekt. bReplicateMovement am Actor erbt sie
 // nicht (05.11.2026 gemessen: Defaultobjekt gesetzt, neue Actors trotzdem ohne). Darum prueft der Host je Tick nur die
-// neu ans Level angehaengten Actors und je Sekunde alle als Rueckfall. Schaden, Treffer und Pool bleiben beim Host.
+// neu ans Level angehaengten Actors und je Sekunde alle als Rueckfall.
+//
+// Client (opt-schuss-animation): Seine ProjectileMovementComponent simuliert das Projektil zwischen den Updates weiter, nach
+// dem Wiederverwenden aus dem Pool aber mit dem Tempo des vorigen Schusses, und dreht es danach (bRotationFollowsVelocity).
+// Das Projektil sprang zwischen der replizierten und der eigenen Bahn und zeigte falsch. Ein Hook hinter dem nativen
+// AActor::OnRep_ReplicatedMovement schreibt darum das replizierte Tempo in die Komponente (ProjectileVelocityPolicy.h).
 #include <windows.h>
 
+#include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
+#include "Game/PatchPolicy.h"
 #include "Game/PatchRuntime.h"
+#include "Game/ProjectileVelocityPolicy.h"
+#include "Game/Reflection.h"
 
 namespace Game::Patches
 {
@@ -133,10 +142,84 @@ void TickAll(uintptr_t Level)
         PrepareActor(Actor);
     });
 }
+
+// AActor::OnRep_ReplicatedMovement, gemeinsam fuer alle Projektilklassen (vtable-Eintrag 0x4C0, Build 26786272).
+constexpr uintptr_t OnRepReplicatedMovement = 0x2626990;
+constexpr Reflection::FieldSpec MovementComponentField{"/Script/DDSurvivors", "Projectile", "ProjectileMovementComponent", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec VelocityField{"/Script/Engine", "MovementComponent", "Velocity", "StructProperty", 24};
+constexpr Reflection::FieldSpec ReplicatedMovementField{"/Script/Engine", "Actor", "ReplicatedMovement", "StructProperty", 0};
+constexpr Reflection::FieldSpec LinearVelocityField{"/Script/Engine", "RepMovement", "LinearVelocity", "StructProperty", 24};
+
+using OnRepMovementFn = void(__fastcall*)(uintptr_t Actor);
+OnRepMovementFn OriginalOnRepMovement = nullptr;
+
+// Offsets aus der Reflexion, im Tick des Clients aufgeloest; der Hook liest nur diese Werte.
+struct
+{
+    int32_t Component = -1, Velocity = -1, Replicated = -1;
+    uint64_t Adopted = 0;
+} V;
+
+void ResolveVelocityFields()
+{
+    if (V.Component >= 0)
+        return;
+    const auto Component = Reflection::Property(MovementComponentField);
+    const auto Velocity = Reflection::Property(VelocityField);
+    const auto Movement = Reflection::Property(ReplicatedMovementField);
+    const auto Linear = Reflection::Property(LinearVelocityField);
+    if (!Component || !Velocity || !Movement || !Linear)
+        return;
+    V.Velocity = Velocity->Offset;
+    V.Replicated = Movement->Offset + Linear->Offset;
+    V.Component = Component->Offset; // zuletzt: schaltet den Hook frei
+}
+
+void __fastcall OnRepMovementHook(uintptr_t Actor)
+{
+    OriginalOnRepMovement(Actor);
+    if (V.Component < 0 || CurrentRole() != NetRole::Client || !IsA(Actor, "Projectile"))
+        return;
+    const uintptr_t Component = Memory::ReadPointer(Actor + V.Component).value_or(0);
+    const auto Replicated = Memory::Read<ProjectileVelocity::Vector>(Actor + V.Replicated);
+    const auto Current = Component ? Memory::Read<ProjectileVelocity::Vector>(Component + V.Velocity) : std::nullopt;
+    if (!Replicated || !Current || !ProjectileVelocity::ShouldAdopt(true, true, *Replicated, *Current))
+        return;
+    if (Memory::WriteBytes(Component + V.Velocity, &*Replicated, sizeof(*Replicated)) && ++V.Adopted == 1)
+        Core::Log::Info("Projektile: Client uebernimmt das replizierte Tempo in die Bewegungskomponente");
+}
+
+bool CheckVelocity()
+{
+    return Code::Expect(At(OnRepReplicatedMovement),
+                        {0x48, 0x8B, 0xC4, 0x56, 0x48, 0x81, 0xEC, 0xE0, 0x00, 0x00, 0x00, 0xF6, 0x41, 0x58, 0x10, 0x48, 0x8B, 0xF1},
+                        "AActor::OnRep_ReplicatedMovement");
+}
+
+bool ApplyVelocity(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(OnRepReplicatedMovement)), reinterpret_cast<void*>(&OnRepMovementHook),
+                                reinterpret_cast<void**>(&OriginalOnRepMovement));
+}
+
+constexpr uintptr_t VelocitySites[] = {OnRepReplicatedMovement};
+const Patch List[] = {
+    {"Projektile: Client uebernimmt repliziertes Tempo", &CheckVelocity, &ApplyVelocity, VelocitySites},
+};
+}
+
+std::span<const Patch> ProjectilePatches()
+{
+    return List;
 }
 
 void TickProjectiles(NetRole Role, bool Second)
 {
+    if (Role == NetRole::Client)
+    {
+        ResolveVelocityFields();
+        return;
+    }
     if (Role != NetRole::Host || !Resolve())
         return;
     const uintptr_t World = CurrentWorld();

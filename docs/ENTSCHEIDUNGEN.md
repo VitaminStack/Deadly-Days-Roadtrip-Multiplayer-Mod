@@ -49,7 +49,7 @@ Eine neue Entscheidung bekommt die nächste freie Nummer; ersetzt sie eine älte
 
 - **Datum:** 21.11.2026.
 - **Entscheidung:** Neue Kennungen nur für Funde, die den Run zu zweit verhindern (P0/P1), oder auf Anweisung. Funde mit derselben Ursache im selben PR beheben.
-- **Folge:** Gilt seit 27.11.2026 wieder, auch nach E-13. Andere Funde gehören in die PR-Beschreibung, siehe [Fokus](PROZESS.md#fokus).
+- **Folge:** Ersetzt durch E-14: Funde werden mitbehoben statt nur in der PR-Beschreibung genannt.
 
 ## E-09: Erst spielbar
 
@@ -82,3 +82,9 @@ Eine neue Entscheidung bekommt die nächste freie Nummer; ersetzt sie eine älte
 - **Entscheidung:** Alle Projektphasen gelten als abgeschlossen, der Fortschritt im README ist voll. `TODO.md` listet künftig nur Probleme und Verbesserungen; Aufgaben hängen nicht mehr voneinander ab (keine Spalte „Braucht“).
 - **Folge:** `task_status.py check` lehnt offene Aufgaben in Phasen ab; die Spalte „Braucht“, blockierte und zurückgestellte Aufgaben kennen die Werkzeuge nicht mehr. Ersetzt E-09.
 - **Ergänzung vom 27.11.2026:** Keine Aufgabe verlangt oder erzwingt eine andere. Fehlt eine Struktur, die Aufgabe X bauen sollte und Aufgabe Y braucht, baut Y sie selbst; X prüft das Gebaute später höchstens. So lässt sich jede Aufgabe für sich bearbeiten und abschließen.
+
+## E-14: Funde sofort mitbeheben
+
+- **Datum:** 30.11.2026, Anweisung des Nutzers.
+- **Entscheidung:** Fehler, die beim Arbeiten auffallen, behebt der Agent sofort auf dem Branch, auf dem er arbeitet, auch wenn sie eine andere Ursache haben oder zu einer anderen offenen Aufgabe gehören. Neue Kennungen in `TODO.md` legt er nur auf Anweisung des Nutzers an.
+- **Folge:** Ersetzt E-08. Die PR-Beschreibung nennt jeden mitbehobenen Fund; eine offene Zeile mit demselben Fehler wird mit erledigt.

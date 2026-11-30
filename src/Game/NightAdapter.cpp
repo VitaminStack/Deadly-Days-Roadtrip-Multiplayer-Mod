@@ -79,24 +79,63 @@ std::optional<NightPhase> PhaseOf(uintptr_t Night)
     return *Active ? NightPhase::Night : *Transition ? NightPhase::Transition : NightPhase::Day;
 }
 
+// Aufruf von KismetSystemLibrary::K2_GetTimerRemainingTimeHandle, erst nach vollständiger Auflösung gemerkt. Schlägt die Suche fehl,
+// sucht der nächste Aufruf neu, statt den Host für die ganze Sitzung ohne Restzeit zu lassen.
+struct TimerCall
+{
+    uintptr_t Library = 0;
+    uintptr_t Function = 0;
+    int32_t Handle = 0;
+    int32_t Return = 0;
+};
+
+std::optional<TimerCall> ResolveTimerCall()
+{
+    static std::optional<TimerCall> Resolved;
+    static bool Reported = false;
+    if (Resolved)
+        return Resolved;
+    TimerCall Call;
+    Call.Library = Objects::FindNamed("Default__KismetSystemLibrary");
+    Call.Function = Reflection::Function("/Script/Engine", "KismetSystemLibrary", "K2_GetTimerRemainingTimeHandle");
+    std::optional<Reflection::Field> Handle, Return;
+    if (Call.Function)
+    {
+        Handle = Reflection::Parameter(Call.Function, {"", "", "Handle", "StructProperty", 8});
+        Return = Reflection::Parameter(Call.Function, {"", "", "ReturnValue", "FloatProperty", 4});
+    }
+    if (!Call.Library || !Handle || !Return || Handle->Offset + 8 > 32 || Return->Offset + 4 > 32)
+    {
+        if (!Reported)
+        {
+            Reported = true;
+            Core::Log::Warn("Nacht: K2_GetTimerRemainingTimeHandle nicht aufrufbar (Bibliothek {}, Funktion {}, Handle {}, Rückgabe {}), neuer "
+                            "Versuch beim nächsten Lesen",
+                            Call.Library != 0, Call.Function != 0, Handle ? Handle->Offset : -1, Return ? Return->Offset : -1);
+        }
+        return std::nullopt;
+    }
+    Call.Handle = Handle->Offset;
+    Call.Return = Return->Offset;
+    Resolved = Call;
+    return Resolved;
+}
+
 // Restzeit des Zeitgebers, den TriggerNightModeTransition an der Komponente stellt (KismetSystemLibrary, Weltkontext Komponente).
 std::optional<float> TransitionRemaining(uintptr_t Night)
 {
-    static const uintptr_t Library = Objects::FindNamed("Default__KismetSystemLibrary");
-    static const uintptr_t Function = Reflection::Function("/Script/Engine", "KismetSystemLibrary", "K2_GetTimerRemainingTimeHandle");
-    static const auto Handle = Function ? Reflection::Parameter(Function, {"", "", "Handle", "StructProperty", 8}) : std::nullopt;
-    static const auto Return = Function ? Reflection::Parameter(Function, {"", "", "ReturnValue", "FloatProperty", 4}) : std::nullopt;
-    if (!Library || !Function || !Handle || !Return || Return->Offset + 4 > 32 || !NativeFieldsFit(Night))
+    const auto Call = ResolveTimerCall();
+    if (!Call || !NativeFieldsFit(Night))
         return std::nullopt;
     const auto Timer = Memory::Read<uint64_t>(Night + Offsets::UNightModeComponent::TransitionTimer);
     if (!Timer)
         return std::nullopt;
     alignas(16) uint8_t Params[32]{};
     std::memcpy(Params, &Night, sizeof(Night)); // WorldContextObject zuerst
-    std::memcpy(Params + Handle->Offset, &*Timer, sizeof(uint64_t));
-    Objects::ProcessEvent(Library, Function, Params);
+    std::memcpy(Params + Call->Handle, &*Timer, sizeof(uint64_t));
+    Objects::ProcessEvent(Call->Library, Call->Function, Params);
     float Seconds = -1;
-    std::memcpy(&Seconds, Params + Return->Offset, sizeof(Seconds));
+    std::memcpy(&Seconds, Params + Call->Return, sizeof(Seconds));
     return Seconds;
 }
 

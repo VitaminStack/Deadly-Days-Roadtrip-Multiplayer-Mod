@@ -16,6 +16,7 @@
 #include "Game/Memory.h"
 #include "Game/Offsets.h"
 #include "Game/AirdropAdapter.h"
+#include "Game/LoadingEndAdapter.h"
 #include "Game/PatchRuntime.h"
 #include "Game/PatchSignatures.h"
 #include "Game/RewardAdapter.h"
@@ -29,7 +30,7 @@ std::atomic<State> Current = State::Pending;
 Code::Writer Caves;
 
 // Reihenfolge wie bisher in Install. Ticks fragen über ListOn nach, ob ihre Liste steht.
-enum ListIndex : size_t { Player, Client, Camera, Inventory, Travel, Widget, HealthBar, Airdrop, Exp, RemoteP2, Reward, Map, LocalDevice, Character, BodyPart, EnemyTelegraph, DamageNumber, WeaponSound, RouteMap, ListCount };
+enum ListIndex : size_t { Player, Client, Camera, Inventory, Travel, Widget, HealthBar, Airdrop, Exp, RemoteP2, Reward, Map, LocalDevice, Character, BodyPart, EnemyTelegraph, DamageNumber, WeaponSound, RouteMap, WalkAnimation, Projectile, ListCount };
 std::array<bool, ListCount> Enabled{};
 bool PartialMode = false;
 bool CoreListsSet = false; // Player und Client gesetzt, siehe CoopBlocked
@@ -197,7 +198,7 @@ bool Install()
         {"Travel", TravelPatches()}, {"Widget", WidgetPatches()}, {"HealthBar", HealthBarPatches()}, {"Airdrop", AirdropPatches()},
         {"Exp", ExpPatches()}, {"RemoteP2", RemoteP2Patches()}, {"Reward", RewardPatches(), RewardTickOptionalSites()}, {"Map", MapPatches(), RoundStatsTickOptionalSites()},
         {"LocalDevice", LocalDevicePatches()}, {"Character", CharacterPatches()}, {"BodyPart", BodyPartPatches()}, {"EnemyTelegraph", EnemyTelegraphPatches()}, {"DamageNumber", DamageNumberPatches()}, {"WeaponSound", WeaponSoundPatches()},
-        {"RouteMap", RouteMapPatches()},
+        {"RouteMap", RouteMapPatches()}, {"WalkAnimation", WalkAnimationPatches()}, {"Projectile", ProjectilePatches()},
     }};
     std::vector<Patch> All;
     for (const PatchList& List : Lists)
@@ -272,6 +273,8 @@ void Tick()
     const NetRole Role = CurrentRole();
     if (ListOn(Widget))
         { const GameThread::SlowScope Watch("Widgets"); TickWidgets(Role); }
+    if (ListOn(Widget))
+        { const GameThread::SlowScope Watch("Ladeende"); TickClientLoadingEnd(Role); }
     if (ListOn(Player))
         { const GameThread::SlowScope Watch("Spieler"); TickPlayers(Role, Second); }
     if (ListOn(RemoteP2))
@@ -280,6 +283,8 @@ void Tick()
         { const GameThread::SlowScope Watch("Belohnungen"); Rewards::Tick(); }
     if (ListOn(HealthBar))
         { const GameThread::SlowScope Watch("Busbalken"); TickBusBar(Role); }
+    if (ListOn(Client))
+        TickFuelAnnouncement(Role);
     if (ListOn(HealthBar))
         { const GameThread::SlowScope Watch("HP-Replikation"); TickHealthReplication(Role); }
     if (ListOn(Widget))

@@ -170,7 +170,12 @@ Der Nutzer arbeitet während der Tests am selben PC.
   Die Mod lehnt dann jede Aktivierung des Spielfensters ab, die nicht vom Nutzer kommt (Klick ins Fenster, Alt-Tab), siehe `InstallQuietWindows` in [`src/Mod/Control.cpp`](../src/Mod/Control.cpp).
   Ohne den Schalter holt sich das Spiel beim Start selbst den Vordergrund, sobald der Nutzer einige Zeit nichts eingegeben hat; der Start über `Start-GameProcess` (`SW_SHOWNOACTIVATE`) allein verhindert das nicht, und Sitzungen ohne `-Mod` haben nur ihn.
   Die Skripte verschieben und vergrößern Fenster nur mit `SWP_NOACTIVATE`.
-- **Nachmessen:** `Watch-Focus.ps1` liest während eines Laufs alle 20 ms `GetForegroundWindow` und `GetCursorPos` und zählt Wechsel auf ein Spielfenster und Maussprünge in ein Spielfenster.
+- **Tests aktivieren keine Fenster.** `Build-Mod.ps1 -Test` (C++- und Python-Tests) bringt kein Fenster nach vorn.
+  Die UI-Tests lösen Knöpfe mit `WM_COMMAND`/`BN_CLICKED` aus, nie mit `BM_CLICK`, das einen Mausklick nachahmt und das Overlay aktiviert; `WindowTests.cpp` prüft, dass der Overlay-Thread danach weder aktives Fenster noch Fokus hat.
+  Testfenster bleiben verborgen oder tragen `WS_EX_NOACTIVATE`. Belegt am 30.11.2026 mit `Watch-Focus.ps1` während eines vollständigen Laufs.
+- **Nachmessen:** `Watch-Focus.ps1` meldet jeden Wechsel des Vordergrundfensters per `SetWinEventHook`, auch einen von wenigen Millisekunden, mit Prozess und Fensterklasse.
+  Es zählt Wechsel auf ein Spielfenster, auf ein Testprogramm (`-Forbid`, Vorgabe `UITests`, `CoreTests`, `GameTests`, `NetTests`) und auf Prozesse, die erst während der Messung entstanden.
+  Dazu protokolliert es neue Fenster solcher Prozesse und liest alle 20 ms `GetCursorPos` für Maussprünge in ein Spielfenster.
   Es erzeugt selbst keine Eingabe. Ein Klick des Nutzers ins Spielfenster zählt mit.
 
 ```bash
@@ -230,6 +235,11 @@ Zeitgeber des `AReaperSpawner` auf 3 s. Die Konsolenbefehle des Spiels dafür (`
 `KillReaper`) wirken im Shipping-Build nicht. Die Ansage beim Client kam 3,4 bis 3,6 s nach dem Befehl, der Sensenmann dort unter 1 s nach dem Host (gemessen in
 `DDDynamic_Map` und `MGP_City_LittleIndia`, `opt-sensenmann-ansage-client`). Die Karte braucht `ShouldSpawnReaper`; den setzt der Befehl selbst,
 wenn der Spawner einen laufenden Zeitgeber hat. `py tools/spike/reaper_state.py <host-pid> <client-pid> --watch 90` zeigt je Seite Spawner (`WasReaperSpawned`, Empfänger von `OnReaperSpawned`), Sensenmann und Stoppuhr mit Zeit je Änderung (`opt-sensenmann-ansage-client`).
+
+**Buspfeil ohne Eingaben** (mit Spike, `client-buspfeil`): Beide Figuren mit `!shop to <x> <y>` einige tausend Einheiten vom Bus
+wegstellen, dann beim Host `!fx fuel 0`. `py tools/spike/bus_indicator.py <host-pid> <client-pid>` zeigt je Seite Freigabe, Tank
+und Pfeil-Anforderungen; bei vollem Tank müssen beide Seiten gleich viele haben (je Figur eine). Für den Wiederbeitritt danach
+`Test-Rejoin.ps1`, aber nicht, während der Host in einem Panel pausiert.
 
 **Rundenende ohne echte Eingaben** (mit Spike): `!finish` beim Host, dann bei beiden `!shop click ContinueButton`, dann
 `!shop confirm 0` und `!shop confirm 1` erst beim Host, danach beim Client. Für den nächsten Knoten `!shop callat <n> …` wie unten

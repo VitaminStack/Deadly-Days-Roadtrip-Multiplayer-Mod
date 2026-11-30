@@ -954,6 +954,39 @@ TEST_CASE("Gefahr der Nacht bucht nur der Host (coop-nacht-fehlt)")
     CHECK_FALSE(NightThreatMayTick(true)); // Netz-Client: Nacht nur für Darstellung, die Stufe meldet der Host (0xC00)
 }
 
+TEST_CASE("Währungsanzeige wartet beim Client auf ihre Währung (client-ladeende)")
+{
+    CHECK_FALSE(CurrencyDisplayWaits(false, false)); // Host und Einzelspieler: nativer Aufbau wie bisher, auch ohne Währung
+    CHECK_FALSE(CurrencyDisplayWaits(true, true));   // Client mit Währung: sofort
+    CHECK(CurrencyDisplayWaits(true, false));        // Client vor dem GameState: zurückhalten
+    CHECK(NextCurrencyDisplayStep(true, true, false, 500) == CurrencyDisplayStep::Wait);
+    CHECK(NextCurrencyDisplayStep(true, true, true, 500) == CurrencyDisplayStep::Release);
+    CHECK(NextCurrencyDisplayStep(true, true, false, CurrencyDisplayWaitMs) == CurrencyDisplayStep::Release); // wie bisher, nur später
+    CHECK(NextCurrencyDisplayStep(false, true, true, 500) == CurrencyDisplayStep::Drop); // andere Welt
+    CHECK(NextCurrencyDisplayStep(true, false, true, 500) == CurrencyDisplayStep::Drop); // Anzeige abgebaut
+}
+
+TEST_CASE("Ladeende beim Client nur für lokale Darstellung (client-ladeende)")
+{
+    CHECK(ClientRunsLoadingEnd("LevelMusic", "OnLoadingFinished"));
+    CHECK(ClientRunsLoadingEnd("FMODAudioParameterComponent", "OnLoadingFinished"));
+    // Ohne belegten Unterschied bleiben auch die Grafik-Einstellungen aus.
+    CHECK_FALSE(ClientRunsLoadingEnd("BP_FoliageSetting_C", "OnLoadingFinished_Event"));
+    CHECK_FALSE(ClientRunsLoadingEnd("BP_EffectDensityVisibilitySetting_C", "CustomEvent"));
+    // Abläufe des Hosts und Repliziertes bleiben aus.
+    for (const std::string_view Class : {"EnemySpawner", "ReaperSpawner", "ManualNightController", "AutoNightController", "PetApplier",
+                                         "DDDifficultyModifierSubsystem", "DayModifierRule", "ExtractionPointBase", "Airdrop_Rewarder",
+                                         "MusicManagerSubsystem", "LocalCoopSubsystem", "WP_UI_C",
+                                         "WP_VersionNumberOverlay_C", "DDLoadingScreen"})
+        CHECK_FALSE(ClientRunsLoadingEnd(Class, "OnLoadingFinished"));
+    CHECK_FALSE(ClientRunsLoadingEnd("LevelMusic", "BeginPlay"));
+    CHECK_FALSE(ClientLoadingEndDue(false, true, 5000, false)); // Host und Einzelspieler haben den nativen Ladeablauf
+    CHECK_FALSE(ClientLoadingEndDue(true, false, 5000, false)); // ohne GameState
+    CHECK_FALSE(ClientLoadingEndDue(true, true, 1999, false));
+    CHECK(ClientLoadingEndDue(true, true, ClientLoadingEndDelayMs, false));
+    CHECK_FALSE(ClientLoadingEndDue(true, true, 5000, true)); // einmal je Welt
+}
+
 TEST_CASE("Bewegung: Tempo der eigenen Figur folgt dem Attribut (tod-client)")
 {
     // Erster Wert wird übernommen, auch volles Tempo.
@@ -998,6 +1031,26 @@ TEST_CASE("Bewegung: tote eigene Figur dodgt beim Client nicht (tod-client)")
     CHECK_FALSE(OwnDashBlockedByDeath(50.f, 100.f)); // wiederbelebt mit halben HP
     CHECK_FALSE(OwnDashBlockedByDeath(0.f, 0.f));    // Attribut noch nicht initialisiert
     CHECK_FALSE(OwnDashBlockedByDeath(std::numeric_limits<float>::quiet_NaN(), 100.f));
+}
+
+TEST_CASE("Bewegung: eigener Dodge beim Client nur mit Ausdauer, die der Host auch sieht (opt-schuss-animation)")
+{
+    // Ohne Ausgabe zählt der aktuelle Wert.
+    CHECK(OwnDashStamina(100.f, 100.f, std::nullopt, 1000) == 100.f);
+    // Bestätigung vor neuem Wert: Vorhersage weg, Basis noch alt. Gemessen Basis 57,66, aktuell 57,66 statt 7,66.
+    const StaminaSpend Spend{7.66f, 57.66f, 50.f, 1000};
+    CHECK(OwnDashStamina(57.66f, 57.66f, Spend, 1050) == doctest::Approx(7.66f));
+    CHECK_FALSE(OwnDashAffordable(OwnDashStamina(57.66f, 57.66f, Spend, 1050), -50.f));
+    // Regeneration vom Host im Fenster zählt mit.
+    CHECK(OwnDashStamina(59.58f, 59.58f, Spend, 1100) == doctest::Approx(9.58f));
+    // Host hat die Kosten gebucht: wieder der aktuelle Wert.
+    CHECK(OwnDashStamina(9.58f, 9.58f, Spend, 1200) == doctest::Approx(9.58f));
+    CHECK(OwnDashStamina(10.f, 60.f, Spend, 1200) == doctest::Approx(10.f)); // Vorhersage noch aktiv, Basis noch alt
+    // Nach Ablauf (etwa vom Host abgelehnt, Basis fällt nie) wieder der aktuelle Wert.
+    CHECK(OwnDashStamina(57.66f, 57.66f, Spend, 1000 + StaminaSpendMs + 1) == 57.66f);
+    CHECK(OwnDashAffordable(50.f, -50.f));
+    CHECK_FALSE(OwnDashAffordable(49.9f, -50.f));
+    CHECK(OwnDashAffordable(10.f, 0.f)); // Kosten unbekannt: nicht sperren
 }
 
 TEST_CASE("Bewegung: Dodge-Werte und Figur ohne Bewegungsmodus erkennen")
@@ -1271,6 +1324,22 @@ TEST_CASE("Busabfahrt und Rundenende entscheidet nur der Host")
 {
     CHECK(BusTakeOffMayDecide(false));
     CHECK_FALSE(BusTakeOffMayDecide(true));
+    // client-buspfeil: Die native Prüfung läuft beim Client für die Freigabe, ihre Antwort gilt dort nie.
+    CHECK(BusTakeOffAnswer(false, true));
+    CHECK_FALSE(BusTakeOffAnswer(false, false));
+    CHECK_FALSE(BusTakeOffAnswer(true, true));
+    CHECK_FALSE(BusTakeOffAnswer(true, false));
+    // client-buspfeil: Den beim Beitritt empfangenen Tank behält nur der Client, allein und beim Host bleibt der native Start.
+    CHECK(FuelMeterKeepsReceivedFuel(true, true, 120.0f));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, true, 0.0f));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, true, std::numeric_limits<float>::quiet_NaN()));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(false, true, 120.0f));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, false, 3000.0f)); // PlayerState-Tank, Wert der Vorlage
+    // Nachmeldung an die HUD: erst wenn Anzeigen hängen und eine Sekunde keine weitere dazukam.
+    CHECK(NextFuelAnnounceStep(0, 500, 500) == FuelAnnounceStep::Wait);
+    CHECK(NextFuelAnnounceStep(3, 1500, 400) == FuelAnnounceStep::Wait);
+    CHECK(NextFuelAnnounceStep(3, 2500, 1000) == FuelAnnounceStep::Announce);
+    CHECK(NextFuelAnnounceStep(0, 30001, 30001) == FuelAnnounceStep::GiveUp);
     CHECK(MissionFinishAllowed(false, false));
     CHECK(MissionFinishAllowed(false, true));
     CHECK(MissionFinishAllowed(true, true));

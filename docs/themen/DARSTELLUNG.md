@@ -13,6 +13,8 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 - Blut, Fleisch und Körperteile beim Tod eines Gegners, XP-Bälle, Schuss- und Nachladesound, Aufsammelsound.
 - Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
+- Pfeil zum Bus (gelbe Bus-Markierung je Figur) bei vollem Tank: Der Client führt die native Abfahrtsprüfung aus und verwirft nur ihre Antwort, dabei setzt das Spiel die Freigabe, an der die Markierung hängt. Nach einem Wiederbeitritt behält er den replizierten Tank, den `UFuelMeter::BeginPlay` sonst auf 0 setzte, und meldet ihn nativ an die Tankanzeige nach, sobald die HUD gebunden ist ([Fallakte](../faelle/client-buspfeil.md), `py tools/spike/bus_indicator.py`).
+- Währungsanzeigen (Meta, seltene Meta, Reroll) in HUD und Inventar: Ihr nativer Aufbau wartet beim Client, bis GameState oder PlayerState ihre Währung liefern, sonst blieben sie leer (Reroll zeigte 140000). Levelmusik der Mission über das nachgeholte Ladeende ([Fallakte](../faelle/client-ladeende.md), `py tools/spike/loading_end.py`).
 - Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für die Titanen-Zone, [Fallakte](../faelle/opt-zonenziel-anzeige.md).
 
 ## Code
@@ -21,11 +23,13 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 |---|---|---|
 | `src/Game/HealthBarPatches.cpp`, `src/Game/AttributeReplicationPolicy.h` | Lebensleisten nach `OnRep_Health`, MaxHP der fremden Figur, HP-Replikation in der Pause | `tests/GameTests/AttributeReplicationPolicyTests.cpp` |
 | `src/Game/BusBarPatches.cpp`, `src/Game/LootBarPatches.cpp` | Bus- und Lootbalken | `tests/GameTests/PatchTests.cpp` |
+| `src/Game/ClientPatches.cpp` (`CanBusTakeOffHook`, `FuelMeterBeginPlayHook`), `src/Game/PatchPolicy.h` | Buspfeil, Tank nach Wiederbeitritt | `tests/GameTests/PatchTests.cpp` |
+| `src/Game/WidgetPatches.cpp` (`CurrencyConstructHook`), `src/Game/LoadingEndAdapter.cpp`, `src/Game/PatchPolicy.h` | Währungsanzeigen, Ladeende beim Client (Musik) | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/BloodPatches.cpp`, `src/Game/BloodPolicy.h`, `src/Game/BodyPartPatches.cpp` | Blut und Körperteile | `tests/GameTests/BloodPolicyTests.cpp` |
 | `src/Game/ExpPatches.cpp`, `src/Game/ExpBounds.h` | XP-Bälle | `tests/GameTests/ExpBoundsTests.cpp` |
 | `src/Game/WeaponSoundPatches.cpp`, `src/Game/FmodSound.cpp` | Waffensounds | `tests/NetTests/WeaponSoundTests.cpp` |
 | `src/Game/CrateSoundPatches.cpp` | Bruchton der Power-up-Kiste | `tests/GameTests/PatchTests.cpp` |
-| `src/Game/FacingPatches.cpp`, `src/Game/WalkAnimationPatches.cpp` | Blickrichtung und Laufanimation | `tests/GameTests/PatchTests.cpp` |
+| `src/Game/FacingPatches.cpp`, `src/Game/WalkAnimationPatches.cpp`, `src/Game/WalkVelocityPolicy.h` | Blickrichtung und Laufanimation, geglättetes Tempo der Client-Figur beim Host | `tests/GameTests/PatchTests.cpp`, `tests/GameTests/WalkVelocityPolicyTests.cpp` |
 | `src/Game/ZoneGoalAdapter.cpp`, `src/Game/ZoneGoalPolicy.h`, `src/Sync/World/ZoneGoalState.h` | Zonenziel | `tests/GameTests/ZoneGoalPolicyTests.cpp`, `tests/NetTests/ZoneGoalTests.cpp` |
 
 ## Offene Fehler
