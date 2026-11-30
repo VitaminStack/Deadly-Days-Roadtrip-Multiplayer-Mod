@@ -970,9 +970,9 @@ TEST_CASE("Ladeende beim Client nur für lokale Darstellung (client-ladeende)")
 {
     CHECK(ClientRunsLoadingEnd("LevelMusic", "OnLoadingFinished"));
     CHECK(ClientRunsLoadingEnd("FMODAudioParameterComponent", "OnLoadingFinished"));
-    CHECK(ClientRunsLoadingEnd("BP_FoliageSetting_C", "OnLoadingFinished_Event"));
-    CHECK(ClientRunsLoadingEnd("BP_EffectDensityVisibilitySetting_C", "CustomEvent"));
-    CHECK_FALSE(ClientRunsLoadingEnd("BP_EffectDensityVisibilitySetting_C", "OnLoadingFinished"));
+    // Ohne belegten Unterschied bleiben auch die Grafik-Einstellungen aus.
+    CHECK_FALSE(ClientRunsLoadingEnd("BP_FoliageSetting_C", "OnLoadingFinished_Event"));
+    CHECK_FALSE(ClientRunsLoadingEnd("BP_EffectDensityVisibilitySetting_C", "CustomEvent"));
     // Abläufe des Hosts und Repliziertes bleiben aus.
     for (const std::string_view Class : {"EnemySpawner", "ReaperSpawner", "ManualNightController", "AutoNightController", "PetApplier",
                                          "DDDifficultyModifierSubsystem", "DayModifierRule", "ExtractionPointBase", "Airdrop_Rewarder",

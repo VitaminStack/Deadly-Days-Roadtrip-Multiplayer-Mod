@@ -24,7 +24,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 | `src/Game/HealthBarPatches.cpp`, `src/Game/AttributeReplicationPolicy.h` | Lebensleisten nach `OnRep_Health`, MaxHP der fremden Figur, HP-Replikation in der Pause | `tests/GameTests/AttributeReplicationPolicyTests.cpp` |
 | `src/Game/BusBarPatches.cpp`, `src/Game/LootBarPatches.cpp` | Bus- und Lootbalken | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/ClientPatches.cpp` (`CanBusTakeOffHook`, `FuelMeterBeginPlayHook`), `src/Game/PatchPolicy.h` | Buspfeil, Tank nach Wiederbeitritt | `tests/GameTests/PatchTests.cpp` |
-| `src/Game/WidgetPatches.cpp` (`CurrencyConstructHook`), `src/Game/LoadingEndAdapter.cpp`, `src/Game/PatchPolicy.h` | Währungsanzeigen, Ladeende beim Client (Musik, Grafik-Einstellungen) | `tests/GameTests/PatchTests.cpp` |
+| `src/Game/WidgetPatches.cpp` (`CurrencyConstructHook`), `src/Game/LoadingEndAdapter.cpp`, `src/Game/PatchPolicy.h` | Währungsanzeigen, Ladeende beim Client (Musik) | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/BloodPatches.cpp`, `src/Game/BloodPolicy.h`, `src/Game/BodyPartPatches.cpp` | Blut und Körperteile | `tests/GameTests/BloodPolicyTests.cpp` |
 | `src/Game/ExpPatches.cpp`, `src/Game/ExpBounds.h` | XP-Bälle | `tests/GameTests/ExpBoundsTests.cpp` |
 | `src/Game/WeaponSoundPatches.cpp`, `src/Game/FmodSound.cpp` | Waffensounds | `tests/NetTests/WeaponSoundTests.cpp` |

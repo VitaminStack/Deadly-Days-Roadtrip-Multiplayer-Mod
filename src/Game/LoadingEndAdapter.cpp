@@ -25,7 +25,7 @@ constexpr uintptr_t DelegateFunctionName = 0x8;
 constexpr int32_t MaxReceivers = 64;
 
 uintptr_t World = 0;
-ULONGLONG WorldSince = 0;
+ULONGLONG GameStateSince = 0; // erster Tick dieser Welt mit GameState, 0 bis dahin
 bool Done = false;
 
 struct Call
@@ -45,11 +45,13 @@ void TickClientLoadingEnd(NetRole Role)
     if (Current != World)
     {
         World = Current;
-        WorldSince = Now;
+        GameStateSince = 0;
         Done = false;
     }
     const bool HasGameState = Current && Memory::ReadPointer(Current + Offsets::UWorld::GameState).value_or(0);
-    if (!Patches::ClientLoadingEndDue(true, HasGameState, Now - WorldSince, Done))
+    if (HasGameState && !GameStateSince)
+        GameStateSince = Now;
+    if (!Patches::ClientLoadingEndDue(true, HasGameState, HasGameState ? Now - GameStateSince : 0, Done))
         return;
     Done = true;
     static const auto Delegate =

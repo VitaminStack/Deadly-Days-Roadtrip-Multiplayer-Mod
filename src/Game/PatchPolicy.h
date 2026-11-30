@@ -415,9 +415,8 @@ constexpr CurrencyDisplayStep NextCurrencyDisplayStep(bool SameWorld, bool Live,
 }
 
 // client-ladeende: Der Client durchläuft den Ladeablauf des Spiels nicht, OnLoadingFinished seines LoadingSubSystem kommt nie.
-// Nachgeholt werden nur Empfänger mit lokaler Darstellung: Die Levelmusik startet ihre Musik (sonst bleibt die der MetaBase), ihr
-// FMOD-Parameterbaustein gibt seine Parameter frei; beide melden sich danach selbst ab. Die Grafik-Einstellungen Vegetation und
-// Effektdichte wenden die Wahl des Spielers auf die neue Welt an.
+// Nachgeholt werden nur Empfänger mit lokaler Darstellung, deren fehlende Wirkung belegt ist: Die Levelmusik startet ihre Musik
+// (sonst bleibt die der MetaBase), ihr FMOD-Parameterbaustein gibt seine Parameter frei. Beide melden sich danach selbst ab.
 // Alles andere bleibt aus: Gegner, Sensenmann, Airdrop, GameMode, Bus und Schwierigkeit bucht der Host, das Haustier repliziert
 // vom Host, die Nacht stellt NightAdapter nach dem Stand des Hosts. Klasse ist die, die die Funktion deklariert.
 struct LoadingEndReceiver
@@ -428,8 +427,6 @@ struct LoadingEndReceiver
 inline constexpr LoadingEndReceiver ClientLoadingEndReceivers[] = {
     {"LevelMusic", "OnLoadingFinished"},
     {"FMODAudioParameterComponent", "OnLoadingFinished"},
-    {"BP_FoliageSetting_C", "OnLoadingFinished_Event"},
-    {"BP_EffectDensityVisibilitySetting_C", "CustomEvent"},
 };
 constexpr bool ClientRunsLoadingEnd(std::string_view Class, std::string_view Function)
 {
@@ -438,11 +435,12 @@ constexpr bool ClientRunsLoadingEnd(std::string_view Class, std::string_view Fun
             return true;
     return false;
 }
-// Wie beim Host rund 2 s nach der Ankunft (Ende des Ladens plus 0,5 s Zeitgeber), sobald der GameState da ist. Einmal je Welt.
+// Wie beim Host rund 2 s nach der Ankunft (Ende des Ladens plus 0,5 s Zeitgeber), gezählt ab dem GameState: Erst mit ihm sind
+// die Actors der Welt da und gebunden. Einmal je Welt.
 inline constexpr uint64_t ClientLoadingEndDelayMs = 2000;
-constexpr bool ClientLoadingEndDue(bool IsNetClient, bool HasGameState, uint64_t WorldAgeMs, bool DoneForWorld)
+constexpr bool ClientLoadingEndDue(bool IsNetClient, bool HasGameState, uint64_t SinceGameStateMs, bool DoneForWorld)
 {
-    return IsNetClient && HasGameState && !DoneForWorld && WorldAgeMs >= ClientLoadingEndDelayMs;
+    return IsNetClient && HasGameState && !DoneForWorld && SinceGameStateMs >= ClientLoadingEndDelayMs;
 }
 
 // opt-busbalken: Der Client zeigt die Abfahrt, wenn der Tank voll ist und alle Figuren im Busbereich stehen, wie die Bedingungen

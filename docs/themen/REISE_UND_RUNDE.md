@@ -12,9 +12,8 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   der Client startet damit den nativen Übergang seiner eigenen Komponente mit der Restzeit des Hosts, stellt ihn bei mehr als 1 s
   Abweichung neu und beendet ihn, wenn der Host Tag meldet. Die Gefahr der Nacht bucht nur der
   Host, der Nacht-Takt ist beim Client gesperrt. Die Widgets der Haupt-UI warten beim Client auf den GameState; erst dann bindet sich die
-  Stoppuhr an die Nacht. Von den übrigen Empfängern von `OnLoadingFinished` ruft der Client rund 2 s nach der Ankunft nur die mit lokaler Darstellung selbst:
-  Levelmusik, ihren FMOD-Parameterbaustein und die Grafik-Einstellungen Vegetation und Effektdichte (`LoadingEndAdapter.cpp`,
-  Positivliste in `PatchPolicy.h`). Abläufe des Hosts bleiben aus ([client-ladeende](../faelle/client-ladeende.md)).
+  Stoppuhr an die Nacht. Von den übrigen Empfängern von `OnLoadingFinished` ruft der Client 2 s nach dem GameState nur die mit belegter lokaler Darstellung
+  selbst: Levelmusik und ihren FMOD-Parameterbaustein (`LoadingEndAdapter.cpp`, Positivliste in `PatchPolicy.h`). Abläufe des Hosts bleiben aus ([client-ladeende](../faelle/client-ladeende.md)).
 - Beide erzeugen dieselbe Karte: Der Host meldet Seed, Profil, Größe, Tags und PCG-Graph seiner Erzeugung über den Kontrollkanal, die Erzeugung des Clients wartet darauf.
   Jede Erzeugung übernimmt der Client nur einmal, außer bei einem Neuversuch des Spiels oder nach einem Verbindungswechsel: Tritt er ohne Neustart derselben laufenden Mission wieder bei, baut er dieselbe Karte erneut (`ClientMapLedger`, [wiedereintritt-karte](../faelle/wiedereintritt-karte.md)).
   Zusätzlich wartet die Erzeugung des Clients auf seine eigene Figur in der PlayerArray, höchstens 10 s. Sonst fehlt beim Wiederbeitritt sein Busplatz, und die Figur fällt am Startpunkt ([busplatz-vor-figur](../faelle/busplatz-vor-figur.md)).
