@@ -1,0 +1,53 @@
+# opt-schuss-animation: Client-Figur zittert und gleitet beim Host statt gleichmäßig zu laufen
+
+## Reproduktion
+
+Ein PC: `Start-Session.ps1 -Mod -Tunnel Lobby -Godmode [-NetProfile Internet]`, in der MetaBase läuft der Mensch mit der Client-Figur
+(gerade, Kreise, Dashes, Stillstand). Gelesen wird nur, auf beiden Seiten etwa 175 Proben je Sekunde, dazu Bilder beider Fenster mit
+etwa 30 je Sekunde (`PrintWindow`, keine Eingabe): Ort, `WobbleAnimation` (`Progress`, interner Zustand ab `+0x290`), Zustand des
+`UPlayerAnimationVelocityProvider` (`+0xC0` manuell, `+0xC8` gemessenes Tempo) und des `DirectionalCharacterMesh` (`+0x770`).
+Offsets wie in `tools/spike/walk_animation.py` und `tools/spike/facing.py`.
+
+Meldung des Menschen beim Zusehen am 30.11.2026: Aus Sicht des Hosts „zittert“ die Client-Figur beim Laufen.
+Frühere Meldungen: im Live-Test 26.11. gleitet sie beim Host starr, die Laufanimation blitzt nur einzelne Frames auf.
+
+## Belege
+
+- [Belegt, ein PC, MetaBase, ohne Netzprofil, 30.11.2026] Der Host übernimmt den Ort der Client-Figur etwa 35-mal je Sekunde, beim
+  Client ändert er sich etwa 60-mal; der Host zeichnet etwa 60 Bilder je Sekunde.
+  Das im manuellen Modus gemessene Tempo der Client-Figur beim Host springt darum Bild für Bild zwischen 0 und etwa 1260
+  (echtes Tempo 630), ungleich 0 nur in etwa der Hälfte der Proben.
+- [Belegt, ebenda] `Progress` läuft beim Host stufig, im Mittel aber kaum langsamer: 17,4 Zyklen in 10 s gegen 18,9 beim Client.
+  Nach dem Anhalten bleibt `Progress` beim Host bei 0,04, beim Client bei 0,73 (andere Haltung im Stand).
+- [Belegt, ein PC, `-NetProfile Internet`, 30.11.2026] Ort beim Host etwa 31-mal je Sekunde neu, beim Client etwa 59-mal.
+  Gemessenes Tempo beim Host bis 3597 im Laufen, bis 15007 bei Dashes, ungleich 0 in etwa der Hälfte der Proben.
+- [Belegt, ebenda] Der Wert `WobbleAnimation+0x2A0` (gleich `+0x2A8`, Bereich 0 bis 1,2) kehrt beim Host in 12,5 s Laufen
+  488-mal die Richtung um, beim Client 26-mal. Er springt beim Host also fast jedes Bild zwischen 0 und 1,2.
+  Die Blickrichtung (`DirectionalCharacterMesh+0x7F4`) kehrt beim Host 54-mal, beim Client 37-mal um.
+- [Belegt, Bildvergleich bei 30 Bildern je Sekunde] Im Host-Fenster wechselt die laufende Client-Figur von Bild zu Bild Höhe und Form,
+  im Client-Fenster bleibt sie gleichmäßig.
+- [Belegt, Host-Log] „Laufanimation: Tempo der Client-Figur misst der Host aus ihrem Ort (1. Mal)“ genau einmal, der Schalter
+  `+0xC0` bleibt auf 1.
+
+## Hypothesen
+
+- [Vermutung] Ursache des Zitterns: Der native manuelle Modus misst je Bild aus der Ortsänderung. Bei paketweise übernommenen Orten
+  liefert er abwechselnd 0 und das doppelte Tempo, das Wackeln folgt dem je Bild (`+0x2A0` ist vermutlich das begrenzte Eingangstempo
+  geteilt durch `MaxSpeed`: 1200 / 1000 = 1,2). Über zwei PCs mit größeren Lücken überwiegen die Bilder mit 0, die Figur wirkt starr.
+  Prüfidee: dem Wackeln beim Host ein geglättetes Tempo der Client-Figur geben (gleitender Mittelwert über rund 100 ms, nur Darstellung)
+  und `+0x2A0` sowie den Bildvergleich erneut messen.
+- [Widerlegt] Falscher Offset des Schalters `+0xC0` im Build 26786272, der den Modus jede Sekunde neu setzt: Log nennt nur ein Setzen,
+  der Schalter bleibt 1.
+- [Vermutung] Dieselben Lücken lassen die gemeinsame Kamera des Hosts rucken, wenn sich Figuren bewegen (siehe `opt-kamera-ruck`).
+- [Belegt, ein PC, offen live] Geisterwaffen („Waffen übereinander“) kamen aus dem Host-Zustand nach einer Aufwertung im Client-Edit;
+  dagegen ist #224 gemergt, live nicht bestätigt (`tools/spike/hands.py`).
+
+## Nächster Schritt
+
+Glättung des Tempos für die Client-Figur beim Host entwerfen (Policy mit Test in `tests/GameTests`), dann mit derselben Messung auf
+einem PC mit `-NetProfile Internet` vergleichen: Richtungsumkehr von `+0x2A0` beim Host höchstens doppelt so oft wie beim Client.
+
+## Abnahme
+
+Die Client-Figur läuft bei Host und Client durchgehend mit Laufanimation, ohne Zittern, und trägt keine Waffen übereinander.
+Die Messung mit `walk_animation.py` auf einem PC allein genügt nicht, sie bestand schon vor dem Live-Test 26.11.
