@@ -183,13 +183,12 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | Funktion oder Feld | RVA oder Offset | Hinweis |
 |---|---|---|
 | `RewardChest.OpenAirdropChoices` | `0x5A42F50` | Hook in `AirdropPatches.cpp` |
-| `InventoryComponent::SetRewardItems` | `0x59808C0` | `(this, TArray*, Level)`, ruft `SetupRewardChoices` |
+| `InventoryComponent::SetRewardItems` | `0x59808C0` | `(this, TArray*, Level)`; ruft Panel-`SetupRewardChoices` (`0x5A96860`, liest `+0x370` blind) |
 | `InventoryPanel.HandleConfirmButton` | `0x5A6CB20` | liest `+0x7A0`, dann `+0x3E0`; bricht bei `IsDragging` (`+0x790`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
-| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest `+0x370` (Inventar) ohne Prüfung; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook ergänzt fehlende Felder |
-| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | ruft `SetupInventory`, dann `0x59660C0([this+0x370])`, liest `[+0x108]`. Hook ebenso |
-| `InventoryPanel::SetupRewardChoices` | `0x5A96860` | `0x5966050([this+0x370])` ungeprüft. Hook ebenso |
-| InventoryPanel-Init | `0x5A92AD0` | einmalig (`+0x35D`), aus Controller `+0x3C8` und PlayerState: Figur `+0x3B8`, Queue `+0x6B0` (`0x5A58340`), Inventar `+0x370` (`0x57C01D0`) |
+| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest das Inventar bei `+0x370` ungeprüft; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook in `RewardPatches.cpp` lässt ihn ohne Inventar aus |
+| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | `void(this)`; ruft `SetupInventory`, liest danach `[this+0x370]+0x108` ungeprüft; sechs direkte Aufrufer. Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus |
+| `InventoryPanel`, Init | `0x5A92AD0`, Flag `+0x35D` | läuft bei `+0x35D` null, setzt es auch ohne PlayerState (`+0x370` leer). Hook in `RewardPatches.cpp` |
 | `DefaultFocusableButton.ParentPanel` | `+0x3A8` | Panel des Knopfs (UUserWidget); der Bestätigen-Knopf des Inventar-Panels heißt `MainButton`, gefärbt über `UserWidget.SetColorAndOpacity` (`bestaetigen-alle`) |
 | `InventoryPanel.SnapRepresentationToTile` | `0x5A92030` | richtet UI und Pixelpositions-Cache an einem Feld aus (Feld mal 66 px, Ausgleich nur bei Drehung 1 und 3); der native Ablage-Weg übergibt nicht den Pivot, vermutlich die obere linke Ecke der belegten Fläche; reflektierte Parameter: ItemRepresentation `+0`, FIntVector2 `+8`, CanvasPanel `+0x10`, Größe `0x18` |
 | `UItemRepresentation`, Größe aus der Itemform | `0x5AB5120` | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
@@ -215,7 +214,7 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `UFunction` `FunctionFlags`, `ParmsSize` | `+0xB0`, `+0xB6` | `FUNC_Net` = `0x40`, `FUNC_NetServer` = `0x200000` |
 | `AController` `PlayerState`, `Pawn` | `+0x2B0`, `+0x2E8` | |
 | `InventoryComponent::UpgradeItems` | `0x59878D0`, Exec-Thunk `0x571F300` | `(this, TArray* Inputs, Data, Rarity, FlagAsNew, Position)`, nativ; ruft `CreateItemInstance` und `AddToInventory` (`werkbank-client`) |
-| Aufrufer von `UpgradeItems` | `0x5AA13B3` in `UpgradeDroppedItem` (`0x5AA1000`), `0x5987800` in `UpgradeItemToNextLevelAndReEquip`, `0x5A623AE`, `0x5A63838` | Rücksprungadressen |
+| Aufrufer von `UpgradeItems` | `0x5AA13B3` (`UpgradeDroppedItem`), `0x5987800` (Aufwerten und Ausrüsten), `0x5A623AE`, `0x5A63838` | Rücksprungadressen |
 | `URarity.NextUpgradableRarity` | `+0x58` | Ziel beim Ablegen auf ein gleiches Item |
 | `UInventoryItemInstance.ItemRarity` | `+0x118` | **nicht repliziert**, beim Client null für replizierte Items |
 | `UDataTable` `RowStruct`, `RowMap` | `+0x28`, `+0x30` | `RowMap` als TSet: Elemente `0x18` Byte (Wert bei `+8`), Anzahl `+0x38`, Belegungsbits ab `+0x40` oder Zeiger `+0x50`, freie Plätze `+0x64` |

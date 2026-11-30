@@ -771,24 +771,21 @@ template <typename WriterT> void EmitReaperGameModeGuard(WriterT& Code, uintptr_
     Code.EmitRel(Continue);
 }
 
-// airdrop-dodge-absturz, airdrop-auswahl-absturz: InventoryPanel.SetupInventory, ForceUpdateFromComponent und SetupRewardChoices
-// (0x5A96860, aus SetRewardItems) lesen das Inventar des Panels (+0x370) ohne Prüfung. Gesetzt wird es nur von der einmaligen Init
-// des Panels (+0x35D) aus dem PlayerState des Controllers. Lief sie beim Client, bevor dessen PlayerState repliziert war, bleibt das
-// Panel ohne Inventar als fertig markiert. Vor der Init (NativeConstruct ruft sie selbst) gibt es nichts aufzubauen.
-enum class PanelStep
+// airdrop-dodge-absturz, airdrop-auswahl-absturz: InventoryPanel.SetupInventory und ForceUpdateFromComponent lesen das Inventar
+// des Panels (+0x370) ohne Prüfung. Ohne Panel oder Inventar gibt es nichts aufzubauen; der Aufruf entfällt, ein späterer mit
+// Inventar baut das Panel auf.
+constexpr bool PanelMayRebuild(uintptr_t Panel, uintptr_t Inventory)
 {
-    Run,      // Inventar da: nativ weiter
-    Complete, // Init lief ohne PlayerState, der ist jetzt mit Figur da: die übersprungenen Felder nachtragen
-    Skip,     // nichts aufzubauen; ein späterer Aufruf holt es nach
-};
+    return Panel != 0 && Inventory != 0;
+}
 
-constexpr PanelStep PanelInventoryStep(uintptr_t Panel, uintptr_t Inventory, bool Initialized, bool PlayerReady)
+// airdrop-auswahl-absturz: Die native Init des Inventar-Panels holt das Inventar einmal aus dem PlayerState des lokalen
+// Controllers und markiert das Panel danach als initialisiert, auch wenn es fehlte. Beim Client kann sie laufen, bevor PlayerState
+// und Inventar repliziert sind; das Panel bliebe ohne Inventar, bis das Spiel es abbaut. Darum wartet die Init beim Client, bis
+// das Inventar auflösbar ist, und läuft dann einmal vollständig.
+constexpr bool PanelInitWaits(NetRole Role, bool InventoryResolvable)
 {
-    if (!Panel)
-        return PanelStep::Skip;
-    if (Inventory)
-        return PanelStep::Run;
-    return Initialized && PlayerReady ? PanelStep::Complete : PanelStep::Skip;
+    return Role == NetRole::Client && !InventoryResolvable;
 }
 
 // Panels, deren Aufbau ohne Inventar ausgelassen wurde. Skip meldet den ersten Ausfall je Panel (für das Log), Rebuilt genau

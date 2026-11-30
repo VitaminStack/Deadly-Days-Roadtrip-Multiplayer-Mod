@@ -234,6 +234,8 @@ Busplatz des Clients Schonliste und Ort des Busses. Der Host ignoriert den Schal
 reisen. `…/MapEvents/HighwayBlockage/MGP_HighwayBlockage.MGP_HighwayBlockage` zeigt das Ziel der Autobahn-Blockade, Fortschritt braucht
 dort Eingaben. Ziele beider Seiten nennt die Anfrage `day` (`day_state.py`).
 
+**Bedrohungsstufe vorspulen** (Lasttests, nur Host): `Send-GameConsole <host-pid> '!cheats'`, danach `Send-GameConsole <host-pid> 'DD_SetThreatLevel 60'`. Mit der Stufe steigt die Gegnergrenze, bei 60 waren es rund 500 Gegner (`opt-gegner-spawnverzug`). In der Mission geht es auch über „Threat +5/-5“ im Dev-Tab des Hosts.
+
 **Sensenmann gezielt auslösen** (mit Spike, nur Host): `Send-SpikeCommand <host-pid> '!shop reaper 3'` stellt den nativen
 Zeitgeber des `AReaperSpawner` auf 3 s. Die Konsolenbefehle des Spiels dafür (`SpawnReaper`, `SetSpawnReaperAfterMinutes`,
 `KillReaper`) wirken im Shipping-Build nicht. Die Ansage beim Client kam 3,4 bis 3,6 s nach dem Befehl, der Sensenmann dort unter 1 s nach dem Host (gemessen in

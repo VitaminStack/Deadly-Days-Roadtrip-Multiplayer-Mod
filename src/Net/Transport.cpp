@@ -860,6 +860,7 @@ void Transport::UpdateTotals()
     Current.Connections = Connected;
     Current.PingMs = Best.PingMs;
     Current.Quality = Best.Quality;
+    Current.SendRate = Best.SendRate;
     Current.PacketsToSteam = Totals.PacketsToSteam;
     Current.PacketsFromSteam = Totals.PacketsFromSteam;
     Current.BytesToSteam = Totals.BytesToSteam;
@@ -941,10 +942,10 @@ void Transport::Run()
             if (Snapshot.Connections)
                 Core::Log::Info("Transport: {} Client(s), Ping {} ms, Qualität {:.2f}, zu Steam {} Pakete/{} B, von Steam {} "
                                 "Pakete/{} B, verworfen {}, Kontrollkanal höchstens {} wartend zum Senden, {} zum Abholen, "
-                                "{} abgelehnt",
+                                "{} abgelehnt, Steam-Senderate {} B/s",
                                 Snapshot.Connections, Snapshot.PingMs, Snapshot.Quality, Snapshot.PacketsToSteam,
                                 Snapshot.BytesToSteam, Snapshot.PacketsFromSteam, Snapshot.BytesFromSteam, Snapshot.Dropped,
-                                Snapshot.ControlOutPeak, Snapshot.ControlInPeak, Snapshot.ControlRefused);
+                                Snapshot.ControlOutPeak, Snapshot.ControlInPeak, Snapshot.ControlRefused, Snapshot.SendRate);
             // Gemessene Werte der Simulation seit der letzten Zeile, ausgehende Richtung dieser Instanz.
             for (Link& Entry : *Links)
                 if (Entry.Sim && Entry.Ready)

@@ -48,24 +48,14 @@ constexpr uintptr_t PanelSetupInventory = 0x5A941D0;
 // InventoryPanel::ForceUpdateFromComponent, nativ (Exec-Thunk 0x570E5B0, sechs direkte Aufrufer). Ruft SetupInventory und liest
 // danach selbst das Inventar des Panels (airdrop-auswahl-absturz).
 constexpr uintptr_t PanelForceUpdate = 0x5A70050;
-// airdrop-auswahl-absturz: InventoryPanel, einmalige Init (aus NativeConstruct und SetupInventory, Merker +0x35D). Holt den
-// PlayerController (+0x3C8), dessen PlayerState (+0x2B0) und setzt daraus Figur (+0x3B8), deren RewardQueueComponent (+0x6B0)
-// und das Inventar (+0x370). Ohne PlayerState überspringt sie diese drei Felder und setzt den Merker trotzdem.
+// Init des Inventar-Panels, nativ, ohne UFunction (Aufrufer: SetupInventory und der Aufbau des Widgets). Holt das Inventar über
+// den PlayerState des lokalen Controllers, setzt am Ende das Flag PanelInitialized, auch ohne Inventar; der Abbau des Widgets
+// löscht es wieder (airdrop-auswahl-absturz).
 constexpr uintptr_t PanelInit = 0x5A92AD0;
-constexpr uintptr_t PanelInitController = 0x5A92B9E;
-constexpr uintptr_t PanelInitPlayerState = 0x5A92C03;
-constexpr uintptr_t PanelInitCharacter = 0x5A92C2F;
-constexpr uintptr_t PanelInitStore = 0x5A92C63;
-constexpr uintptr_t PanelInitInventory = 0x5A92C95;
-constexpr uintptr_t PanelInitDone = 0x5A93020;
-// InventoryPanel::SetupRewardChoices (this, const TArray& Items, int32 Level), Exec-Thunk 0x571C9A0; aus SetRewardItems über
-// 0x5A9C9A0. Liest bei +0x583 das Inventar (+0x370) ohne Prüfung und reicht es an 0x5966050 weiter.
-constexpr uintptr_t PanelSetupRewardChoices = 0x5A96860;
-// Actor::FindComponentByClass<UInventoryComponent> und <URewardQueueComponent>, gleich gebaut; Aufrufe in der Init.
-constexpr uintptr_t FindInventoryComponent = 0x57C01D0;
-constexpr uintptr_t FindRewardQueueComponent = 0x5A58340;
-constexpr uintptr_t PanelInventory = 0x370, PanelCharacter = 0x3B8, PanelController = 0x3C8, PanelRewardQueue = 0x6B0;
 constexpr uintptr_t PanelInitialized = 0x35D;
+// InventoryPanel::SetupRewardChoices (this, const TArray& Items, int32 Level), Exec-Thunk 0x571C9A0; aus SetRewardItems über
+// 0x5A9C9A0. Liest bei +0x583 das Inventar (+0x370) ohne Prüfung und reicht es an 0x5966050 weiter (Lesen bei 0x220).
+constexpr uintptr_t PanelSetupRewardChoices = 0x5A96860;
 // UInventoryComponent::CreateItemInstance, nativ. Die UFunction ist BlueprintAuthorityOnly, ProcessEvent überspringt
 // sie beim Client.
 constexpr uintptr_t CreateItemInstance = 0x595FB80;
@@ -128,12 +118,12 @@ using FreeFn = void(__fastcall*)(void*);
 using UpgradeFn = uintptr_t(__fastcall*)(uintptr_t, ItemArray*, uintptr_t, uintptr_t, bool, int32_t);
 // UInventoryComponent::HandleItemSold(this, Item), nativ
 using SoldFn = void(__fastcall*)(uintptr_t, uintptr_t);
-using FindComponentFn = uintptr_t(__fastcall*)(uintptr_t);
 SetRewardsFn OriginalSetRewards = nullptr;
-SetRewardsFn OriginalSetupRewardChoices = nullptr;
 ConfirmFn OriginalConfirm = nullptr;
 ConfirmFn OriginalSetupInventory = nullptr;
 ConfirmFn OriginalForceUpdate = nullptr;
+ConfirmFn OriginalPanelInit = nullptr;
+SetRewardsFn OriginalSetupRewardChoices = nullptr;
 UpgradeFn OriginalUpgrade = nullptr;
 SoldFn OriginalSold = nullptr;
 ConfirmFn OriginalTryBuy = nullptr; // UShopPanelItem::TryBuyItem(this)
@@ -777,6 +767,7 @@ void NotePanelState(uintptr_t Object, uintptr_t Function, void* Params)
         std::erase_if(PanelStates, [](const auto& Entry) { return !Objects::IsLive(Entry.second.Panel); });
     const bool Open = Memory::Read<uint8_t>(reinterpret_cast<uintptr_t>(Params)).value_or(0) != 0;
     PanelStates[Object] = {Objects::RefTo(Object), Open};
+    constexpr uintptr_t PanelInventory = 0x370;
     if (!Open && Station.Active && Objects::IsA(Object, "InventoryPanel") && Pointer(Object + PanelInventory) == Station.Inventory)
         Station.Closed = true;
 }
@@ -801,6 +792,7 @@ bool PanelOpen(uintptr_t Panel)
 // Beginn und danach alle zwei Sekunden.
 std::vector<Objects::Ref> StationPanels(uintptr_t Inventory)
 {
+    constexpr uintptr_t PanelInventory = 0x370;
     std::vector<Objects::Ref> Result;
     const int32_t Total = Objects::Count();
     for (int32_t i = 0; i < Total; ++i)
@@ -1098,6 +1090,7 @@ void RestoreBackpackVisuals(uintptr_t Panel)
 {
     if (CurrentRole() != NetRole::Client || !Alive(Panel) || Memory::Read<uint8_t>(Panel + PanelIsDragging).value_or(1))
         return;
+    constexpr uintptr_t PanelInventory = 0x370;
     const uintptr_t Inventory = Pointer(Panel + PanelInventory);
     const uintptr_t Controller = LocalController();
     if (!Alive(Inventory) || !Controller || Pointer(Inventory + InventoryPlayerState) != Pointer(Controller + ControllerPlayerState))
@@ -1176,95 +1169,28 @@ void RestoreBackpackVisuals(uintptr_t Panel)
 // InventoryComponent::GetItems (0x59660C0) weiter, das [Inventar+0x108] liest; ohne Inventar der Absturz beim Lesen von 0x108.
 // Darum entfällt auch dieser Aufruf ganz. Das Log nennt Panel, Klasse, Zustand und Aufrufer, einmal je Panel, und meldet, wenn
 // dasselbe Panel später mit Inventar aufgebaut wird.
-// Warum das Inventar fehlte: Die Init des Panels (PanelInit) läuft beim Client im NativeConstruct des HUD, oft
-// bevor sein PlayerState repliziert ist. Dann überspringt sie Figur, RewardQueue und Inventar und markiert sich trotzdem als fertig;
-// nativ setzt danach nichts das Inventar (die übrigen Schreiber gelten nur dem lokalen Koop). SetRewardItems zeigt die Belohnungen
-// in genau diesem Panel (SetupRewardChoices) und stürzte beim Lesen von 0x220 ab. Ist der PlayerState inzwischen mit Figur da,
-// trägt die Mod die drei Felder so nach, wie die Init sie gesetzt hätte. Die Init erneut laufen zu lassen ginge nicht: Sie bindet
-// zwei Eingabe-Handler ohne Prüfung auf Doppel (Add statt AddUnique).
 Game::Patches::PanelsWithoutInventory SkippedPanels;
-std::atomic<uint64_t> RewardChoicesSkipped = 0;
-// Init-Felder nur nachtragen, wenn CheckSetupRewardChoices sie in diesem Build bestätigt hat.
-bool PanelInitChecked = false;
 
 uintptr_t PanelInventoryOf(uintptr_t Panel)
 {
+    constexpr uintptr_t PanelInventory = 0x370;
     return Panel ? Memory::Read<uintptr_t>(Panel + PanelInventory).value_or(0) : 0;
-}
-
-struct PanelOwner
-{
-    uintptr_t Controller = 0, PlayerState = 0, Character = 0;
-    bool Ready() const { return Character != 0; }
-};
-
-// Dieselbe Kette wie die Init: Controller aus dem Panel, sein PlayerState, dessen Figur (DDCharacter).
-PanelOwner OwnerOf(uintptr_t Panel)
-{
-    PanelOwner Owner;
-    Owner.Controller = Pointer(Panel + PanelController);
-    Owner.PlayerState = Owner.Controller && Alive(Owner.Controller) ? Pointer(Owner.Controller + ControllerPlayerState) : 0;
-    static constexpr Reflection::FieldSpec PawnField{"/Script/Engine", "PlayerState", "PawnPrivate", "ObjectProperty", 8};
-    const auto PawnOffset = Reflection::Property(PawnField);
-    const uintptr_t Pawn = PawnOffset && Owner.PlayerState && Alive(Owner.PlayerState) ? Pointer(Owner.PlayerState + PawnOffset->Offset) : 0;
-    Owner.Character = Pawn && Alive(Pawn) && Objects::IsA(Pawn, "DDCharacter") ? Pawn : 0;
-    return Owner;
-}
-
-void WritePointer(uintptr_t Address, uintptr_t Value)
-{
-    Memory::WriteBytes(Address, &Value, sizeof(Value));
-}
-
-// Der übersprungene Teil der Init (ab PanelInitPlayerState): Figur und RewardQueue nur, wo sie fehlen; das Inventar über dieselbe
-// native Suche am PlayerState.
-void CompletePanel(uintptr_t Panel, const PanelOwner& Owner)
-{
-    if (!Pointer(Panel + PanelCharacter))
-        WritePointer(Panel + PanelCharacter, Owner.Character);
-    if (!Pointer(Panel + PanelRewardQueue))
-        if (const uintptr_t Queue = reinterpret_cast<FindComponentFn>(At(FindRewardQueueComponent))(Owner.Character))
-            WritePointer(Panel + PanelRewardQueue, Queue);
-    if (const uintptr_t Inventory = reinterpret_cast<FindComponentFn>(At(FindInventoryComponent))(Owner.PlayerState))
-        WritePointer(Panel + PanelInventory, Inventory);
 }
 
 bool PanelReady(uintptr_t Panel, const char* What, uintptr_t Caller)
 {
-    using Game::Patches::PanelStep;
-    for (int Pass = 0; Pass < 3; ++Pass)
+    if (Game::Patches::PanelMayRebuild(Panel, PanelInventoryOf(Panel)))
     {
-        const bool Initialized = Panel && Memory::Read<uint8_t>(Panel + PanelInitialized).value_or(0) != 0;
-        const PanelOwner Owner = Panel && Initialized ? OwnerOf(Panel) : PanelOwner{};
-        const PanelStep Step = Game::Patches::PanelInventoryStep(Panel, PanelInventoryOf(Panel), Initialized, Owner.Ready());
-        if (Step == PanelStep::Run)
-        {
-            if (SkippedPanels.Rebuilt(Panel))
-                Core::Log::Info("Inventar: {} baut Panel {:#x} jetzt mit Inventar auf ({} Panel(s) warten noch)", What, Panel,
-                                SkippedPanels.Waiting());
-            return true;
-        }
-        if (Step == PanelStep::Complete && PanelInitChecked)
-        {
-            CompletePanel(Panel, Owner);
-            Core::Log::Info("Inventar: Panel {:#x} ({}) aus dem PlayerState ergänzt, Inventar {:#x}, Figur {:#x}, RewardQueue {:#x}", Panel,
-                            Memory::NameOf(Panel), PanelInventoryOf(Panel), Pointer(Panel + PanelCharacter), Pointer(Panel + PanelRewardQueue));
-            if (!PanelInventoryOf(Panel))
-                break;
-            continue;
-        }
-        break;
+        if (SkippedPanels.Rebuilt(Panel))
+            Core::Log::Info("Inventar: {} baut Panel {:#x} jetzt mit Inventar auf ({} Panel(s) warten noch)", What, Panel,
+                            SkippedPanels.Waiting());
+        return true;
     }
     if (SkippedPanels.Skip(Panel))
-    {
-        const PanelOwner Owner = Panel ? OwnerOf(Panel) : PanelOwner{};
-        Core::Log::Warn("Inventar: {} ohne Inventar ausgelassen, Panel {:#x} {} ({}, {}, Init {}), Controller {:#x}, PlayerState {:#x}, Figur {:#x}, "
-                        "Aufrufer {:#x}, bisher {} ausgelassen",
-                        What, Panel, Panel ? Memory::NameOf(Panel) : std::string("-"),
-                        Panel && Objects::IsA(Panel, "InventoryPanel") ? "InventoryPanel" : "andere Klasse", Panel && PanelOpen(Panel) ? "offen" : "geschlossen",
-                        Panel && Memory::Read<uint8_t>(Panel + PanelInitialized).value_or(0) ? "gelaufen" : "offen", Owner.Controller, Owner.PlayerState,
-                        Owner.Character, Caller - reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)), SkippedPanels.Skipped());
-    }
+        Core::Log::Warn("Inventar: {} ohne Inventar ausgelassen, Panel {:#x} {} ({}, {}), Aufrufer {:#x}, bisher {} ausgelassen", What,
+                        Panel, Panel ? Memory::NameOf(Panel) : std::string("-"), Panel && Objects::IsA(Panel, "InventoryPanel") ? "InventoryPanel" : "andere Klasse",
+                        Panel && PanelOpen(Panel) ? "offen" : "geschlossen",
+                        Caller - reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr)), SkippedPanels.Skipped());
     return false;
 }
 
@@ -1283,8 +1209,13 @@ void __fastcall ForceUpdateHook(uintptr_t Panel)
     OriginalForceUpdate(Panel);
 }
 
-// Testhilfe: Mit DDCOOP_TEST_REWARD_PANEL_SKIP=1 entfällt der erste Aufruf beim Client wie ohne Inventar, für den neuen Versuch in
-// ShowForClient.
+// airdrop-auswahl-absturz, Rückfall: Kommt SetupRewardChoices trotz der wartenden Init an ein Panel ohne Inventar (die nachgeholte
+// Init fand es nicht, oder ein anderer Aufrufer als ShowForClient), entfällt der Aufruf wie bei SetupInventory. ShowForClient sieht
+// den Zähler, nimmt die Bearbeitung zurück und öffnet die Auswahl nach 5 s erneut. Live-Test 30.11. ohne die wartende Init: Absturz
+// beim Lesen von 0x220 nach dem Wiederbeitritt und beim Levelaufstieg mit -NetProfile Internet.
+std::atomic<uint64_t> RewardChoicesSkipped = 0;
+
+// Testhilfe: Mit DDCOOP_TEST_REWARD_PANEL_SKIP=1 entfällt der erste Aufruf beim Client wie ohne Inventar, für den neuen Versuch.
 bool ForceRewardChoicesSkip()
 {
     static bool Used = false;
@@ -1297,7 +1228,6 @@ bool ForceRewardChoicesSkip()
     return true;
 }
 
-// Ohne Inventar zeigt das Panel nichts; ShowForClient sieht den Zähler und versucht es später erneut.
 void __fastcall SetupRewardChoicesHook(uintptr_t Panel, ItemArray* Items, int32_t Level)
 {
     if (ForceRewardChoicesSkip() || !PanelReady(Panel, "SetupRewardChoices", reinterpret_cast<uintptr_t>(_ReturnAddress())))
@@ -1306,6 +1236,70 @@ void __fastcall SetupRewardChoicesHook(uintptr_t Panel, ItemArray* Items, int32_
         return;
     }
     OriginalSetupRewardChoices(Panel, Items, Level);
+}
+
+// airdrop-auswahl-absturz, Ursache: Beim Client lief die Init des Inventar-Panels nach der Reise, bevor PlayerState und Inventar
+// repliziert waren (Live-Test 30.11.: PlayerState des Controllers null, danach Inventar, Panel-Felder dauerhaft leer). Die Init
+// läuft je Widget nur einmal, das Panel blieb ohne Inventar, und SetRewardItems las es beim Öffnen der Auswahl ungeprüft. Darum
+// wartet die Init beim Client, bis das Inventar auflösbar ist; TickHeldPanelInits holt sie dann einmal nach.
+std::vector<Objects::Ref> HeldInits;
+ULONGLONG NextInitCheck = 0;
+
+bool LocalInventoryResolvable()
+{
+    const uintptr_t Controller = LocalController();
+    const uintptr_t State = Controller ? Pointer(Controller + ControllerPlayerState) : 0;
+    return State && InventoryOf(State);
+}
+
+void __fastcall PanelInitHook(uintptr_t Panel)
+{
+    const NetRole Role = CurrentRole();
+    const bool Done = !Panel || Memory::Read<uint8_t>(Panel + PanelInitialized).value_or(1) != 0;
+    if (Done || !Game::Patches::PanelInitWaits(Role, Role != NetRole::Client || LocalInventoryResolvable()))
+    {
+        OriginalPanelInit(Panel);
+        return;
+    }
+    if (std::none_of(HeldInits.begin(), HeldInits.end(), [Panel](const Objects::Ref& Held) { return Held.Object == Panel; }))
+    {
+        HeldInits.push_back(Objects::RefTo(Panel));
+        const uintptr_t Controller = LocalController();
+        Core::Log::Info("Inventar-Panel: Init von {:#x} wartet auf das Inventar des Clients (PlayerState {})", Panel,
+                        Controller && Pointer(Controller + ControllerPlayerState) ? "da" : "fehlt");
+    }
+}
+
+void TickHeldPanelInits()
+{
+    if (HeldInits.empty())
+        return;
+    if (CurrentRole() != NetRole::Client)
+    {
+        HeldInits.clear();
+        return;
+    }
+    const ULONGLONG Now = GetTickCount64();
+    if (Now < NextInitCheck)
+        return;
+    NextInitCheck = Now + 250;
+    std::erase_if(HeldInits, [](const Objects::Ref& Held) { return !Objects::IsLive(Held); });
+    if (HeldInits.empty() || !LocalInventoryResolvable())
+        return;
+    for (const Objects::Ref& Held : std::exchange(HeldInits, {}))
+    {
+        if (!Objects::IsLive(Held))
+            continue;
+        // Wie der Aufbau des Widgets: Init, dann SetupInventory (das der Client-Refresh ohne Inventar ausgelassen hat).
+        OriginalPanelInit(Held.Object);
+        if (const uintptr_t Inventory = PanelInventoryOf(Held.Object))
+        {
+            SetupInventoryHook(Held.Object);
+            Core::Log::Info("Inventar-Panel: Init von {:#x} nachgeholt, Inventar {:#x}", Held.Object, Inventory);
+        }
+        else
+            Core::Log::Warn("Inventar-Panel: Init von {:#x} nachgeholt, Inventar fehlt weiter", Held.Object);
+    }
 }
 
 bool CheckSetRewards()
@@ -1352,37 +1346,36 @@ bool CheckForceUpdate()
            Code::Expect(At(PanelForceUpdate, 0x2C), {0x48, 0x8B, 0x97, 0x70, 0x03, 0x00, 0x00},
                         "InventoryPanel::ForceUpdateFromComponent, Inventar");
 }
-bool ApplyForceUpdate(Code::Writer&)
+bool CheckPanelInit()
 {
-    return Core::Hooks::Install(reinterpret_cast<void*>(At(PanelForceUpdate)), reinterpret_cast<void*>(&ForceUpdateHook),
-                                reinterpret_cast<void**>(&OriginalForceUpdate));
+    // Prolog bis zum Test des Flags: belegt zugleich PanelInitialized.
+    static_assert(PanelInitialized == 0x35D, "Flag-Test unten anpassen");
+    return Code::Expect(At(PanelInit), {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8B, 0xEC},
+                        "InventoryPanel Init") &&
+           Code::Expect(At(PanelInit, 0x1E), {0x44, 0x38, 0xB9, 0x5D, 0x03, 0x00, 0x00}, "InventoryPanel Init, Flag");
 }
 bool CheckSetupRewardChoices()
 {
-    // Prolog und der ungeprüfte Lesezugriff (mov rcx,[rdi+370h]; call) der Anzeige; dazu die Init, deren Felder CompletePanel
-    // nachträgt: Merker, Controller, PlayerState, Figur, Ablage von Figur und Queue, Aufruf der Inventarsuche, Ablage des Inventars.
+    // Prolog und der ungeprüfte Lesezugriff (mov rcx,[rdi+370h]; call 0x5966050).
     return Code::Expect(At(PanelSetupRewardChoices), {0x44, 0x89, 0x44, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24, 0x10, 0x55, 0x53, 0x56, 0x57},
                         "InventoryPanel::SetupRewardChoices") &&
-           Code::Expect(At(PanelSetupRewardChoices, 0x583), {0x48, 0x8B, 0x8F, 0x70, 0x03, 0x00, 0x00, 0xE8}, "InventoryPanel::SetupRewardChoices, Inventar") &&
-           Code::Expect(At(PanelInit), {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8B, 0xEC, 0x48, 0x83,
-                                        0xEC, 0x58, 0x48, 0x8B, 0xF9},
-                        "InventoryPanel::Init") &&
-           Code::Expect(At(PanelInit, 0x1E), {0x44, 0x38, 0xB9, 0x5D, 0x03, 0x00, 0x00}, "InventoryPanel::Init, Merker") &&
-           Code::Expect(At(PanelInitController), {0x48, 0x89, 0x8F, 0xC8, 0x03, 0x00, 0x00}, "InventoryPanel::Init, Controller") &&
-           Code::Expect(At(PanelInitPlayerState), {0x48, 0x8B, 0x9E, 0xB0, 0x02, 0x00, 0x00}, "InventoryPanel::Init, PlayerState") &&
-           Code::Expect(At(PanelInitCharacter), {0x48, 0x8B, 0xB3, 0x20, 0x03, 0x00, 0x00}, "InventoryPanel::Init, Figur") &&
-           Code::Expect(At(PanelInitStore), {0x48, 0x89, 0xB7, 0xB8, 0x03, 0x00, 0x00, 0x48, 0x8B, 0xCE, 0xE8}, "InventoryPanel::Init, Figur ablegen") &&
-           ExpectBranch(At(PanelInitStore, 0xA), CallRel32, FindRewardQueueComponent, "InventoryPanel::Init, RewardQueue") &&
-           Code::Expect(At(PanelInitStore, 0x28), {0x48, 0x89, 0xB7, 0xB0, 0x06, 0x00, 0x00}, "InventoryPanel::Init, RewardQueue ablegen") &&
-           ExpectBranch(At(PanelInitInventory), CallRel32, FindInventoryComponent, "InventoryPanel::Init, Inventar") &&
-           Code::Expect(At(PanelInitInventory, 5), {0x48, 0x89, 0x87, 0x70, 0x03, 0x00, 0x00}, "InventoryPanel::Init, Inventar ablegen") &&
-           Code::Expect(At(PanelInitDone), {0xC6, 0x87, 0x5D, 0x03, 0x00, 0x00, 0x01}, "InventoryPanel::Init, fertig") &&
-           (PanelInitChecked = true);
+           Code::Expect(At(PanelSetupRewardChoices, 0x583), {0x48, 0x8B, 0x8F, 0x70, 0x03, 0x00, 0x00, 0xE8},
+                        "InventoryPanel::SetupRewardChoices, Inventar");
 }
 bool ApplySetupRewardChoices(Code::Writer&)
 {
     return Core::Hooks::Install(reinterpret_cast<void*>(At(PanelSetupRewardChoices)), reinterpret_cast<void*>(&SetupRewardChoicesHook),
                                 reinterpret_cast<void**>(&OriginalSetupRewardChoices));
+}
+bool ApplyPanelInit(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(PanelInit)), reinterpret_cast<void*>(&PanelInitHook),
+                                reinterpret_cast<void**>(&OriginalPanelInit));
+}
+bool ApplyForceUpdate(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(PanelForceUpdate)), reinterpret_cast<void*>(&ForceUpdateHook),
+                                reinterpret_cast<void**>(&OriginalForceUpdate));
 }
 bool CheckUpgrade()
 {
@@ -1440,9 +1433,10 @@ constexpr uintptr_t SoldSites[] = {HandleItemSold};
 constexpr uintptr_t TryBuySites[] = {TryBuyItem};
 constexpr uintptr_t FinalizeCopySites[] = {FinalizeCopyItem};
 constexpr uintptr_t ConfirmSites[] = {MemoryFree, CreateItemInstance, PanelConfirm};
-constexpr uintptr_t SetupInventorySites[] = {FindInventoryComponent, FindRewardQueueComponent, PanelSetupInventory};
-constexpr uintptr_t ForceUpdateSites[] = {FindInventoryComponent, FindRewardQueueComponent, PanelForceUpdate};
-constexpr uintptr_t SetupRewardChoicesSites[] = {FindInventoryComponent, FindRewardQueueComponent, PanelInit, PanelInitController, PanelInitPlayerState, PanelInitCharacter, PanelInitStore, PanelInitInventory, PanelInitDone, PanelSetupRewardChoices};
+constexpr uintptr_t SetupInventorySites[] = {PanelSetupInventory};
+constexpr uintptr_t ForceUpdateSites[] = {PanelForceUpdate};
+constexpr uintptr_t PanelInitSites[] = {PanelInit};
+constexpr uintptr_t SetupRewardChoicesSites[] = {PanelSetupRewardChoices};
 const Patch List[] = {
     {"Airdrop-Auswahl: Choices des Hosts mitlesen", CheckSetRewards, ApplySetRewards, SetRewardsSites},
     {"Aufwerten beim Client nur in lokaler Bearbeitung, Host übernimmt", CheckUpgrade, ApplyUpgrade, UpgradeSites},
@@ -1452,7 +1446,8 @@ const Patch List[] = {
     {"Airdrop-Auswahl: Bestätigen bis zur Wahl des Partners halten", CheckConfirm, ApplyConfirm, ConfirmSites},
     {"Airdrop-Auswahl: Rucksack-Anzeige aus replizierten Feldern aufbauen", CheckSetupInventory, ApplySetupInventory, SetupInventorySites},
     {"Inventar-Panel: Aktualisieren ohne Inventar auslassen", CheckForceUpdate, ApplyForceUpdate, ForceUpdateSites},
-    {"Inventar-Panel: Belohnungen erst mit Inventar, Fehlendes aus dem PlayerState", CheckSetupRewardChoices, ApplySetupRewardChoices, SetupRewardChoicesSites},
+    {"Inventar-Panel: Init beim Client erst mit Inventar", CheckPanelInit, ApplyPanelInit, PanelInitSites},
+    {"Inventar-Panel: Belohnungen ohne Inventar auslassen", CheckSetupRewardChoices, ApplySetupRewardChoices, SetupRewardChoicesSites},
 };
 }
 
@@ -2509,6 +2504,7 @@ void AdvanceQueues()
 
 void Tick()
 {
+    TickHeldPanelInits();
     if (CurrentRole() == NetRole::Client)
         TickStation();
     else if (Station.Active)
@@ -2569,6 +2565,9 @@ bool ShowForClient(uint64_t SessionId, uint64_t Expected, int32_t Level, const s
     // opt-haendler-client: auch nicht, solange nach einem übernommenen Edit noch lokale Instanzen im Inventar liegen.
     if (ClientPending || Game::InventoryEdit::ClientSettling())
         return false;
+    // airdrop-auswahl-absturz: SetRewardItems öffnet das Panel und liest dessen Inventar ungeprüft. Wartet die Init noch, später.
+    if (!HeldInits.empty())
+        return false;
     CloseForClient();
     static uintptr_t SetRewards = 0;
     const uintptr_t Inventory = InventoryOfController(LocalController());
@@ -2606,7 +2605,7 @@ bool ShowForClient(uint64_t SessionId, uint64_t Expected, int32_t Level, const s
     Objects::ProcessEvent(Inventory, SetRewards, &Params);
     if (RewardChoicesSkipped != Skipped)
     {
-        // airdrop-auswahl-absturz: Panel noch ohne Inventar und PlayerState; Bearbeitung zurücknehmen, TickClient versucht es erneut.
+        // Panel noch ohne Inventar: Bearbeitung zurücknehmen, TickClient versucht es nach 5 s erneut.
         Core::Log::Warn("Airdrop-Auswahl: Panel beim Client noch ohne Inventar, neuer Versuch folgt (Sitzung {})", SessionId);
         CloseForClient();
         return false;

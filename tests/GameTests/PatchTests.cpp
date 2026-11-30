@@ -1548,29 +1548,32 @@ TEST_CASE("opt-kopierladen: Kopie des Clients nur in einer Bearbeitung, sonst ga
 
 TEST_CASE("airdrop-auswahl-absturz: Panel-Aufbau nur mit Panel und Inventar")
 {
-    using Game::Patches::PanelInventoryStep;
-    using Game::Patches::PanelStep;
-    // Mit Inventar läuft der native Aufruf, gleich ob Init und Spieler.
-    CHECK(PanelInventoryStep(0x1000, 0x2000, true, true) == PanelStep::Run);
-    CHECK(PanelInventoryStep(0x1000, 0x2000, false, false) == PanelStep::Run);
-    // Ohne Panel nie.
-    CHECK(PanelInventoryStep(0, 0x2000, true, true) == PanelStep::Skip);
-    CHECK(PanelInventoryStep(0, 0, false, true) == PanelStep::Skip);
+    using Game::Patches::PanelMayRebuild;
+    CHECK(PanelMayRebuild(0x1000, 0x2000));
+    CHECK_FALSE(PanelMayRebuild(0x1000, 0));
+    CHECK_FALSE(PanelMayRebuild(0, 0x2000));
+    CHECK_FALSE(PanelMayRebuild(0, 0));
 }
 
-TEST_CASE("airdrop-auswahl-absturz: Panel ohne Inventar nach der Init aus dem PlayerState ergänzen")
+TEST_CASE("airdrop-auswahl-absturz: Init des Inventar-Panels beim Client erst mit auflösbarem Inventar")
 {
-    using Game::Patches::PanelInventoryStep;
-    using Game::Patches::PanelStep;
-    // Init (0x5A92AD0) noch nicht gelaufen: auslassen wie bisher, NativeConstruct ruft sie selbst. Die Mod ruft sie nie: Ohne Figur
-    // liest sie einen Nullzeiger (0x5A92C6D).
-    CHECK(PanelInventoryStep(0x1000, 0, false, false) == PanelStep::Skip);
-    CHECK(PanelInventoryStep(0x1000, 0, false, true) == PanelStep::Skip);
-    // Live-Test 30.11.: Init lief vor dem PlayerState des Clients, Panel bleibt ohne Inventar markiert. Mit PlayerState und Figur
-    // die übersprungenen Felder nachtragen.
-    CHECK(PanelInventoryStep(0x1000, 0, true, true) == PanelStep::Complete);
-    // Noch ohne PlayerState oder Figur: aussetzen, ein späterer Aufruf ergänzt.
-    CHECK(PanelInventoryStep(0x1000, 0, true, false) == PanelStep::Skip);
+    using Game::Patches::PanelInitWaits;
+    // Live-Test 30.11.: Beim Client lief die Init auf Tag 1, bevor PlayerState und Inventar repliziert waren. Sie läuft je Panel
+    // nur einmal; das Panel blieb ohne Inventar, und die erste Airdrop-Auswahl stürzte ab.
+    CHECK(PanelInitWaits(NetRole::Client, false));
+    CHECK_FALSE(PanelInitWaits(NetRole::Client, true));
+    // Beim Host und ohne Sitzung ist das Inventar lokal da; die Init bleibt unverändert.
+    CHECK_FALSE(PanelInitWaits(NetRole::Host, false));
+    CHECK_FALSE(PanelInitWaits(NetRole::Standalone, false));
+}
+
+TEST_CASE("airdrop-auswahl-absturz: SetupRewardChoices am Panel ohne Inventar entfällt")
+{
+    using Game::Patches::PanelMayRebuild;
+    // Live-Test 30.11. (Wiederbeitritt, Levelaufstieg mit Latenz): Init gelaufen, Inventar des HUD-Panels leer; SetRewardItems rief
+    // SetupRewardChoices, das [Inventar+0x220] las. Ohne Inventar entfällt der Aufruf, mit Inventar läuft er.
+    CHECK_FALSE(PanelMayRebuild(0x7ff0e1dde400, 0));
+    CHECK(PanelMayRebuild(0x7ff0e1dde400, 0x7feea1f4f800));
 }
 
 TEST_CASE("airdrop-auswahl-absturz: Ausfall je Panel einmal gemeldet, Aufbau mit Inventar danach einmal")

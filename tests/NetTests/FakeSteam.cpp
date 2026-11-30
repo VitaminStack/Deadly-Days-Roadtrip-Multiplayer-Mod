@@ -194,7 +194,7 @@ struct FakeSteamNetwork::Endpoint final : SteamSockets
         return Result;
     }
 
-    SteamQuality Quality(SteamConnection) override { return {42, 1.0f}; }
+    SteamQuality Quality(SteamConnection) override { return {42, 1.0f, 262144}; }
 
     std::string DetailedStatus(SteamConnection) override
     {

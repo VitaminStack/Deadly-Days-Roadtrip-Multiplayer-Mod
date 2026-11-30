@@ -1,5 +1,8 @@
 #include "Game/DevAdapter.h"
 
+#include "Game/DevPolicy.h"
+#include "Game/ThreatAdapter.h"
+
 #include <chrono>
 #include <cstddef>
 #include <cmath>
@@ -148,6 +151,41 @@ bool SpawnZombies(std::optional<Vector> Target)
     return Spawned > 0;
 }
 
+// Eigener CheatManager fuer DD_SetThreatLevel: Im Shipping-Build bleibt APlayerController::CheatManager leer. Angelegt wie von
+// der Engine (GameplayStatics.SpawnObject, Outer der eigene Controller), aber nicht in den Controller geschrieben; die Konsole
+// bleibt ohne Cheats. Gehalten als Ref und nach Reise oder Speicherbereinigung neu angelegt.
+Objects::Ref CheatManager;
+
+uintptr_t OwnCheatManager()
+{
+    if (Objects::IsLive(CheatManager))
+        return CheatManager.Object;
+    const uintptr_t World = Patches::CurrentWorld();
+    struct { uintptr_t WorldContext; int32_t PlayerIndex; uint32_t Padding; uintptr_t ReturnValue; } Get{World, 0, 0, 0};
+    if (!World || !Call(Objects::FindNamed("Default__GameplayStatics"), "GameplayStatics", "GetPlayerController", &Get) ||
+        !Get.ReturnValue)
+        return 0;
+    const uintptr_t Class = Objects::FindObject("DDCheatManager", "/Script/DDSurvivors");
+    struct { uintptr_t ObjectClass, Outer, ReturnValue; } Spawn{Class, Get.ReturnValue, 0};
+    static_assert(sizeof(Spawn) == 24); // GameplayStatics_SpawnObject
+    if (!Class || !Call(Objects::FindNamed("Default__GameplayStatics"), "GameplayStatics", "SpawnObject", &Spawn) ||
+        !Spawn.ReturnValue)
+        return 0;
+    CheatManager = Objects::RefTo(Spawn.ReturnValue);
+    return Spawn.ReturnValue;
+}
+
+// Stufe ueber die Cheat-Funktion des Spiels: sie meldet die Aenderung an Spawner, Stoppuhr und Ton wie ein normaler Anstieg.
+bool StepThreat(bool Up)
+{
+    const int32_t Current = ReadHostThreatLevel().value_or(-1);
+    int32_t Level = DevPolicy::NextThreatLevel(Current, Up);
+    if (!Call(OwnCheatManager(), "DDCheatManager", "DD_SetThreatLevel", &Level))
+        return false;
+    Core::Log::Info("Dev: Bedrohungsstufe {} -> {}", Current, Level);
+    return true;
+}
+
 // Item-Daten, die normal als Loot vorkommen: kein Klassen-Defaultobjekt, nicht versteckt, kein Rucksack, mit Seltenheit.
 std::vector<uintptr_t> DroppableItems()
 {
@@ -237,6 +275,11 @@ std::optional<DevPosition> CursorGroundPosition()
     return Last;
 }
 
+uintptr_t OwnPawn()
+{
+    return Core::GameThread().IsDrainThread() ? PlayerPawn(0) : 0;
+}
+
 bool RunDevAction(DevAction Action, uintptr_t Player, std::optional<DevPosition> Target)
 {
     if (!Core::GameThread().IsDrainThread() || Patches::CurrentRole() == NetRole::Client || !MissionState())
@@ -249,6 +292,8 @@ bool RunDevAction(DevAction Action, uintptr_t Player, std::optional<DevPosition>
     case DevAction::ToggleGodmode: Done = ToggleGodmode(Player); break;
     case DevAction::SpawnZombies: Done = SpawnZombies(Target); break;
     case DevAction::SpawnRandomItem: Done = SpawnRandomItem(Player); break;
+    case DevAction::ThreatUp: Done = !Player && StepThreat(true); break;
+    case DevAction::ThreatDown: Done = !Player && StepThreat(false); break;
     }
     Core::Log::Info("Dev: Aktion {} fuer {} {}", static_cast<int>(Action), Player ? "einen Client" : "den eigenen Spieler",
                     Done ? "ausgefuehrt" : "fehlgeschlagen");
