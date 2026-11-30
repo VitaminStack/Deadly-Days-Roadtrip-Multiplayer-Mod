@@ -17,6 +17,7 @@
 //    (`tod-client`, `opt-tempo-upgrades`).
 #include <windows.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <map>
 #include <vector>
@@ -278,6 +279,45 @@ void RestoreStuckDash(Figure& Entry, uintptr_t Component, uint64_t Now, const ch
 }
 
 // Host: Bewegung der Client-Figur aus ihrem Ort messen. Tempo und Beschleunigung sind beim Host fast immer 0.
+// Laufende GA_Dash-Instanzen der Figuren, deren Dodge-Werte die Mod repariert: beim Client die eigene Figur, beim Host
+// seine Kopie der Client-Figur. Endet die letzte Instanz einer Figur, ohne dass ihre Aufgabe die Werte zurückgestellt hat
+// (Abbruch, etwa weil der Host eine verkettete Aktivierung ablehnt oder der Client seinen Dodge vor dem verspäteten Start
+// beim Host beendet), stellt die Mod sie sofort zurück.
+// Eine abgebrochene Instanz kann laut bIsActive noch Hunderte Millisekunden aktiv bleiben (gemessen: Host lehnt eine
+// verkettete Aktivierung ab, der Client rutschte 750 ms). Darum gilt ein Dodge nur so lange als laufend, wie seine
+// Schub-Aufgabe dauert, plus etwas Spielraum.
+struct RunningDash
+{
+    uintptr_t Ability = 0;
+    uintptr_t Character = 0;
+    uint64_t Since = 0;
+};
+std::vector<RunningDash> RunningDashes;
+
+bool DashRunning(uintptr_t Character, uint64_t Now)
+{
+    std::erase_if(RunningDashes, [Now](const RunningDash& Dash) {
+        if (!Alive(Dash.Ability) || !Memory::Read<uint8_t>(Dash.Ability + AbilityIsActive).value_or(0))
+            return true;
+        const uintptr_t Task = Memory::ReadPointer(Dash.Ability + DashTaskOffset).value_or(0);
+        const auto Duration = Task && Alive(Task) ? Memory::Read<float>(Task + RootMotionDuration) : std::nullopt;
+        return Now - Dash.Since > DashExpectedMs(Duration);
+    });
+    return std::ranges::any_of(RunningDashes, [Character](const RunningDash& Dash) { return Dash.Character == Character; });
+}
+
+// Dodge-Werte ohne laufende Instanz sofort zurückstellen; wahr, wenn zurückgestellt.
+bool RestoreAbortedDash(Figure& Entry, uintptr_t Component, uint64_t Now)
+{
+    if (!DashSettingsLeft(Memory::Read<float>(Component + MovementGroundFriction).value_or(1.f),
+                          Memory::Read<float>(Component + MovementGravityScale).value_or(1.f)) ||
+        DashRunning(Entry.Character, Now) || !RestoreDashSettings(Entry.Character, Component))
+        return false;
+    Entry.Dash = {};
+    ++Entry.DashRestores;
+    return true;
+}
+
 void SampleRemoteMovement(Figure& Entry, uint64_t Now)
 {
     const uintptr_t Controller = Memory::ReadPointer(Entry.Character + PawnController).value_or(0);
@@ -285,9 +325,15 @@ void SampleRemoteMovement(Figure& Entry, uint64_t Now)
     if (!Alive(Controller) || !Root || Memory::Read<uint8_t>(Controller + ActorRemoteRole).value_or(0) != RoleAutonomousProxy)
         return;
     // Kommt die Aktivierung erst nach dem Ende beim Client an, beendet der Host den Dodge sofort mit; dann hängen die
-    // Werte an seiner Kopie der Client-Figur (gemessen in dodge-client-live, 214 ms Verzug).
+    // Werte an seiner Kopie der Client-Figur (gemessen in dodge-client-live, 214 ms Verzug). Die Zeitgrenze bleibt Rückfall.
     if (const uintptr_t Component = Memory::ReadPointer(Entry.Character + CharacterMovement).value_or(0))
-        RestoreStuckDash(Entry, Component, Now, "Client-Figur beim Host");
+    {
+        if (RestoreAbortedDash(Entry, Component, Now))
+            Core::Log::Info("Bewegung: Dodge der Client-Figur beim Host abgebrochen, Reibung und Schwerkraft sofort zurückgesetzt "
+                            "(Reparatur {})", Entry.DashRestores);
+        else
+            RestoreStuckDash(Entry, Component, Now, "Client-Figur beim Host");
+    }
     const auto Location = Memory::Read<Vector>(Root + SceneRelativeLocation);
     if (!Location)
         return;
@@ -308,29 +354,6 @@ void SampleRemoteMovement(Figure& Entry, uint64_t Now)
 // Controllers jeden Frame mit (0, 0), darum setzt die Mod sie erst direkt vor dem Start des Dodges.
 uintptr_t DashActivateFunction = 0;
 uintptr_t DashEndFunction = 0; // GA_Dash_C.K2_OnEndAbility
-// Client: laufende eigene GA_Dash-Instanzen. Endet die letzte, ohne dass ihre Aufgabe die Werte zurückgestellt hat
-// (Abbruch, etwa weil der Host eine verkettete Aktivierung ablehnt), stellt die Mod sie sofort zurück.
-// Eine abgebrochene Instanz kann laut bIsActive noch Hunderte Millisekunden aktiv bleiben (gemessen: Host lehnt eine
-// verkettete Aktivierung ab, der Client rutschte 750 ms). Darum gilt ein Dodge nur so lange als laufend, wie seine
-// Schub-Aufgabe dauert, plus etwas Spielraum.
-struct OwnDash
-{
-    uintptr_t Ability = 0;
-    uint64_t Since = 0;
-};
-std::vector<OwnDash> OwnDashes;
-
-bool OwnDashRunning(uint64_t Now)
-{
-    std::erase_if(OwnDashes, [Now](const OwnDash& Dash) {
-        if (!Alive(Dash.Ability) || !Memory::Read<uint8_t>(Dash.Ability + AbilityIsActive).value_or(0))
-            return true;
-        const uintptr_t Task = Memory::ReadPointer(Dash.Ability + DashTaskOffset).value_or(0);
-        const auto Duration = Task && Alive(Task) ? Memory::Read<float>(Task + RootMotionDuration) : std::nullopt;
-        return Now - Dash.Since > DashExpectedMs(Duration);
-    });
-    return !OwnDashes.empty();
-}
 
 uint64_t BlockedDeadDashes = 0;
 
@@ -414,13 +437,10 @@ void CheckFigure(Figure& Entry, uint64_t Now)
     }
     if (*Role == RoleAutonomousProxy)
         SyncWalkSettings(Entry, Component, "eigenen");
-    const float Friction = Memory::Read<float>(Component + MovementGroundFriction).value_or(1.f);
-    const float Gravity = Memory::Read<float>(Component + MovementGravityScale).value_or(1.f);
-    if (DashSettingsLeft(Friction, Gravity) && !OwnDashRunning(Now) && RestoreDashSettings(Entry.Character, Component))
+    if (RestoreAbortedDash(Entry, Component, Now))
     {
-        Entry.Dash = {};
         Core::Log::Info("Bewegung: Dodge der eigenen Figur abgebrochen, Reibung und Schwerkraft sofort zurückgesetzt (Reparatur {})",
-                        ++Entry.DashRestores);
+                        Entry.DashRestores);
         return;
     }
     RestoreStuckDash(Entry, Component, Now, "eigenen Figur");
@@ -480,6 +500,7 @@ void ResumeDash(const HeldDash& Held, PlanarDirection Input)
 {
     if (const uintptr_t Controller = RemoteController(Held.Character))
         WriteControllerInput(Controller, Input);
+    RunningDashes.push_back({Held.Ability, Held.Character, GetTickCount64()});
     uint8_t Params[16]{};
     ResumingDash = true;
     Objects::ProcessEvent(Held.Ability, DashActivateFunction, Params);
@@ -545,8 +566,7 @@ bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function)
     const NetRole Role = CurrentRole();
     if (Function == DashEndFunction)
     {
-        if (Role == NetRole::Client)
-            std::erase_if(OwnDashes, [Object](const OwnDash& Dash) { return Dash.Ability == Object; });
+        std::erase_if(RunningDashes, [Object](const RunningDash& Dash) { return Dash.Ability == Object; });
         return false;
     }
     Figure* Entry = Role == NetRole::Host || Role == NetRole::Client ? FigureOfAbility(Object) : nullptr;
@@ -577,12 +597,9 @@ bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function)
         // Hängen noch Werte eines abgebrochenen Dodges, nähme GA_Dash sie als „vorher“ und stellte sie am Ende wieder her.
         const uintptr_t Component = Memory::ReadPointer(Entry->Character + CharacterMovement).value_or(0);
         const uint64_t Now = GetTickCount64();
-        if (Component && !OwnDashRunning(Now) &&
-            DashSettingsLeft(Memory::Read<float>(Component + MovementGroundFriction).value_or(1.f),
-                             Memory::Read<float>(Component + MovementGravityScale).value_or(1.f)) &&
-            RestoreDashSettings(Entry->Character, Component))
+        if (Component && RestoreAbortedDash(*Entry, Component, Now))
             Core::Log::Info("Bewegung: Dodge-Werte vor neuem Dodge zurückgesetzt");
-        OwnDashes.push_back({Object, Now});
+        RunningDashes.push_back({Object, Entry->Character, Now});
         const DashInput Value = ReportedDashInput(Key, Raw.value_or(PlanarDirection{}));
         OutgoingInputs.push_back(Value);
         Core::Log::Info("Bewegung: eigener Dodge (Schluessel {}) mit Richtung ({:.2f},{:.2f}) an den Host gemeldet", Key, Value.X, Value.Y);
@@ -595,6 +612,7 @@ bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function)
     if (const auto Reported = ReportedInputs[Controller].Take(Key, Now))
     {
         WriteControllerInput(Controller, {Reported->X, Reported->Y});
+        RunningDashes.push_back({Object, Entry->Character, Now});
         Core::Log::Info("Bewegung: Client-Dodge (Schluessel {}) mit gemeldeter Richtung ({:.2f},{:.2f})", Key, Reported->X, Reported->Y);
         return false;
     }
@@ -615,7 +633,7 @@ void TickMovement(NetRole Role, bool Second)
         HeldDashes.clear();
         ReportedInputs = {};
         OutgoingInputs.clear();
-        OwnDashes.clear();
+        RunningDashes.clear();
         if (Role == NetRole::Standalone)
             return;
     }

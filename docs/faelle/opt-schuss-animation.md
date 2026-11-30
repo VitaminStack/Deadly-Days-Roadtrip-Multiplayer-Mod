@@ -68,6 +68,12 @@ nach einem abgebrochenen eigenen Dodge (`src/Game/MovementPatches.cpp`) schaltet
   21000 Einheiten Weg, TickState (Tick-Funktion `+0x0B`) 0, bei allen anderen Wackeln 0x04; Pause-Schalter `+0x309`/`+0x2B4` 0.
   Client-Log: fast jeder eigene Dodge „Dodge der eigenen Figur abgebrochen, Reibung und Schwerkraft sofort zurückgesetzt“.
   Beim Host war der Tick der Client-Figur während ihres Dodges 50 ms aus und danach wieder an.
+- [Belegt, ein PC, Run, 30.11.2026, Meldung „zittert nach“ bei 1 von 10 Dodges] Beim Host startet der Dodge der Client-Figur
+  verspätet (angehalten bis zur gemeldeten Richtung); endete er beim Client vorher, brach er beim Host ohne Rückstellung ab. Die
+  Kopie der Client-Figur lief dann 0,77 s mit Reibung 0 und ohne Laufanimation, bis die Zeitgrenze von 750 ms griff (Host-Log
+  „Dodge-Werte der Client-Figur beim Host hingen … seit 750 ms“). Der Host führt jetzt seine laufenden Dodges der Client-Figur wie
+  der Client die eigenen und stellt beim Abbruch sofort zurück. Danach in 13 Dodges Tick beim Host höchstens 0,13 s aus, Host-Log
+  „Dodge der Client-Figur beim Host abgebrochen, … sofort zurückgesetzt“; Mensch: „sehen sauber aus“.
 
 Projektile beim Client: Die Bewegungskomponente simuliert nach dem Wiederverwenden aus dem Pool mit dem Tempo des vorigen Schusses
 und dreht das Projektil danach. Ein Hook hinter `AActor::OnRep_ReplicatedMovement` (`src/Game/ProjectilePatches.cpp`) schreibt beim
@@ -78,8 +84,8 @@ Client das replizierte Tempo in die Komponente (`src/Game/ProjectileVelocityPoli
 
 ## Nächster Schritt
 
-Sichtprüfung beider Fenster: Projektile beim Client in Flugrichtung ohne Zickzack, eigene Client-Figur läuft nach Dodges weiter
-animiert. Dann Live-Sitzung auf zwei PCs: sieht der Host die Client-Figur noch doppelt oder zitternd?
+Sichtprüfung auf einem PC bestanden (Projektile, Dodge-Ende). Live-Sitzung auf zwei PCs: sieht der Host die Client-Figur noch
+doppelt oder zitternd?
 
 ## Abnahme
 
