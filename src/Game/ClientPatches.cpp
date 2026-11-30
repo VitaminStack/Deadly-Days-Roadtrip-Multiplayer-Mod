@@ -43,6 +43,8 @@ constexpr uintptr_t FinishMission = 0x58EC080;
 constexpr uintptr_t FuelMeterBeginPlay = 0x58DCD30;        // UFuelMeter::BeginPlay (VTable +0x3E8)
 constexpr uintptr_t FuelMeterOnRepCurrentFuel = 0x58FC320; // UFuelMeter::OnRep_CurrentFuel, nativ
 constexpr uintptr_t FuelMeterCurrent = 0xF8;               // UFuelMeter.CurrentFuel, docs/OFFSETS.md
+constexpr uintptr_t FuelMeterChangeEvent = 0xC0;           // UFuelMeter.CurrentFuelChangeEvent
+constexpr uintptr_t FuelMeterFullAnnounced = 0xF0;         // UFuelMeter: FuelFullEvent schon gemeldet (bool, ohne Reflexion)
 constexpr uintptr_t TriggerEndRound = 0x5909FE0;
 constexpr uintptr_t RunSaveRoundChanged = 0x5938CF0; // URunPersistencyManager::OnRoundChanged
 constexpr uintptr_t RunSaveResave = 0x5940CB0;       // URunPersistencyManager::ResavePersistable
@@ -105,9 +107,23 @@ bool __fastcall CanBusTakeOffHook(uintptr_t ExtractionPoint, uint8_t* OutReason)
 using FuelMeterFn = void(__fastcall*)(uintptr_t);
 FuelMeterFn OriginalFuelMeterBeginPlay = nullptr;
 
+// Nachmeldung an die Tankanzeige nach einem Wiederbeitritt, nur Game Thread.
+struct FuelAnnouncement
+{
+    uintptr_t Meter = 0, World = 0;
+    ULONGLONG Since = 0, LastChange = 0;
+};
+FuelAnnouncement PendingFuelAnnouncement;
+
+int32_t FuelListeners(uintptr_t Meter)
+{
+    return Memory::Read<int32_t>(Meter + FuelMeterChangeEvent + 8).value_or(0); // TMulticastInlineDelegate: Num nach dem Zeiger
+}
+
 // UFuelMeter::BeginPlay: Basis, dann CurrentFuel (+0xF8) = 0. Beim Beitritt in eine laufende Zone hat der Client den Tank des Hosts
-// dann schon repliziert (OnRep_CurrentFuel kam 3 ms vorher); der Client behält ihn und meldet ihn wie OnRep_CurrentFuel an
-// Anzeige und Voll-Ereignis (client-buspfeil). Allein und beim Host unverändert.
+// dann schon repliziert (OnRep_CurrentFuel kam 3 ms vorher); der Client behält ihn (client-buspfeil). Die Anzeigen der HUD binden
+// sich erst danach (die HUD wartet auf den GameState), darum meldet TickFuelAnnouncement den Tank noch einmal, sobald sie hängen.
+// Allein und beim Host unverändert.
 void __fastcall FuelMeterBeginPlayHook(uintptr_t Meter)
 {
     const float Received = Memory::Read<float>(Meter + FuelMeterCurrent).value_or(0.0f);
@@ -116,7 +132,8 @@ void __fastcall FuelMeterBeginPlayHook(uintptr_t Meter)
     if (!FuelMeterKeepsReceivedFuel(CurrentRole() == NetRole::Client, Owner && IsA(Owner, "DDMissionGameState"), Received) ||
         !Memory::WriteBytes(Meter + FuelMeterCurrent, &Received, sizeof(Received)))
         return;
-    reinterpret_cast<FuelMeterFn>(At(FuelMeterOnRepCurrentFuel))(Meter);
+    const ULONGLONG Now = GetTickCount64();
+    PendingFuelAnnouncement = {Meter, CurrentWorld(), Now, Now};
     Core::Log::Info("Tank: Client behält den empfangenen Tank des Hosts ({:.0f}) über den Start der Anzeige", Received);
 }
 
@@ -622,6 +639,43 @@ const Patch List[] = {
 std::span<const Patch> ClientPatches()
 {
     return List;
+}
+
+void TickFuelAnnouncement(NetRole Role)
+{
+    FuelAnnouncement& Pending = PendingFuelAnnouncement;
+    if (!Pending.Meter)
+        return;
+    if (Role != NetRole::Client || CurrentWorld() != Pending.World || !OriginalFuelMeterBeginPlay)
+    {
+        Pending = {};
+        return;
+    }
+    const ULONGLONG Now = GetTickCount64();
+    const int32_t Listeners = FuelListeners(Pending.Meter);
+    static int32_t LastListeners = 0;
+    if (Listeners != LastListeners)
+        Pending.LastChange = Now;
+    LastListeners = Listeners;
+    switch (NextFuelAnnounceStep(Listeners, Now - Pending.Since, Now - Pending.LastChange))
+    {
+    case FuelAnnounceStep::Wait:
+        return;
+    case FuelAnnounceStep::GiveUp:
+        Core::Log::Info("Tank: keine Anzeige am Tank des Clients gebunden, keine Nachmeldung");
+        break;
+    case FuelAnnounceStep::Announce:
+    {
+        // Wie OnRep_CurrentFuel: Wert an die Anzeigen, bei vollem Tank FuelFullEvent. Das kam beim Beitritt schon vor dem Binden,
+        // darum die Marke „gemeldet“ zurücksetzen; das native OnRep setzt sie wieder.
+        const uint8_t NotAnnounced = 0;
+        Memory::WriteBytes(Pending.Meter + FuelMeterFullAnnounced, &NotAnnounced, sizeof(NotAnnounced));
+        reinterpret_cast<FuelMeterFn>(At(FuelMeterOnRepCurrentFuel))(Pending.Meter);
+        Core::Log::Info("Tank: Tank des Hosts an {} gebundene Anzeigen des Clients nachgemeldet", Listeners);
+        break;
+    }
+    }
+    Pending = {};
 }
 
 bool FollowHostRoundEnd()

@@ -371,6 +371,16 @@ inline bool FuelMeterKeepsReceivedFuel(bool IsNetClient, bool IsGroupTank, float
     return IsNetClient && IsGroupTank && std::isfinite(Received) && Received > 0.0f;
 }
 
+// Nach dem behaltenen Tank: erneut melden, sobald Anzeigen gebunden sind und eine Sekunde lang keine weitere dazukam (die HUD bindet
+// Leiste und zwei Tankanzeigen nacheinander, erst wenn der GameState da ist). Nach 30 s ohne Anzeige aufgeben.
+enum class FuelAnnounceStep { Wait, Announce, GiveUp };
+constexpr FuelAnnounceStep NextFuelAnnounceStep(int32_t Listeners, uint64_t SinceStartMs, uint64_t SinceChangeMs)
+{
+    if (Listeners > 0 && SinceChangeMs >= 1000)
+        return FuelAnnounceStep::Announce;
+    return SinceStartMs > 30000 ? FuelAnnounceStep::GiveUp : FuelAnnounceStep::Wait;
+}
+
 // Den Sensenmann erzeugt nur der Host. Der AReaperSpawner des Clients hat denselben Zeitgeber und legte ohne Autoritätsprüfung
 // einen zweiten, nur lokalen Sensenmann an (karte-nach-labyrinth-absturz). Der des Hosts kommt über die Replikation.
 constexpr bool ReaperMaySpawn(bool IsNetClient)

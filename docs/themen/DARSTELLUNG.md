@@ -13,7 +13,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 - Blut, Fleisch und Körperteile beim Tod eines Gegners, XP-Bälle, Schuss- und Nachladesound, Aufsammelsound.
 - Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
-- Pfeil zum Bus (gelbe Bus-Markierung je Figur) bei vollem Tank: Der Client führt die native Abfahrtsprüfung aus und verwirft nur ihre Antwort, dabei setzt das Spiel die Freigabe, an der die Markierung hängt. Nach einem Wiederbeitritt behält er den replizierten Tank, den `UFuelMeter::BeginPlay` sonst auf 0 setzte ([Fallakte](../faelle/client-buspfeil.md), `py tools/spike/bus_indicator.py`).
+- Pfeil zum Bus (gelbe Bus-Markierung je Figur) bei vollem Tank: Der Client führt die native Abfahrtsprüfung aus und verwirft nur ihre Antwort, dabei setzt das Spiel die Freigabe, an der die Markierung hängt. Nach einem Wiederbeitritt behält er den replizierten Tank, den `UFuelMeter::BeginPlay` sonst auf 0 setzte, und meldet ihn nativ an die Tankanzeige nach, sobald die HUD gebunden ist ([Fallakte](../faelle/client-buspfeil.md), `py tools/spike/bus_indicator.py`).
 - Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für die Titanen-Zone, [Fallakte](../faelle/opt-zonenziel-anzeige.md).
 
 ## Code

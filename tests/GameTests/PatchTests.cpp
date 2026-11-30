@@ -1302,6 +1302,11 @@ TEST_CASE("Busabfahrt und Rundenende entscheidet nur der Host")
     CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, true, std::numeric_limits<float>::quiet_NaN()));
     CHECK_FALSE(FuelMeterKeepsReceivedFuel(false, true, 120.0f));
     CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, false, 3000.0f)); // PlayerState-Tank, Wert der Vorlage
+    // Nachmeldung an die HUD: erst wenn Anzeigen hängen und eine Sekunde keine weitere dazukam.
+    CHECK(NextFuelAnnounceStep(0, 500, 500) == FuelAnnounceStep::Wait);
+    CHECK(NextFuelAnnounceStep(3, 1500, 400) == FuelAnnounceStep::Wait);
+    CHECK(NextFuelAnnounceStep(3, 2500, 1000) == FuelAnnounceStep::Announce);
+    CHECK(NextFuelAnnounceStep(0, 30001, 30001) == FuelAnnounceStep::GiveUp);
     CHECK(MissionFinishAllowed(false, false));
     CHECK(MissionFinishAllowed(false, true));
     CHECK(MissionFinishAllowed(true, true));
