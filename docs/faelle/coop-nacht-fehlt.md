@@ -111,20 +111,30 @@ startet die Nacht nach dem Stand des Hosts (`0xF00`); welche übrigen Empfänger
   (`DDCOOP_TEST_MAP_PROFILE`) Übergang beim Host nach 2,6 s, beim Client 2 s später mit 148,1 s Rest, Nacht 150 auf beiden Seiten. Ohne Profil landete `-Map` auf einer
   Boss-Karte: Dort ist der `ManualNightController` aktiv, die Nacht startet nur der Bossablauf, nativ wie allein.
 
-## Wieder offen: Übergang beim Client schlagartig
+## Übergang beim Client schlagartig (wieder geöffnet 30.11.2026, behoben)
 
-- [Belegt, Meldung des Menschen beim Zusehen, 30.11.2026, ein PC, zwei Instanzen] Beim Client ist der Tag/Nacht-Wechsel nicht
-  fließend: Es ist entweder Tag oder Nacht, beim Wechsel wird es schlagartig Nacht. Beim Host ist der Übergang fließend wie
-  vorgesehen.
-- [Vermutung] Der Client startet den nativen Übergang zwar mit der Restzeit des Hosts, die Darstellung des Übergangs (Licht oder
-  Nachtanteil, den die `NightModeComponent` über die Übergangszeit hochzieht) läuft beim Client aber nicht mit, etwa weil ein Wert
-  nur beim Host fortgeschrieben oder beim Client von der Replikation überschrieben wird. Prüfidee: Übergangswerte der Komponente
-  auf beiden Seiten während des Wechsels mitschreiben und vergleichen.
+- [Belegt, Meldung des Menschen beim Zusehen, 30.11.2026, ein PC, zwei Instanzen] Beim Client war der Tag/Nacht-Wechsel nicht
+  fließend: entweder Tag oder Nacht, beim Wechsel schlagartig Nacht. Beim Host fließend.
+- [Belegt, nachgestellt, Bildvergleich beider Fenster] Während der Host abdunkelt (Mond auf der Uhr), zeigt der Client vollen Tag.
+- [Belegt, Log] Ursache: Im Übergang meldete der Host „Nacht Host: Stand nicht lesbar (Phase 1, Rest -1, Start 150), der Client
+  bekommt keinen“ und danach 150 s nichts. Der Client bekam erst Phase 2 und startete den Übergang mit „Nacht in 0.1 s“. Dieselbe
+  Folge in allen Sitzungen vom 30.11.2026 mit Nacht, mit und ohne `DD_SetTimeSinceMissionStart`.
+- [Belegt, Diagnose-Log] Die Restzeit fehlte, weil `TransitionRemaining` die Parameter von `K2_GetTimerRemainingTimeHandle` in
+  statischen Konstanten hielt und die dort leer blieben (Handle leer, Rückgabe leer), obwohl Funktion und Bibliothek gefunden waren
+  und dieselbe Suche im selben Aufruf daneben Handle bei 8 und Rückgabe bei 16 lieferte. Ein Fehlschlag in der statischen
+  Initialisierung blieb für die ganze Sitzung stehen. [Vermutung] Warum die statische Initialisierung leer blieb, ist nicht
+  geklärt; am 29.11.2026 lief derselbe Code mit Restzeit.
+- Behebung: `ResolveTimerCall` löst Bibliothek, Funktion und beide Parameter bei jedem Aufruf neu auf, bis alles gefunden ist, und
+  merkt erst dann das Ergebnis. Fehlt etwas, warnt das Log einmal mit den gefundenen Teilen.
+- [Belegt, 30.11.2026, ein PC, zwei Instanzen, `-Mod -Tunnel Lobby -Godmode`, Tag 1] Host „Tag 1, Phase 1, Rest 150.0 s“, Client
+  2 s später „Übergang gestartet, Nacht in 148.1 s“, Nacht beim Host 12:45:07,15, beim Client 12:45:07,44. Bildvergleich alle 5 s
+  über den Übergang: Beide dunkeln gleichzeitig und fließend ab (mittlere Helligkeit Host 119 → 54, Client 108 → 34, Tiefpunkt bei
+  beiden nach 110 s). Der Client ist schon am Tag gleichmäßig etwas dunkler als der Host, das liegt nicht an der Nacht.
 
 ## Nächster Schritt
 
-Übergangswerte der `NightModeComponent` (und des Lichts) bei Host und Client während des Wechsels zur Nacht messen, Ursache des
-Sprungs beim Client belegen.
+Live zu zweit: Nacht und Übergang gleichzeitig bei beiden, nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den
+Host.
 
 ## Abnahme
 
