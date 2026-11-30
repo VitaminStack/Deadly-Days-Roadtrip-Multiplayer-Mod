@@ -29,7 +29,7 @@ std::atomic<State> Current = State::Pending;
 Code::Writer Caves;
 
 // Reihenfolge wie bisher in Install. Ticks fragen über ListOn nach, ob ihre Liste steht.
-enum ListIndex : size_t { Player, Client, Camera, Inventory, Travel, Widget, HealthBar, Airdrop, Exp, RemoteP2, Reward, Map, LocalDevice, Character, BodyPart, EnemyTelegraph, DamageNumber, WeaponSound, RouteMap, ListCount };
+enum ListIndex : size_t { Player, Client, Camera, Inventory, Travel, Widget, HealthBar, Airdrop, Exp, RemoteP2, Reward, Map, LocalDevice, Character, BodyPart, EnemyTelegraph, DamageNumber, WeaponSound, RouteMap, WalkAnimation, ListCount };
 std::array<bool, ListCount> Enabled{};
 bool PartialMode = false;
 bool CoreListsSet = false; // Player und Client gesetzt, siehe CoopBlocked
@@ -197,7 +197,7 @@ bool Install()
         {"Travel", TravelPatches()}, {"Widget", WidgetPatches()}, {"HealthBar", HealthBarPatches()}, {"Airdrop", AirdropPatches()},
         {"Exp", ExpPatches()}, {"RemoteP2", RemoteP2Patches()}, {"Reward", RewardPatches(), RewardTickOptionalSites()}, {"Map", MapPatches(), RoundStatsTickOptionalSites()},
         {"LocalDevice", LocalDevicePatches()}, {"Character", CharacterPatches()}, {"BodyPart", BodyPartPatches()}, {"EnemyTelegraph", EnemyTelegraphPatches()}, {"DamageNumber", DamageNumberPatches()}, {"WeaponSound", WeaponSoundPatches()},
-        {"RouteMap", RouteMapPatches()},
+        {"RouteMap", RouteMapPatches()}, {"WalkAnimation", WalkAnimationPatches()},
     }};
     std::vector<Patch> All;
     for (const PatchList& List : Lists)
