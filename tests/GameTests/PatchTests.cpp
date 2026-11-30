@@ -954,6 +954,39 @@ TEST_CASE("Gefahr der Nacht bucht nur der Host (coop-nacht-fehlt)")
     CHECK_FALSE(NightThreatMayTick(true)); // Netz-Client: Nacht nur für Darstellung, die Stufe meldet der Host (0xC00)
 }
 
+TEST_CASE("Währungsanzeige wartet beim Client auf ihre Währung (client-ladeende)")
+{
+    CHECK_FALSE(CurrencyDisplayWaits(false, false)); // Host und Einzelspieler: nativer Aufbau wie bisher, auch ohne Währung
+    CHECK_FALSE(CurrencyDisplayWaits(true, true));   // Client mit Währung: sofort
+    CHECK(CurrencyDisplayWaits(true, false));        // Client vor dem GameState: zurückhalten
+    CHECK(NextCurrencyDisplayStep(true, true, false, 500) == CurrencyDisplayStep::Wait);
+    CHECK(NextCurrencyDisplayStep(true, true, true, 500) == CurrencyDisplayStep::Release);
+    CHECK(NextCurrencyDisplayStep(true, true, false, CurrencyDisplayWaitMs) == CurrencyDisplayStep::Release); // wie bisher, nur später
+    CHECK(NextCurrencyDisplayStep(false, true, true, 500) == CurrencyDisplayStep::Drop); // andere Welt
+    CHECK(NextCurrencyDisplayStep(true, false, true, 500) == CurrencyDisplayStep::Drop); // Anzeige abgebaut
+}
+
+TEST_CASE("Ladeende beim Client nur für lokale Darstellung (client-ladeende)")
+{
+    CHECK(ClientRunsLoadingEnd("LevelMusic", "OnLoadingFinished"));
+    CHECK(ClientRunsLoadingEnd("FMODAudioParameterComponent", "OnLoadingFinished"));
+    CHECK(ClientRunsLoadingEnd("BP_FoliageSetting_C", "OnLoadingFinished_Event"));
+    CHECK(ClientRunsLoadingEnd("BP_EffectDensityVisibilitySetting_C", "CustomEvent"));
+    CHECK_FALSE(ClientRunsLoadingEnd("BP_EffectDensityVisibilitySetting_C", "OnLoadingFinished"));
+    // Abläufe des Hosts und Repliziertes bleiben aus.
+    for (const std::string_view Class : {"EnemySpawner", "ReaperSpawner", "ManualNightController", "AutoNightController", "PetApplier",
+                                         "DDDifficultyModifierSubsystem", "DayModifierRule", "ExtractionPointBase", "Airdrop_Rewarder",
+                                         "MusicManagerSubsystem", "LocalCoopSubsystem", "WP_UI_C",
+                                         "WP_VersionNumberOverlay_C", "DDLoadingScreen"})
+        CHECK_FALSE(ClientRunsLoadingEnd(Class, "OnLoadingFinished"));
+    CHECK_FALSE(ClientRunsLoadingEnd("LevelMusic", "BeginPlay"));
+    CHECK_FALSE(ClientLoadingEndDue(false, true, 5000, false)); // Host und Einzelspieler haben den nativen Ladeablauf
+    CHECK_FALSE(ClientLoadingEndDue(true, false, 5000, false)); // ohne GameState
+    CHECK_FALSE(ClientLoadingEndDue(true, true, 1999, false));
+    CHECK(ClientLoadingEndDue(true, true, ClientLoadingEndDelayMs, false));
+    CHECK_FALSE(ClientLoadingEndDue(true, true, 5000, true)); // einmal je Welt
+}
+
 TEST_CASE("Bewegung: Tempo der eigenen Figur folgt dem Attribut (tod-client)")
 {
     // Erster Wert wird übernommen, auch volles Tempo.
