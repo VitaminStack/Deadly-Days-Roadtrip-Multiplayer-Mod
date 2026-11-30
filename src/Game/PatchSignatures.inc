@@ -150,6 +150,7 @@
 {0x05A79750, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40 48 8B F1 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ??", 0, "CurrencyDisplayConstruct"}, // WidgetPatches.cpp
 {0x05A7B75B, 0, "E8 ?? ?? ?? ?? 48 8B 4D 10 48 33 CC E8 ?? ?? ?? ?? 4C 8D 9C 24 30 01 00 00 49 8B 5B 38", 0, "ClientRefreshCallSite"}, // ClientPatches.cpp
 {0x05A7C250, 0, "40 56 41 56 48 83 EC 28 48 8B F1 E8 ?? ?? ?? ?? 48 8D 96 E8 03 00 00", 0, "CurrencyDisplayDestruct"}, // WidgetPatches.cpp
+{0x05A92AD0, 0, "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 58 48 8B F9 45 33 FF", 0, "PanelInit"}, // RewardPatches.cpp
 {0x05A941D0, 0, "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC 50 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 40 48 8B F9 C6 81 00 09 00 00 01 E8 ?? ?? ?? ??", 0, "ClientRefreshFunction"}, // ClientPatches.cpp
 {0x05ABA540, 0, "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 81 EC 80 00 00 00 48 8B F9 83 B9 5C 03 00 00 FF", 0, "OpenPanel"}, // RouteMapPatches.cpp
 {0x05ABA627, 0, "48 8B 07 48 8B CF FF 90 C8 02 00 00 80 B8 68 01 00 00 03", 0, "OpenPanelRoleCheck"}, // RouteMapPatches.cpp
