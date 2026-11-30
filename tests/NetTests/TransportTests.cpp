@@ -185,6 +185,7 @@ TEST_CASE("Host und Client tunneln Spielpakete per P2P in beide Richtungen")
     CHECK(WaitFor([&] { return Client.Stats().PacketsFromSteam >= 1 && Host.Stats().Connections == 1; }));
     const TransportStats Stats = Client.Stats();
     CHECK(Stats.PingMs == 42);
+    CHECK(Stats.SendRate == 262144); // Steam-Senderate der Verbindung, im Log der Transportzeile
     CHECK(Stats.Route == "Relay fra");
     CHECK_FALSE(Stats.IsHost);
     CHECK(Host.Stats().IsHost);

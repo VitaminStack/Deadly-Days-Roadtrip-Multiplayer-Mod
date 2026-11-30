@@ -61,6 +61,7 @@ struct SteamQuality
 {
     int32_t PingMs = -1;
     float Quality = -1.0f;
+    int32_t SendRate = -1; // Senderate, die Steam der Verbindung zugesteht, B/s
 };
 
 class SteamSockets

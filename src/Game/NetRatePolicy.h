@@ -11,8 +11,8 @@
 // tests/GameTests/NetRatePolicyTests.cpp.
 namespace Game::NetRate
 {
-// Bytes je Sekunde und Client, gleich SendRateMax des Steam-Tunnels. Unter Last kamen damit 76 % der Ortsänderungen beim Client an,
-// mit 500000 nur 56 % (Fallakte docs/faelle/opt-gegner-spawnverzug.md).
+// Bytes je Sekunde und Client, gleich der Senderate des Steam-Tunnels (SendRateMin und SendRateMax). Unter Last kamen damit 76 % der Ortsänderungen beim Client an,
+// mit 500000 nur 56 % (docs/themen/NETZWERK.md, Senderate).
 inline constexpr int32_t CoopBytesPerSecond = 1000000;
 
 // Zielrate oder keine, wenn nichts zu schreiben ist. TestOverride kommt aus DDCOOP_TEST_NET_RATE: 0 lässt die Werte der

@@ -2,8 +2,8 @@
 // 100000 B/s gesättigt; neue Gegner erscheinen beim Client Sekunden später, Ortsupdates kommen alle 4 bis 5 s. Native
 // Replikation bleibt, nur ihr Budget wächst: MaxClientRate und MaxInternetClientRate des NetDrivers begrenzen, was ein Client
 // aushandeln darf, CurrentNetSpeed jeder Client-Verbindung ist das Budget, nach dem der Host je Takt sendet. Eine spätere
-// Aushandlung kann die Verbindung zurücksetzen, darum jede Sekunde. Keine Nachricht, kein Hook. Fallakte:
-// docs/faelle/opt-gegner-spawnverzug.md
+// Aushandlung kann die Verbindung zurücksetzen, darum jede Sekunde. Keine Nachricht, kein Hook. Messung:
+// docs/themen/NETZWERK.md, Abschnitt Senderate
 #include <windows.h>
 
 #include <cstdlib>
