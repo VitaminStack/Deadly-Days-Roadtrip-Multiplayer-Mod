@@ -119,6 +119,8 @@ void PrepareItemAbilities(uintptr_t Function, void* Params);
 // Aus ProcessEvent, vor dem Original: holt beim Host SetupAbility für Fähigkeiten mit Zustand der Client-Figur nach.
 void PrepareRemoteAbilityState(uintptr_t Object, uintptr_t Function);
 void TickMovement(NetRole Role, bool Second);
+// opt-gegner-spawnverzug, Host: Netzrate je Client über den Unreal-Standard anheben (NetRatePatches.cpp).
+void TickNetRate(NetRole Role, bool Second);
 // opt-laufanimation-client, Host: Tempo der Client-Figur fuer ihre Laufanimation aus ihrem Ort messen lassen.
 void TickWalkAnimation(NetRole Role, bool Second);
 void TickRemoteP2(NetRole Role);

@@ -84,6 +84,7 @@ struct TransportStats
     unsigned Connections = 0;
     int32_t PingMs = -1;
     float Quality = -1.0f;
+    int32_t SendRate = -1;
     uint64_t PacketsToSteam = 0;
     uint64_t PacketsFromSteam = 0;
     uint64_t BytesToSteam = 0;

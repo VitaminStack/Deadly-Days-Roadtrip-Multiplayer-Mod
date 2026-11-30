@@ -20,7 +20,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `opt-highway-ziel` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-itemsack-flug` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-waffen-hover` | P2 | [Problem](#probleme) | parallel | wenig |
-| `opt-gegner-spawnverzug` | P2 | [Problem](#probleme) | parallel | mittel |
 | `doku-rest-ist-zustand` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
 | `game-readme-kuerzen` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
 | `ps-skripte-pruefen` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
@@ -52,7 +51,6 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 | `opt-dash-ruecksprung-host` | P2 | Dasht der Client, springt die Kopie seiner Figur beim Host nach dem Dodge um 30 bis 250 Einheiten zurück (Live 28.11.2026: 3120 Rücksprünge in 63 min); die gemeinsame Kamera des Hosts kann dabei rucken. Abgespalten aus `opt-kamera-ruck`. **Fertig, wenn** die Kopie bei Dodge-Ketten ohne Rücksprung über 50 Einheiten folgt und der Mensch beim Dash keinen Ruck sieht. **Einstieg** [Fallakte](docs/faelle/opt-dash-ruecksprung-host.md) | parallel | wenig |
 | `opt-itemsack-flug` | P2 | Itemsäcke aus Containern werden beim Client erst direkt an der Figur sichtbar, der Ausstoß fehlt. **Fertig, wenn** der Client die Säcke wie der Host aus dem Container fliegen sieht, auf einem PC mit zwei Instanzen im Bildvergleich belegt. **Einstieg** [Live-Test 13.11. abends](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-13112026-abends-livetest-1311-abend) | parallel | wenig |
 | `opt-waffen-hover` | P2 | Beim Client hebt das Inventar beim Überfahren einer Waffe mit der Maus die Items nicht hervor, die auf die Waffe wirken; beim Host schon. Lokal lösen: die native Hervorhebung aus den replizierten Inventardaten anzeigen, keine neue Nachricht. **Fertig, wenn** der Client beim Überfahren dieselben Items hervorgehoben sieht wie der Host, auf einem PC im Bildvergleich belegt. | parallel | wenig |
-| `opt-gegner-spawnverzug` | P2 | Unter Wellenlast (`!wave`) erscheinen neue Gegner beim Client bis rund 8 s später als beim Host. **Fertig, wenn** ein Lesevergleich beider Instanzen (etwa `tools/spike/enemy_sync.py`) unter Wellenlast für neue Gegner höchstens 1 s Verzug beim Client misst. | parallel | mittel |
 
 ## Verbesserungen
 

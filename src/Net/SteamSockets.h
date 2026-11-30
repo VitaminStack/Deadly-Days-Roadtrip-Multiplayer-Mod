@@ -61,6 +61,7 @@ struct SteamQuality
 {
     int32_t PingMs = -1;
     float Quality = -1.0f;
+    int32_t SendRate = -1; // Senderate, die Steam der Verbindung zugesteht, B/s
 };
 
 class SteamSockets
@@ -101,6 +102,6 @@ std::shared_ptr<SteamSockets> LoadSteamSockets(std::string* Reason = nullptr);
 // Ersetzt IPv4-Adressen durch <ip>, damit keine Adressen in Logs landen. 127.0.0.1 bleibt stehen.
 std::string MaskAddresses(const std::string& Text);
 
-// Kurzfassung der Route aus DetailedStatus: "Relay fra" bei Steam-Relays, "ohne Relay" bei anderer Angabe, "unbekannt" ohne Status.
+// Kurzfassung der Route aus DetailedStatus: "Relay fra" bei Steam-Relays, "no relay" bei anderer Angabe, "unknown" ohne Status.
 std::string RouteSummary(const std::string& DetailedStatus);
 }

@@ -98,7 +98,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     SendMessageW(Window, WM_TIMER, 1, 0);
     std::vector<std::wstring> Texts;
     EnumChildWindows(Window, ReadStaticText, reinterpret_cast<LPARAM>(&Texts));
-    REQUIRE(Texts.size() == 5);
+    REQUIRE(Texts.size() == 6);
     const std::wstring ExpectedPrefix = L"DDCoop v" + std::to_wstring(Net::Protocol::ModVersion) + L" | ";
     CHECK(Texts[0] == ExpectedPrefix + L"Offline");
     // Auch bei Missionsstart und danach in der MetaBase bleibt die Versionsquelle identisch.
@@ -107,7 +107,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     SendMessageW(Window, WM_TIMER, 1, 0);
     Texts.clear();
     EnumChildWindows(Window, ReadStaticText, reinterpret_cast<LPARAM>(&Texts));
-    REQUIRE(Texts.size() == 5);
+    REQUIRE(Texts.size() == 6);
     CHECK(Texts[0] == ExpectedPrefix + L"In game");
     Status.State = UI::SessionState::Offline;
     UI::Overlay().Publish(Status);
@@ -115,6 +115,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     CHECK(Texts[1] == L"Lobby test message");
     CHECK(Texts[2].find(L"Role:") != std::wstring::npos);
     CHECK(Texts[4] == L"Desync: test diagnostics");
+    CHECK(Texts[5].find(L"Godmode: off") == 0); // Dev-Status, zuletzt angelegt
     CHECK(IsWindowEnabled(GetDlgItem(Window, 101)));
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 106))); // Nothing to copy without a lobby.
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 102)));
@@ -195,7 +196,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     CHECK(SendMessageW(Notice, WM_NCHITTEST, 0, 0) == HTTRANSPARENT);
     CHECK(SendMessageW(Notice, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
     const HWND ForegroundBefore = GetForegroundWindow();
-    UI::Overlay().PublishNotice("Der Host hat das Spiel angehalten");
+    UI::Overlay().PublishNotice("The host paused the game");
     SendMessageW(Window, WM_TIMER, 1, 0);
     CHECK_FALSE(IsWindowVisible(Notice)); // Der Testprozess hat kein Spielfenster.
     CHECK(GetForegroundWindow() == ForegroundBefore);

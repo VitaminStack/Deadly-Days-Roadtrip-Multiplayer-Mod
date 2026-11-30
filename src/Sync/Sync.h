@@ -10,6 +10,16 @@ namespace Sync
 using DiagnosticSink = std::function<void(std::string)>;
 // Entwicklerwerkzeug: liefert die seit dem letzten Aufruf gedrueckten Dev-Knoepfe als Bitmaske (1 << Game::DevAction).
 void BindDevSource(std::function<uint32_t()> Source);
+// Entwicklerwerkzeug: Stand fuer den Dev-Tab, bei jeder Aenderung. Godmode der eigenen Figur wie von dieser Seite angefordert,
+// Bedrohungsstufe nur beim Host (sonst -1), Last die letzte Aktion mit Ergebnis.
+struct DevStatus
+{
+    bool Godmode = false;
+    int32_t Threat = -1;
+    std::string Last;
+};
+using DevStatusSink = std::function<void(DevStatus)>;
+void BindDevStatusSink(DevStatusSink Sink);
 // Hinweistext für den Spieler, leer nimmt ihn weg. Bisher nur: Der Host hält die Weltzeit an (opt-boss-tafel-client).
 void BindNoticeSink(std::function<void(std::string)> Sink);
 // live-protokoll: liefert die seit dem letzten Aufruf gesetzten Testermarken (F9), die Zahl der Drücke.

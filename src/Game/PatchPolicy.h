@@ -779,6 +779,15 @@ constexpr bool PanelMayRebuild(uintptr_t Panel, uintptr_t Inventory)
     return Panel != 0 && Inventory != 0;
 }
 
+// airdrop-auswahl-absturz: Die native Init des Inventar-Panels holt das Inventar einmal aus dem PlayerState des lokalen
+// Controllers und markiert das Panel danach als initialisiert, auch wenn es fehlte. Beim Client kann sie laufen, bevor PlayerState
+// und Inventar repliziert sind; das Panel bliebe ohne Inventar, bis das Spiel es abbaut. Darum wartet die Init beim Client, bis
+// das Inventar auflösbar ist, und läuft dann einmal vollständig.
+constexpr bool PanelInitWaits(NetRole Role, bool InventoryResolvable)
+{
+    return Role == NetRole::Client && !InventoryResolvable;
+}
+
 // Panels, deren Aufbau ohne Inventar ausgelassen wurde. Skip meldet den ersten Ausfall je Panel (für das Log), Rebuilt genau
 // einmal, wenn dasselbe Panel danach mit Inventar aufgebaut wird. Der Schlüssel ist die Adresse; ein später an derselben
 // Adresse neu angelegtes Panel kann eine Meldung erben, das betrifft nur das Log.
