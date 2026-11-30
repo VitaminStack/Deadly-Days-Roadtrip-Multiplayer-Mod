@@ -203,6 +203,10 @@ Mit `DDCOOP_TEST_MAP_PROFILE_EVERY=2` gilt das Profil nur für jede zweite Missi
 dazwischen kommt das Profil des Routenknotens. So wechseln Karten-Event und normale Karte, und die Reise aus einem Event in eine
 normale Karte lässt sich in einer Sitzung mehrmals fahren (`karte-nach-labyrinth-absturz`).
 
+Mit `DDCOOP_TEST_REWARD_PANEL_SKIP=1` lässt der Client die erste Anzeige einer Airdrop-Auswahl aus wie ohne Inventar am Panel; 5 s
+später öffnet `ShowForClient` sie erneut (`airdrop-auswahl-absturz`). Mit Titanen-Karte und `-NetProfile Internet` landet der erste
+Airdrop nach rund 70 s ohne Eingaben, `!shop choose 0` und `!shop confirm 0` wählen auf beiden Seiten.
+
 Mit `DDCOOP_TEST_CLIENT_MAP_DELAY_MS=<ms>` beginnt der Client jede Kartenerzeugung frühestens so viele Millisekunden nach dem Aufruf
 des Spiels, wie ein langsamer Client (`spawn-nach-kartenaufbau`). Log: `Karte: Testschalter DDCOOP_TEST_CLIENT_MAP_DELAY_MS`. Der
 Schalter verschiebt nur den Start der Erzeugung, nicht ihre Dauer und nicht das Eintreffen der eigenen Figur. Der Host ignoriert ihn,

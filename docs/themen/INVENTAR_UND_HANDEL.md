@@ -68,7 +68,7 @@ Mehr: [src/Game/README.md](../../src/Game/README.md).
 
 ## Offene Fehler
 
-- [airdrop-auswahl-absturz](../faelle/airdrop-auswahl-absturz.md): Client stürzte bei einer Airdrop-Auswahl ohne Inventar am Panel ab. Ursache: Die einmalige Init des Inventar-Panels läuft beim Client oft vor seinem PlayerState und lässt Figur, RewardQueue und Inventar leer. `SetupInventory`, `ForceUpdateFromComponent` und `SetupRewardChoices` ergänzen diese Felder jetzt aus dem PlayerState und entfallen nur, solange er fehlt; die Auswahl öffnet `ShowForClient` dann erneut. Levelaufstieg und Wiederbeitritt auf einem PC belegt, eine Wahl im ergänzten Panel noch nicht.
+- [airdrop-auswahl-absturz](../faelle/airdrop-auswahl-absturz.md): Client stürzte bei einer Airdrop-Auswahl ohne Inventar am Panel ab. Ursache: Die einmalige Init des Inventar-Panels läuft beim Client oft vor seinem PlayerState und lässt Figur, RewardQueue und Inventar leer. `SetupInventory`, `ForceUpdateFromComponent` und `SetupRewardChoices` ergänzen diese Felder jetzt aus dem PlayerState und entfallen nur, solange er fehlt; die Auswahl öffnet `ShowForClient` dann erneut. Levelaufstieg, Wiederbeitritt und eine Wahl im ergänzten Panel auf einem PC belegt.
 - Was im Spiel noch zu prüfen ist: [Spicker](../ERLEDIGT.md#bestätigungstests-ausstehend), etwa `lager-edit-ablehnung` und `opt-metabase-inventar`.
 
 ## Historie

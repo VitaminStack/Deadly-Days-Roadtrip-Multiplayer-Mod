@@ -39,27 +39,33 @@ powershell -ExecutionPolicy Bypass -File tools/spike/Start-Session.ps1 -Build -M
 ## Fix
 
 Die Hooks an `SetupInventory`, `ForceUpdateFromComponent` und neu `SetupRewardChoices` entscheiden über `PanelInventoryStep`
-(`src/Game/PatchPolicy.h`): Mit Inventar läuft der Aufruf nativ. Lief die Init noch nicht, ruft die Mod sie zuerst. Lief sie ohne
-PlayerState und sind PlayerState und Figur (`DDCharacter`) jetzt da, trägt die Mod Figur, RewardQueue und Inventar so nach, wie die Init
-sie gesetzt hätte, mit denselben nativen Suchen (`0x5A58340`, `0x57C01D0`). Sonst entfällt der Aufruf. Entfällt
-`SetupRewardChoices`, nimmt `ShowForClient` die Bearbeitung zurück und öffnet die Auswahl nach 5 s erneut. Die Prüfbytes der Init
-stehen in `CheckSetupRewardChoices`; ohne sie trägt die Mod nichts nach. Tests in `tests/GameTests/PatchTests.cpp`.
+(`src/Game/PatchPolicy.h`): Mit Inventar läuft der Aufruf nativ. Lief die Init ohne PlayerState und sind PlayerState und Figur
+(`DDCharacter`, `PawnPrivate` per Reflexion) jetzt da, trägt die Mod Figur, RewardQueue und Inventar so nach, wie die Init sie gesetzt
+hätte, mit denselben nativen Suchen (`0x5A58340`, `0x57C01D0`). Sonst entfällt der Aufruf, auch vor der Init: Die ruft `NativeConstruct`
+selbst, und die Mod ruft sie nie, weil sie ohne Figur einen Nullzeiger liest (`0x5A92C6D`). Entfällt `SetupRewardChoices`, nimmt
+`ShowForClient` die Bearbeitung zurück und öffnet die Auswahl nach 5 s erneut. Die Prüfbytes der Init stehen in
+`CheckSetupRewardChoices`; ohne sie trägt die Mod nichts nach. Tests in `tests/GameTests/PatchTests.cpp`.
+Testschalter: `DDCOOP_TEST_REWARD_PANEL_SKIP=1` lässt den ersten `SetupRewardChoices` beim Client aus (für den neuen Versuch).
 
 ## Messung
 
-Ein PC, zwei Instanzen, Build `26786272`, `-NetProfile Internet` (Mittel 60 ms, 1,3 % Verlust), 30.11.2026:
+Ein PC, zwei Instanzen, Build `26786272`, `-NetProfile Internet` (Mittel 60 ms, 1,3 % Verlust), 30.11.2026, drei Läufe:
 
 | Fall | Client-Log | Ergebnis |
 |---|---|---|
-| Levelaufstieg Stufe 2, erste Auswahl der Karte | „Panel … (WP_Inventory_Panel) aus dem PlayerState ergänzt, Inventar …, Figur …, RewardQueue …“, „Panel beim Client mit 3 Choices geöffnet“ | Auswahl sichtbar („Nimm 1 von 3 Items“), kein Absturz |
-| Wiederbeitritt in die offene Auswahl | Weltwechsel „Spieler=0“, 4,5 s später dieselbe Zeile „aus dem PlayerState ergänzt“, Panel geöffnet | Auswahl sichtbar, kein Absturz |
+| Levelaufstieg, erste Auswahl der Karte (Lauf 1) | „Panel … (WP_Inventory_Panel) aus dem PlayerState ergänzt …“, „Panel beim Client mit 3 Choices geöffnet“ | Auswahl sichtbar („Nimm 1 von 3 Items“), kein Absturz |
+| Wiederbeitritt in die offene Auswahl (Lauf 1 und 3) | Weltwechsel „Spieler=0“, 4,5 bis 4,6 s später „aus dem PlayerState ergänzt“, Panel geöffnet | Auswahl sichtbar, kein Absturz |
+| Wahl im ergänzten Panel (Lauf 3, `!shop choose 0`, `!shop confirm 0`) | „Client bestätigt im Panel, Wahl=2“, „Host hat Edit … übernommen“; Host: „ins Inventar des Clients gelegt=true“ | Wahl gebucht |
+| Neuer Versuch (Lauf 2, Testschalter) | „neuer Versuch folgt“, „Ausgangsstand wiederhergestellt, vollständig=true“, 5,3 s später „Panel beim Client mit 3 Choices geöffnet“ | genau 3 Choices, Wahl gebucht |
 
-In beiden Fällen kein „Init läuft zuerst“: Die Init war gelaufen, das Panel trug ohne Fix den Merker ohne Inventar.
+Nicht jeder Lauf trifft den Zustand: In Lauf 2 und bei der ersten Auswahl von Lauf 3 hatte das Panel sein Inventar schon (keine Zeile
+„ergänzt“); der Wiederbeitritt traf ihn beide Male. In Lauf 2 und 3 scheitert danach das per `!shop confirm` nachgeholte Bestätigen
+des Hosts („nach 10 Versuchen nicht übernommen“), mit und ohne Ergänzung gleich; dieselbe Meldung steht in Logs seit dem 21.11.
 
 ## Nächster Schritt
 
-Eine Wahl im ergänzten Panel bestätigen (Item in den Rucksack ziehen, dann Bestätigen). Das geht nicht über den Testkanal, dafür
-braucht es einen Menschen oder einen Test zu zweit; die RewardQueue am Panel (`+0x6B0`) kommt erst dabei zum Tragen.
+Über die Kennung entscheidet der Nutzer (Bestätigungstest-Fehlschlag von `airdrop-auswahl-absturz` oder neue Kennung). Danach
+Fallakte auflösen.
 
 ## Abnahme
 

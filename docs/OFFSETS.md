@@ -186,10 +186,10 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `InventoryComponent::SetRewardItems` | `0x59808C0` | `(this, TArray*, Level)`, ruft `SetupRewardChoices` |
 | `InventoryPanel.HandleConfirmButton` | `0x5A6CB20` | liest `+0x7A0`, dann `+0x3E0`; bricht bei `IsDragging` (`+0x790`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
-| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest `InventoryComponent` bei `+0x370` ohne Prüfung; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Ruft zuerst die Init. Hook ergänzt fehlende Felder (`airdrop-panel-init`) |
-| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | ruft `SetupInventory`, liest danach `[this+0x370]` ungeprüft. Hook wie bei `SetupInventory` |
-| `InventoryPanel::SetupRewardChoices` | `0x5A96860` | liest `[this+0x370]` ungeprüft, Hook wie `SetupInventory` |
-| InventoryPanel-Init | `0x5A92AD0` | einmalig (`+0x35D`), setzt `+0x370` u. a. aus dem PlayerState |
+| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest `+0x370` (Inventar) ohne Prüfung; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook ergänzt fehlende Felder |
+| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | ruft `SetupInventory`, dann `0x59660C0([this+0x370])`, liest `[+0x108]`. Hook ebenso |
+| `InventoryPanel::SetupRewardChoices` | `0x5A96860` | `0x5966050([this+0x370])` ungeprüft. Hook ebenso |
+| InventoryPanel-Init | `0x5A92AD0` | einmalig (`+0x35D`), aus Controller `+0x3C8` und PlayerState: Figur `+0x3B8`, Queue `+0x6B0` (`0x5A58340`), Inventar `+0x370` (`0x57C01D0`) |
 | `DefaultFocusableButton.ParentPanel` | `+0x3A8` | Panel des Knopfs (UUserWidget); der Bestätigen-Knopf des Inventar-Panels heißt `MainButton`, gefärbt über `UserWidget.SetColorAndOpacity` (`bestaetigen-alle`) |
 | `InventoryPanel.SnapRepresentationToTile` | `0x5A92030` | richtet UI und Pixelpositions-Cache an einem Feld aus (Feld mal 66 px, Ausgleich nur bei Drehung 1 und 3); der native Ablage-Weg übergibt nicht den Pivot, vermutlich die obere linke Ecke der belegten Fläche; reflektierte Parameter: ItemRepresentation `+0`, FIntVector2 `+8`, CanvasPanel `+0x10`, Größe `0x18` |
 | `UItemRepresentation`, Größe aus der Itemform | `0x5AB5120` | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
