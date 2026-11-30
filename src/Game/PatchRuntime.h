@@ -60,6 +60,8 @@ std::span<const Patch> EnemyTelegraphPatches();
 std::span<const Patch> DamageNumberPatches();
 // client-treffer-blut, in der Liste DamageNumber: Hook am VFX-Spawner der Gegner, Host markiert Treffer-Blut (BloodAdapter.h).
 Patch HitBloodPatch();
+// Stellen von HitBloodPatch: Der Tick der Liste DamageNumber (Gegnersounds) braucht sie nicht, siehe PatchList::TickOptional.
+std::span<const uintptr_t> HitBloodTickOptionalSites();
 // opt-waffen-sound: Host meldet seine Nachladesounds, Client startet Schuss- und Nachladesound lokal (WeaponSoundAdapter.h).
 std::span<const Patch> WeaponSoundPatches();
 // opt-routenkarte: Routenkarte des Hosts beim Client (RouteMapAdapter.h).

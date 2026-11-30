@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <vector>
+#include "Game/BloodPolicy.h"
 #include "Game/DamageNumberAdapter.h"
 
 // opt-schadenszahlen, Host -> Client: die Treffer eines Takts, für die der Host seinen Schadenszahl-Handler aufgerufen hat.
@@ -20,8 +21,7 @@ inline constexpr size_t HitBytes = 30;
 inline constexpr uint64_t MaxGuid = 0x3FFFFFFFFFFFFFull;
 inline constexpr float MaxDamage = 1.0e9f;
 inline constexpr float MaxCoordinate = 1.0e7f;
-// Obergrenze der Blut-Skala; die Partikelzahl wächst linear mit ihr.
-inline constexpr float MaxBloodScale = 100.f;
+inline constexpr float MaxBloodScale = Game::MaxHitBloodScale;
 
 // opt-schadenszahlen-verlust: Der Host zählt die Revision je angenommener Nachricht um 1 hoch. Der Client erkennt daran, ob
 // zwischen zwei empfangenen Nachrichten welche fehlen. Eine kleinere oder gleiche Revision heißt neuer Host, also Neustart.
@@ -41,8 +41,7 @@ inline bool Valid(const Game::DamageNumberHit& Hit)
 {
     const auto Coordinate = [](float Value) { return std::isfinite(Value) && std::fabs(Value) <= MaxCoordinate; };
     return Hit.Guid && Hit.Guid <= MaxGuid && std::isfinite(Hit.Damage) && Hit.Damage >= 0.f && Hit.Damage <= MaxDamage &&
-           Coordinate(Hit.X) && Coordinate(Hit.Y) && Coordinate(Hit.Z) && std::isfinite(Hit.BloodScale) && Hit.BloodScale >= 0.f &&
-           Hit.BloodScale <= MaxBloodScale;
+           Coordinate(Hit.X) && Coordinate(Hit.Y) && Coordinate(Hit.Z) && Game::HitBloodScaleValid(Hit.BloodScale);
 }
 
 // Leer, wenn die Liste leer, zu lang oder ein Treffer ungültig ist.

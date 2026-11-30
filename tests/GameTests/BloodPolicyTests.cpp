@@ -1,6 +1,7 @@
 #include <doctest.h>
 
 #include <array>
+#include <limits>
 
 #include "Game/BloodPolicy.h"
 
@@ -40,6 +41,17 @@ TEST_CASE("client-treffer-blut: Treffer-Blut nur beim Client, nur markiert, nur 
     CHECK_FALSE(HitBloodShouldPlay(true, true, true, true, false, 0)); // Gegner ohne HitVfx
     CHECK(HitBloodShouldPlay(true, true, true, true, true, HitBloodMaxPerTick - 1));
     CHECK_FALSE(HitBloodShouldPlay(true, true, true, true, true, HitBloodMaxPerTick));
+}
+
+TEST_CASE("client-treffer-blut: nur gültige Skalen gehen in 0xA00")
+{
+    CHECK(HitBloodScaleValid(0.f));
+    CHECK(HitBloodScaleValid(1.f));
+    CHECK(HitBloodScaleValid(MaxHitBloodScale));
+    CHECK_FALSE(HitBloodScaleValid(-0.01f)); // der Spawner klemmt negative Werte, der Host markiert sie nicht
+    CHECK_FALSE(HitBloodScaleValid(MaxHitBloodScale * 2));
+    CHECK_FALSE(HitBloodScaleValid(std::numeric_limits<float>::quiet_NaN()));
+    CHECK_FALSE(HitBloodScaleValid(std::numeric_limits<float>::infinity()));
 }
 
 TEST_CASE("client-treffer-blut: Host markiert den jüngsten gemerkten Treffer des Gegners, nur einmal")

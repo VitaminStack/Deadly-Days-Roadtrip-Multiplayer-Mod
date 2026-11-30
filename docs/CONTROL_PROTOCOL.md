@@ -450,9 +450,9 @@ Byte der Marken zusätzlich Bit 1 (Treffer-Blut) und am Ende die Skala des Bluts
 1 + 30 × Anzahl Bytes. Ohne Bit 1 steht dort 1. Ein Client mit Version 28 lehnt die neue Länge ab, deshalb steigt die Version.
 
 Bit 1 setzt der Host nur, wenn der Treffer-Override seines Gegners für genau diesen gemerkten Treffer `HitVfx` gespawnt hat (Hook
-am VFX-Spawner, Zuordnung zum jüngsten noch unmarkierten Treffer dieses Gegners). Der Client spawnt dann `HitVfx` mit
-`HitVfxSettings` und dieser Skala am Ziel, wenn es bei ihm ein lebender `EnemyBase` mit `HitVfx` ist, höchstens 32 je Takt, und
-schreibt die Skala in das Feld, mit dem `ActivateDeathVFX` später die Todeseffekte skaliert. Lokal bleiben Spawner, Partikel und
+am VFX-Spawner, Zuordnung zum jüngsten noch unmarkierten Treffer dieses Gegners) und nur mit gültiger Skala. Der Client spawnt dann
+`HitVfx` mit `HitVfxSettings` und dieser Skala am Ziel, wenn es bei ihm ein lebender `EnemyBase` mit `HitVfx` ist, höchstens 32 je Takt,
+und schreibt die Skala in das Feld, mit dem `ActivateDeathVFX` später die Todeseffekte skaliert, außer der Gegner ist eben gestorben. Lokal bleiben Spawner, Partikel und
 Ort. Es entscheidet der Host. Ein verlorenes Paket kostet Blut, keine Wiederholung, keine Antwort.
 
 ## Nachladesound (Mod-Kompatibilität 13)

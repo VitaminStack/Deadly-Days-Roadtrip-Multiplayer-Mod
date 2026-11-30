@@ -28,6 +28,15 @@ constexpr bool BloodShouldPlay(bool Client, bool Enemy, bool Alive, bool Recent,
 
 // client-treffer-blut: Obergrenze für Treffer-Blut je Mod-Takt; ein Takt bringt höchstens 64 gemeldete Treffer.
 inline constexpr int HitBloodMaxPerTick = 32;
+// Obergrenze der Blut-Skala in 0xA00; die Partikelzahl wächst linear mit ihr.
+inline constexpr float MaxHitBloodScale = 100.f;
+
+// Wahr für eine Skala, die 0xA00 tragen darf. Der Host markiert einen Treffer mit anderer Skala nicht, damit ein einzelner Wert
+// nicht das ganze Paket ungültig macht.
+constexpr bool HitBloodScaleValid(float Scale)
+{
+    return Scale == Scale && Scale >= 0.f && Scale <= MaxHitBloodScale; // NaN ist sich selbst ungleich
+}
 
 // Wahr, wenn der Client das Treffer-Blut eines vom Host gemeldeten Treffers lokal spawnen soll: Der Host hat es gespawnt
 // (Marke), das Ziel ist beim Client ein lebender Gegner mit HitVfx, die Obergrenze ist nicht erreicht.

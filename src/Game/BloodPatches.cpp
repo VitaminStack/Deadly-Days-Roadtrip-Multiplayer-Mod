@@ -85,7 +85,7 @@ ULONGLONG NextLog = 0;
 struct HitCounters
 {
     uint64_t HostHits = 0, HostDeaths = 0, HostOther = 0;                                        // Host
-    uint64_t Played = 0, NoEnemy = 0, Dead = 0, NoVfx = 0, Limit = 0, Native = 0, BadScale = 0; // Client
+    uint64_t Played = 0, NoEnemy = 0, Dead = 0, NoVfx = 0, Limit = 0, Native = 0, BadScale = 0, AfterDeath = 0; // Client
     float MinScale = 0, MaxScale = 0;
     bool operator==(const HitCounters&) const = default;
 } Hit, HitLogged;
@@ -189,8 +189,8 @@ void LogHitCounters(bool Client)
     HitLogged = Hit;
     if (Client)
         Core::Log::Info("Treffer-Blut Client: gespielt {}, Ziel kein Gegner {}, Ziel weg {}, ohne HitVfx {}, Obergrenze {}, "
-                        "Skala ungültig {}, Gegentest aus {}",
-                        Hit.Played, Hit.NoEnemy, Hit.Dead, Hit.NoVfx, Hit.Limit, Hit.BadScale, Hit.Native);
+                        "Skala ungültig {}, Gegentest aus {}, nach Multi_OnDie {}",
+                        Hit.Played, Hit.NoEnemy, Hit.Dead, Hit.NoVfx, Hit.Limit, Hit.BadScale, Hit.Native, Hit.AfterDeath);
     else
         Core::Log::Info("Treffer-Blut Host: Treffer-Spawns {} (Skala {:.2f} bis {:.2f}), Tod-Blut {}, andere Spawns {}", Hit.HostHits,
                         Hit.MinScale, Hit.MaxScale, Hit.HostDeaths, Hit.HostOther);
@@ -220,6 +220,15 @@ ULONGLONG Remember(uintptr_t Object, ULONGLONG Now, bool& SeenBefore)
     RecentDeaths[RecentNext] = Recent{Object, Now};
     RecentNext = (RecentNext + 1) % RecentSize;
     return Last;
+}
+
+// Wahr, wenn für Object eben Multi_OnDie ankam (Ringpuffer, BloodRepeatMs).
+bool DiedRecently(uintptr_t Object, ULONGLONG Now)
+{
+    for (const auto& Entry : RecentDeaths)
+        if (Entry.Object == Object)
+            return BloodRecent(Entry.Ms, Now);
+    return false;
 }
 
 void ObserveDeath(uintptr_t Object, uintptr_t Function, void*)
@@ -373,6 +382,11 @@ Patch HitBloodPatch()
 {
     return List[0];
 }
+
+std::span<const uintptr_t> HitBloodTickOptionalSites()
+{
+    return HitBloodSites;
+}
 }
 
 namespace Game
@@ -387,9 +401,14 @@ void PlayHitBlood(uintptr_t Enemy, float Scale)
         ++Hit.Native;
         return;
     }
-    if (!std::isfinite(Scale) || Scale < 0.f)
+    if (!HitBloodScaleValid(Scale))
     {
         ++Hit.BadScale;
+        return;
+    }
+    if (!Enemy)
+    {
+        ++Hit.Dead; // Ziel beim Client unbekannt oder schon abgebaut
         return;
     }
     static const uintptr_t HitVfx = FieldOffset(HitVfxSpec);
@@ -411,8 +430,13 @@ void PlayHitBlood(uintptr_t Enemy, float Scale)
     }
     ++HitPlayedThisTick;
     ++Hit.Played;
-    // Wie der Treffer-Override des Hosts: die Skala ins Feld, aus dem auch ActivateDeathVFX liest, dann der Spawner.
-    Memory::WriteBytes(Enemy + EnemyVfxScale, &Scale, sizeof(Scale));
+    // Wie der Treffer-Override des Hosts: die Skala ins Feld, aus dem auch ActivateDeathVFX liest, dann der Spawner. Der tödliche
+    // Treffer kommt beim Client nach Multi_OnDie an (0xA00 ist langsamer); dann ist das Feld schon gelesen und zurückgesetzt, ein
+    // Schreiben bliebe am gepoolten Gegner bis zu seinem nächsten Leben hängen.
+    if (DiedRecently(Enemy, GetTickCount64()))
+        ++Hit.AfterDeath;
+    else
+        Memory::WriteBytes(Enemy + EnemyVfxScale, &Scale, sizeof(Scale));
     OriginalVfxSpawn(Enemy, System, reinterpret_cast<const void*>(Enemy + HitSettings), Scale);
     NoteTimed(Enemy, "Treffer-Blut");
 }

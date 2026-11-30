@@ -87,7 +87,7 @@ struct Counters
 {
     uint64_t Calls = 0, Recorded = 0, Overflow = 0, NoGuid = 0, Taken = 0, Sent = 0, Remote = 0, SameTick = 0, Impact = 0, ImpactRepeat = 0; // Host
     uint64_t SendFailed = 0, NoPeer = 0, EncodeFailed = 0, NoTarget = 0; // Host
-    uint64_t BloodMarked = 0, BloodUnmatched = 0, BloodTaken = 0, BloodReceived = 0; // Host, Host, Host, Client
+    uint64_t BloodMarked = 0, BloodUnmatched = 0, BloodBadScale = 0, BloodTaken = 0, BloodReceived = 0; // Host außer Received
     uint64_t Received = 0, Shown = 0, Unknown = 0, Dying = 0, NoController = 0; // Client
     uint64_t Bundled = 0, DecodeFailed = 0, RevisionGap = 0, WrongRole = 0; // Client
     bool operator==(const Counters&) const = default;
@@ -105,9 +105,10 @@ void LogCounters(bool Host)
         Core::Log::Info("Schadenszahlen Host: Handler {} (fremder Controller {}, ohne Ziel {}), gemerkt {} (gleiches Ziel und Schaden "
                         "im Takt {}), übergeben {}, gesendet {}, Senden abgelehnt {}, ohne Mitspieler {}, Paket ungültig {}, "
                         "ohne NetGUID {}, Puffer voll {}, mit Einschlagsound {} (dasselbe Projektil im Takt erneut {}), mit Treffer-Blut "
-                        "{} (übergeben {}, Spawn ohne gemerkten Treffer {})", Count.Calls, Count.Remote, Count.NoTarget, Count.Recorded,
+                        "{} (übergeben {}, Spawn ohne gemerkten Treffer {}, Skala ungültig {})", Count.Calls, Count.Remote, Count.NoTarget, Count.Recorded,
                         Count.SameTick, Count.Taken, Count.Sent, Count.SendFailed, Count.NoPeer, Count.EncodeFailed, Count.NoGuid,
-                        Count.Overflow, Count.Impact, Count.ImpactRepeat, Count.BloodMarked, Count.BloodTaken, Count.BloodUnmatched);
+                        Count.Overflow, Count.Impact, Count.ImpactRepeat, Count.BloodMarked, Count.BloodTaken, Count.BloodUnmatched,
+                        Count.BloodBadScale);
     else
         Core::Log::Info("Schadenszahlen Client: empfangen {} (davon im Sammelabruf {}), an Handler {}, Ziel unbekannt {}, "
                         "Ziel stirbt {}, ohne Controller {}, falsche Rolle {}, Nachricht unlesbar {}, Nachrichten fehlen {}, "
@@ -308,6 +309,11 @@ void NoteDamageNumbers(DamageNumberNote Note, size_t Amount)
 
 void NoteHostHitBlood(uintptr_t Enemy, float Scale)
 {
+    if (!HitBloodScaleValid(Scale))
+    {
+        ++Count.BloodBadScale;
+        return;
+    }
     if (Patches::CurrentWorld() != RecordWorld)
     {
         ++Count.BloodUnmatched;
