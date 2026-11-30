@@ -170,7 +170,12 @@ Der Nutzer arbeitet während der Tests am selben PC.
   Die Mod lehnt dann jede Aktivierung des Spielfensters ab, die nicht vom Nutzer kommt (Klick ins Fenster, Alt-Tab), siehe `InstallQuietWindows` in [`src/Mod/Control.cpp`](../src/Mod/Control.cpp).
   Ohne den Schalter holt sich das Spiel beim Start selbst den Vordergrund, sobald der Nutzer einige Zeit nichts eingegeben hat; der Start über `Start-GameProcess` (`SW_SHOWNOACTIVATE`) allein verhindert das nicht, und Sitzungen ohne `-Mod` haben nur ihn.
   Die Skripte verschieben und vergrößern Fenster nur mit `SWP_NOACTIVATE`.
-- **Nachmessen:** `Watch-Focus.ps1` liest während eines Laufs alle 20 ms `GetForegroundWindow` und `GetCursorPos` und zählt Wechsel auf ein Spielfenster und Maussprünge in ein Spielfenster.
+- **Tests aktivieren keine Fenster.** `Build-Mod.ps1 -Test` (C++- und Python-Tests) bringt kein Fenster nach vorn.
+  Die UI-Tests lösen Knöpfe mit `WM_COMMAND`/`BN_CLICKED` aus, nie mit `BM_CLICK`, das einen Mausklick nachahmt und das Overlay aktiviert; `WindowTests.cpp` prüft, dass der Overlay-Thread danach weder aktives Fenster noch Fokus hat.
+  Testfenster bleiben verborgen oder tragen `WS_EX_NOACTIVATE`. Belegt am 30.11.2026 mit `Watch-Focus.ps1` während eines vollständigen Laufs.
+- **Nachmessen:** `Watch-Focus.ps1` meldet jeden Wechsel des Vordergrundfensters per `SetWinEventHook`, auch einen von wenigen Millisekunden, mit Prozess und Fensterklasse.
+  Es zählt Wechsel auf ein Spielfenster, auf ein Testprogramm (`-Forbid`, Vorgabe `UITests`, `CoreTests`, `GameTests`, `NetTests`) und auf Prozesse, die erst während der Messung entstanden.
+  Dazu protokolliert es neue Fenster solcher Prozesse und liest alle 20 ms `GetCursorPos` für Maussprünge in ein Spielfenster.
   Es erzeugt selbst keine Eingabe. Ein Klick des Nutzers ins Spielfenster zählt mit.
 
 ```bash
