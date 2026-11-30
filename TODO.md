@@ -16,7 +16,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 |---|---|---|---|---|
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
-| `uitests-fokus` | P2 | [Problem](#probleme) | parallel | keine |
 | `client-buspfeil` | P2 | [Problem](#probleme) | parallel | wenig |
 | `client-ladeende` | P2 | [Problem](#probleme) | parallel | wenig |
 | `client-treffer-blut` | P2 | [Problem](#probleme) | parallel | wenig |
@@ -62,7 +61,6 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 | `opt-itemsack-flug` | P2 | Itemsäcke aus Containern werden beim Client erst direkt an der Figur sichtbar, der Ausstoß fehlt. **Fertig, wenn** der Client die Säcke wie der Host aus dem Container fliegen sieht, auf einem PC mit zwei Instanzen im Bildvergleich belegt. **Einstieg** [Live-Test 13.11. abends](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-13112026-abends-livetest-1311-abend) | parallel | wenig |
 | `opt-waffen-hover` | P2 | Beim Client hebt das Inventar beim Überfahren einer Waffe mit der Maus die Items nicht hervor, die auf die Waffe wirken; beim Host schon. Lokal lösen: die native Hervorhebung aus den replizierten Inventardaten anzeigen, keine neue Nachricht. **Fertig, wenn** der Client beim Überfahren dieselben Items hervorgehoben sieht wie der Host, auf einem PC im Bildvergleich belegt. | parallel | wenig |
 | `opt-gegner-spawnverzug` | P2 | Unter Wellenlast (`!wave`) erscheinen neue Gegner beim Client bis rund 8 s später als beim Host. **Fertig, wenn** ein Lesevergleich beider Instanzen (etwa `tools/spike/enemy_sync.py`) unter Wellenlast für neue Gegner höchstens 1 s Verzug beim Client misst. | parallel | mittel |
-| `uitests-fokus` | P2 | `tools/Build-Mod.ps1 -Test` nimmt dem Nutzer den Fensterfokus: Am 30.11.2026 kam das Overlay-Fenster des Testprozesses `UITests` in den Vordergrund, das laufende Vollbildspiel verlor den Fokus. Ursache ist ein simulierter Mausklick (`BM_CLICK`) in `tests/UITests/WindowTests.cpp`. **Fertig, wenn** kein Test und kein Testwerkzeug ein Fenster aktiviert, belegt mit einem lesenden Vordergrund-Wächter während `Build-Mod.ps1 -Test`. | parallel | keine |
 
 ## Verbesserungen
 
