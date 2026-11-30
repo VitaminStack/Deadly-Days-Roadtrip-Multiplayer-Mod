@@ -27,7 +27,7 @@ switch ($Action) {
         if (-not $LobbyId) { throw 'Keine Lobby-ID: Der Host hat keine Lobby, vorher "Overlay.ps1 Host create".' }
         $State = Join-OverlayLobby $ProcessId $LobbyId
         if ($Json) { $State | ConvertTo-Json -Compress } else { $State }
-        if ($State.State -ne 'Im Spiel') { exit 1 }
+        if ($State.State -ne 'In game') { exit 1 }
     }
     'leave' { Invoke-OverlayAction $ProcessId Leave; 'Verlassen ausgeloest' }
     'invite' { Invoke-OverlayAction $ProcessId Invite; 'Einladen ausgeloest' }

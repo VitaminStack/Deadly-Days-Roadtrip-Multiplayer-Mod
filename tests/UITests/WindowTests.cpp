@@ -108,12 +108,12 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     Texts.clear();
     EnumChildWindows(Window, ReadStaticText, reinterpret_cast<LPARAM>(&Texts));
     REQUIRE(Texts.size() == 5);
-    CHECK(Texts[0] == ExpectedPrefix + L"Im Spiel");
+    CHECK(Texts[0] == ExpectedPrefix + L"In game");
     Status.State = UI::SessionState::Offline;
     UI::Overlay().Publish(Status);
     SendMessageW(Window, WM_TIMER, 1, 0);
     CHECK(Texts[1] == L"Lobby test message");
-    CHECK(Texts[2].find(L"Rolle:") != std::wstring::npos);
+    CHECK(Texts[2].find(L"Role:") != std::wstring::npos);
     CHECK(Texts[4] == L"Desync: test diagnostics");
     CHECK(IsWindowEnabled(GetDlgItem(Window, 101)));
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 106))); // Nothing to copy without a lobby.

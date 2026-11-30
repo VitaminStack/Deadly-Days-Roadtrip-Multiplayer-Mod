@@ -217,7 +217,7 @@ TEST_CASE("Abgelehnte Verbindungen melden Failed und geben den Port frei")
         Transport Self(Network->Account(kHostId + 1), Options);
         CHECK_FALSE(Self.StartClient(kHostId + 1));
         CHECK(Self.Stats().State == TransportState::Failed);
-        CHECK(Self.Stats().Message == "Steam hat die Verbindung abgelehnt");
+        CHECK(Self.Stats().Message == "Steam refused the connection");
     }
     SUBCASE("Ohne Host")
     {
@@ -264,7 +264,7 @@ TEST_CASE("Ende der Verbindung: Client meldet Failed, Host wartet weiter")
         Host.Stop();
         CHECK(Host.Stats().State == TransportState::Stopped);
         CHECK(WaitFor([&] { return Client.Stats().State == TransportState::Failed; }));
-        CHECK(Client.Stats().Message == "Der Host hat die Sitzung verlassen");
+        CHECK(Client.Stats().Message == "The host left the session");
     }
     SUBCASE("Client geht")
     {
@@ -274,7 +274,7 @@ TEST_CASE("Ende der Verbindung: Client meldet Failed, Host wartet weiter")
             REQUIRE(WaitFor([&] { return Host.Stats().Connections == 1; }));
         }
         CHECK(WaitFor([&] { return Host.Stats().State == TransportState::Listening && Host.Stats().Connections == 0; }));
-        CHECK(Host.Stats().Message == "Der Mitspieler hat die Sitzung verlassen");
+        CHECK(Host.Stats().Message == "Your teammate left the session");
         // Ein neuer Client kommt wieder herein.
         Transport Again(Network->Account(kClientId), Options);
         REQUIRE(Again.StartClient(kHostId));
@@ -294,10 +294,10 @@ TEST_CASE("Abbruch der Leitung: beide Seiten melden den Verlust, der Host nimmt 
         REQUIRE(WaitFor([&] { return Host.Stats().Connections == 1 && Client.Stats().State == TransportState::Connected; }));
         Network->LoseConnectionsOf(kClientId);
         REQUIRE(WaitFor([&] { return Client.Stats().State == TransportState::Failed; }));
-        CHECK(Client.Stats().Message == "Verbindung zum Host verloren");
+        CHECK(Client.Stats().Message == "Connection to the host lost");
         CHECK(Client.ControlPeers().empty());
         REQUIRE(WaitFor([&] { return Host.Stats().State == TransportState::Listening && Host.Stats().Connections == 0; }));
-        CHECK(Host.Stats().Message == "Verbindung zum Mitspieler verloren");
+        CHECK(Host.Stats().Message == "Connection to your teammate lost");
         CHECK(Host.ControlPeers().empty());
     }
     Transport Again(Network->Account(kClientId + 1), Options);
@@ -319,7 +319,7 @@ TEST_CASE("Host antwortet nie: Abbruch vor dem Aufbau heißt Host nicht erreichb
     CHECK(Host.Stats().Connections == 0);
     Network->LoseConnectionsOf(kClientId);
     REQUIRE(WaitFor([&] { return Client.Stats().State == TransportState::Failed; }));
-    CHECK(Client.Stats().Message == "Host nicht erreichbar");
+    CHECK(Client.Stats().Message == "Host not reachable");
 }
 
 TEST_CASE("Ein Client über MaxClients wird mit Grund abgewiesen, der erste bleibt verbunden")
@@ -337,7 +337,7 @@ TEST_CASE("Ein Client über MaxClients wird mit Grund abgewiesen, der erste blei
     REQUIRE(WaitFor([&] { return Host.Stats().Connections == 1; }));
     REQUIRE(Second.StartClient(kHostId));
     REQUIRE(WaitFor([&] { return Second.Stats().State == TransportState::Failed; }));
-    CHECK(Second.Stats().Message == "Die Sitzung des Hosts ist voll");
+    CHECK(Second.Stats().Message == "The host's session is full");
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     CHECK(First.Stats().State == TransportState::Connected);
     CHECK(Host.Stats().Connections == 1);
@@ -380,7 +380,7 @@ TEST_CASE("Mit MaxClients nimmt der Host mehrere Clients an, jeder mit eigenem P
     // Der vierte Client bekommt Busy, die anderen bleiben verbunden.
     REQUIRE(Clients[3]->StartClient(kHostId));
     REQUIRE(WaitFor([&] { return Clients[3]->Stats().State == TransportState::Failed; }));
-    CHECK(Clients[3]->Stats().Message == "Die Sitzung des Hosts ist voll");
+    CHECK(Clients[3]->Stats().Message == "The host's session is full");
 
     // Geht einer, bleibt der Host mit den übrigen verbunden.
     Clients[0]->Stop();
@@ -427,18 +427,18 @@ TEST_CASE("Mehrere Testclients über 127.0.0.1 bekommen getrennte Testkonten")
 TEST_CASE("Meldungen zum Ende einer Verbindung")
 {
     using State = SteamConnectionState;
-    CHECK(EndMessage(false, State::ClosedByPeer, EndReason::HostLeft, true) == "Der Host hat die Sitzung verlassen");
-    CHECK(EndMessage(true, State::ClosedByPeer, EndReason::ClientLeft, true) == "Der Mitspieler hat die Sitzung verlassen");
-    CHECK(EndMessage(false, State::ClosedByPeer, EndReason::Busy, false) == "Die Sitzung des Hosts ist voll");
+    CHECK(EndMessage(false, State::ClosedByPeer, EndReason::HostLeft, true) == "The host left the session");
+    CHECK(EndMessage(true, State::ClosedByPeer, EndReason::ClientLeft, true) == "Your teammate left the session");
+    CHECK(EndMessage(false, State::ClosedByPeer, EndReason::Busy, false) == "The host's session is full");
     CHECK(EndMessage(false, State::ClosedByPeer, EndReason::Rejected, true) ==
-          "Der Host hat die Verbindung abgelehnt (andere Mod-Version oder anderer Spiel-Build)");
-    CHECK(EndMessage(true, State::ClosedByPeer, EndReason::Rejected, true) == "Der Mitspieler hat die Verbindung abgelehnt");
+          "The host refused the connection (different mod version or game build)");
+    CHECK(EndMessage(true, State::ClosedByPeer, EndReason::Rejected, true) == "Your teammate refused the connection");
     // Andere Gründe, etwa wenn Steam beim Beenden des Spiels schließt.
-    CHECK(EndMessage(false, State::ClosedByPeer, 0, true) == "Der Host hat die Verbindung beendet");
-    CHECK(EndMessage(true, State::ClosedByPeer, 5001, true) == "Der Mitspieler hat die Verbindung beendet");
-    CHECK(EndMessage(false, State::ProblemDetectedLocally, 5003, true) == "Verbindung zum Host verloren");
-    CHECK(EndMessage(false, State::ProblemDetectedLocally, 4001, false) == "Host nicht erreichbar");
-    CHECK(EndMessage(true, State::ProblemDetectedLocally, 5003, true) == "Verbindung zum Mitspieler verloren");
+    CHECK(EndMessage(false, State::ClosedByPeer, 0, true) == "The host ended the connection");
+    CHECK(EndMessage(true, State::ClosedByPeer, 5001, true) == "Your teammate ended the connection");
+    CHECK(EndMessage(false, State::ProblemDetectedLocally, 5003, true) == "Connection to the host lost");
+    CHECK(EndMessage(false, State::ProblemDetectedLocally, 4001, false) == "Host not reachable");
+    CHECK(EndMessage(true, State::ProblemDetectedLocally, 5003, true) == "Connection to your teammate lost");
 }
 
 TEST_CASE("Stop ist wiederholbar und ein Neustart danach möglich")
@@ -591,7 +591,7 @@ TEST_CASE("Fehlendes Hello laeuft aus, danach kann ein kompatibler Client verbin
     auto OldClient = Network->Account(kClientId);
     const auto Connection = OldClient->ConnectP2P(kHostId, Options.VirtualPort);
     REQUIRE(Connection != 0);
-    REQUIRE(WaitFor([&] { return Host.Stats().Message == "Zeitlimit beim Versions-Handshake"; }));
+    REQUIRE(WaitFor([&] { return Host.Stats().Message == "Timeout during the version handshake"; }));
     CHECK(Host.ControlPeers().empty());
     OldClient.reset();
     Options.HandshakeTimeoutMs = 5000;
@@ -723,5 +723,5 @@ TEST_CASE("client-haenger-nach-niederlage: Volle Eingangsschlange trennt mit eig
         return Client.Stats().State == TransportState::Failed;
     }));
     CHECK(Client.Stats().Message == ControlQueueFullMessage(128));
-    CHECK(Client.Stats().Message.find("Ungueltige") == std::string::npos);
+    CHECK(Client.Stats().Message.find("Invalid") == std::string::npos);
 }

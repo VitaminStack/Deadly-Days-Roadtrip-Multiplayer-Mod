@@ -287,7 +287,7 @@ TEST_CASE("Client tritt bei und verbindet sich per P2P mit dem Besitzer der Lobb
     CHECK_FALSE(Client.Run.Status().IsHost);
     CHECK(Client.Run.Status().Route == "Relay fra");
     CHECK(Client.Run.Status().Members == 2);
-    CHECK(Host.Run.Status().Message == "Mitspieler verbunden");
+    CHECK(Host.Run.Status().Message == "Teammate connected");
 
     // Weitere Ticks verbinden das Spiel nicht noch einmal.
     TickUntil({&Host.Run, &Client.Run}, [] { return false; }, 100);
@@ -300,7 +300,7 @@ TEST_CASE("Client tritt bei und verbindet sich per P2P mit dem Besitzer der Lobb
         CHECK(Service->Lobbies[Lobby].Members.size() == 1);
         CHECK(TickUntil({&Host.Run}, [&] { return Host.Run.Status().Phase == SessionPhase::Hosting; }));
         CHECK(Host.Run.Status().Message ==
-              "Der Mitspieler hat die Sitzung verlassen. Lobby offen, Freunde über Einladen holen");
+              "Your teammate left the session. Lobby open, use Invite friends");
         CHECK(Host.Run.Status().CanInvite);
     }
     SUBCASE("Host beendet die Sitzung")
@@ -308,7 +308,7 @@ TEST_CASE("Client tritt bei und verbindet sich per P2P mit dem Besitzer der Lobb
         Host.Run.Leave();
         REQUIRE(TickUntil({&Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
         CHECK(Client.Game.Disconnects == 1);
-        CHECK(Client.Run.Status().Message == "Der Host hat die Sitzung verlassen");
+        CHECK(Client.Run.Status().Message == "The host left the session");
         CHECK(Client.Run.Status().CanJoin);
         CHECK(Service->Lobbies.empty());
     }
@@ -367,7 +367,7 @@ TEST_CASE("Host nimmt nur Mitglieder seiner Lobby an")
     Transport Stranger(Network->Account(kStranger), StrangerPorts);
     REQUIRE(Stranger.StartClient(kHostId));
     REQUIRE(TickUntil({&Host.Run}, [&] { return Stranger.Stats().State == TransportState::Failed; }));
-    CHECK(Stranger.Stats().Message == "Der Host hat die Verbindung abgelehnt: nicht Mitglied seiner Lobby");
+    CHECK(Stranger.Stats().Message == "The host refused the connection: not a member of its lobby");
     Stranger.Stop();
 
     // Der Platz ist danach frei für den eingeladenen Freund.
@@ -382,7 +382,7 @@ TEST_CASE("Host nimmt nur Mitglieder seiner Lobby an")
         Service->RefuseJoin.insert(kClientId);
         Service->Leave(kClientId, Lobby);
         REQUIRE(TickUntil({&Host.Run, &Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Client.Run.Status().Message == "Der Host hat die Verbindung abgelehnt: nicht Mitglied seiner Lobby");
+        CHECK(Client.Run.Status().Message == "The host refused the connection: not a member of its lobby");
         CHECK(TickUntil({&Host.Run}, [&] { return Host.Run.Status().Phase == SessionPhase::Hosting; }));
     }
     SUBCASE("Nach erneutem Beitritt prüft der Host wieder")
@@ -440,7 +440,7 @@ TEST_CASE("lobby-rauswurf: Ein gesunder Client bleibt trotz Lücken in der Lobby
         Service->RefuseJoin.insert(kClientId);
         Service->Leave(kClientId, Lobby);
         REQUIRE(TickUntil({&Host.Run, &Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }, 5000));
-        CHECK(Client.Run.Status().Message == "Der Host hat die Verbindung abgelehnt: nicht Mitglied seiner Lobby");
+        CHECK(Client.Run.Status().Message == "The host refused the connection: not a member of its lobby");
         CHECK(Service->Joins == JoinsBefore);
     }
     SUBCASE("Verlässt der Client die Sitzung, tritt er nicht neu bei")
@@ -464,7 +464,7 @@ TEST_CASE("Beitritt scheitert sauber")
     {
         REQUIRE(Client.Run.Join(12345));
         REQUIRE(TickUntil({&Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Client.Run.Status().Message == "Die Lobby gibt es nicht mehr, der Host hat sie geschlossen");
+        CHECK(Client.Run.Status().Message == "The lobby no longer exists, the host closed it");
     }
     SUBCASE("Andere Mod-Version")
     {
@@ -474,7 +474,7 @@ TEST_CASE("Beitritt scheitert sauber")
         const uint64_t Lobby = Host.Run.Status().Lobby;
         REQUIRE(Client.Run.Join(Lobby));
         REQUIRE(TickUntil({&Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Client.Run.Status().Message == "Andere Mod-Version beim Host");
+        CHECK(Client.Run.Status().Message == "The host has a different mod version");
         CHECK(Service->Lobbies[Lobby].Members.size() == 1);
     }
     SUBCASE("Lobby ohne Mod")
@@ -483,7 +483,7 @@ TEST_CASE("Beitritt scheitert sauber")
         Service->Lobbies[Lobby] = {kHostId, {kHostId}, {}};
         REQUIRE(Client.Run.Join(Lobby));
         REQUIRE(TickUntil({&Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Client.Run.Status().Message == "Die Lobby gehört nicht zur Coop-Mod");
+        CHECK(Client.Run.Status().Message == "The lobby does not belong to the co-op mod");
         CHECK(Service->Lobbies[Lobby].Members.size() == 1);
     }
     SUBCASE("Lobby ohne oder mit unbekanntem Koop-Modus")
@@ -495,7 +495,7 @@ TEST_CASE("Beitritt scheitert sauber")
         SUBCASE("unbekannter Wert") { Service->Lobbies[Lobby].Data[std::string(Session::kModeKey)] = "both"; }
         REQUIRE(Client.Run.Join(Lobby));
         REQUIRE(TickUntil({&Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Client.Run.Status().Message == "Unbekannter Koop-Modus beim Host");
+        CHECK(Client.Run.Status().Message == "Unknown co-op mode at the host");
         CHECK(Service->Lobbies[Lobby].Members.size() == 1);
         CHECK(Client.Game.Connects.empty());
         CHECK_FALSE(Client.Run.Status().ModeLocked);
@@ -508,7 +508,7 @@ TEST_CASE("Beitritt scheitert sauber")
         Service->Lobbies[Lobby] = {kHostId, {kHostId}, {{std::string(Session::kModKey), "1"}}};
         REQUIRE(Current.Run.Join(Lobby));
         REQUIRE(TickUntil({&Current.Run}, [&] { return Current.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Current.Run.Status().Message == "Andere Mod-Version beim Host");
+        CHECK(Current.Run.Status().Message == "The host has a different mod version");
         CHECK(Service->Lobbies[Lobby].Members.size() == 1);
     }
     SUBCASE("Host antwortet nicht")
@@ -544,7 +544,7 @@ TEST_CASE("Erstellen scheitert sauber und ist danach wieder möglich")
         Service->FailCreate = true;
         REQUIRE(Host.Run.Create());
         REQUIRE(TickUntil({&Host.Run}, [&] { return Host.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Host.Run.Status().Message == "Steam konnte keine Lobby erstellen (Fehler 2)");
+        CHECK(Host.Run.Status().Message == "Steam could not create a lobby (error 2)");
     }
     CHECK(Host.Game.Listen == 0);
     Service->RejectCreate = Service->FailCreate = false;
@@ -619,11 +619,11 @@ TEST_CASE("Abbruch der Leitung: Client trennt das Spiel, Host bleibt offen und s
     REQUIRE(TickUntil({&Game.Host.Run, &Game.Client.Run}, [&] {
         return Game.Client.Run.Status().Phase == SessionPhase::Failed && Game.Host.Run.Status().Phase == SessionPhase::Hosting;
     }));
-    CHECK(Game.Client.Run.Status().Message == "Verbindung zum Host verloren");
+    CHECK(Game.Client.Run.Status().Message == "Connection to the host lost");
     CHECK(Game.Client.Game.Disconnects == 1);
     CHECK(Game.Client.Run.Status().CanJoin);
     CHECK(Game.Host.Run.Status().Message ==
-          "Verbindung zum Mitspieler verloren. Lobby offen, Freunde über Einladen holen");
+          "Connection to your teammate lost. Lobby open, use Invite friends");
     CHECK(Game.Host.Game.Disconnects == 0);
 
     // Der Client kann derselben Lobby wieder beitreten, die Meldung beim Host verschwindet.
@@ -631,7 +631,7 @@ TEST_CASE("Abbruch der Leitung: Client trennt das Spiel, Host bleibt offen und s
     REQUIRE(TickUntil({&Game.Host.Run, &Game.Client.Run}, [&] {
         return Game.Client.Run.Status().Phase == SessionPhase::Playing && Game.Host.Run.Status().Phase == SessionPhase::Playing;
     }));
-    CHECK(Game.Host.Run.Status().Message == "Mitspieler verbunden");
+    CHECK(Game.Host.Run.Status().Message == "Teammate connected");
 }
 
 TEST_CASE("Zeitlimits, wenn Steam oder der Host nicht antworten")
@@ -650,7 +650,7 @@ TEST_CASE("Zeitlimits, wenn Steam oder der Host nicht antworten")
         Service->NoAnswer = true;
         REQUIRE(Host.Run.Create());
         REQUIRE(TickUntil({&Host.Run}, [&] { return Host.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Host.Run.Status().Message == "Zeitlimit: Steam hat die Lobby nicht erstellt");
+        CHECK(Host.Run.Status().Message == "Timeout: Steam did not create the lobby");
         CHECK(Host.Game.Listen == 0);
         CHECK(Host.Run.Status().CanCreate);
     }
@@ -661,7 +661,7 @@ TEST_CASE("Zeitlimits, wenn Steam oder der Host nicht antworten")
         Service->NoAnswer = true;
         REQUIRE(Client.Run.Join(4242));
         REQUIRE(TickUntil({&Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Client.Run.Status().Message == "Zeitlimit: Steam hat den Beitritt nicht bestätigt");
+        CHECK(Client.Run.Status().Message == "Timeout: Steam did not confirm the join");
         CHECK(Client.Run.Status().CanJoin);
     }
     SUBCASE("Host antwortet nicht auf die Verbindung")
@@ -675,7 +675,7 @@ TEST_CASE("Zeitlimits, wenn Steam oder der Host nicht antworten")
         Network->SilenceAccount(kHostId);
         REQUIRE(Client.Run.Join(Lobby));
         REQUIRE(TickUntil({&Host.Run, &Client.Run}, [&] { return Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Client.Run.Status().Message == "Zeitlimit: keine Verbindung zum Host");
+        CHECK(Client.Run.Status().Message == "Timeout: no connection to the host");
         CHECK(Client.Game.Connects.empty());
         CHECK(Client.Game.Disconnects == 0);
         CHECK(Service->Lobbies[Lobby].Members.size() == 1);
@@ -697,7 +697,7 @@ TEST_CASE("Client erkennt, wenn das Spiel selbst die Verbindung zum Host verlier
         REQUIRE(Game.Start());
         REQUIRE(TickUntil({&Game.Host.Run, &Game.Client.Run},
                           [&] { return Game.Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Game.Client.Run.Status().Message == "Das Spiel konnte sich nicht mit dem Host verbinden");
+        CHECK(Game.Client.Run.Status().Message == "The game could not connect to the host");
         CHECK(Game.Client.Game.Connects.size() == 1);
         CHECK(Game.Client.Game.Disconnects == 1);
     }
@@ -709,7 +709,7 @@ TEST_CASE("Client erkennt, wenn das Spiel selbst die Verbindung zum Host verlier
         Game.Client.Game.InGame = false;
         REQUIRE(TickUntil({&Game.Host.Run, &Game.Client.Run},
                           [&] { return Game.Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Game.Client.Run.Status().Message == "Das Spiel hat die Verbindung zum Host verloren");
+        CHECK(Game.Client.Run.Status().Message == "The game lost the connection to the host");
         CHECK(Game.Client.Game.Disconnects == 1);
         // Der Client hat den Tunnel geschlossen, der Host wartet wieder.
         CHECK(TickUntil({&Game.Host.Run}, [&] { return Game.Host.Run.Status().Phase == SessionPhase::Hosting; }));
@@ -759,8 +759,8 @@ TEST_CASE("Host schließt die Lobby, wenn sein Spiel im Hauptmenü steht")
         REQUIRE(TickUntil({&Game.Host.Run, &Game.Client.Run},
                           [&] { return Game.Host.Run.Status().Phase == SessionPhase::Failed &&
                                        Game.Client.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Game.Host.Run.Status().Message == "Lobby geschlossen: Das Spiel ist im Hauptmenü. Neue Lobby in der MetaBase erstellen");
-        CHECK(Game.Client.Run.Status().Message == "Der Host hat die Sitzung verlassen");
+        CHECK(Game.Host.Run.Status().Message == "Lobby closed: the game is in the main menu. Create a new lobby in the MetaBase");
+        CHECK(Game.Client.Run.Status().Message == "The host left the session");
         CHECK(Game.Client.Game.Disconnects == 1);
     }
     SUBCASE("Kurz unbekannt oder kurz im Hauptmenü bleibt offen")
@@ -789,7 +789,7 @@ TEST_CASE("Host schließt die Lobby, wenn sein Spiel im Hauptmenü steht")
         // Solange das Spiel noch nie gehostet hat, zählt das Hauptmenü nicht als geschlossen, erst das Zeitlimit.
         REQUIRE(TickUntil({&Host.Run}, [&] { return Host.Run.Status().Phase == SessionPhase::Hosting; }));
         REQUIRE(TickUntil({&Host.Run}, [&] { return Host.Run.Status().Phase == SessionPhase::Failed; }));
-        CHECK(Host.Run.Status().Message == "Lobby geschlossen: Das Spiel wurde kein Listen-Server");
+        CHECK(Host.Run.Status().Message == "Lobby closed: the game did not become a listen server");
         CHECK(Service->Lobbies.empty());
     }
     SUBCASE("Erstellt im Hauptmenü, Spiel lädt die MetaBase als Listen-Server")

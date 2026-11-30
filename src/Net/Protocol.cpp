@@ -58,24 +58,24 @@ bool Matches(std::span<const uint8_t> Bytes, Identity Local)
 std::string Explain(std::span<const uint8_t> Bytes, Identity Local)
 {
     if (Bytes.size() < 8 || Bytes[0] != 'D' || Bytes[1] != 'D' || Bytes[2] != 'C' || Bytes[3] != 'P')
-        return "Mitspieler sendet ohne Mod-Protokoll, vermutlich eine aeltere Mod-Version. Beide denselben Stand installieren";
+        return "Your teammate sends without the mod protocol, probably an older mod version. Both install the same release";
     if (const auto Theirs = Get(Bytes, 4, 2); Theirs != Version)
-        return "Mitspieler hat Protokollversion " + std::to_string(Theirs) + ", du " + std::to_string(Version) +
-               ". Beide denselben Mod-Stand installieren";
+        return "Your teammate has protocol version " + std::to_string(Theirs) + ", you " + std::to_string(Version) +
+               ". Both install the same mod release";
     const auto Frame = Decode(Bytes);
     if (!Frame)
-        return "Ungueltige Nachricht vom Mitspieler (beschaedigter Rahmen)";
+        return "Invalid message from your teammate (damaged frame)";
     if (Frame->Type != Kind::Hello || Frame->Payload.size() != 9)
-        return "Ungueltige oder unerwartete Kontrollnachricht vom Mitspieler";
+        return "Invalid or unexpected control message from your teammate";
     const auto Build = Get(Frame->Payload, 0, 4), Mod = Get(Frame->Payload, 4, 4);
     if (Build != Local.Build)
-        return "Mitspieler hat Spiel-Build " + std::to_string(Build) + ", du " + std::to_string(Local.Build);
+        return "Your teammate has game build " + std::to_string(Build) + ", you " + std::to_string(Local.Build);
     if (Mod != Local.Mod)
-        return "Mitspieler hat Mod-Version " + std::to_string(Mod) + ", du " + std::to_string(Local.Mod) +
-               ". Beide denselben Mod-Stand installieren";
+        return "Your teammate has mod version " + std::to_string(Mod) + ", you " + std::to_string(Local.Mod) +
+               ". Both install the same mod release";
     if ((Frame->Payload[8] == 1) == Local.Host)
-        return Local.Host ? "Beide Seiten sind Host" : "Beide Seiten sind Client";
-    return "Ungueltige oder unerwartete Kontrollnachricht vom Mitspieler";
+        return Local.Host ? "Both sides are host" : "Both sides are client";
+    return "Invalid or unexpected control message from your teammate";
 }
 
 std::vector<uint8_t> EncodeControl(const Control& Value)
