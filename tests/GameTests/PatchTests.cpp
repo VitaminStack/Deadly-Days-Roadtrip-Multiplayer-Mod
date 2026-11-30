@@ -1000,6 +1000,26 @@ TEST_CASE("Bewegung: tote eigene Figur dodgt beim Client nicht (tod-client)")
     CHECK_FALSE(OwnDashBlockedByDeath(std::numeric_limits<float>::quiet_NaN(), 100.f));
 }
 
+TEST_CASE("Bewegung: eigener Dodge beim Client nur mit Ausdauer, die der Host auch sieht (opt-schuss-animation)")
+{
+    // Ohne Ausgabe zählt der aktuelle Wert.
+    CHECK(OwnDashStamina(100.f, 100.f, std::nullopt, 1000) == 100.f);
+    // Bestätigung vor neuem Wert: Vorhersage weg, Basis noch alt. Gemessen Basis 57,66, aktuell 57,66 statt 7,66.
+    const StaminaSpend Spend{7.66f, 57.66f, 50.f, 1000};
+    CHECK(OwnDashStamina(57.66f, 57.66f, Spend, 1050) == doctest::Approx(7.66f));
+    CHECK_FALSE(OwnDashAffordable(OwnDashStamina(57.66f, 57.66f, Spend, 1050), -50.f));
+    // Regeneration vom Host im Fenster zählt mit.
+    CHECK(OwnDashStamina(59.58f, 59.58f, Spend, 1100) == doctest::Approx(9.58f));
+    // Host hat die Kosten gebucht: wieder der aktuelle Wert.
+    CHECK(OwnDashStamina(9.58f, 9.58f, Spend, 1200) == doctest::Approx(9.58f));
+    CHECK(OwnDashStamina(10.f, 60.f, Spend, 1200) == doctest::Approx(10.f)); // Vorhersage noch aktiv, Basis noch alt
+    // Nach Ablauf (etwa vom Host abgelehnt, Basis fällt nie) wieder der aktuelle Wert.
+    CHECK(OwnDashStamina(57.66f, 57.66f, Spend, 1000 + StaminaSpendMs + 1) == 57.66f);
+    CHECK(OwnDashAffordable(50.f, -50.f));
+    CHECK_FALSE(OwnDashAffordable(49.9f, -50.f));
+    CHECK(OwnDashAffordable(10.f, 0.f)); // Kosten unbekannt: nicht sperren
+}
+
 TEST_CASE("Bewegung: Dodge-Werte und Figur ohne Bewegungsmodus erkennen")
 {
     CHECK(DashSettingsLeft(0.f, 20.f));

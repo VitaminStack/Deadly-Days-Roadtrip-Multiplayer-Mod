@@ -19,12 +19,12 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `client-buspfeil` | P2 | [Problem](#probleme) | parallel | wenig |
 | `client-ladeende` | P2 | [Problem](#probleme) | parallel | wenig |
 | `client-treffer-blut` | P2 | [Problem](#probleme) | parallel | wenig |
+| `coop-nacht-fehlt` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-dash-ruecksprung-host` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-highway-ziel` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-itemsack-flug` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-waffen-hover` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-gegner-spawnverzug` | P2 | [Problem](#probleme) | parallel | mittel |
-| `opt-schuss-animation` | P2 | [Problem](#probleme) | parallel | mittel |
 | `doku-rest-ist-zustand` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
 | `game-readme-kuerzen` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
 | `ps-skripte-pruefen` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
@@ -52,6 +52,7 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
+| `coop-nacht-fehlt` | P2 | Wieder offen (Live 30.11.2026, ein PC mit zwei Instanzen): Beim Client ist der Tag/Nacht-Wechsel nicht fließend, es ist entweder Tag oder Nacht, beim Wechsel wird es schlagartig Nacht; beim Host ist der Übergang fließend wie vorgesehen. Stand vorher (#337, `ModVersion` 28): Nacht kommt im Coop bei beiden, der Client startet den nativen Übergang seiner `NightModeComponent` mit der Restzeit des Hosts (`0xF00`). **Fertig, wenn** der Übergang zur Nacht beim Client so fließend verläuft wie beim Host, auf einem PC mit zwei Instanzen belegt (Bildvergleich beider Fenster während des Wechsels). **Einstieg** [Fallakte](docs/faelle/coop-nacht-fehlt.md), `src/Game/NightAdapter.cpp` | parallel | wenig |
 | `client-ladeende` | P2 | Der Client durchläuft den Ladeablauf des Spiels nie, seine Empfänger von `OnLoadingFinished` bekommen es nicht (Liste in [coop-nacht-fehlt](docs/faelle/coop-nacht-fehlt.md#übrige-empfänger-von-onloadingfinished-im-coop), Nacht dort behoben). Gemessen: `InRunDisplayWidget` der Währungen beim Client leer, beim Host gesetzt; `WP_UI_C.FinishedLoading` beim Client änderte nichts. Ungeprüft: Musik, `PetApplier`, Buspfeil. **Fertig, wenn** die lokalen Empfänger beim Client geprüft und fehlende Darstellung nativ nachgeholt ist, ohne Abläufe des Hosts beim Client, auf einem PC mit zwei Instanzen belegt. **Einstieg** `src/Game/NightAdapter.cpp` | parallel | wenig |
 | `client-buspfeil` | P2 | Beim Client fehlt der Richtungspfeil zum Bus am Bildschirmrand, laut Tester seit längerem (Live-Test 28.11.2026). **Fertig, wenn** der Client den Pfeil zum Bus wie der Host sieht, auch nach Zonenwechsel und Wiederbeitritt, auf einem PC mit zwei Instanzen belegt. | parallel | wenig |
 | `client-treffer-blut` | P2 | Bestätigungstest von `opt-blut` am 28.11.2026 fehlgeschlagen: Blut bei Treffern erscheint beim Client nicht, Todeseffekte kommen leicht verzögert. **Fertig, wenn** der Client Treffereffekte eigener und fremder Treffer wie der Host sieht, auf einem PC mit zwei Instanzen belegt. **Einstieg** `docs/ERLEDIGT.md` (`opt-blut`) | parallel | wenig |
@@ -60,7 +61,6 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 | `opt-itemsack-flug` | P2 | Itemsäcke aus Containern werden beim Client erst direkt an der Figur sichtbar, der Ausstoß fehlt. **Fertig, wenn** der Client die Säcke wie der Host aus dem Container fliegen sieht, auf einem PC mit zwei Instanzen im Bildvergleich belegt. **Einstieg** [Live-Test 13.11. abends](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-13112026-abends-livetest-1311-abend) | parallel | wenig |
 | `opt-waffen-hover` | P2 | Beim Client hebt das Inventar beim Überfahren einer Waffe mit der Maus die Items nicht hervor, die auf die Waffe wirken; beim Host schon. Lokal lösen: die native Hervorhebung aus den replizierten Inventardaten anzeigen, keine neue Nachricht. **Fertig, wenn** der Client beim Überfahren dieselben Items hervorgehoben sieht wie der Host, auf einem PC im Bildvergleich belegt. | parallel | wenig |
 | `opt-gegner-spawnverzug` | P2 | Unter Wellenlast (`!wave`) erscheinen neue Gegner beim Client bis rund 8 s später als beim Host. **Fertig, wenn** ein Lesevergleich beider Instanzen (etwa `tools/spike/enemy_sync.py`) unter Wellenlast für neue Gegner höchstens 1 s Verzug beim Client misst. | parallel | mittel |
-| `opt-schuss-animation` | P2 | Die Client-Figur gleitet ohne Laufanimation: beim Host starr (Tester im Live-Test 26.11., Bestätigungstest von `opt-laufanimation-client` durchgefallen), beim Client zuletzt am 13.11. gemeldet. Gegen die Geisterwaffen („Waffen übereinander“) ist #224 gemergt, auf einem PC gemessen, live nicht bestätigt. **Fertig, wenn** die Ursache des Gleitens belegt ist (auf einem PC nachgestellt oder im Log eines Live-Tests gemessen) und die Client-Figur danach bei Host und Client durchgehend mit Laufanimation läuft und keine Waffen übereinander trägt. **Einstieg** [Details](docs/OPTIONEN.md#opt-schuss-animation) | parallel | mittel |
 
 ## Verbesserungen
 

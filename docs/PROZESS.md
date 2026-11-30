@@ -11,8 +11,8 @@ Abschließen statt erweitern: Die Liste soll kleiner werden.
 - Bearbeitung: **parallel** neben anderen, **zentral** (gemeinsame Schnittstellen) mit einer Person, **zu zweit** auf zwei PCs mit je einer Rolle.
 - Aufgaben hängen nicht voneinander ab: Was eine Aufgabe braucht, baut sie selbst. Kein „nach X“ oder „wartet auf“ im Aufgabentext.
 - Erledigtes ist nur Info und blockiert nichts ([E-12](ENTSCHEIDUNGEN.md#e-12-bestätigungstests-sind-nur-info)).
-- Neue Kennungen nur für P0/P1 oder auf Wort des Nutzers ([E-08](ENTSCHEIDUNGEN.md#e-08-weniger-neue-aufgaben)). Andere Funde gehören in die PR-Beschreibung.
-- Überschneidet sich ein Fund mit einer offenen Zeile, diese erweitern. Gleiche Ursache oder Dateien wie die eigene Aufgabe: im selben PR beheben.
+- Funde beim Arbeiten sofort auf dem eigenen Branch mitbeheben, auch wenn sie eine andere Ursache haben oder zu einer anderen offenen Zeile gehören ([E-14](ENTSCHEIDUNGEN.md#e-14-funde-sofort-mitbeheben)). Die PR-Beschreibung nennt sie; eine offene Zeile mit demselben Fehler wird dabei mit erledigt.
+- Neue Kennungen in `TODO.md` nur auf Anweisung des Nutzers.
 
 ## Nicht erneut machen
 

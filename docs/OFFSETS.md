@@ -498,11 +498,10 @@ Farbe `4×float` @0x38, Zusatz `double` @0x48, Zusatz `float` @0x50. Die beiden 
 in ihrer Bedeutung offen und werden bitgenau übertragen. Hook-Präfixe: Spawn-Anfrage
 `48 89 5C 24 08 48 89 6C 24 10`, ReceiveExp `48 89 5C 24 18 55 56 57 48 83 EC 30`.
 
-Projektile: `AProjectile.OnTakeFromPool_BP` läuft bei jeder Pool-Entnahme über ProcessEvent,
-auch ohne Blueprint-Implementierung. Daran schaltet der Host `Actor.SetReplicateMovement(true)`
-einmal je Actor ein. Keine neue RVA. **Korrektur 05.11.2026 (`kampf`):** Beim Host wurde der Aufruf über
-ProcessEvent nie gesehen. Der Host erfasst neue Projektile stattdessen am Ende von `Level->Actors`, siehe
-[Kampf beim Client](archive/GAME_ANALYSIS.md#kampf-beim-client-kampf).
+Projektile: Der Host erfasst neue Projektile am Ende von `Level->Actors` und schaltet `SetReplicateMovement` ein, siehe
+[Kampf beim Client](archive/GAME_ANALYSIS.md#kampf-beim-client-kampf). Client: Hook auf `AActor::OnRep_ReplicatedMovement`
+`0x2626990` (vtable `0x4C0`, gemeinsam für alle Projektilklassen, Prolog `48 8B C4 56 48 81 EC E0 00 00 00`), Felder per Reflexion
+(`ReplicatedMovement.LinearVelocity`, `Projectile.ProjectileMovementComponent`, `MovementComponent.Velocity`).
 
 Arraygrößen sind gespeicherte CPU-Daten, keine lebenden GPU-Partikelzahlen.
 [Beobachtungen und verworfener Schalterversuch](../research/spikes/client-visuell/README.md).
@@ -709,7 +708,7 @@ Build `26495302`, [Befund](archive/GAME_ANALYSIS.md#laufanimation-beim-client-op
 | `ADDCharacter` | `WobbleAnimation` `0x780` |
 | `UWobbleAnimationComponent` | `Progress` `0x258`, `MaxInputVelocity` `0x25C`, `VelocityToProgressFactor` `0x260`, `MaxSpeed` `0x264`, `OverrideVelocity` `0x268`, `OverrideVelocityToProgressFactor` `0x26C`, `VelocityProvider` `0x288`, `bCanStretch` `0x308` |
 | `UPlayerAnimationVelocityProvider` (0xF8 Byte) | Schalter „manuell“ `0xC0` (bool), gemessenes Tempo `0xC8` (FVector), letzter Ort `0xE0` (FVector); Owner `0xA8` |
-| RVA `0x5848450` | natives `UPlayerAnimationVelocityProvider::GetVelocity`: manuell → `+0xC8`, sonst `Owner->GetVelocity()` (vtable `+0x340`); gerufen nur vom Exec-Thunk `0x5770E80`, vom Richtungs-Mesh (`0x586BF17`) und vom Wackeln (`0x5B1BF2B`) |
+| RVA `0x58495A0` (Build `26786272`, Hook) | `GetVelocity(FVector* Out)`: manuell `+0xC8`, sonst `Owner->GetVelocity()`; Aufrufer Exec-Thunk `0x5771C93`, Richtungs-Mesh `0x586D067`, Wackeln `0x5B2182B` |
 | RVA `0x5857890` | natives `SetManualTrackingActive`: setzt `+0xC0`, `+0xE0` = Ort der Root-Komponente (`+0x210`), dann vtable `+0x410`; einziger Aufrufer ist der Exec-Thunk `0x57761F0` |
 
 ## Schuss-Animation (`opt-schuss-animation`)

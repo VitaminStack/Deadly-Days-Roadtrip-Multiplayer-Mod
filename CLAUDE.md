@@ -15,7 +15,7 @@ Das Archiv ist Geschichte, nicht Ist-Zustand.
 ## Fokus
 
 Alle Phasen sind abgeschlossen. `TODO.md` listet alle Probleme und Verbesserungen, ohne Abhängigkeiten ([E-13](docs/ENTSCHEIDUNGEN.md#e-13-phasen-abgeschlossen-flache-aufgabenliste)).
-Probleme, die den Run zu zweit stören, vor Verbesserungen; einen Fund mit derselben Ursache im selben PR beheben.
+Probleme, die den Run zu zweit stören, vor Verbesserungen. Funde beim Arbeiten sofort auf dem eigenen Branch mitbeheben, auch mit anderer Ursache; neue TODO-Zeilen nur auf Anweisung des Nutzers ([E-14](docs/ENTSCHEIDUNGEN.md#e-14-funde-sofort-mitbeheben)).
 Einzelheiten: [Fokus](docs/PROZESS.md#fokus).
 
 ## Architektur: lokal zuerst, minimal synchronisieren

@@ -19,7 +19,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 | `src/Game/EnemySoundPatches.cpp`, `src/Game/EnemySoundPolicy.h` | Gegner-Sounds | `tests/GameTests/EnemySoundPolicyTests.cpp` |
 | `src/Game/ThreatAdapter.cpp`, `src/Game/ThreatPolicy.h` | Bedrohungsstufe | `tests/NetTests/ThreatTests.cpp` (Nachricht `ThreatState`) |
 | `src/Game/BossBarAdapter.cpp`, `src/Game/BossBarPolicy.h` | Boss-Leiste | `tests/GameTests/BossBarPolicyTests.cpp` |
-| `src/Game/ProjectilePatches.cpp` | Projektile aus dem Pool beim Client sichtbar | – |
+| `src/Game/ProjectilePatches.cpp`, `src/Game/ProjectileVelocityPolicy.h` | Projektile aus dem Pool beim Client sichtbar, Tempo der Bewegungskomponente beim Client wie repliziert | `tests/GameTests/ProjectileVelocityPolicyTests.cpp` |
 | `src/Game/ReaperAnnouncementAdapter.cpp`, `src/Game/ReaperAnnouncementPolicy.h` | Ansage des Sensenmanns beim Client | `tests/GameTests/ReaperAnnouncementPolicyTests.cpp` |
 
 Mehr: [src/Sync/Enemies/README.md](../../src/Sync/Enemies/README.md).
