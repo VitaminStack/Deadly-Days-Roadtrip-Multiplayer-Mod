@@ -25,7 +25,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 | `src/Game/ExpPatches.cpp`, `src/Game/ExpBounds.h` | XP-Bälle | `tests/GameTests/ExpBoundsTests.cpp` |
 | `src/Game/WeaponSoundPatches.cpp`, `src/Game/FmodSound.cpp` | Waffensounds | `tests/NetTests/WeaponSoundTests.cpp` |
 | `src/Game/CrateSoundPatches.cpp` | Bruchton der Power-up-Kiste | `tests/GameTests/PatchTests.cpp` |
-| `src/Game/FacingPatches.cpp`, `src/Game/WalkAnimationPatches.cpp` | Blickrichtung und Laufanimation | `tests/GameTests/PatchTests.cpp` |
+| `src/Game/FacingPatches.cpp`, `src/Game/WalkAnimationPatches.cpp`, `src/Game/WalkVelocityPolicy.h` | Blickrichtung und Laufanimation, geglättetes Tempo der Client-Figur beim Host | `tests/GameTests/PatchTests.cpp`, `tests/GameTests/WalkVelocityPolicyTests.cpp` |
 | `src/Game/ZoneGoalAdapter.cpp`, `src/Game/ZoneGoalPolicy.h`, `src/Sync/World/ZoneGoalState.h` | Zonenziel | `tests/GameTests/ZoneGoalPolicyTests.cpp`, `tests/NetTests/ZoneGoalTests.cpp` |
 
 ## Offene Fehler

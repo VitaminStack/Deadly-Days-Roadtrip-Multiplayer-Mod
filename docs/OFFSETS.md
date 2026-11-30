@@ -709,7 +709,7 @@ Build `26495302`, [Befund](archive/GAME_ANALYSIS.md#laufanimation-beim-client-op
 | `ADDCharacter` | `WobbleAnimation` `0x780` |
 | `UWobbleAnimationComponent` | `Progress` `0x258`, `MaxInputVelocity` `0x25C`, `VelocityToProgressFactor` `0x260`, `MaxSpeed` `0x264`, `OverrideVelocity` `0x268`, `OverrideVelocityToProgressFactor` `0x26C`, `VelocityProvider` `0x288`, `bCanStretch` `0x308` |
 | `UPlayerAnimationVelocityProvider` (0xF8 Byte) | Schalter „manuell“ `0xC0` (bool), gemessenes Tempo `0xC8` (FVector), letzter Ort `0xE0` (FVector); Owner `0xA8` |
-| RVA `0x5848450` | natives `UPlayerAnimationVelocityProvider::GetVelocity`: manuell → `+0xC8`, sonst `Owner->GetVelocity()` (vtable `+0x340`); gerufen nur vom Exec-Thunk `0x5770E80`, vom Richtungs-Mesh (`0x586BF17`) und vom Wackeln (`0x5B1BF2B`) |
+| RVA `0x58495A0` (Build `26786272`, Hook) | `GetVelocity(FVector* Out)`: manuell `+0xC8`, sonst `Owner->GetVelocity()`; Aufrufer Exec-Thunk `0x5771C93`, Richtungs-Mesh `0x586D067`, Wackeln `0x5B2182B` |
 | RVA `0x5857890` | natives `SetManualTrackingActive`: setzt `+0xC0`, `+0xE0` = Ort der Root-Komponente (`+0x210`), dann vtable `+0x410`; einziger Aufrufer ist der Exec-Thunk `0x57761F0` |
 
 ## Schuss-Animation (`opt-schuss-animation`)

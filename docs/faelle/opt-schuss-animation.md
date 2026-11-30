@@ -49,10 +49,22 @@ Frühere Meldungen: im Live-Test 26.11. gleitet sie beim Host starr, die Laufani
 - [Belegt, ein PC, offen live] Geisterwaffen („Waffen übereinander“) kamen aus dem Host-Zustand nach einer Aufwertung im Client-Edit;
   dagegen ist #224 gemergt, live nicht bestätigt (`tools/spike/hands.py`).
 
+## Umsetzung
+
+Hook auf das native `GetVelocity` des Tempogebers (RVA `0x58495A0`, `src/Game/WalkAnimationPatches.cpp`): Für die Provider der fremd
+gesteuerten Figuren beim Host ersetzt er das Ergebnis durch den Weg zwischen den Ortswechseln der letzten 0,3 s geteilt durch ihre
+Zeit, 0 nach 0,15 s ohne neuen Ort (`src/Game/WalkVelocityPolicy.h`). Wackeln und Richtungs-Mesh nehmen beide dieses Tempo.
+
+- [Belegt, ein PC, `-NetProfile Internet`, 30.11.2026] `WobbleAnimation+0x2A0` der Client-Figur beim Host im Laufen 0,65 bis 0,9
+  (Client 0,82 gleichbleibend), vorher 0 bis 1,2 fast jedes Bild; nie 0 beim Laufen. Richtungsumkehr etwa 20 je Sekunde (vorher
+  etwa 39, Client 0 bis 8). Mit 0,15 s Fenster lag der Wert bei 0,6 bis 1,06.
+- [Belegt, Meldung des Menschen beim Zusehen, ebenda] „besser“; die fremde Figur wirkt in beiden Fenstern noch nicht so flüssig
+  wie die eigene. Beim Client (Host-Figur) greift dieser Hook nicht.
+
 ## Nächster Schritt
 
-Glättung des Tempos für die Client-Figur beim Host entwerfen (Policy mit Test in `tests/GameTests`), dann mit derselben Messung auf
-einem PC mit `-NetProfile Internet` vergleichen: Richtungsumkehr von `+0x2A0` beim Host höchstens doppelt so oft wie beim Client.
+Live-Sitzung auf zwei PCs: sieht der Host die Client-Figur noch doppelt oder zitternd? Sieht der Client die Host-Figur unruhig,
+dort das Tempo der Host-Figur beim Client mit derselben Messung (`+0x2A0` beider Seiten) prüfen.
 
 ## Abnahme
 
