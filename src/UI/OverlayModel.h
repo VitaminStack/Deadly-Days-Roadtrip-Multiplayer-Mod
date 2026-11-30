@@ -20,7 +20,7 @@ struct OverlayStatus
 {
     SessionState State = SessionState::Unavailable;
     SessionRole Role = SessionRole::None;
-    std::string Message = "Steam-Lobby und Transport sind noch nicht angebunden.";
+    std::string Message = "Steam lobby and transport are not connected yet.";
     uint64_t LobbyId = 0;
     unsigned Players = 0;
     unsigned PingMs = 0;

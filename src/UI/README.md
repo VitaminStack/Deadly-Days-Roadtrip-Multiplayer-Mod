@@ -6,13 +6,13 @@ Overlay der Mod: Lobby, Einladungen, Verbindungsstatus und Debug-Anzeige. Änder
 
 `UI::Start` startet nach der Versionsprüfung ein eigenes Win32-Toolfenster im Spielprozess. **F8** zeigt oder verbirgt es, solange das zugehörige Spielfenster oder das Overlay im Vordergrund ist. Es wird ohne Fokuswechsel eingeblendet; erst ein Klick gibt ihm den Tastaturfokus. Schließen verbirgt das Fenster, beendet aber weder Spiel noch Mod. Seit `overlay-fokus` bleibt ein eingeschaltetes Overlay auch sichtbar, wenn das Spiel den Fokus verliert, etwa beim Wechsel zu Discord oder Browser. Es wird dann nur mitbewegt, nicht nach vorn geholt: Als Fenster im Besitz des Spielfensters liegt es über dem Spiel, andere Anwendungen können beide verdecken. Bei minimiertem Spiel verschwindet es. F8 schaltet weiterhin nur bei Fokus auf Spiel oder Overlay um. Der Ziel-Viewport wird nur unter sichtbaren Hauptfenstern der eigenen Prozess-ID gesucht, auch nach einem Fensterwechsel.
 
-Das Fenster zeigt dauerhaft die geladene Mod-Version in der Statuszeile (`DDCoop v<Version> | <Zustand>`), außerdem Verbindungszustand, Meldung, Rolle, Spielerzahl, Lobby-ID, Ping (nur wenn bekannt) und Prozess-ID. Die Zahl kommt direkt aus `Net::Protocol::ModVersion` (`src/Net/Protocol.h`), also derselben Quelle wie beim Handshake, und bleibt in Menü, MetaBase und Mission sichtbar, solange das Overlay eingeblendet ist. Der Knopf „Lobby-ID kopieren“ legt die aktuelle Lobby-ID als Text in die Zwischenablage und zeigt kurz „Kopiert“; ohne Lobby ist er deaktiviert. Er läuft nur im Fensterthread und löst keine Backend-Aktion aus. Es folgt der oberen rechten Ecke des Spiel-Clientbereichs; Schrift und Steuerelemente werden mit dessen DPI skaliert. Tab bedient die Steuerelemente. Es gibt keinen global registrierten Hotkey, keinen Renderer-/WndProc-Hook und keinen SDK-Zugriff.
+Das Fenster zeigt dauerhaft die geladene Mod-Version in der Statuszeile (`DDCoop v<Version> | <Zustand>`), außerdem Verbindungszustand, Meldung, Rolle, Spielerzahl, Lobby-ID, Ping (nur wenn bekannt) und Prozess-ID. Die Zahl kommt direkt aus `Net::Protocol::ModVersion` (`src/Net/Protocol.h`), also derselben Quelle wie beim Handshake, und bleibt in Menü, MetaBase und Mission sichtbar, solange das Overlay eingeblendet ist. Texte, Knöpfe und Statusmeldungen des Fensters sind Englisch, die Desync-Zeile und Logs bleiben Deutsch. Der Knopf „Copy lobby ID“ legt die aktuelle Lobby-ID als Text in die Zwischenablage und zeigt kurz „Copied“; ohne Lobby ist er deaktiviert. Er läuft nur im Fensterthread und löst keine Backend-Aktion aus. Es folgt der oberen rechten Ecke des Spiel-Clientbereichs; Schrift und Steuerelemente werden mit dessen DPI skaliert. Tab bedient die Steuerelemente. Es gibt keinen global registrierten Hotkey, keinen Renderer-/WndProc-Hook und keinen SDK-Zugriff.
 
 **Grenze:** Das ist ein einfaches, überlagertes Windows-Fenster für Fenster-/randlosen Betrieb, kein in den D3D-Framebuffer gezeichnetes HUD. Exklusives Vollbild ist nicht unterstützt. F8 wird nicht aus der Spieleingabe entfernt. Das Overlay pausiert das Spiel nicht und ersetzt keine Gameplay-Eingabesperre bei Inventar-/Reward-Dialogen.
 
 ## Koop-Modus (`coop-modus-wahl`)
 
-Über „Lobby erstellen“ steht die Auswahl „Inventar: Eigene Inventare (Standard)“ oder „Inventar: Geteiltes Inventar“ (Steuerelement
+Über „Create lobby“ steht die Auswahl „Inventory: Own inventories (default)“ oder „Inventory: Shared inventory“ (Steuerelement
 108, zuletzt angelegt, damit die Textreihenfolge für `tools/spike/Common.ps1` bleibt). Sie schickt `LobbyAction::SetMode` an den Game
 Thread und ist nur wählbar, wenn `OverlayStatus::CanChooseMode` gilt (keine Sitzung, Hauptmenü oder MetaBase, entschieden in
 `src/Mod/Lobby.cpp`). In einer Sitzung zeigt sie bei Host und Client den festen Modus der Lobby und ist gesperrt.
@@ -83,7 +83,7 @@ Sitzung mit `Start-Session.ps1 -Build -Mod -Tunnel Lobby -NoSpike -Brief`, Host 
 | F8 im Spiel | Overlay erscheint |
 | Fokus auf eigenes Testfenster | Overlay bleibt sichtbar |
 | F8 im Testfenster | Schaltet nicht um |
-| „Lobby-ID kopieren“ mit Lobby | Aktiv; Zwischenablage enthält genau die Lobby-ID, Knopf zeigt „Kopiert“ |
+| „Copy lobby ID“ mit Lobby | Aktiv; Zwischenablage enthält genau die Lobby-ID, Knopf zeigt „Copied“ |
 | Minimieren, Wiederherstellen | Verborgen, danach wieder sichtbar |
 | F8 im Spiel | Verbirgt das Overlay |
 

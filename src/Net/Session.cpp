@@ -50,11 +50,11 @@ bool Session::Create()
     Current.IsHost = true;
     if (!PendingCall)
     {
-        Fail("Steam hat das Erstellen der Lobby abgelehnt");
+        Fail("Steam refused to create the lobby");
         return false;
     }
     Current.Phase = SessionPhase::CreatingLobby;
-    Current.Message = "Lobby wird erstellt";
+    Current.Message = "Creating lobby";
     // Ab hier gilt der Modus für die ganze Sitzung.
     Current.Mode = Preferred;
     Current.ModeLocked = true;
@@ -75,11 +75,11 @@ bool Session::Join(uint64_t Lobby)
     Current.Lobby = Lobby;
     if (!PendingCall)
     {
-        Fail("Steam hat den Beitritt abgelehnt");
+        Fail("Steam refused the join");
         return false;
     }
     Current.Phase = SessionPhase::JoiningLobby;
-    Current.Message = "Tritt der Lobby bei";
+    Current.Message = "Joining lobby";
     StepSince = Clock::now();
     Core::Log::Info("Sitzung: tritt Lobby {} bei", Lobby);
     Tick();
@@ -111,7 +111,7 @@ void Session::Leave()
     ResetLobbyWatch();
     CloseLobby();
     Current = {};
-    Current.Message = "Sitzung verlassen";
+    Current.Message = "Left the session";
     Core::Log::Info("Sitzung: verlassen");
 }
 
@@ -164,7 +164,7 @@ void Session::StartTransportClient(uint64_t Owner)
     Tunnel = MakeTransport ? MakeTransport() : nullptr;
     if (!Tunnel)
     {
-        Fail("Steam Networking ist nicht verfügbar");
+        Fail("Steam Networking is not available");
         return;
     }
     // Zwei Instanzen auf einem PC laufen unter demselben Konto. P2P zu sich selbst lehnt Steam ab, dort hilft 127.0.0.1.
@@ -172,13 +172,13 @@ void Session::StartTransportClient(uint64_t Owner)
     const bool Started = SameAccount ? Tunnel->StartLoopbackClient() : Tunnel->StartClient(Owner);
     if (!Started)
     {
-        Fail("Tunnel zum Host nicht gestartet: " + Tunnel->Stats().Message);
+        Fail("Tunnel to the host not started: " + Tunnel->Stats().Message);
         return;
     }
     Core::Log::Info("Sitzung: Lobby betreten, verbinde mit dem Host über {}", SameAccount ? "127.0.0.1" : "P2P");
     UseSessionTransport(Tunnel);
     Current.Phase = SessionPhase::ConnectingTransport;
-    Current.Message = "Verbindet mit dem Host";
+    Current.Message = "Connecting to the host";
     StepSince = Clock::now();
 }
 
@@ -324,7 +324,7 @@ void Session::WatchGame()
     {
         // Nach open lädt das Spiel erst die Welt des Hosts. Kommt es nie an, bleibt sonst eine Sitzung ohne Spiel.
         if (Expired(Timeouts.GameJoin))
-            Fail("Das Spiel konnte sich nicht mit dem Host verbinden");
+            Fail("The game could not connect to the host");
         return;
     }
     // Unbekannt, etwa während eine Karte lädt, zählt nicht als getrennt.
@@ -338,7 +338,7 @@ void Session::WatchGame()
         return;
     }
     if (Now - *GameMissingSince >= Timeouts.GameLost)
-        Fail("Das Spiel hat die Verbindung zum Host verloren");
+        Fail("The game lost the connection to the host");
 }
 
 // Host: Eine Lobby ohne Server lässt Beitritte ins Leere laufen. Steht das Spiel im Hauptmenü, endet die Sitzung, der Tunnel
@@ -358,7 +358,7 @@ void Session::WatchHostGame()
     {
         // Nach dem Erstellen lädt das Spiel erst die MetaBase als Listen-Server.
         if (Expired(Timeouts.HostListen))
-            Fail("Lobby geschlossen: Das Spiel wurde kein Listen-Server");
+            Fail("Lobby closed: the game did not become a listen server");
         return;
     }
     if (Hosting != false)
@@ -370,7 +370,7 @@ void Session::WatchHostGame()
         return;
     }
     if (Now - *HostGameMissingSince >= Timeouts.HostGameLost)
-        Fail("Lobby geschlossen: Das Spiel ist im Hauptmenü. Neue Lobby in der MetaBase erstellen");
+        Fail("Lobby closed: the game is in the main menu. Create a new lobby in the MetaBase");
 }
 
 void Session::Tick()
@@ -406,7 +406,7 @@ void Session::Tick()
             PendingCall = 0;
             if (!Created->Ok)
             {
-                Fail("Steam konnte keine Lobby erstellen (Fehler " + std::to_string(Created->Result) + ")");
+                Fail("Steam could not create a lobby (error " + std::to_string(Created->Result) + ")");
                 break;
             }
             Current.Lobby = Created->Lobby;
@@ -419,7 +419,7 @@ void Session::Tick()
             Tunnel = MakeTransport ? MakeTransport() : nullptr;
             if (!Tunnel || !Tunnel->StartHost())
             {
-                Fail("Tunnel für Clients nicht gestartet");
+                Fail("Tunnel for clients not started");
                 break;
             }
             UseSessionTransport(Tunnel);
@@ -427,10 +427,10 @@ void Session::Tick()
             StepSince = Clock::now();
             if (Hooks.BecomeListenServer)
                 Hooks.BecomeListenServer();
-            Current.Message = "Lobby offen, Freunde über Einladen holen";
+            Current.Message = "Lobby open, use Invite friends";
         }
         else if (Expired(Timeouts.Lobby))
-            Fail("Zeitlimit: Steam hat die Lobby nicht erstellt");
+            Fail("Timeout: Steam did not create the lobby");
         break;
     case SessionPhase::JoiningLobby:
         if (const auto Entered = Api->PollEntered(PendingCall))
@@ -439,8 +439,8 @@ void Session::Tick()
             if (!Entered->Ok)
             {
                 // 2: k_EChatRoomEnterResponseDoesntExist, die Lobby ist zu.
-                Fail(Entered->Response == 2 ? "Die Lobby gibt es nicht mehr, der Host hat sie geschlossen"
-                                            : "Beitritt abgelehnt (Antwort " + std::to_string(Entered->Response) + ")");
+                Fail(Entered->Response == 2 ? "The lobby no longer exists, the host closed it"
+                                            : "Join refused (response " + std::to_string(Entered->Response) + ")");
                 break;
             }
             // Ab hier ist der Spieler Mitglied. Fail verlässt die Lobby wieder.
@@ -448,14 +448,14 @@ void Session::Tick()
             const std::string Version = Api->LobbyData(Current.Lobby, std::string(kModKey));
             if (Version != ModVersion)
             {
-                Fail(Version.empty() ? "Die Lobby gehört nicht zur Coop-Mod" : "Andere Mod-Version beim Host");
+                Fail(Version.empty() ? "The lobby does not belong to the co-op mod" : "The host has a different mod version");
                 break;
             }
             // Erst nach der Version: Eine Lobby mit anderer Mod-Version meldet die Version, nicht den Modus.
             const auto Mode = ParseCoopMode(Api->LobbyData(Current.Lobby, std::string(kModeKey)));
             if (!Mode)
             {
-                Fail("Unbekannter Koop-Modus beim Host");
+                Fail("Unknown co-op mode at the host");
                 break;
             }
             Current.Mode = *Mode;
@@ -465,7 +465,7 @@ void Session::Tick()
             const uint64_t Owner = Api->LobbyOwner(Current.Lobby);
             if (!Owner)
             {
-                Fail("Host der Lobby unbekannt");
+                Fail("Lobby host unknown");
                 break;
             }
             StartTransportClient(Owner);
@@ -474,7 +474,7 @@ void Session::Tick()
         {
             // Kommt die Antwort doch noch, wäre der Spieler sonst Mitglied ohne Sitzung.
             Api->LeaveLobby(Current.Lobby);
-            Fail("Zeitlimit: Steam hat den Beitritt nicht bestätigt");
+            Fail("Timeout: Steam did not confirm the join");
         }
         break;
     case SessionPhase::ConnectingTransport:
@@ -490,7 +490,7 @@ void Session::Tick()
             Current.Route = Stats.Route;
             if (!Current.IsHost && Stats.State == TransportState::Failed)
             {
-                Fail(Stats.Message.empty() ? "Verbindung zum Host verloren" : Stats.Message);
+                Fail(Stats.Message.empty() ? "Connection to the host lost" : Stats.Message);
                 break;
             }
             if (!Current.IsHost && Stats.State == TransportState::Connected && !GameConnected)
@@ -500,12 +500,12 @@ void Session::Tick()
                 if (Hooks.ConnectToLocalPort)
                     Hooks.ConnectToLocalPort(Options.ClientPort);
                 Current.Phase = SessionPhase::Playing;
-                Current.Message = "Verbunden mit dem Host";
+                Current.Message = "Connected to the host";
                 Core::Log::Info("Sitzung: Tunnel steht, Spiel verbindet sich");
             }
             if (!Current.IsHost && !GameConnected && Expired(Timeouts.Connect))
             {
-                Fail("Zeitlimit: keine Verbindung zum Host");
+                Fail("Timeout: no connection to the host");
                 break;
             }
             if (!Current.IsHost && GameConnected)
@@ -529,9 +529,9 @@ void Session::Tick()
                 if (Clients)
                     HostNotice.clear();
                 Current.Phase = Clients ? SessionPhase::Playing : SessionPhase::Hosting;
-                Current.Message = Clients              ? "Mitspieler verbunden"
-                                  : HostNotice.empty() ? "Lobby offen, Freunde über Einladen holen"
-                                                       : HostNotice + ". Lobby offen, Freunde über Einladen holen";
+                Current.Message = Clients              ? "Teammate connected"
+                                  : HostNotice.empty() ? "Lobby open, use Invite friends"
+                                                       : HostNotice + ". Lobby open, use Invite friends";
             }
         }
         if (Current.Lobby)

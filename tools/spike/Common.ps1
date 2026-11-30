@@ -470,7 +470,7 @@ function Get-OverlayState([int]$ProcessId, [switch]$Window) {
     if (-not $Window -and (Test-ModControl)) {
         # Gleiche Felder wie aus dem Fenster, aus dem Zustand des Testkanals. Diagnostics (Sync-Anzeige) gibt es nur mit -Window.
         $Reply = Send-ModControl $ProcessId 'state'
-        $Names = @{ unavailable = 'Netzwerk noch nicht angebunden'; offline = 'Offline'; connecting = 'Verbindung wird aufgebaut'; lobby = 'In Lobby'; playing = 'Im Spiel'; failed = 'Verbindungsfehler' }
+        $Names = @{ unavailable = 'Network not connected yet'; offline = 'Offline'; connecting = 'Connecting'; lobby = 'In Lobby'; playing = 'In game'; failed = 'Connection error' }
         return [pscustomobject]@{
             State = if ($Reply.state) { $Names[[string]$Reply.state] } else { $Names.unavailable }
             Message = [string]$Reply.message
@@ -501,7 +501,7 @@ function Get-OverlayState([int]$ProcessId, [switch]$Window) {
         CanJoin = [DDCoopOverlay]::Enabled($OverlayWindow, $script:OverlayIds.Join)
         CanLeave = [DDCoopOverlay]::Enabled($OverlayWindow, $script:OverlayIds.Leave)
         # Auswahl des Koop-Modus, zuletzt angelegt; waehlbar heisst nicht fest.
-        CoopMode = switch -Regex (@($Texts | Where-Object { $_ -like 'Inventar: *' })[0]) { 'Geteilt' { 'shared' } 'Eigene' { 'own' } default { '' } }
+        CoopMode = switch -Regex (@($Texts | Where-Object { $_ -like 'Inventory: *' })[0]) { 'Shared' { 'shared' } 'Own' { 'own' } default { '' } }
         CoopModeLocked = $null
     }
 }
@@ -534,7 +534,7 @@ function New-OverlayLobby([int]$HostId, [int]$TimeoutSeconds = 30, [string]$Mode
     }
     Invoke-OverlayAction $HostId Create
     $script:NewLobby = $null
-    Wait-Condition { $script:NewLobby = Get-OverlayState $HostId; $script:NewLobby.LobbyId -and $script:NewLobby.State -ne 'Verbindung wird aufgebaut' } 'Lobby beim Host erstellt' $TimeoutSeconds @($HostId) 500
+    Wait-Condition { $script:NewLobby = Get-OverlayState $HostId; $script:NewLobby.LobbyId -and $script:NewLobby.State -ne 'Connecting' } 'Lobby beim Host erstellt' $TimeoutSeconds @($HostId) 500
     $script:NewLobby.LobbyId
 }
 
@@ -547,7 +547,7 @@ function Join-OverlayLobby([int]$ClientId, [string]$LobbyId, [int]$TimeoutSecond
     $script:JoinState = $null
     Wait-Condition {
         $script:JoinState = Get-OverlayState $ClientId
-        $script:JoinState.State -in 'Im Spiel', 'Verbindungsfehler', 'Offline'
+        $script:JoinState.State -in 'In game', 'Connection error', 'Offline'
     } 'Beitritt des Clients' $TimeoutSeconds @($ClientId) 500
     $script:JoinState
 }
@@ -558,7 +558,7 @@ function Join-HostLobby([int]$HostId, [int]$ClientId) {
     $LobbyId = (Get-OverlayState $HostId).LobbyId
     if ($LobbyId) {
         $Joined = Join-OverlayLobby $ClientId $LobbyId
-        if ($Joined.State -eq 'Im Spiel') { return $LobbyId }
+        if ($Joined.State -eq 'In game') { return $LobbyId }
         Write-Host "Beitritt abgelehnt: $($Joined.Message). Host erstellt eine neue Lobby."
         if ((Get-OverlayState $HostId).CanLeave) {
             Invoke-OverlayAction $HostId Leave
@@ -567,7 +567,7 @@ function Join-HostLobby([int]$HostId, [int]$ClientId) {
     }
     $LobbyId = New-OverlayLobby $HostId
     $Joined = Join-OverlayLobby $ClientId $LobbyId
-    if ($Joined.State -ne 'Im Spiel') { throw "Beitritt gescheitert: $($Joined.Message)" }
+    if ($Joined.State -ne 'In game') { throw "Beitritt gescheitert: $($Joined.Message)" }
     $LobbyId
 }
 

@@ -33,23 +33,23 @@ A new mod version is installed the same way and replaces the old one. Settings i
 ## Playing together
 
 Both players install the same mod version. `F8` shows or hides the mod window while the game has focus; it shows `DDCoop v16`
-(16 is the network version of release 1.0, both players must show the same number). Its buttons are in German. Play in windowed or
+(16 is the network version of release 1.0, both players must show the same number). Play in windowed or
 borderless mode, exclusive fullscreen hides the window.
 
 **Host**
 
 1. Start the game and walk into the base (MetaBase).
-2. Press `F8` and click **Lobby erstellen** (create lobby).
-3. Click **Freunde einladen** (invite friends) and invite your friend in the Steam overlay. Alternatively click **Lobby-ID kopieren**
-   (copy lobby ID) and send the number to your friend.
+2. Press `F8` and click **Create lobby**.
+3. Click **Invite friends** and invite your friend in the Steam overlay. Alternatively click **Copy lobby ID** and send the number
+   to your friend.
 4. Once your friend is in, start the run as usual.
 
 **Client (second player)**
 
 - Accept the Steam invite. If the game is closed, Steam starts it and the mod joins once the first world has loaded.
-- Or start the game, press `F8`, paste the lobby ID into the field and click **Beitreten** (join).
+- Or start the game, press `F8`, paste the lobby ID into the field and click **Join**.
 
-**Verlassen** (leave) ends the session. Only Steam friends of the host can join, and only with the same mod version.
+**Leave** ends the session. Only Steam friends of the host can join, and only with the same mod version.
 Do not use the **Dev** tab in a real run: its buttons and the keys Numpad 1 to 5 (NumLock on) spawn XP, items and zombies.
 
 ## Known issues in 1.0
@@ -57,7 +57,7 @@ Do not use the **Dev** tab in a real run: its buttons and the keys Numpad 1 to 5
 Found in the live test on 24 Nov 2026 ([report, German](archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-24112026-livetest-2411)):
 
 - The client can crash when an airdrop selection opens. Restart the game and rejoin the running run.
-- The host can drop the client mid-run with „Mitspieler ist nicht mehr in der Lobby“ (reason 1005) although the connection is fine.
+- The host can drop the client mid-run with “Your teammate is no longer in the lobby” (reason 1005) although the connection is fine.
 - Rejoining without restarting the game builds no map, the client falls through the world. Always restart the game before rejoining.
 - After a rejoin the client's inventory from the run is gone.
 - The client's level display is sometimes too low, recipes at the workbench can be rejected, power-ups have no effect for the client.
