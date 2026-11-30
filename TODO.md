@@ -24,7 +24,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `opt-itemsack-flug` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-waffen-hover` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-gegner-spawnverzug` | P2 | [Problem](#probleme) | parallel | mittel |
-| `opt-schuss-animation` | P2 | [Problem](#probleme) | parallel | mittel |
 | `doku-rest-ist-zustand` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
 | `game-readme-kuerzen` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
 | `ps-skripte-pruefen` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
@@ -43,7 +42,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `coop-spielstand` | P2 | [Verbesserung](#verbesserungen) | parallel | viel |
 | `coop-inventar-geteilt` | P2 | [Verbesserung](#verbesserungen) | zentral | viel |
 
-**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 41, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
+**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 42, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
 <!-- frei:end -->
 
 ## Probleme
@@ -60,7 +59,6 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 | `opt-itemsack-flug` | P2 | Itemsäcke aus Containern werden beim Client erst direkt an der Figur sichtbar, der Ausstoß fehlt. **Fertig, wenn** der Client die Säcke wie der Host aus dem Container fliegen sieht, auf einem PC mit zwei Instanzen im Bildvergleich belegt. **Einstieg** [Live-Test 13.11. abends](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-13112026-abends-livetest-1311-abend) | parallel | wenig |
 | `opt-waffen-hover` | P2 | Beim Client hebt das Inventar beim Überfahren einer Waffe mit der Maus die Items nicht hervor, die auf die Waffe wirken; beim Host schon. Lokal lösen: die native Hervorhebung aus den replizierten Inventardaten anzeigen, keine neue Nachricht. **Fertig, wenn** der Client beim Überfahren dieselben Items hervorgehoben sieht wie der Host, auf einem PC im Bildvergleich belegt. | parallel | wenig |
 | `opt-gegner-spawnverzug` | P2 | Unter Wellenlast (`!wave`) erscheinen neue Gegner beim Client bis rund 8 s später als beim Host. **Fertig, wenn** ein Lesevergleich beider Instanzen (etwa `tools/spike/enemy_sync.py`) unter Wellenlast für neue Gegner höchstens 1 s Verzug beim Client misst. | parallel | mittel |
-| `opt-schuss-animation` | P2 | Die Client-Figur gleitet ohne Laufanimation: beim Host starr (Tester im Live-Test 26.11., Bestätigungstest von `opt-laufanimation-client` durchgefallen), beim Client zuletzt am 13.11. gemeldet. Gegen die Geisterwaffen („Waffen übereinander“) ist #224 gemergt, auf einem PC gemessen, live nicht bestätigt. **Fertig, wenn** die Ursache des Gleitens belegt ist (auf einem PC nachgestellt oder im Log eines Live-Tests gemessen) und die Client-Figur danach bei Host und Client durchgehend mit Laufanimation läuft und keine Waffen übereinander trägt. **Einstieg** [Fallakte](docs/faelle/opt-schuss-animation.md) | parallel | mittel |
 
 ## Verbesserungen
 
