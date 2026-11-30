@@ -183,11 +183,13 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | Funktion oder Feld | RVA oder Offset | Hinweis |
 |---|---|---|
 | `RewardChest.OpenAirdropChoices` | `0x5A42F50` | Hook in `AirdropPatches.cpp` |
-| `InventoryComponent::SetRewardItems` | `0x5979B30` | `(this, TArray*, Level)`, öffnet das Panel |
+| `InventoryComponent::SetRewardItems` | `0x59808C0` | `(this, TArray*, Level)`, ruft `SetupRewardChoices` |
 | `InventoryPanel.HandleConfirmButton` | `0x5A6CB20` | liest `+0x7A0`, dann `+0x3E0`; bricht bei `IsDragging` (`+0x790`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
-| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest `InventoryComponent` bei `+0x370` ohne Prüfung; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus (`airdrop-dodge-absturz`) |
-| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | `void(this)`; ruft `SetupInventory`, lädt danach `[this+0x370]` und gibt es an `0x59660C0` weiter (addiert `0x100`, liest `[+8]`): ohne Inventar Lesen bei `0x108`. Sechs direkte Aufrufer. Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus (`airdrop-auswahl-absturz`) |
+| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest `InventoryComponent` bei `+0x370` ohne Prüfung; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Ruft zuerst die Init. Hook ergänzt fehlende Felder (`airdrop-panel-init`) |
+| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | ruft `SetupInventory`, liest danach `[this+0x370]` ungeprüft. Hook wie bei `SetupInventory` |
+| `InventoryPanel::SetupRewardChoices` | `0x5A96860` | liest `[this+0x370]` ungeprüft, Hook wie `SetupInventory` |
+| InventoryPanel-Init | `0x5A92AD0` | einmalig (`+0x35D`), setzt `+0x370` u. a. aus dem PlayerState |
 | `DefaultFocusableButton.ParentPanel` | `+0x3A8` | Panel des Knopfs (UUserWidget); der Bestätigen-Knopf des Inventar-Panels heißt `MainButton`, gefärbt über `UserWidget.SetColorAndOpacity` (`bestaetigen-alle`) |
 | `InventoryPanel.SnapRepresentationToTile` | `0x5A92030` | richtet UI und Pixelpositions-Cache an einem Feld aus (Feld mal 66 px, Ausgleich nur bei Drehung 1 und 3); der native Ablage-Weg übergibt nicht den Pivot, vermutlich die obere linke Ecke der belegten Fläche; reflektierte Parameter: ItemRepresentation `+0`, FIntVector2 `+8`, CanvasPanel `+0x10`, Größe `0x18` |
 | `UItemRepresentation`, Größe aus der Itemform | `0x5AB5120` | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
@@ -212,8 +214,8 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `InventoryComponent.TryGetSlotWithCoordinates` Parameter | X `+0`, Y `+4`, Slot `+8`, Found `+0x10`, Größe `0x18` | |
 | `UFunction` `FunctionFlags`, `ParmsSize` | `+0xB0`, `+0xB6` | `FUNC_Net` = `0x40`, `FUNC_NetServer` = `0x200000` |
 | `AController` `PlayerState`, `Pawn` | `+0x2B0`, `+0x2E8` | |
-| `InventoryComponent::UpgradeItems` | `0x5980AE0`, Exec-Thunk `0x571DA70` | `(this, TArray* Inputs, Data, Rarity, FlagAsNew, Position)`, nativ; ruft `CreateItemInstance` und `AddToInventory` (`werkbank-client`) |
-| Aufrufer von `UpgradeItems` | `0x5A98843` in `InventoryPanel.UpgradeDroppedItem` (`0x5A98490`), `0x5A5A7CE` Werkbank, `0x5980A0B` in `UpgradeItemToNextLevelAndReEquip` (`0x5980900`) | Rücksprungadressen |
+| `InventoryComponent::UpgradeItems` | `0x59878D0`, Exec-Thunk `0x571F300` | `(this, TArray* Inputs, Data, Rarity, FlagAsNew, Position)`, nativ; ruft `CreateItemInstance` und `AddToInventory` (`werkbank-client`) |
+| Aufrufer von `UpgradeItems` | `0x5AA13B3` in `UpgradeDroppedItem` (`0x5AA1000`), `0x5987800` in `UpgradeItemToNextLevelAndReEquip`, `0x5A623AE`, `0x5A63838` | Rücksprungadressen |
 | `URarity.NextUpgradableRarity` | `+0x58` | Ziel beim Ablegen auf ein gleiches Item |
 | `UInventoryItemInstance.ItemRarity` | `+0x118` | **nicht repliziert**, beim Client null für replizierte Items |
 | `UDataTable` `RowStruct`, `RowMap` | `+0x28`, `+0x30` | `RowMap` als TSet: Elemente `0x18` Byte (Wert bei `+8`), Anzahl `+0x38`, Belegungsbits ab `+0x40` oder Zeiger `+0x50`, freie Plätze `+0x64` |
