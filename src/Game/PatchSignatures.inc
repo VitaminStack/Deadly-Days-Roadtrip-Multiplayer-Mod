@@ -38,6 +38,7 @@
 {0x05708220, 0, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B FA 48 8B D9 48 8B 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B C8 48 8B F0 E8 ?? ?? ?? ?? 4C 8B 0B 48 8B CB F6 80 D8 00 00 00 80 75 ?? 4C 8D 44 24 40 48 89 7C 24 40 48 8B D6 41 FF 91 50 02 00 00 48 8B 5C 24 30 48 8B 74 24 38 48 83 C4 20 5F C3 48 8B D7 48 8B 5C 24 30 48 8B 74 24 38 48 83 C4 20 5F 49 FF A1 40 07 00 00 CC CC CC CC CC CC CC CC 40 53 48 83 EC 20 48 89 54 24 30 48 8B D9 48 8B 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B 13 4C 8D 44 24 30 48 8B CB 4C 8B 8A 50 02 00 00", 0, "ReloadSoundEvent"}, // WeaponSoundPatches.cpp
 {0x057487D0, 0, "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 41 56 48 83 EC 40 48 8B 02 4C 8D 72 08 48 8D 71 08", 0, "RouteAssign"}, // RouteMapPatches.cpp
 {0x057BED90, 0, "40 53 56 57 41 55 48 83 EC 38 48 89 6C 24 68", 0, "ControllerSetAdd"}, // PlayerPatches.cpp
+{0x057C01D0, 0, "EB ?? CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 10 57 48 83 EC 20 48 8B 01 48 8B D9", 12, "FindInventoryComponent"}, // RewardPatches.cpp
 {0x057CC665, 0, "E8 ?? ?? ?? ?? 90 0F B6 45 37 48 8D 15 ?? ?? ?? ?? 48 8B 14 C2 48 8D 05 ?? ?? ?? ?? 48 3B D0 75 ?? 48 83 7D 07 00 74 ?? 48 8B 45 2F 48 8D 4D 17 48 85 C0 48 0F 45 C8 48 8B 01 FF 50 10 90 EB ?? 48 8D 4D 07 FF D2 90 48 83 7D D7 00 74 ?? 48 8B 45 FF 48 8D 4D E7 48 85 C0 48 0F 45 C8 48 8B 01 FF 50 10 90 48 8B 4D 47 48 33 CC E8 ?? ?? ?? ?? 4C 8D 9C 24 C0 00 00 00 49 8B 5B 18 49 8B 7B 20 49 8B E3 5D C3 CC CC CC CC CC CC 48 89 5C 24 10 48 89 6C 24 20 56", 0, "ScheduleCall"}, // InventoryPatches.cpp
 {0x057D1DA0, 0, "40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 48 8B 8B D8 00 00 00 48 85 C9 74 ?? 48 83 C1 60", 0, "DetectorEndPlay"}, // InventoryPatches.cpp
 {0x057D59E0, 0, "40 53 48 83 EC 20 8B 0D ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 BA FC 1A 00 00 48 8B 04 C8 8B 04 02 39 05 ?? ?? ?? ?? 7F ?? 48 8D 05 ?? ?? ?? ?? 48 83 C4 20 5B C3 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 3D ?? ?? ?? ?? FF 75 ?? 41 B9 01 00 00 00 4C 8D 05 ?? ?? ?? ?? BA 05 00 00 00 48 8D 4C 24 30 E8 ?? ?? ?? ?? 48 8B 18 33 C9", 0, "GetArmorAttribute"}, // HealthBarPatches.cpp
@@ -145,12 +146,21 @@
 {0x05A288B0, 0, "48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57 48 8D A8 88 FE FF FF 48 81 EC 50 02 00 00 0F 29 70 C8 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 38 01 00 00 0F B6 FA", 0, "TryActivateSlot"}, // PowerUpPatches.cpp
 {0x05A49F40, 0, "48 89 5C 24 08 57 48 83 EC 20 80 B9 18 03 00 00 00", 0, "OpenChoices"}, // AirdropPatches.cpp
 {0x05A4A3D0, 0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 30 4C 8B E2 48 8B E9 80 B9 A8 02 00 00 00 0F 85 ?? ?? ?? ??", 0, "OpenCrate"}, // AirdropPatches.cpp
+{0x05A58340, 0, "48 89 5C 24 10 57 48 83 EC 20 48 8B 01 48 8B D9 33 C9 48 8B B8 10 07 00 00 E8 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00 48 89 44 24 30 74 ?? 48 85 C0 74 ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8D 54 24 30 48 8B CB FF D7 48 8B 5C 24 38 48 83 C4 20 5F C3 CC CC 48 89 5C 24 10 56 57 41 56 48 83 EC 20 8B 41 08 4D 8B F0 48 8B F9 3B 41 34 74 ?? 4C 8B 49 40 48 8D 41 38 8B 59 48 4D 85 C9 4C 0F 44 C8 FF CB 8B C2 48 23 D8 41 8B 1C 99 83 FB FF 74 ?? 0F 1F 00 49 8B 0E 48 8D 54 24 40", 0, "FindRewardQueueComponent"}, // RewardPatches.cpp
 {0x05A70050, 0, "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B F9 E8 ?? ?? ?? ??", 0, "PanelForceUpdate"}, // RewardPatches.cpp
 {0x05A74D50, 0, "48 89 5C 24 18 55 56 57 48 83 EC 40 48 8B F9", 0, "PanelConfirm"}, // RewardPatches.cpp
 {0x05A79750, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40 48 8B F1 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ??", 0, "CurrencyDisplayConstruct"}, // WidgetPatches.cpp
 {0x05A7B75B, 0, "E8 ?? ?? ?? ?? 48 8B 4D 10 48 33 CC E8 ?? ?? ?? ?? 4C 8D 9C 24 30 01 00 00 49 8B 5B 38", 0, "ClientRefreshCallSite"}, // ClientPatches.cpp
 {0x05A7C250, 0, "40 56 41 56 48 83 EC 28 48 8B F1 E8 ?? ?? ?? ?? 48 8D 96 E8 03 00 00", 0, "CurrencyDisplayDestruct"}, // WidgetPatches.cpp
+{0x05A92AD0, 0, "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 58 48 8B F9 45 33 FF", 0, "PanelInit"}, // RewardPatches.cpp
+{0x05A92B9E, 0, "48 89 8F C8 03 00 00 48 8B 97 68 03 00 00 E8 ?? ?? ?? ??", 0, "PanelInitController"}, // RewardPatches.cpp
+{0x05A92C03, 0, "48 8B 9E B0 02 00 00 44 38 3D ?? ?? ?? ?? 74 ??", 0, "PanelInitPlayerState"}, // RewardPatches.cpp
+{0x05A92C2F, 0, "48 8B B3 20 03 00 00 48 85 F6 74 ??", 0, "PanelInitCharacter"}, // RewardPatches.cpp
+{0x05A92C63, 0, "48 89 B7 B8 03 00 00 48 8B CE E8 ?? ?? ?? ??", 0, "PanelInitStore"}, // RewardPatches.cpp
+{0x05A92C95, 0, "E8 ?? ?? ?? ?? 48 89 87 70 03 00 00 48 8B CF", 0, "PanelInitInventory"}, // RewardPatches.cpp
+{0x05A93020, 0, "C6 87 5D 03 00 00 01 48 83 C4 58 41 5F", 0, "PanelInitDone"}, // RewardPatches.cpp
 {0x05A941D0, 0, "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC 50 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 40 48 8B F9 C6 81 00 09 00 00 01 E8 ?? ?? ?? ??", 0, "ClientRefreshFunction"}, // ClientPatches.cpp
+{0x05A96860, 0, "44 89 44 24 18 48 89 54 24 10 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC E8 00 00 00", 0, "PanelSetupRewardChoices"}, // RewardPatches.cpp
 {0x05ABA540, 0, "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 81 EC 80 00 00 00 48 8B F9 83 B9 5C 03 00 00 FF", 0, "OpenPanel"}, // RouteMapPatches.cpp
 {0x05ABA627, 0, "48 8B 07 48 8B CF FF 90 C8 02 00 00 80 B8 68 01 00 00 03", 0, "OpenPanelRoleCheck"}, // RouteMapPatches.cpp
 {0x05ABD6C0, 0, "48 89 5C 24 10 56 48 83 EC 40 48 83 79 30 00", 0, "RepresentationSize"}, // InventoryPatches.cpp

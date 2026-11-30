@@ -771,12 +771,27 @@ template <typename WriterT> void EmitReaperGameModeGuard(WriterT& Code, uintptr_
     Code.EmitRel(Continue);
 }
 
-// airdrop-dodge-absturz, airdrop-auswahl-absturz: InventoryPanel.SetupInventory und ForceUpdateFromComponent lesen das Inventar
-// des Panels (+0x370) ohne Prüfung. Ohne Panel oder Inventar gibt es nichts aufzubauen; der Aufruf entfällt, ein späterer mit
-// Inventar baut das Panel auf.
-constexpr bool PanelMayRebuild(uintptr_t Panel, uintptr_t Inventory)
+// airdrop-dodge-absturz, airdrop-auswahl-absturz, airdrop-panel-init: InventoryPanel.SetupInventory, ForceUpdateFromComponent und
+// die Anzeige der Belohnungen (0x5A96860, aus SetRewardItems) lesen das Inventar des Panels (+0x370) ohne Prüfung. Gesetzt wird es
+// nur von der einmaligen Init des Panels (+0x35D) aus dem PlayerState des Controllers. Lief sie beim Client, bevor dessen
+// PlayerState repliziert war, bleibt das Panel ohne Inventar als fertig markiert.
+enum class PanelStep
 {
-    return Panel != 0 && Inventory != 0;
+    Run,        // Inventar da: nativ weiter
+    Initialize, // Init noch nicht gelaufen: zuerst nativ initialisieren, dann neu entscheiden
+    Complete,   // Init lief ohne PlayerState, der ist jetzt mit Figur da: die übersprungenen Felder nachtragen
+    Skip,       // nichts aufzubauen; ein späterer Aufruf holt es nach
+};
+
+constexpr PanelStep PanelInventoryStep(uintptr_t Panel, uintptr_t Inventory, bool Initialized, bool PlayerReady)
+{
+    if (!Panel)
+        return PanelStep::Skip;
+    if (Inventory)
+        return PanelStep::Run;
+    if (!Initialized)
+        return PanelStep::Initialize;
+    return PlayerReady ? PanelStep::Complete : PanelStep::Skip;
 }
 
 // Panels, deren Aufbau ohne Inventar ausgelassen wurde. Skip meldet den ersten Ausfall je Panel (für das Log), Rebuilt genau
