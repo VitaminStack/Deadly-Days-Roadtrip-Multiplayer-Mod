@@ -154,6 +154,7 @@
     <ClInclude Include="GameThread.h" />
     <ClInclude Include="StallCapture.h" />
     <ClInclude Include="StallPolicy.h" />
+    <ClInclude Include="DevPolicy.h" />
     <ClInclude Include="NetRatePolicy.h" />
     <ClInclude Include="WalkVelocityPolicy.h" />
     <ClInclude Include="ProjectileVelocityPolicy.h" />

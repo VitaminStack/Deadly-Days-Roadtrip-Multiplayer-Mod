@@ -372,3 +372,35 @@ TEST_CASE("Coop mode is chosen only without a session and outside a run, never w
     View.Pending = true;
     CHECK_FALSE(UI::OverlayModel::CanSubmit(View, Shared));
 }
+
+TEST_CASE("Dev threat buttons work for host and solo, not for the client")
+{
+    Core::Dispatcher Dispatcher;
+    UI::OverlayModel Model(Dispatcher);
+    CHECK(Model.RequestDev(UI::DevButton::ThreatUp));
+    auto Status = Offline();
+    Status.State = UI::SessionState::Playing;
+    Status.Role = UI::SessionRole::Host;
+    Model.Publish(Status);
+    CHECK(Model.RequestDev(UI::DevButton::ThreatDown));
+    CHECK(Model.TakeDevRequests() == ((1u << 6) | (1u << 7)));
+    Status.Role = UI::SessionRole::Client;
+    Model.Publish(Status);
+    CHECK_FALSE(UI::OverlayModel::CanDevButton(Model.Snapshot(), UI::DevButton::ThreatUp));
+    CHECK_FALSE(Model.RequestDev(UI::DevButton::ThreatUp));
+    CHECK(Model.RequestDev(UI::DevButton::ToggleGodmode));
+    CHECK(Model.TakeDevRequests() == (1u << 3));
+}
+
+TEST_CASE("Dev status is published for the window and the last action is bounded")
+{
+    Core::Dispatcher Dispatcher;
+    UI::OverlayModel Model(Dispatcher);
+    CHECK_FALSE(Model.Snapshot().Dev.Godmode);
+    CHECK(Model.Snapshot().Dev.Threat == -1);
+    Model.PublishDev({true, 35, std::string(300, 'x')});
+    const auto View = Model.Snapshot();
+    CHECK(View.Dev.Godmode);
+    CHECK(View.Dev.Threat == 35);
+    CHECK(View.Dev.Last.size() == 128);
+}

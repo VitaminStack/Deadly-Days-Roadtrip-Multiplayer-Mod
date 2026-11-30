@@ -17,6 +17,7 @@ struct OverlayModel::SharedState
     uint32_t DevMask = 0;
     std::string Diagnostics = "Desync: wartet auf Kontrollkanal/Missionswelt";
     std::string Notice;
+    DevView Dev;
 };
 
 OverlayModel::OverlayModel(Core::Dispatcher& InDispatcher)
@@ -44,13 +45,20 @@ void OverlayModel::Publish(OverlayStatus Status)
 OverlaySnapshot OverlayModel::Snapshot() const
 {
     const std::lock_guard Lock(State->Mutex);
-    return { State->Status, static_cast<bool>(State->Handler), State->Pending, State->Diagnostics, State->Notice };
+    return { State->Status, static_cast<bool>(State->Handler), State->Pending, State->Diagnostics, State->Notice, State->Dev };
 }
 
 void OverlayModel::PublishNotice(std::string Text)
 {
     const std::lock_guard Lock(State->Mutex);
     State->Notice = Text.substr(0, 256);
+}
+
+void OverlayModel::PublishDev(DevView View)
+{
+    const std::lock_guard Lock(State->Mutex);
+    View.Last = View.Last.substr(0, 128);
+    State->Dev = std::move(View);
 }
 
 void OverlayModel::PublishDiagnostics(std::string Text)
@@ -87,10 +95,16 @@ bool OverlayModel::CanDev(const OverlaySnapshot&)
     return true;
 }
 
+bool OverlayModel::CanDevButton(const OverlaySnapshot& View, DevButton Button)
+{
+    const bool Threat = Button == DevButton::ThreatUp || Button == DevButton::ThreatDown;
+    return CanDev(View) && !(Threat && View.Status.Role == SessionRole::Client);
+}
+
 bool OverlayModel::RequestDev(DevButton Button)
 {
     const std::lock_guard Lock(State->Mutex);
-    if (!CanDev({ State->Status, static_cast<bool>(State->Handler), State->Pending }))
+    if (!CanDevButton({ State->Status, static_cast<bool>(State->Handler), State->Pending }, Button))
         return false;
     State->DevMask |= 1u << static_cast<uint8_t>(Button);
     return true;

@@ -23,13 +23,23 @@ beim Client an ganz anderen Stellen als beim Host.
 - [Belegt, ebenda] Testweise zur Laufzeit beim Host `MaxClientRate`, `MaxInternetClientRate` und `CurrentNetSpeed` der
   Client-Verbindung auf 1000000 gesetzt (direkter Speicherschreibzugriff, nur Diagnose): beim Client nun etwa 2740 Gegner-Updates
   je Sekunde (Median 9 je Gegner) und etwa 690 Projektil-Updates.
-- [Widerlegt, ein PC, 30.11.2026] „Auf einem PC ohne Steam-Tunnel“: Mit `-Tunnel Lobby` zeigt die 30-s-Zeile `Transport:` im Client-Log
-  den Spielverkehr „von Steam“ (etwa 90 KB/s unter Last). Auch auf einem PC laufen die Pakete über Steam Networking Sockets.
-- [Belegt, ein PC, 30.11.2026, ohne Figurbewegung] Bei etwa 240 Gegnern nach 25 Wellen und Engine-Rate: Spawnverzug Median 0 s,
-  Host ändert Orte im Median 3,4-mal je Gegner und Sekunde, beim Client kommen im Median 1,1 an. Durchsatz unter 100 KB/s. Die
-  Gegner standen meist (Figur unbewegt), daher weit unter den 14,5 der ersten Messung; der Fall „Sättigung“ war so nicht nachgestellt.
-- [Belegt, ebenda] Mit 500000 B/s endete der zweite Lauf durch den Absturz aus `airdrop-auswahl-absturz` (unabhängig von der Rate,
-  dieselbe Stelle am Morgen ohne diesen Code); die Werte dieses Laufs gelten nicht.
+- [Widerlegt, ein PC, 30.11.2026] „Auf einem PC ohne Steam-Tunnel“: Mit `-Tunnel Lobby` verbindet der Client über Steam Networking
+  Sockets mit 127.0.0.1 (Testmodus, „Route ohne Relay“). Die Senderate der Steam-Verbindung gilt also auch auf einem PC, der Relay nicht.
+- [Belegt, ein PC, 30.11.2026, Figur bewegt, `-RealSave`] Vergleich in einer Sitzung, Rate zur Laufzeit beim Host in `MaxClientRate`,
+  `MaxInternetClientRate` und `CurrentNetSpeed` geschrieben (Diagnose, mit `DDCOOP_TEST_NET_RATE=0`), je 20 s ohne Pause, etwa 360 bis
+  500 Gegner, Bedrohungsstufe 60 über `DD_SetThreatLevel`:
+
+  | Rate B/s | gesendet | Host-FPS | Ortsupdates je s Client / Host | Anteil | Spawnverzug höchstens |
+  |---|---|---|---|---|---|
+  | 100000 | 23 KB/s | 28 | 78 / 762 | 0,10 | 7,8 s |
+  | 500000 | 72 KB/s | 18 | 301 / 536 | 0,56 | 0 s |
+  | 1000000 | 158 KB/s | 19 | 446 / 590 | 0,76 | 0 s |
+
+  Der Mensch meldete bei 100000 „Gegner laufen beim Client nicht mehr flüssig“. Der Host selbst ändert hier nur 1,7 bis 2 Orte je Gegner
+  und Sekunde (Lesetakt der Messskripte und niedrige FPS), daher ist die Abnahmeschwelle 5 je Gegner auf einem PC nicht erreichbar;
+  maßgeblich ist der Anteil.
+- [Belegt, ebenda] Pausen verfälschen Fenster: Airdrop-Auswahlen halten die Welt an, beide Seiten senden dann nur etwa 520 B/s.
+  Ein früheres Fenster mit „9,5 s Spawnverzug“ lag in einer solchen Pause und gilt nicht.
 
 ## Hypothesen
 
@@ -55,9 +65,8 @@ Offen, falls die Rate nicht reicht: `NetUpdateFrequency` der Gegner senken, `Net
 
 ## Nächster Schritt
 
-Lastmessung mit bewegter Figur (der Mensch läuft während des Messfensters, damit Gegner folgen) und `-RealSave`, je einmal mit
-`DDCOOP_TEST_NET_RATE=0`, 500000 und 1000000: Spawnverzug (`enemy_sync.py`), Ortsupdates je Gegner auf beiden Seiten bei gleicher
-Gegnerzahl, Durchsatz aus der `Transport:`-Zeile. Davor Konfigurations-ID 11 und `SendRateMin` am Steam-Header belegen.
+Entscheiden, ob die Koop-Rate auf 1000000 B/s steigt (Anteil 0,76 statt 0,56), dann auf zwei PCs messen. Davor Konfigurations-ID 11 und
+`SendRateMin` am Steam-Header belegen.
 
 ## Abnahme
 

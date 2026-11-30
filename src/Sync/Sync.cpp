@@ -2,6 +2,7 @@
 #include "Core/Log.h"
 #include "Sync/ControlDispatch.h"
 #include "Sync/DevState.h"
+#include "Game/DevPolicy.h"
 #include "Sync/Enemies/DamageNumberState.h"
 #include "Sync/MovementState.h"
 #include "Sync/Enemies/TelegraphState.h"
@@ -34,6 +35,7 @@ void TickSessionLog(Net::Transport* Transport);
 namespace
 {
 std::function<uint32_t()> DevSource;
+DevStatusSink DevStatusOut;
 
 // Host: Game ordnet jedem Peer des Kontrollkanals seinen Controller zu, über den Port seines Tunnel-Links
 // (docs/MEHR_SPIELER.md). Jeden Takt vor den Familien, die Liste ändert sich mit jedem Beitritt und jeder Trennung.
@@ -46,9 +48,29 @@ void UpdatePeerLinks(Net::Transport* Transport)
     Game::SetPeerLinks(Links);
 }
 
+const char* DevName(Game::DevAction Action)
+{
+    switch (Action)
+    {
+    case Game::DevAction::SpawnXp: return "Spawn XP";
+    case Game::DevAction::FullTank: return "Full Tank";
+    case Game::DevAction::ToggleGodmode: return "Godmode";
+    case Game::DevAction::SpawnZombies: return "Spawn Zombies";
+    case Game::DevAction::SpawnRandomItem: return "Spawn Random Item";
+    case Game::DevAction::ThreatUp: return "Bedrohung +";
+    case Game::DevAction::ThreatDown: return "Bedrohung -";
+    }
+    return "?";
+}
+
 // Dev-Tab: Der Host fuehrt eigene Knoepfe direkt aus, Anfragen eines Clients nach Eingang fuer dessen Figur.
+// Dazu der Stand fuer die Anzeige: Godmode der eigenen Figur (angefordert), Bedrohungsstufe (Host) und die letzte Aktion.
 void TickDev(Net::Transport* Transport)
 {
+    static Game::DevPolicy::GodmodeMark Godmode;
+    static DevStatus Shown{false, -2, "-"};
+    static auto NextStatus = std::chrono::steady_clock::time_point{};
+    DevStatus Status = Shown;
     const uint32_t Pressed = DevSource ? DevSource() : 0;
     if (Transport && Transport->Stats().IsHost)
     {
@@ -72,23 +94,46 @@ void TickDev(Net::Transport* Transport)
         if (!(Pressed & (1u << Id)))
             continue;
         const auto Target = Action == Game::DevAction::SpawnZombies ? Cursor : std::nullopt;
+        const auto Report = [&](const char* Result) { Status.Last = std::string(DevName(Action)) + ": " + Result; };
         if (Role != Game::NetRole::Client)
         {
-            Game::RunDevAction(Action, 0, Target);
+            const bool Done = Game::RunDevAction(Action, 0, Target);
+            if (Done && Action == Game::DevAction::ToggleGodmode)
+                Godmode.Toggle();
+            Report(Done ? "ausgefuehrt" : "fehlgeschlagen (nur in Mission)");
+            continue;
+        }
+        if (Game::DevPolicy::HostOnly(Action))
+        {
+            Report("nur beim Host");
             continue;
         }
         if (Action == Game::DevAction::SpawnZombies && !Target)
         {
             Core::Log::Warn("Dev: kein Cursorpunkt fuer Spawn Zombies");
+            Report("kein Cursorpunkt im Spielbild");
             continue;
         }
-        if (!Transport)
-            continue;
-        const auto Peers = Transport->ControlPeers();
+        const auto Peers = Transport ? Transport->ControlPeers() : std::vector<uint64_t>{};
         static uint64_t Revision = 0;
-        if (Peers.size() == 1)
+        const bool Sent = Peers.size() == 1 &&
             Transport->SendControl(Peers[0], {1, 1, ++Revision, Dev::Request, Dev::Encode({Action, Target})});
+        if (Sent && Action == Game::DevAction::ToggleGodmode)
+            Godmode.Toggle();
+        Report(Sent ? "an den Host gesendet" : "nicht gesendet (kein Host)");
     }
+    // Viermal je Sekunde: eigene Figur und Bedrohungsstufe lesen; sofort nach einem Knopf.
+    const auto Now = std::chrono::steady_clock::now();
+    if (Now >= NextStatus || Status.Last != Shown.Last)
+    {
+        NextStatus = Now + std::chrono::milliseconds(250);
+        Godmode.Observe(Game::OwnPawn());
+        Status.Godmode = Godmode.On;
+        Status.Threat = Role == Game::NetRole::Client ? -1 : Game::ReadHostThreatLevel().value_or(-1);
+    }
+    if (DevStatusOut && (Status.Godmode != Shown.Godmode || Status.Threat != Shown.Threat || Status.Last != Shown.Last))
+        DevStatusOut(Status);
+    Shown = Status;
 }
 
 // Jeder Takt statt alle 250 ms: Die Dodge-Richtung muss beim Host ankommen, solange seine Aktivierung wartet.
@@ -456,6 +501,11 @@ void TickTelegraphs(Net::Transport& Transport)
 void BindDevSource(std::function<uint32_t()> Source)
 {
     DevSource = std::move(Source);
+}
+
+void BindDevStatusSink(DevStatusSink Sink)
+{
+    DevStatusOut = std::move(Sink);
 }
 
 void Start(const Core::Config& Config, DiagnosticSink Diagnostics)
