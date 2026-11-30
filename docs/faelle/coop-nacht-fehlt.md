@@ -66,20 +66,10 @@ reist dem Host nur nach und durchläuft den Ablauf nie, auch nicht allein mit de
 
 ## Übrige Empfänger von `OnLoadingFinished` im Coop
 
-Beim Host bekommen jetzt alle Empfänger `OnLoadingFinished` wie allein (Logs Tag 1 und Tag 2, Reihenfolge wie allein). Darunter fehlten
-vorher auch `BP_Airdrop_Rewarder`, `GM_DDMissionMode_C`, `BP_LevelMusic_C`, `PetApplier`, `DayModifierRule` und `WP_UI_C`; was jeder
-davon im Coop ausgelassen hat, ist nicht einzeln gemessen. Beim Client:
-
-| Empfänger | Beim Client | Grund |
-|---|---|---|
-| `AutoNightController`, `ManualNightController` | Übergang nach dem Stand des Hosts (`0xF00`) | Zeitpunkt bucht der Host |
-| `WP_UI_C.FinishedLoading` | bleibt aus | Probeweise beim Client gerufen: keine messbare Wirkung (Stoppuhr und Währungsanzeigen unverändert), darum entfernt. Aufgabe `client-ladeende` |
-| `BP_EnemySpawner`, `ReaperSpawner`, `BP_Airdrop_Rewarder`, `GM_DDMissionMode_C`, `BP_SpawnAndLeaveBus`, Blockaden | bleibt aus | Abläufe des Hosts; Blockade und Sensenmann sind ohnehin gesperrt |
-| `BusTargetIndicatorRequestor` | bleibt aus, nicht nötig | Beim Client trotzdem an den Bus gebunden; der Pfeil fehlte aus anderem Grund ([client-buspfeil](client-buspfeil.md)) |
-| `BP_MusicManagerSubsystem_C`, `BP_LevelMusic_C`, `AudioParameterComponent`, `PetApplier`, `ExpEmissionHandler`, `BP_DifficultyModifierSubsystem_C`, `DayModifierRule`, `LocalCoopSubsystem`, Einstellungen (Vegetation, Effektdichte) | bleibt aus, nicht geprüft | [Vermutung] Teils lokale Darstellung (Musik, Haustier). Aufgabe `client-ladeende` |
-
-[Belegt] `AbstractCurrency.InRunDisplayWidget` der drei Währungen ist seit dem Fix beim Host gesetzt, beim Client leer, auch mit
-probeweisem `FinishedLoading` beim Client; vorher war es auf beiden Seiten leer. Im Bild kein Unterschied. `day_state.py` führt es als bekannte Abweichung, Aufgabe `client-ladeende`.
+Beim Host bekommen jetzt alle Empfänger `OnLoadingFinished` wie allein (Logs Tag 1 und Tag 2, Reihenfolge wie allein). Beim Client
+startet die Nacht nach dem Stand des Hosts (`0xF00`); welche übrigen Empfänger er selbst ruft und welche ausbleiben, steht in
+[client-ladeende](client-ladeende.md#übrige-empfänger-beim-client). Die Währungsanzeigen des Clients hatten eine andere Ursache
+(Aufbau vor dem GameState), ebenfalls dort.
 
 ## Ergebnis im Spiel (29.11.2026, `26786272`, ein PC, zwei Instanzen, `-Mod -Tunnel Lobby -Godmode`)
 

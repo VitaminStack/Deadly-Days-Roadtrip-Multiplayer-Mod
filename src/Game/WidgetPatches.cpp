@@ -1,4 +1,5 @@
-// Client: Die HUD wartet, bis der GameState angekommen ist. Dazu die Beobachter nach jedem ProcessEvent. Aus Spike Widgets.cpp.
+// Client: Die HUD wartet, bis der GameState angekommen ist, Währungsanzeigen bis zu ihrer Währung. Dazu die Beobachter nach jedem
+// ProcessEvent. Aus Spike Widgets.cpp.
 #include <windows.h>
 
 #include <array>
@@ -10,6 +11,7 @@
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
+#include "Game/PatchPolicy.h"
 #include "Game/PatchRuntime.h"
 
 namespace Game::Patches
@@ -35,6 +37,26 @@ std::vector<DeferredEvent> Deferred;
 
 std::array<std::atomic<EventObserver>, 8> Observers{};
 
+// client-ladeende: UCurrencyDisplay (Meta, seltene Meta, Reroll), gemeinsam für alle drei Anzeigen, docs/OFFSETS.md.
+constexpr uintptr_t CurrencyDisplayConstruct = 0x5A79750; // NativeConstruct (VTable +0x350)
+constexpr uintptr_t CurrencyDisplayDestruct = 0x5A7C250;  // NativeDestruct (VTable +0x358)
+constexpr uintptr_t CurrencyDisplayGetCurrency = 0x4D8;   // VTable: Währung der Anzeige, aus GameState oder PlayerState
+constexpr uintptr_t CurrencyDisplayGetCurrencyCall = 0x4D; // Aufruf davon in NativeConstruct
+
+using WidgetFn = void(__fastcall*)(uintptr_t);
+using CurrencyFn = uintptr_t(__fastcall*)(uintptr_t);
+WidgetFn OriginalCurrencyConstruct = nullptr;
+WidgetFn OriginalCurrencyDestruct = nullptr;
+
+struct PendingDisplay
+{
+    uintptr_t World;
+    Objects::Ref Display;
+    ULONGLONG Since;
+};
+// Nur Game Thread.
+std::vector<PendingDisplay> PendingDisplays;
+
 bool HasGameState()
 {
     const uintptr_t World = CurrentWorld();
@@ -51,6 +73,77 @@ bool InHud(uintptr_t Object)
         Object = Memory::ReadPointer(Object + Offsets::UObject::Outer).value_or(0);
     }
     return false;
+}
+
+// Währung, an die sich die Anzeige binden würde, über denselben virtuellen Getter wie NativeConstruct. 0 ohne GameState oder Spieler.
+uintptr_t DisplayCurrency(uintptr_t Display)
+{
+    const uintptr_t Table = Memory::ReadPointer(Display).value_or(0);
+    const uintptr_t Getter = Table ? Memory::ReadPointer(Table + CurrencyDisplayGetCurrency).value_or(0) : 0;
+    return Getter ? reinterpret_cast<CurrencyFn>(Getter)(Display) : 0;
+}
+
+// Beim Client entsteht die Anzeige oft vor GameState oder PlayerState. NativeConstruct bände sich dann an keine Währung, die Anzeige
+// bliebe für die ganze Welt leer. Der ganze Aufbau wartet deshalb, auch der Aufruf von Construct darin (client-ladeende).
+void __fastcall CurrencyConstructHook(uintptr_t Display)
+{
+    // Allein und beim Host ruft der Hook den Getter nicht, nur das Original.
+    const bool Client = CurrentRole() == NetRole::Client;
+    if (CurrencyDisplayWaits(Client, Client && DisplayCurrency(Display) != 0))
+    {
+        if (PendingDisplays.empty())
+            Core::Log::Info("Währungsanzeige: wartet auf ihre Währung");
+        PendingDisplays.push_back({CurrentWorld(), Objects::RefTo(Display), GetTickCount64()});
+        return;
+    }
+    OriginalCurrencyConstruct(Display);
+}
+
+// Abbau einer noch wartenden Anzeige: Ihr Aufbau lief nie, also auch kein Abbau. Sonst wie das Spiel.
+void __fastcall CurrencyDestructHook(uintptr_t Display)
+{
+    for (auto It = PendingDisplays.begin(); It != PendingDisplays.end(); ++It)
+        if (It->Display.Object == Display)
+        {
+            PendingDisplays.erase(It);
+            return;
+        }
+    OriginalCurrencyDestruct(Display);
+}
+
+void ReleaseCurrencyDisplays()
+{
+    if (PendingDisplays.empty())
+        return;
+    const uintptr_t World = CurrentWorld();
+    const ULONGLONG Now = GetTickCount64();
+    size_t Released = 0, Late = 0, Dropped = 0;
+    // Der Aufbau kann weitere Anzeigen anlegen und damit die Liste ändern, darum erst entscheiden, dann aufbauen.
+    std::vector<uintptr_t> Ready;
+    for (auto It = PendingDisplays.begin(); It != PendingDisplays.end();)
+    {
+        const bool Live = Objects::IsLive(It->Display);
+        const bool HasCurrency = Live && It->World == World && DisplayCurrency(It->Display.Object) != 0;
+        switch (NextCurrencyDisplayStep(It->World == World, Live, HasCurrency, Now - It->Since))
+        {
+        case CurrencyDisplayStep::Wait:
+            ++It;
+            continue;
+        case CurrencyDisplayStep::Drop:
+            ++Dropped;
+            break;
+        case CurrencyDisplayStep::Release:
+            Ready.push_back(It->Display.Object);
+            HasCurrency ? ++Released : ++Late;
+            break;
+        }
+        It = PendingDisplays.erase(It);
+    }
+    for (const uintptr_t Display : Ready)
+        OriginalCurrencyConstruct(Display);
+    if (Released + Late + Dropped)
+        Core::Log::Info("Währungsanzeige: {} mit Währung aufgebaut, {} ohne nach {} s, {} verworfen", Released, Late,
+                        CurrencyDisplayWaitMs / 1000, Dropped);
 }
 
 // WP_UI wartet in PreConstruct in einer Schleife auf den GameState. Nach dem zweiten Kartenwechsel entsteht die HUD
@@ -111,8 +204,28 @@ void ResolveNames()
     PreConstructName = Memory::Read<int32_t>(PreConstruct + Offsets::UObject::Name).value_or(-1);
 }
 
+bool CheckCurrencyDisplay()
+{
+    return Code::Expect(At(CurrencyDisplayConstruct), {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18, 0x57, 0x48, 0x83, 0xEC, 0x40},
+                        "CurrencyDisplay.NativeConstruct") &&
+           Code::Expect(At(CurrencyDisplayConstruct, CurrencyDisplayGetCurrencyCall), {0xFF, 0x90, 0xD8, 0x04, 0x00, 0x00},
+                        "CurrencyDisplay.NativeConstruct holt die Währung") &&
+           Code::Expect(At(CurrencyDisplayDestruct), {0x40, 0x56, 0x41, 0x56, 0x48, 0x83, 0xEC, 0x28, 0x48, 0x8B, 0xF1}, "CurrencyDisplay.NativeDestruct");
+}
+
+bool ApplyCurrencyDisplay(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(CurrencyDisplayConstruct)), reinterpret_cast<void*>(&CurrencyConstructHook),
+                                reinterpret_cast<void**>(&OriginalCurrencyConstruct)) &&
+           Core::Hooks::Install(reinterpret_cast<void*>(At(CurrencyDisplayDestruct)), reinterpret_cast<void*>(&CurrencyDestructHook),
+                                reinterpret_cast<void**>(&OriginalCurrencyDestruct));
+}
+
+// Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
+constexpr uintptr_t CurrencyDisplaySites[] = {CurrencyDisplayConstruct, CurrencyDisplayDestruct};
 const Patch List[] = {
     {"HUD wartet auf den GameState", &CheckProcessEvent, &ApplyProcessEvent},
+    {"Währungsanzeige wartet auf ihre Währung", &CheckCurrencyDisplay, &ApplyCurrencyDisplay, CurrencyDisplaySites},
 };
 }
 
@@ -156,9 +269,10 @@ bool AddEventObserver(EventObserver Observer)
     return false;
 }
 
-void TickWidgets(NetRole Role)
+namespace
 {
-    ResolveNames();
+void ReleaseHudEvents(NetRole Role)
+{
     if (Deferred.empty() || Role != NetRole::Client || !HasGameState())
         return;
     const std::vector<DeferredEvent> Events = std::move(Deferred);
@@ -173,5 +287,14 @@ void TickWidgets(NetRole Role)
             ++Released;
         }
     Core::Log::Info("HUD: {} Ereignisse nachgeholt, {} einer alten Welt verworfen", Released, Events.size() - Released);
+}
+}
+
+// Erst die Ereignisse der HUD, dann die Währungsanzeigen in ihr: Ihr Aufbau ruft Construct, das darf nicht mehr warten.
+void TickWidgets(NetRole Role)
+{
+    ResolveNames();
+    ReleaseHudEvents(Role);
+    ReleaseCurrencyDisplays();
 }
 }

@@ -395,6 +395,54 @@ constexpr bool NightThreatMayTick(bool IsNetClient)
     return !IsNetClient;
 }
 
+// client-ladeende: UCurrencyDisplay::NativeConstruct holt seine Währung (GameState oder PlayerState) und bindet sich nur dann an
+// sie: Betrag, Änderungsmeldung und InRunDisplayWidget. Beim Client entstehen HUD und Inventar oft vor dem GameState, die Anzeige
+// blieb dann für die ganze Welt leer (Reroll zeigte 140000 statt 4). Der Client hält den ganzen nativen Aufbau zurück, bis die
+// Währung da ist, höchstens CurrencyDisplayWaitMs; danach läuft er wie bisher. Allein und beim Host unverändert.
+inline constexpr uint64_t CurrencyDisplayWaitMs = 10000;
+constexpr bool CurrencyDisplayWaits(bool IsNetClient, bool HasCurrency)
+{
+    return IsNetClient && !HasCurrency;
+}
+enum class CurrencyDisplayStep { Wait, Release, Drop };
+// Für eine zurückgehaltene Anzeige: verwerfen, wenn sie zu einer anderen Welt gehört oder nicht mehr lebt, freigeben mit Währung
+// oder nach Ablauf der Wartezeit.
+constexpr CurrencyDisplayStep NextCurrencyDisplayStep(bool SameWorld, bool Live, bool HasCurrency, uint64_t WaitedMs)
+{
+    if (!SameWorld || !Live)
+        return CurrencyDisplayStep::Drop;
+    return HasCurrency || WaitedMs >= CurrencyDisplayWaitMs ? CurrencyDisplayStep::Release : CurrencyDisplayStep::Wait;
+}
+
+// client-ladeende: Der Client durchläuft den Ladeablauf des Spiels nicht, OnLoadingFinished seines LoadingSubSystem kommt nie.
+// Nachgeholt werden nur Empfänger mit lokaler Darstellung, deren fehlende Wirkung belegt ist: Die Levelmusik startet ihre Musik
+// (sonst bleibt die der MetaBase), ihr FMOD-Parameterbaustein gibt seine Parameter frei. Beide melden sich danach selbst ab.
+// Alles andere bleibt aus: Gegner, Sensenmann, Airdrop, GameMode, Bus und Schwierigkeit bucht der Host, das Haustier repliziert
+// vom Host, die Nacht stellt NightAdapter nach dem Stand des Hosts. Klasse ist die, die die Funktion deklariert.
+struct LoadingEndReceiver
+{
+    std::string_view Class;
+    std::string_view Function;
+};
+inline constexpr LoadingEndReceiver ClientLoadingEndReceivers[] = {
+    {"LevelMusic", "OnLoadingFinished"},
+    {"FMODAudioParameterComponent", "OnLoadingFinished"},
+};
+constexpr bool ClientRunsLoadingEnd(std::string_view Class, std::string_view Function)
+{
+    for (const LoadingEndReceiver& Receiver : ClientLoadingEndReceivers)
+        if (Receiver.Class == Class && Receiver.Function == Function)
+            return true;
+    return false;
+}
+// Wie beim Host rund 2 s nach der Ankunft (Ende des Ladens plus 0,5 s Zeitgeber), gezählt ab dem GameState: Erst mit ihm sind
+// die Actors der Welt da und gebunden. Einmal je Welt.
+inline constexpr uint64_t ClientLoadingEndDelayMs = 2000;
+constexpr bool ClientLoadingEndDue(bool IsNetClient, bool HasGameState, uint64_t SinceGameStateMs, bool DoneForWorld)
+{
+    return IsNetClient && HasGameState && !DoneForWorld && SinceGameStateMs >= ClientLoadingEndDelayMs;
+}
+
 // opt-busbalken: Der Client zeigt die Abfahrt, wenn der Tank voll ist und alle Figuren im Busbereich stehen, wie die Bedingungen
 // des Hosts. Ohne Figuren oder Tank gibt es keine Abfahrt.
 constexpr bool BusBarActive(bool FuelFull, int32_t PlayersInRange, int32_t Players)

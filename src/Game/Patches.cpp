@@ -16,6 +16,7 @@
 #include "Game/Memory.h"
 #include "Game/Offsets.h"
 #include "Game/AirdropAdapter.h"
+#include "Game/LoadingEndAdapter.h"
 #include "Game/PatchRuntime.h"
 #include "Game/PatchSignatures.h"
 #include "Game/RewardAdapter.h"
@@ -272,6 +273,8 @@ void Tick()
     const NetRole Role = CurrentRole();
     if (ListOn(Widget))
         { const GameThread::SlowScope Watch("Widgets"); TickWidgets(Role); }
+    if (ListOn(Widget))
+        { const GameThread::SlowScope Watch("Ladeende"); TickClientLoadingEnd(Role); }
     if (ListOn(Player))
         { const GameThread::SlowScope Watch("Spieler"); TickPlayers(Role, Second); }
     if (ListOn(RemoteP2))
