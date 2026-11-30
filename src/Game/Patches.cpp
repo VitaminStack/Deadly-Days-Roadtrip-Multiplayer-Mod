@@ -280,6 +280,8 @@ void Tick()
         { const GameThread::SlowScope Watch("Belohnungen"); Rewards::Tick(); }
     if (ListOn(HealthBar))
         { const GameThread::SlowScope Watch("Busbalken"); TickBusBar(Role); }
+    if (ListOn(Client))
+        TickFuelAnnouncement(Role);
     if (ListOn(HealthBar))
         { const GameThread::SlowScope Watch("HP-Replikation"); TickHealthReplication(Role); }
     if (ListOn(Widget))

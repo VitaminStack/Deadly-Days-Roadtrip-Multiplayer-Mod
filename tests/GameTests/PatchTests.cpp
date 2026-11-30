@@ -1291,6 +1291,22 @@ TEST_CASE("Busabfahrt und Rundenende entscheidet nur der Host")
 {
     CHECK(BusTakeOffMayDecide(false));
     CHECK_FALSE(BusTakeOffMayDecide(true));
+    // client-buspfeil: Die native Prüfung läuft beim Client für die Freigabe, ihre Antwort gilt dort nie.
+    CHECK(BusTakeOffAnswer(false, true));
+    CHECK_FALSE(BusTakeOffAnswer(false, false));
+    CHECK_FALSE(BusTakeOffAnswer(true, true));
+    CHECK_FALSE(BusTakeOffAnswer(true, false));
+    // client-buspfeil: Den beim Beitritt empfangenen Tank behält nur der Client, allein und beim Host bleibt der native Start.
+    CHECK(FuelMeterKeepsReceivedFuel(true, true, 120.0f));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, true, 0.0f));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, true, std::numeric_limits<float>::quiet_NaN()));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(false, true, 120.0f));
+    CHECK_FALSE(FuelMeterKeepsReceivedFuel(true, false, 3000.0f)); // PlayerState-Tank, Wert der Vorlage
+    // Nachmeldung an die HUD: erst wenn Anzeigen hängen und eine Sekunde keine weitere dazukam.
+    CHECK(NextFuelAnnounceStep(0, 500, 500) == FuelAnnounceStep::Wait);
+    CHECK(NextFuelAnnounceStep(3, 1500, 400) == FuelAnnounceStep::Wait);
+    CHECK(NextFuelAnnounceStep(3, 2500, 1000) == FuelAnnounceStep::Announce);
+    CHECK(NextFuelAnnounceStep(0, 30001, 30001) == FuelAnnounceStep::GiveUp);
     CHECK(MissionFinishAllowed(false, false));
     CHECK(MissionFinishAllowed(false, true));
     CHECK(MissionFinishAllowed(true, true));
