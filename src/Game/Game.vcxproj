@@ -73,6 +73,7 @@
     <ClCompile Include="PatchSignatures.cpp" />
     <ClCompile Include="LocalDevicePatches.cpp" />
     <ClCompile Include="MovementPatches.cpp" />
+    <ClCompile Include="NetRatePatches.cpp" />
     <ClCompile Include="PlayerPatches.cpp" />
     <ClCompile Include="RemoteP2Patches.cpp" />
     <ClCompile Include="MapPatches.cpp" />
@@ -153,6 +154,8 @@
     <ClInclude Include="GameThread.h" />
     <ClInclude Include="StallCapture.h" />
     <ClInclude Include="StallPolicy.h" />
+    <ClInclude Include="DevPolicy.h" />
+    <ClInclude Include="NetRatePolicy.h" />
     <ClInclude Include="WalkVelocityPolicy.h" />
     <ClInclude Include="ProjectileVelocityPolicy.h" />
     <ClInclude Include="Memory.h" />

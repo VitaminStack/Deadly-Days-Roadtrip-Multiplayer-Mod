@@ -24,7 +24,7 @@ uint64_t NowMs()
 }
 
 std::function<void(std::string)> NoticeSink;
-constexpr const char* RemotePauseText = "Der Host hat das Spiel angehalten";
+constexpr const char* RemotePauseText = "The host paused the game";
 
 uint64_t RandomId()
 {

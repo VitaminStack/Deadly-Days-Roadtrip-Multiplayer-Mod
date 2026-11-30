@@ -13,7 +13,7 @@ der Adapter nur Speicher. Er läuft ausschließlich auf dem Game Thread.
 | Phase | 0 = laufend, 1 = pausiert (`TimeDilation`/`PauserPlayerState`) | Keine Unterscheidung von Lager, Route oder Rundenübersicht |
 | Spieler | Anzahl gültiger `DDPlayerState`s im PlayerArray | Höchstens zwei; fehlende NetGUIDs machen das Feld unbekannt |
 | HP | NetGUID, aktuelle/maximale HP je Spieler, auf Zehntel gerundet | Keine vollständigen Attribute/Buffs |
-| Gegner | Sichtbare `EnemyBase`-Actors in `Level->Actors` des PersistentLevel, ohne gerade zerstörte | Keine Streaming-Level; seit `gegnertyp` im Abgleich, bei Wellen kurz „offen Gegner“, [Befund](archive/GAME_ANALYSIS.md#ein-gegnertyp-synchron-gegnertyp) |
+| Gegner | Sichtbare `EnemyBase`-Actors in `Level->Actors` des PersistentLevel, ohne gerade zerstörte | Keine Streaming-Level; seit `gegnertyp` im Abgleich, bei Wellen kurz „pending Enemies“, [Befund](archive/GAME_ANALYSIS.md#ein-gegnertyp-synchron-gegnertyp) |
 | Inventar | Replizierte Items und BackpackSlots je Spieler | Kein Stash, Buff-/Effektzustand, Rarität oder nicht replizierte ItemInstanceId |
 
 Items enthalten den vollständigen Asset-Pfad von ItemData, Pivot, Drehung und die
@@ -54,7 +54,7 @@ nicht geraten. Damit kann die Inventarprüfung offen bleiben; das ist kein OK.
     lokale Instanzen bis höchstens 3 s nach der Übernahme).
   - Nur Gegner: Airdrop-Auswahl oder Lager des Rundenendes ist beim Client offen, ohne dass er etwas geändert hat. Die
     Weltzeit steht, die Gegnerzahl bleibt auf dem Stand vom Pausenbeginn.
-  - Anzeige beim Client: dritte Zeile „Bearbeitung offen, nicht gewertet: …“. Der Host zeigt die Felder als „offen“.
+  - Anzeige beim Client: dritte Zeile „Editing open, not counted: …“. Der Host zeigt die Felder als „pending“.
   - Ein Unterschied der Gegnerzahl, der ohne die Sperre ein Alarm wäre, steht einmal als Info im Log des Clients
     („Gegner in offener Bearbeitung nicht gemeldet, host=… client=…“). HP, Spieler, Tag und Phase werden weiter gemeldet.
   - Grenze: Pausen ohne Panel des Clients (Pausemenü, Panel nur beim Host) sperren nichts.
@@ -136,7 +136,7 @@ beendet und gilt nicht als Abbruch.
 - In der gesamten Zeit **kein Fehlalarm**. Die zehn nicht vollständig vergleichbaren
   Messungen in Lauf 1 lagen alle in einem Fenster ab Sekunde 547, in dem Phase
   und Inventar auf beiden Seiten wechselten: Loot-Benachrichtigung offen, Inventar
-  geändert, kurze Pause. Der Melder zeigte dabei „Abgleich“, keinen Alarm.
+  geändert, kurze Pause. Der Melder zeigte dabei „comparing“ (damals „Abgleich“), keinen Alarm.
 - Lauf 1 brach an der damaligen Testregel „höchstens zehn Sekunden am Stück offen“
   ab. Echte Zustandswechsel dauern länger, die Grenze liegt jetzt bei 60 Sekunden.
   Abdeckung von mindestens 90 Prozent und Abbruch bei jedem Alarm bleiben.
@@ -153,7 +153,7 @@ beendet und gilt nicht als Abbruch.
 Neue Sitzung, Tag 1, `Test-Desync.ps1 -Seconds 10`. Die zehn Sekunden Gleichheit
 davor waren vollständig vergleichbar. Der Helfer setzte beim Client das
 Broken-Flag eines Items. Nach rund acht Sekunden zeigten Host und Client
-„ABWEICHUNG Inventar“, nach der Rücksetzung wieder „OK“ (`result.json`:
+„ABWEICHUNG Inventar“ (heute „MISMATCH Inventory“), nach der Rücksetzung wieder „OK“ (`result.json`:
 `hostAlert`, `clientAlert` und `recovered` jeweils `true`). Kein Absturz.
 
 Beim ersten Versuch meldete das Skript einen Fehler des Helfers, obwohl dieser

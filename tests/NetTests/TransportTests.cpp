@@ -157,8 +157,8 @@ TEST_CASE("Adressen werden maskiert, die Route wird kurz zusammengefasst")
           "Primary router: fra#364 (<ip>:27126) via 127.0.0.1");
     CHECK(MaskAddresses("keine Adresse") == "keine Adresse");
     CHECK(RouteSummary("Ping:44ms\nPrimary router: fra#364 (<ip>:27126)\nBackup router: ams#86") == "Relay fra");
-    CHECK(RouteSummary("Ping:3ms\nTransport: direct") == "ohne Relay");
-    CHECK(RouteSummary("") == "unbekannt");
+    CHECK(RouteSummary("Ping:3ms\nTransport: direct") == "no relay");
+    CHECK(RouteSummary("") == "unknown");
 }
 
 TEST_CASE("Host und Client tunneln Spielpakete per P2P in beide Richtungen")
@@ -185,6 +185,7 @@ TEST_CASE("Host und Client tunneln Spielpakete per P2P in beide Richtungen")
     CHECK(WaitFor([&] { return Client.Stats().PacketsFromSteam >= 1 && Host.Stats().Connections == 1; }));
     const TransportStats Stats = Client.Stats();
     CHECK(Stats.PingMs == 42);
+    CHECK(Stats.SendRate == 262144); // Steam-Senderate der Verbindung, im Log der Transportzeile
     CHECK(Stats.Route == "Relay fra");
     CHECK_FALSE(Stats.IsHost);
     CHECK(Host.Stats().IsHost);

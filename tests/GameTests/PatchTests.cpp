@@ -1555,6 +1555,18 @@ TEST_CASE("airdrop-auswahl-absturz: Panel-Aufbau nur mit Panel und Inventar")
     CHECK_FALSE(PanelMayRebuild(0, 0));
 }
 
+TEST_CASE("airdrop-auswahl-absturz: Init des Inventar-Panels beim Client erst mit auflösbarem Inventar")
+{
+    using Game::Patches::PanelInitWaits;
+    // Live-Test 30.11.: Beim Client lief die Init auf Tag 1, bevor PlayerState und Inventar repliziert waren. Sie läuft je Panel
+    // nur einmal; das Panel blieb ohne Inventar, und die erste Airdrop-Auswahl stürzte ab.
+    CHECK(PanelInitWaits(NetRole::Client, false));
+    CHECK_FALSE(PanelInitWaits(NetRole::Client, true));
+    // Beim Host und ohne Sitzung ist das Inventar lokal da; die Init bleibt unverändert.
+    CHECK_FALSE(PanelInitWaits(NetRole::Host, false));
+    CHECK_FALSE(PanelInitWaits(NetRole::Standalone, false));
+}
+
 TEST_CASE("airdrop-auswahl-absturz: Ausfall je Panel einmal gemeldet, Aufbau mit Inventar danach einmal")
 {
     Game::Patches::PanelsWithoutInventory Panels;

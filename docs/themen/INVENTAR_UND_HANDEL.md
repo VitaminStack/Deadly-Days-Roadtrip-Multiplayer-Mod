@@ -28,6 +28,11 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der Seltenheit,
   die der Host im Bild mitschickt.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
+- Inventar-Panel beim Client (`airdrop-auswahl-absturz`): Nach jedem Laden baut der Client das Inventar-Panel des HUD auf, bevor PlayerState
+  und Inventar repliziert sind. Die native Init holt das Inventar nur einmal je Widget. Darum hält die Mod sie beim Client zurück, bis das
+  Inventar auflösbar ist, und holt dann Init und `SetupInventory` nach (Log „Init von … nachgeholt“, auf einem PC nach 0,04 bis 0,15 s).
+  Solange eine Init wartet, öffnet der Client keine Airdrop-Auswahl. `SetupInventory` und `ForceUpdateFromComponent` lassen den Aufbau
+  ohne Inventar weiter aus.
 - Item-Fähigkeiten der Client-Figur (Heil-Kit, Granate, Roboterarm) laufen beim Host, weil das Spiel sie nur für lokal gesteuerte Figuren ausführt.
 - Hände-Wirkungen der Items (`opt-haende-vorschau-items`): Hantel und Hand des Blutes (`ItemEffectReduceRequiredHands`) senken die Hände
   einer Waffe über einen Abzug je Rucksackfeld im Welt-Subsystem `HandReductionTileSubsystem`, auf ihren Selektorfeldern
@@ -68,7 +73,6 @@ Mehr: [src/Game/README.md](../../src/Game/README.md).
 
 ## Offene Fehler
 
-- [airdrop-auswahl-absturz](../faelle/airdrop-auswahl-absturz.md): Client stürzte bei einer Airdrop-Auswahl ohne Inventar am Panel ab. Inventar-Panels bauen sich ohne Inventar nicht mehr auf (`SetupInventory` und `ForceUpdateFromComponent`); warum das Panel ohne Inventar kam, ist offen.
 - Was im Spiel noch zu prüfen ist: [Spicker](../ERLEDIGT.md#bestätigungstests-ausstehend), etwa `lager-edit-ablehnung` und `opt-metabase-inventar`.
 
 ## Historie
