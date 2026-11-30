@@ -366,6 +366,55 @@ bool OwnFigureDead(uintptr_t Character)
     return Health && MaxHealth && OwnDashBlockedByDeath(*Health, *MaxHealth);
 }
 
+// Ausdauer der eigenen Figur beim Client, siehe OwnDashStamina.
+constexpr Reflection::FieldSpec CharacterAttributes{"/Script/DDSurvivors", "DDCharacter", "CharacterAttributeSet", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec AttributesStamina{"/Script/DDSurvivors", "DDCharacterAttributeSet", "Stamina", "StructProperty", 0};
+constexpr Reflection::FieldSpec AbilityCost{"/Script/GameplayAbilities", "GameplayAbility", "CostGameplayEffectClass", "ClassProperty", 8};
+constexpr Reflection::FieldSpec EffectModifiers{"/Script/GameplayAbilities", "GameplayEffect", "Modifiers", "ArrayProperty", 16};
+constexpr Reflection::FieldSpec ModifierMagnitude{"/Script/GameplayAbilities", "GameplayModifierInfo", "ModifierMagnitude", "StructProperty", 0};
+constexpr Reflection::FieldSpec MagnitudeScalableFloat{
+    "/Script/GameplayAbilities", "GameplayEffectModifierMagnitude", "ScalableFloatMagnitude", "StructProperty", 0};
+constexpr Reflection::FieldSpec ScalableFloatValue{"/Script/GameplayAbilities", "ScalableFloat", "Value", "FloatProperty", 4};
+
+std::optional<StaminaSpend> OwnStaminaSpend;
+uint64_t BlockedStaminaDashes = 0;
+
+struct StaminaValues
+{
+    float Current = 0.f;
+    float Base = 0.f;
+};
+
+std::optional<StaminaValues> OwnStamina(uintptr_t Character)
+{
+    static const auto Attributes = Reflection::Property(CharacterAttributes);
+    static const auto Stamina = Reflection::Property(AttributesStamina);
+    const uintptr_t Set = Attributes && Stamina ? Memory::ReadPointer(Character + Attributes->Offset).value_or(0) : 0;
+    const auto Current = Set ? Memory::Read<float>(Set + Stamina->Offset + AttributeCurrentValue) : std::nullopt;
+    const auto Base = Set ? Memory::Read<float>(Set + Stamina->Offset + AttributeBaseValue) : std::nullopt;
+    if (!Current || !Base || !std::isfinite(*Current) || !std::isfinite(*Base))
+        return std::nullopt;
+    return StaminaValues{*Current, *Base};
+}
+
+// Kosten der Fähigkeit aus dem ersten Modifier ihres Kosten-Effekts (GE_DashCost: −50), 0 wenn unlesbar.
+float DashCost(uintptr_t Ability)
+{
+    static const auto Cost = Reflection::Property(AbilityCost);
+    static const auto Modifiers = Reflection::Property(EffectModifiers);
+    static const auto Magnitude = Reflection::Property(ModifierMagnitude);
+    static const auto Scalable = Reflection::Property(MagnitudeScalableFloat);
+    static const auto Value = Reflection::Property(ScalableFloatValue);
+    if (!Cost || !Modifiers || !Magnitude || !Scalable || !Value)
+        return 0.f;
+    const uintptr_t Class = Memory::ReadPointer(Ability + Cost->Offset).value_or(0);
+    const uintptr_t Effect = Class ? Memory::ReadPointer(Class + Offsets::UClass::ClassDefaultObject).value_or(0) : 0;
+    const uintptr_t First = Effect ? Memory::ReadPointer(Effect + Modifiers->Offset).value_or(0) : 0;
+    const int32_t Count = Effect ? Memory::Read<int32_t>(Effect + Modifiers->Offset + 8).value_or(0) : 0;
+    const auto Result = First && Count > 0 ? Memory::Read<float>(First + Magnitude->Offset + Scalable->Offset + Value->Offset) : std::nullopt;
+    return Result && std::isfinite(*Result) && *Result < 0.f ? *Result : 0.f;
+}
+
 // Figur beim Client: MaxWalkSpeed und MaxAcceleration folgen dem replizierten Tempo-Attribut, wie beim Host über
 // OnMovementSpeedChanged_Server. So kriecht ein toter Client mit dem Tempo, das der Host vorgibt, läuft nach der
 // Wiederbelebung wieder normal und trägt Upgrades, Items und Trefferbremse mit. Das Attribut bucht weiter allein der Host.
@@ -590,6 +639,20 @@ bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function)
                 Core::Log::Info("Bewegung: Dodge der toten eigenen Figur nicht ausgeführt (Schluessel {}, {}. Mal)", Key, BlockedDeadDashes);
             return true;
         }
+        // Ausdauer, die auch der Host sieht: Ohne sie lehnt er ab, die Vorhersage zeigte sonst einen Dodge, den es nicht gibt.
+        const uint64_t SpendNow = GetTickCount64();
+        const float Cost = DashCost(Object);
+        const auto Stamina = OwnStamina(Entry->Character);
+        const float Available = Stamina ? OwnDashStamina(Stamina->Current, Stamina->Base, OwnStaminaSpend, SpendNow) : 0.f;
+        if (Stamina && !OwnDashAffordable(Available, Cost))
+        {
+            if (++BlockedStaminaDashes <= WalkSpeedLogLimit)
+                Core::Log::Info("Bewegung: Dodge ohne Ausdauer nicht ausgeführt (Schluessel {}, Ausdauer {:.1f}, aktuell {:.1f}, Basis {:.1f}, "
+                                "{}. Mal)", Key, Available, Stamina->Current, Stamina->Base, BlockedStaminaDashes);
+            return true;
+        }
+        if (Stamina && Cost < 0.f)
+            OwnStaminaSpend = StaminaSpend{Available + Cost, Stamina->Base, -Cost, SpendNow};
         const uintptr_t Controller = Memory::ReadPointer(Entry->Character + PawnController).value_or(0);
         const auto Raw = Controller ? Memory::Read<PlanarDirection>(Controller + ControllerLastMovementInput) : std::nullopt;
         if (OutgoingInputs.size() >= 16)
@@ -634,6 +697,7 @@ void TickMovement(NetRole Role, bool Second)
         ReportedInputs = {};
         OutgoingInputs.clear();
         RunningDashes.clear();
+        OwnStaminaSpend.reset();
         if (Role == NetRole::Standalone)
             return;
     }

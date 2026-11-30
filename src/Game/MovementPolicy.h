@@ -67,6 +67,35 @@ constexpr bool OwnDashBlockedByDeath(float Health, float MaxHealth)
     return MaxHealth > 0.f && Health <= 0.f;
 }
 
+// Ausdauer des eigenen Dodges beim Client (opt-schuss-animation, Doppel-Dodge bei gehaltener Taste). Der Client zieht die Kosten
+// (GE_DashCost, −50) vorhergesagt ab. Kommt die Bestätigung des Hosts vor dem neuen Ausdauerwert an, fällt die Vorhersage weg und
+// der Client sieht für 20 bis 50 ms die alte, volle Ausdauer; die gehaltene Taste löst dann einen zweiten Dodge aus, den der Host
+// ablehnt. Bis der Host die Kosten gebucht hat, gilt darum höchstens der Wert nach der eigenen Ausgabe plus die Regeneration, die
+// der Host inzwischen meldet.
+struct StaminaSpend
+{
+    float Expected = 0.f;    // Ausdauer direkt nach der Ausgabe
+    float BaseAtSpend = 0.f; // replizierter Basiswert bei der Ausgabe
+    float Cost = 0.f;        // Betrag der Kosten
+    uint64_t At = 0;
+};
+// Danach gilt eine Ausgabe als erledigt, auch wenn der Host sie nie bucht (Aktivierung abgelehnt).
+inline constexpr uint64_t StaminaSpendMs = 1000;
+
+constexpr float OwnDashStamina(float Current, float Base, const std::optional<StaminaSpend>& Spend, uint64_t Now)
+{
+    if (!Spend || Now - Spend->At > StaminaSpendMs || Base < Spend->BaseAtSpend - Spend->Cost / 2.f)
+        return Current;
+    const float Regenerated = Base > Spend->BaseAtSpend ? Base - Spend->BaseAtSpend : 0.f;
+    return Current < Spend->Expected + Regenerated ? Current : Spend->Expected + Regenerated;
+}
+
+// Wie der native Kostencheck: Ausdauer plus (negative) Kosten nicht unter 0.
+constexpr bool OwnDashAffordable(float Stamina, float Cost)
+{
+    return Stamina + Cost >= 0.f;
+}
+
 // Fremde Figur beim Client: Die Engine bewegt eine Figur in MOVE_None nicht mehr, auch wenn der Host Ort und Modus
 // weiter repliziert. ReplicatedMovementMode ist gepackt: unteres Nibble MovementMode, oberes Nibble CustomMovementMode.
 constexpr bool ProxyMovementStopped(uint8_t MovementMode, uint8_t ReplicatedMovementMode)

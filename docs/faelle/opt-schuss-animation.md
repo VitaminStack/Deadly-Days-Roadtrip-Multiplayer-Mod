@@ -75,6 +75,18 @@ nach einem abgebrochenen eigenen Dodge (`src/Game/MovementPatches.cpp`) schaltet
   der Client die eigenen und stellt beim Abbruch sofort zurück. Danach in 13 Dodges Tick beim Host höchstens 0,13 s aus, Host-Log
   „Dodge der Client-Figur beim Host abgebrochen, … sofort zurückgesetzt“; Mensch: „sehen sauber aus“.
 
+Doppel-Dodge beim Client (Fund beim Test, mitbehoben nach E-14): Der Client zieht die Dodge-Kosten (`GE_DashCost`, −50 bei
+höchstens 100 Ausdauer) vorhergesagt ab. Kommt die Bestätigung des Hosts vor dem neuen Ausdauerwert an, fällt die Vorhersage weg,
+und der Client sieht 20 bis 50 ms die alte Ausdauer. Die gehaltene Taste löst etwa 150 ms nach dem ersten Dodge den nächsten aus;
+fällt er in dieses Fenster, führt der Client ihn aus, der Host lehnt ihn ab. Der Client rechnet jetzt bis zur Buchung beim Host
+mit der Ausdauer nach seiner eigenen Ausgabe plus gemeldeter Regeneration und führt einen Dodge ohne genug Ausdauer nicht aus
+(`OwnDashStamina`, `OwnDashAffordable` in `src/Game/MovementPolicy.h`).
+
+- [Belegt, ein PC, `-NetProfile Internet`, 30.11.2026] Vorher: Client-Ausdauer kurz Basis 100, aktuell 100 statt 50 (19 ms);
+  Schlüssel 30 lief beim Client bei 7,66 Ausdauer an, beim Host nicht (kein Start im Host-Log).
+- [Belegt, ebenda, mit Fix] 20 Aktivierungen im Fenster nicht ausgeführt („Dodge ohne Ausdauer nicht ausgeführt“, etwa Ausdauer
+  3,7 bei aktuell 53,7); jeder beim Client ausgeführte Dodge startete auch beim Host.
+
 Projektile beim Client: Die Bewegungskomponente simuliert nach dem Wiederverwenden aus dem Pool mit dem Tempo des vorigen Schusses
 und dreht das Projektil danach. Ein Hook hinter `AActor::OnRep_ReplicatedMovement` (`src/Game/ProjectilePatches.cpp`) schreibt beim
 Client das replizierte Tempo in die Komponente (`src/Game/ProjectileVelocityPolicy.h`).
