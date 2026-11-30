@@ -120,10 +120,26 @@ probeweisem `FinishedLoading` beim Client; vorher war es auf beiden Seiten leer.
   (`DDCOOP_TEST_MAP_PROFILE`) Übergang beim Host nach 2,6 s, beim Client 2 s später mit 148,1 s Rest, Nacht 150 auf beiden Seiten. Ohne Profil landete `-Map` auf einer
   Boss-Karte: Dort ist der `ManualNightController` aktiv, die Nacht startet nur der Bossablauf, nativ wie allein.
 
+## Wieder offen: Übergang beim Client schlagartig
+
+- [Belegt, Meldung des Menschen beim Zusehen, 30.11.2026, ein PC, zwei Instanzen] Beim Client ist der Tag/Nacht-Wechsel nicht
+  fließend: Es ist entweder Tag oder Nacht, beim Wechsel wird es schlagartig Nacht. Beim Host ist der Übergang fließend wie
+  vorgesehen.
+- [Vermutung] Der Client startet den nativen Übergang zwar mit der Restzeit des Hosts, die Darstellung des Übergangs (Licht oder
+  Nachtanteil, den die `NightModeComponent` über die Übergangszeit hochzieht) läuft beim Client aber nicht mit, etwa weil ein Wert
+  nur beim Host fortgeschrieben oder beim Client von der Replikation überschrieben wird. Prüfidee: Übergangswerte der Komponente
+  auf beiden Seiten während des Wechsels mitschreiben und vergleichen.
+
+## Nächster Schritt
+
+Übergangswerte der `NightModeComponent` (und des Lichts) bei Host und Client während des Wechsels zur Nacht messen, Ursache des
+Sprungs beim Client belegen.
+
 ## Abnahme
 
-Auf einem PC mit zwei Instanzen erfüllt. Ausstehend als Bestätigungstest zu zweit live: Nacht und Stoppuhr gleichzeitig bei beiden,
-nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den Host.
+Nacht kommt bei beiden (auf einem PC mit zwei Instanzen erfüllt), und der Übergang zur Nacht verläuft beim Client so fließend wie
+beim Host, belegt durch Bildvergleich beider Fenster während des Wechsels. Danach zu zweit live: Nacht und Stoppuhr gleichzeitig bei
+beiden, nach Zonenwechsel und Wiederbeitritt, Gefahr steigt nachts nur über den Host.
 
 ## Grenzen und offene Punkte
 
