@@ -286,6 +286,17 @@ def append_result(text, name, suffix):
     raise ValueError(f'{name}: keine Zeile unter Erledigt')
 
 
+RELATIVE_LINK = re.compile(r'\]\((?![a-z]+:|#|/|\.\./)([^)]+)\)')
+
+
+def links_for_done_file(text):
+    """Relative Links einer TODO.md-Zeile (vom Repo-Wurzelordner aus) fuer docs/ERLEDIGT.md umschreiben."""
+    def relink(match):
+        target = match.group(1)
+        return f'](' + (target[len('docs/'):] if target.startswith('docs/') else '../' + target) + ')'
+    return RELATIVE_LINK.sub(relink, text)
+
+
 def confirmation_update(todo, names, action, note):
     """Bestaetigungstests als Info pflegen. pending schliesst die Aufgabe ab; die offene Pruefung ist nur Info."""
     if action not in ('pending', 'update', 'pass', 'reopen'):
@@ -305,7 +316,7 @@ def confirmation_update(todo, names, action, note):
             raise ValueError(f'{name}: kein ausstehender Bestaetigungstest')
     for name in names:
         if action == 'pending':
-            todo = mark_done(todo, name, f'{tasks[name].text} Bestätigungstest ausstehend, siehe unten.')
+            todo = mark_done(todo, name, f'{links_for_done_file(tasks[name].text)} Bestätigungstest ausstehend, siehe unten.')
             todo = set_info(todo, name, note)
         elif action == 'update':
             todo = set_info(todo, name, note)
