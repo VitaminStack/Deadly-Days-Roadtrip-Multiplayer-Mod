@@ -16,7 +16,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 |---|---|---|---|---|
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
-| `client-buspfeil` | P2 | [Problem](#probleme) | parallel | wenig |
 | `client-ladeende` | P2 | [Problem](#probleme) | parallel | wenig |
 | `client-treffer-blut` | P2 | [Problem](#probleme) | parallel | wenig |
 | `coop-nacht-fehlt` | P2 | [Problem](#probleme) | parallel | wenig |
@@ -43,7 +42,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `coop-spielstand` | P2 | [Verbesserung](#verbesserungen) | parallel | viel |
 | `coop-inventar-geteilt` | P2 | [Verbesserung](#verbesserungen) | zentral | viel |
 
-**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 41, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
+**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 42, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
 <!-- frei:end -->
 
 ## Probleme
@@ -53,8 +52,7 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
 | `coop-nacht-fehlt` | P2 | Wieder offen (Live 30.11.2026, ein PC mit zwei Instanzen): Beim Client ist der Tag/Nacht-Wechsel nicht fließend, es ist entweder Tag oder Nacht, beim Wechsel wird es schlagartig Nacht; beim Host ist der Übergang fließend wie vorgesehen. Stand vorher (#337, `ModVersion` 28): Nacht kommt im Coop bei beiden, der Client startet den nativen Übergang seiner `NightModeComponent` mit der Restzeit des Hosts (`0xF00`). **Fertig, wenn** der Übergang zur Nacht beim Client so fließend verläuft wie beim Host, auf einem PC mit zwei Instanzen belegt (Bildvergleich beider Fenster während des Wechsels). **Einstieg** [Fallakte](docs/faelle/coop-nacht-fehlt.md), `src/Game/NightAdapter.cpp` | parallel | wenig |
-| `client-ladeende` | P2 | Der Client durchläuft den Ladeablauf des Spiels nie, seine Empfänger von `OnLoadingFinished` bekommen es nicht (Liste in [coop-nacht-fehlt](docs/faelle/coop-nacht-fehlt.md#übrige-empfänger-von-onloadingfinished-im-coop), Nacht dort behoben). Gemessen: `InRunDisplayWidget` der Währungen beim Client leer, beim Host gesetzt; `WP_UI_C.FinishedLoading` beim Client änderte nichts. Ungeprüft: Musik, `PetApplier`, Buspfeil. **Fertig, wenn** die lokalen Empfänger beim Client geprüft und fehlende Darstellung nativ nachgeholt ist, ohne Abläufe des Hosts beim Client, auf einem PC mit zwei Instanzen belegt. **Einstieg** `src/Game/NightAdapter.cpp` | parallel | wenig |
-| `client-buspfeil` | P2 | Beim Client fehlt der Richtungspfeil zum Bus am Bildschirmrand, laut Tester seit längerem (Live-Test 28.11.2026). **Fertig, wenn** der Client den Pfeil zum Bus wie der Host sieht, auch nach Zonenwechsel und Wiederbeitritt, auf einem PC mit zwei Instanzen belegt. | parallel | wenig |
+| `client-ladeende` | P2 | Der Client durchläuft den Ladeablauf des Spiels nie, seine Empfänger von `OnLoadingFinished` bekommen es nicht (Liste in [coop-nacht-fehlt](docs/faelle/coop-nacht-fehlt.md#übrige-empfänger-von-onloadingfinished-im-coop), Nacht dort behoben). Gemessen: `InRunDisplayWidget` der Währungen beim Client leer, beim Host gesetzt; `WP_UI_C.FinishedLoading` beim Client änderte nichts. Ungeprüft: Musik, `PetApplier` (Buspfeil hing nicht am Ladeende, siehe `client-buspfeil`). **Fertig, wenn** die lokalen Empfänger beim Client geprüft und fehlende Darstellung nativ nachgeholt ist, ohne Abläufe des Hosts beim Client, auf einem PC mit zwei Instanzen belegt. **Einstieg** `src/Game/NightAdapter.cpp` | parallel | wenig |
 | `client-treffer-blut` | P2 | Bestätigungstest von `opt-blut` am 28.11.2026 fehlgeschlagen: Blut bei Treffern erscheint beim Client nicht, Todeseffekte kommen leicht verzögert. **Fertig, wenn** der Client Treffereffekte eigener und fremder Treffer wie der Host sieht, auf einem PC mit zwei Instanzen belegt. **Einstieg** `docs/ERLEDIGT.md` (`opt-blut`) | parallel | wenig |
 | `opt-highway-ziel` | P2 | Im Event „Räume den Highway!“ erschien kein Benzin, das Ziel verlangte einen Abschluss (2/10). **Fertig, wenn** im Vergleich ohne Mod belegt ist, ob das natives Verhalten ist, und mit Mod das Ziel bei Host und Client gleich zählt und die Runde regulär endet. **Einstieg** [Live-Test 13.11.](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-13112026-livetest-1311) | parallel | wenig |
 | `opt-dash-ruecksprung-host` | P2 | Dasht der Client, springt die Kopie seiner Figur beim Host nach dem Dodge um 30 bis 250 Einheiten zurück (Live 28.11.2026: 3120 Rücksprünge in 63 min); die gemeinsame Kamera des Hosts kann dabei rucken. Abgespalten aus `opt-kamera-ruck`. **Fertig, wenn** die Kopie bei Dodge-Ketten ohne Rücksprung über 50 Einheiten folgt und der Mensch beim Dash keinen Ruck sieht. **Einstieg** [Fallakte](docs/faelle/opt-dash-ruecksprung-host.md) | parallel | wenig |

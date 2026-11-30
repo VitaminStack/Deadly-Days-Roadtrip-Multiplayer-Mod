@@ -231,6 +231,11 @@ Zeitgeber des `AReaperSpawner` auf 3 s. Die Konsolenbefehle des Spiels dafür (`
 `DDDynamic_Map` und `MGP_City_LittleIndia`, `opt-sensenmann-ansage-client`). Die Karte braucht `ShouldSpawnReaper`; den setzt der Befehl selbst,
 wenn der Spawner einen laufenden Zeitgeber hat. `py tools/spike/reaper_state.py <host-pid> <client-pid> --watch 90` zeigt je Seite Spawner (`WasReaperSpawned`, Empfänger von `OnReaperSpawned`), Sensenmann und Stoppuhr mit Zeit je Änderung (`opt-sensenmann-ansage-client`).
 
+**Buspfeil ohne Eingaben** (mit Spike, `client-buspfeil`): Beide Figuren mit `!shop to <x> <y>` einige tausend Einheiten vom Bus
+wegstellen, dann beim Host `!fx fuel 0`. `py tools/spike/bus_indicator.py <host-pid> <client-pid>` zeigt je Seite Freigabe, Tank
+und Pfeil-Anforderungen; bei vollem Tank müssen beide Seiten gleich viele haben (je Figur eine). Für den Wiederbeitritt danach
+`Test-Rejoin.ps1`, aber nicht, während der Host in einem Panel pausiert.
+
 **Rundenende ohne echte Eingaben** (mit Spike): `!finish` beim Host, dann bei beiden `!shop click ContinueButton`, dann
 `!shop confirm 0` und `!shop confirm 1` erst beim Host, danach beim Client. Für den nächsten Knoten `!shop callat <n> …` wie unten
 der Reihe nach probieren, bis im Host-Log „Reise umgeleitet“ steht (gemessen: Index 14 und 16 nach Tag 1).

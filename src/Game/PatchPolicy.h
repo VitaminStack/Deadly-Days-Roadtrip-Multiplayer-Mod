@@ -354,6 +354,23 @@ constexpr bool BusTakeOffMayDecide(bool IsNetClient)
     return !IsNetClient;
 }
 
+// Die native Prüfung läuft trotzdem auch beim Client: Ist die Bedingung erfüllt (Tank voll), setzt sie die Freigabe des Busses
+// und meldet sie an OnClearedExtractionCondition, daran fordern die Figuren den Buspfeil an (client-buspfeil). Ihre Antwort gilt
+// beim Client nie, abfahren lässt nur der Host.
+constexpr bool BusTakeOffAnswer(bool IsNetClient, bool NativeAnswer)
+{
+    return BusTakeOffMayDecide(IsNetClient) && NativeAnswer;
+}
+
+// UFuelMeter::BeginPlay setzt CurrentFuel auf 0. Beim Beitritt kommt der Tank des Hosts beim Client schon vorher über die
+// Replikation an und ginge bis zur nächsten Änderung verloren, mit ihm Freigabe und Buspfeil (client-buspfeil). Der Client
+// behält den empfangenen Wert; allein und beim Host bleibt der native Start. Nur der Gruppentank am GameState: Die Tanks am
+// PlayerState sind ungenutzt, ihre Vorlage hat CurrentFuel 3000, das wäre kein empfangener Wert.
+inline bool FuelMeterKeepsReceivedFuel(bool IsNetClient, bool IsGroupTank, float Received)
+{
+    return IsNetClient && IsGroupTank && std::isfinite(Received) && Received > 0.0f;
+}
+
 // Den Sensenmann erzeugt nur der Host. Der AReaperSpawner des Clients hat denselben Zeitgeber und legte ohne Autoritätsprüfung
 // einen zweiten, nur lokalen Sensenmann an (karte-nach-labyrinth-absturz). Der des Hosts kommt über die Replikation.
 constexpr bool ReaperMaySpawn(bool IsNetClient)

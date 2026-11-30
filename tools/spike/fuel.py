@@ -1,7 +1,7 @@
 """Tank lesen oder fast fuellen: fuel.py <pid> [--fill]. Nur Build 26786272, fuer Testlaeufe zum Rundenende.
 
 Liest jeden UFuelMeter (MaxRequiredFuel +0xF4, CurrentFuel +0xF8, beide float, siehe docs/OFFSETS.md).
---fill schreibt CurrentFuel = MaxRequiredFuel - 2, nur beim Host sinnvoll: Der Wert ist repliziert,
+--fill schreibt CurrentFuel = MaxRequiredFuel - 2 in jeden Tank ausser den Vorlagen, nur beim Host sinnvoll: Der Wert ist repliziert,
 der letzte Kanister im Spiel loest danach das echte Rundenende ueber den Bus aus.
 """
 import ctypes
@@ -18,6 +18,8 @@ def meters(game):
             continue
         name = game.name(obj) or ''
         if name.startswith('Default__') or name.endswith('_GEN_VARIABLE'):  # Vorlagen, nicht der Laufzeitwert
+            continue
+        if (game.name(game.ptr(obj + 0x20)) or '').startswith('Default__'):  # Unterobjekt einer Klassenvorlage (client-buspfeil)
             continue
         data = game.read(obj + 0xF4, 8)
         if data and len(data) == 8:

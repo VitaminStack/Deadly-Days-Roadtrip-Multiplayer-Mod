@@ -40,6 +40,9 @@ constexpr uintptr_t SneakReady = 0x58A77DD;
 constexpr uintptr_t BeginDeferredActorSpawnFromClass = 0x2A67AC0;
 constexpr uintptr_t CanBusTakeOff = 0x59CAD40;
 constexpr uintptr_t FinishMission = 0x58EC080;
+constexpr uintptr_t FuelMeterBeginPlay = 0x58DCD30;        // UFuelMeter::BeginPlay (VTable +0x3E8)
+constexpr uintptr_t FuelMeterOnRepCurrentFuel = 0x58FC320; // UFuelMeter::OnRep_CurrentFuel, nativ
+constexpr uintptr_t FuelMeterCurrent = 0xF8;               // UFuelMeter.CurrentFuel, docs/OFFSETS.md
 constexpr uintptr_t TriggerEndRound = 0x5909FE0;
 constexpr uintptr_t RunSaveRoundChanged = 0x5938CF0; // URunPersistencyManager::OnRoundChanged
 constexpr uintptr_t RunSaveResave = 0x5940CB0;       // URunPersistencyManager::ResavePersistable
@@ -84,16 +87,37 @@ std::atomic<int> BusTakeOffSkipped = 0;
 
 // ExtractionPointBase.CanBusTakeOff, nativ aus CheckTakeOffCondition und aus dem Bus-Blueprint. Beim Client immer nein,
 // Grund None, damit keine falsche Meldung erscheint. Abfahrt und Rundenende erreichen ihn über den Host.
+// Das Original läuft beim Client trotzdem: Bei vollem Tank setzt es die Freigabe (+0x371) und meldet sie an
+// OnClearedExtractionCondition, daran hängt der Buspfeil (client-buspfeil). Danach liest es nur; Antwort und Grund verwirft der Hook.
 bool __fastcall CanBusTakeOffHook(uintptr_t ExtractionPoint, uint8_t* OutReason)
 {
-    if (!BusTakeOffMayDecide(CurrentRole() == NetRole::Client))
-    {
-        NoteOnce(BusTakeOffSkipped, "Bus: Abfahrtsprüfung beim Client unterdrückt, der Host entscheidet");
-        if (OutReason)
-            *OutReason = 0;
-        return false;
-    }
-    return OriginalCanBusTakeOff(ExtractionPoint, OutReason);
+    const bool IsNetClient = CurrentRole() == NetRole::Client;
+    if (BusTakeOffMayDecide(IsNetClient))
+        return OriginalCanBusTakeOff(ExtractionPoint, OutReason);
+    uint8_t LocalReason = 0;
+    const bool NativeAnswer = OriginalCanBusTakeOff(ExtractionPoint, &LocalReason);
+    NoteOnce(BusTakeOffSkipped, "Bus: Abfahrtsprüfung beim Client nur für die Freigabe (Buspfeil), der Host entscheidet");
+    if (OutReason)
+        *OutReason = 0;
+    return BusTakeOffAnswer(IsNetClient, NativeAnswer);
+}
+
+using FuelMeterFn = void(__fastcall*)(uintptr_t);
+FuelMeterFn OriginalFuelMeterBeginPlay = nullptr;
+
+// UFuelMeter::BeginPlay: Basis, dann CurrentFuel (+0xF8) = 0. Beim Beitritt in eine laufende Zone hat der Client den Tank des Hosts
+// dann schon repliziert (OnRep_CurrentFuel kam 3 ms vorher); der Client behält ihn und meldet ihn wie OnRep_CurrentFuel an
+// Anzeige und Voll-Ereignis (client-buspfeil). Allein und beim Host unverändert.
+void __fastcall FuelMeterBeginPlayHook(uintptr_t Meter)
+{
+    const float Received = Memory::Read<float>(Meter + FuelMeterCurrent).value_or(0.0f);
+    OriginalFuelMeterBeginPlay(Meter);
+    const uintptr_t Owner = Memory::ReadPointer(Meter + Offsets::UObject::Outer).value_or(0);
+    if (!FuelMeterKeepsReceivedFuel(CurrentRole() == NetRole::Client, Owner && IsA(Owner, "DDMissionGameState"), Received) ||
+        !Memory::WriteBytes(Meter + FuelMeterCurrent, &Received, sizeof(Received)))
+        return;
+    reinterpret_cast<FuelMeterFn>(At(FuelMeterOnRepCurrentFuel))(Meter);
+    Core::Log::Info("Tank: Client behält den empfangenen Tank des Hosts ({:.0f}) über den Start der Anzeige", Received);
 }
 
 using ReaperSpawnFn = void(__fastcall*)(uintptr_t);
@@ -456,6 +480,21 @@ bool CheckBusTakeOff()
            Code::Expect(At(FinishMission), {0x48, 0x89, 0x5C, 0x24, 0x20, 0x55, 0x56, 0x57, 0x48, 0x83, 0xEC, 0x30}, "DDMissionGameState.FinishMission");
 }
 
+bool CheckFuelMeterStart()
+{
+    return Code::Expect(At(FuelMeterBeginPlay), {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x8B, 0xD9, 0xE8}, "FuelMeter.BeginPlay") &&
+           Code::Expect(At(FuelMeterBeginPlay, 0xE), {0xC7, 0x83, 0xF8, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00},
+                        "FuelMeter.BeginPlay setzt CurrentFuel") &&
+           Code::Expect(At(FuelMeterOnRepCurrentFuel), {0x40, 0x53, 0x48, 0x83, 0xEC, 0x20, 0xF3, 0x0F, 0x10, 0x81, 0xF8, 0x00, 0x00, 0x00},
+                        "FuelMeter.OnRep_CurrentFuel");
+}
+
+bool ApplyFuelMeterStart(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(FuelMeterBeginPlay)), reinterpret_cast<void*>(&FuelMeterBeginPlayHook),
+                                reinterpret_cast<void**>(&OriginalFuelMeterBeginPlay));
+}
+
 bool ApplyBusTakeOff(Code::Writer&)
 {
     return Core::Hooks::Install(reinterpret_cast<void*>(At(CanBusTakeOff)), reinterpret_cast<void*>(&CanBusTakeOffHook),
@@ -555,6 +594,7 @@ constexpr uintptr_t NetGuidSites[] = {NetGuidExpiry, NetGuidNext};
 constexpr uintptr_t SneakSites[] = {SneakSameTarget, SneakRetry, 0x58A77CE, SneakReady};
 constexpr uintptr_t PowerUpSites[] = {BeginDeferredActorSpawnFromClass};
 constexpr uintptr_t BusTakeOffSites[] = {FinishMission, CanBusTakeOff, 0x59CB87F};
+constexpr uintptr_t FuelMeterSites[] = {FuelMeterBeginPlay, FuelMeterOnRepCurrentFuel};
 constexpr uintptr_t RunLossSites[] = {TriggerEndRound};
 constexpr uintptr_t RunSaveSites[] = {RunSaveRoundChanged, RunSaveResave};
 const Patch List[] = {
@@ -570,6 +610,7 @@ const Patch List[] = {
     {"SneakApproach wartet auf Mesh und PlayerState", &CheckSneak, &ApplySneak, SneakSites},
     {"PowerUp ohne lokale Kopie", &CheckPowerUp, &ApplyPowerUp, PowerUpSites},
     {"Busabfahrt und Rundenende nur beim Host", &CheckBusTakeOff, &ApplyBusTakeOff, BusTakeOffSites},
+    {"Tank des Hosts übersteht den Start beim Client", &CheckFuelMeterStart, &ApplyFuelMeterStart, FuelMeterSites},
     {"Niederlage entscheidet der Host", &CheckRunLoss, &ApplyRunLoss, RunLossSites},
     {"Run-Stand gehört dem Host", &CheckRunSave, &ApplyRunSave, RunSaveSites},
     {"Sensenmann ohne GameMode", &CheckReaper, &ApplyReaper, ReaperSites},
