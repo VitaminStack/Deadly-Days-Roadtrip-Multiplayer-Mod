@@ -56,7 +56,7 @@ beim Client an ganz anderen Stellen als beim Host.
 ## Lösungsansatz
 
 Lokal zuerst, nur native Replikation, keine neue Nachricht, keine `ModVersion`. Umgesetzt auf dem Branch:
-1. Host: je Sekunde `MaxClientRate`, `MaxInternetClientRate` und `CurrentNetSpeed` jeder Client-Verbindung auf 500000 B/s
+1. Host: je Sekunde `MaxClientRate`, `MaxInternetClientRate` und `CurrentNetSpeed` jeder Client-Verbindung auf 1000000 B/s, gleich `SendRateMax` des Tunnels (vorher 500000; Anteil 0,76 statt 0,56)
    (`src/Game/NetRatePolicy.h`, `NetRatePatches.cpp`, Felder über Reflexion). `DDCOOP_TEST_NET_RATE` ersetzt den Wert zum Messen, 0 lässt
    die Engine-Werte stehen.
 2. Steam-Tunnel: `SendRateMax` 1000000 B/s beim Öffnen. **[Vermutung]** Der Wert 11 der Konfigurations-ID stammt aus einer Zusammenfassung
@@ -65,7 +65,7 @@ Offen, falls die Rate nicht reicht: `NetUpdateFrequency` der Gegner senken, `Net
 
 ## Nächster Schritt
 
-Entscheiden, ob die Koop-Rate auf 1000000 B/s steigt (Anteil 0,76 statt 0,56), dann auf zwei PCs messen. Davor Konfigurations-ID 11 und
+Koop-Rate ist 1000000 B/s (Nutzerentscheid 30.11.2026). Auf zwei PCs Ping und Ankunftsanteil beim Client messen; steigt der Ping, zurück auf 500000. Davor Konfigurations-ID 11 und
 `SendRateMin` am Steam-Header belegen.
 
 ## Abnahme
