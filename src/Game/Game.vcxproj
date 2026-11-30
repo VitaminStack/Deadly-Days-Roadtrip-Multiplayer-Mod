@@ -153,6 +153,7 @@
     <ClInclude Include="StallCapture.h" />
     <ClInclude Include="StallPolicy.h" />
     <ClInclude Include="WalkVelocityPolicy.h" />
+    <ClInclude Include="ProjectileVelocityPolicy.h" />
     <ClInclude Include="Memory.h" />
     <ClInclude Include="AddressMap.h" />
     <ClInclude Include="PatchSignatures.h" />

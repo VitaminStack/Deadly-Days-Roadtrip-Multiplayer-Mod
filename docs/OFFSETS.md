@@ -498,11 +498,10 @@ Farbe `4×float` @0x38, Zusatz `double` @0x48, Zusatz `float` @0x50. Die beiden 
 in ihrer Bedeutung offen und werden bitgenau übertragen. Hook-Präfixe: Spawn-Anfrage
 `48 89 5C 24 08 48 89 6C 24 10`, ReceiveExp `48 89 5C 24 18 55 56 57 48 83 EC 30`.
 
-Projektile: `AProjectile.OnTakeFromPool_BP` läuft bei jeder Pool-Entnahme über ProcessEvent,
-auch ohne Blueprint-Implementierung. Daran schaltet der Host `Actor.SetReplicateMovement(true)`
-einmal je Actor ein. Keine neue RVA. **Korrektur 05.11.2026 (`kampf`):** Beim Host wurde der Aufruf über
-ProcessEvent nie gesehen. Der Host erfasst neue Projektile stattdessen am Ende von `Level->Actors`, siehe
-[Kampf beim Client](archive/GAME_ANALYSIS.md#kampf-beim-client-kampf).
+Projektile: Der Host erfasst neue Projektile am Ende von `Level->Actors` und schaltet `SetReplicateMovement` ein, siehe
+[Kampf beim Client](archive/GAME_ANALYSIS.md#kampf-beim-client-kampf). Client: Hook auf `AActor::OnRep_ReplicatedMovement`
+`0x2626990` (vtable `0x4C0`, gemeinsam für alle Projektilklassen, Prolog `48 8B C4 56 48 81 EC E0 00 00 00`), Felder per Reflexion
+(`ReplicatedMovement.LinearVelocity`, `Projectile.ProjectileMovementComponent`, `MovementComponent.Velocity`).
 
 Arraygrößen sind gespeicherte CPU-Daten, keine lebenden GPU-Partikelzahlen.
 [Beobachtungen und verworfener Schalterversuch](../research/spikes/client-visuell/README.md).

@@ -28,6 +28,7 @@
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
 
 #ifdef DDCOOP_WITH_SDK
 #pragma warning(push, 0)
@@ -137,9 +138,32 @@ void RefreshFigures(uintptr_t World)
     Movement.Figures = std::move(Found);
 }
 
-// Werte, mit denen GA_Dash startet: die des Klassen-Defaultobjekts der Bewegungskomponente.
-bool RestoreDashSettings(uintptr_t Component)
+// GA_Dash schaltet zu Beginn auch den Tick des Wackelns (DDCharacter.WobbleAnimation) ab und erst in seinem eigenen Ende
+// wieder an. Endet der Dodge vorher, bleibt die Laufanimation stehen und die Figur gleitet starr (opt-schuss-animation,
+// gemessen beim Client: TickState des Wackelns 0, Progress fest). Die Reparatur schaltet ihn wieder an.
+constexpr Reflection::FieldSpec CharacterWobble{"/Script/DDSurvivors", "DDCharacter", "WobbleAnimation", "ObjectProperty", 8};
+
+void EnableWobbleTick(uintptr_t Character)
 {
+    static const auto Wobble = Reflection::Property(CharacterWobble);
+    const uintptr_t IsEnabled = Reflection::Function("/Script/Engine", "ActorComponent", "IsComponentTickEnabled");
+    const uintptr_t SetEnabled = Reflection::Function("/Script/Engine", "ActorComponent", "SetComponentTickEnabled");
+    const uintptr_t Component = Wobble ? Memory::ReadPointer(Character + Wobble->Offset).value_or(0) : 0;
+    if (!Component || !IsEnabled || !SetEnabled)
+        return;
+    bool Enabled = true;
+    Objects::ProcessEvent(Component, IsEnabled, &Enabled);
+    if (Enabled)
+        return;
+    bool Enable = true;
+    Objects::ProcessEvent(Component, SetEnabled, &Enable);
+    Core::Log::Info("Bewegung: Laufanimation nach abgebrochenem Dodge wieder eingeschaltet");
+}
+
+// Werte, mit denen GA_Dash startet: die des Klassen-Defaultobjekts der Bewegungskomponente, dazu der Tick des Wackelns.
+bool RestoreDashSettings(uintptr_t Character, uintptr_t Component)
+{
+    EnableWobbleTick(Character);
     const uintptr_t Class = Memory::ReadPointer(Component + Offsets::UObject::Class).value_or(0);
     const uintptr_t Defaults = Class ? Memory::ReadPointer(Class + ClassDefaultObject).value_or(0) : 0;
     const auto Friction = Defaults ? Memory::Read<float>(Defaults + MovementGroundFriction) : std::nullopt;
@@ -243,7 +267,7 @@ void RestoreStuckDash(Figure& Entry, uintptr_t Component, uint64_t Now, const ch
 {
     const float Friction = Memory::Read<float>(Component + MovementGroundFriction).value_or(1.f);
     const float Gravity = Memory::Read<float>(Component + MovementGravityScale).value_or(1.f);
-    if (Entry.Dash.Update(DashSettingsLeft(Friction, Gravity), Now, DashLimitMs) && RestoreDashSettings(Component))
+    if (Entry.Dash.Update(DashSettingsLeft(Friction, Gravity), Now, DashLimitMs) && RestoreDashSettings(Entry.Character, Component))
     {
         const uint64_t Duration = Now - Entry.Dash.Since;
         Entry.Dash = {};
@@ -392,7 +416,7 @@ void CheckFigure(Figure& Entry, uint64_t Now)
         SyncWalkSettings(Entry, Component, "eigenen");
     const float Friction = Memory::Read<float>(Component + MovementGroundFriction).value_or(1.f);
     const float Gravity = Memory::Read<float>(Component + MovementGravityScale).value_or(1.f);
-    if (DashSettingsLeft(Friction, Gravity) && !OwnDashRunning(Now) && RestoreDashSettings(Component))
+    if (DashSettingsLeft(Friction, Gravity) && !OwnDashRunning(Now) && RestoreDashSettings(Entry.Character, Component))
     {
         Entry.Dash = {};
         Core::Log::Info("Bewegung: Dodge der eigenen Figur abgebrochen, Reibung und Schwerkraft sofort zurückgesetzt (Reparatur {})",
@@ -556,7 +580,7 @@ bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function)
         if (Component && !OwnDashRunning(Now) &&
             DashSettingsLeft(Memory::Read<float>(Component + MovementGroundFriction).value_or(1.f),
                              Memory::Read<float>(Component + MovementGravityScale).value_or(1.f)) &&
-            RestoreDashSettings(Component))
+            RestoreDashSettings(Entry->Character, Component))
             Core::Log::Info("Bewegung: Dodge-Werte vor neuem Dodge zurückgesetzt");
         OwnDashes.push_back({Object, Now});
         const DashInput Value = ReportedDashInput(Key, Raw.value_or(PlanarDirection{}));

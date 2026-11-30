@@ -61,10 +61,25 @@ Zeit, 0 nach 0,15 s ohne neuen Ort (`src/Game/WalkVelocityPolicy.h`). Wackeln un
 - [Belegt, Meldung des Menschen beim Zusehen, ebenda] „besser“; die fremde Figur wirkt in beiden Fenstern noch nicht so flüssig
   wie die eigene. Beim Client (Host-Figur) greift dieser Hook nicht.
 
+Dodge beim Client: GA_Dash schaltet zu Beginn den Tick des Wackelns ab und erst in seinem eigenen Ende wieder an. Die Mod-Reparatur
+nach einem abgebrochenen eigenen Dodge (`src/Game/MovementPatches.cpp`) schaltet ihn jetzt mit Reibung und Schwerkraft wieder ein.
+
+- [Belegt, ein PC, Run, 30.11.2026] Die eigene Client-Figur glitt beim Client starr: `Progress` ihres Wackelns fest bei 0,392 über
+  21000 Einheiten Weg, TickState (Tick-Funktion `+0x0B`) 0, bei allen anderen Wackeln 0x04; Pause-Schalter `+0x309`/`+0x2B4` 0.
+  Client-Log: fast jeder eigene Dodge „Dodge der eigenen Figur abgebrochen, Reibung und Schwerkraft sofort zurückgesetzt“.
+  Beim Host war der Tick der Client-Figur während ihres Dodges 50 ms aus und danach wieder an.
+
+Projektile beim Client: Die Bewegungskomponente simuliert nach dem Wiederverwenden aus dem Pool mit dem Tempo des vorigen Schusses
+und dreht das Projektil danach. Ein Hook hinter `AActor::OnRep_ReplicatedMovement` (`src/Game/ProjectilePatches.cpp`) schreibt beim
+Client das replizierte Tempo in die Komponente (`src/Game/ProjectileVelocityPolicy.h`).
+
+- [Belegt, ein PC, Run, 30.11.2026] Vorher wich die Richtung des Komponenten-Tempos beim Client in 1420 von 1420 Proben vom
+  replizierten ab (beim Host in 43 von 1216), mit Hook in 0 von 745 (Host 10 von 689).
+
 ## Nächster Schritt
 
-Live-Sitzung auf zwei PCs: sieht der Host die Client-Figur noch doppelt oder zitternd? Sieht der Client die Host-Figur unruhig,
-dort das Tempo der Host-Figur beim Client mit derselben Messung (`+0x2A0` beider Seiten) prüfen.
+Sichtprüfung beider Fenster: Projektile beim Client in Flugrichtung ohne Zickzack, eigene Client-Figur läuft nach Dodges weiter
+animiert. Dann Live-Sitzung auf zwei PCs: sieht der Host die Client-Figur noch doppelt oder zitternd?
 
 ## Abnahme
 

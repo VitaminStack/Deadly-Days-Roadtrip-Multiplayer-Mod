@@ -25,6 +25,7 @@
     <ClCompile Include="GameThreadTests.cpp" />
     <ClCompile Include="StallPolicyTests.cpp" />
     <ClCompile Include="WalkVelocityPolicyTests.cpp" />
+    <ClCompile Include="ProjectileVelocityPolicyTests.cpp" />
     <ClCompile Include="FlightRecorderPolicyTests.cpp" />
     <ClCompile Include="PatchTests.cpp" />
     <ClCompile Include="AddressMapTests.cpp" />

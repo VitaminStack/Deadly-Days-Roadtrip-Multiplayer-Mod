@@ -63,6 +63,8 @@ std::span<const Patch> WeaponSoundPatches();
 // opt-routenkarte: Routenkarte des Hosts beim Client (RouteMapAdapter.h).
 std::span<const Patch> RouteMapPatches();
 std::span<const Patch> WalkAnimationPatches();
+// opt-schuss-animation: Client übernimmt das replizierte Tempo der Projektile (ProjectilePatches.cpp).
+std::span<const Patch> ProjectilePatches();
 // Host: Figur, die bei RewardChest.OpenAirdropChoices die native Auswahl bekommt (die des Hosts statt des Remote-P2).
 uintptr_t RewardCharacter(uintptr_t Character);
 // Client: Wahr, wenn ProcessEvent einen Server-RPC mit einer lokalen Anzeige-Instanz der Airdrop-Auswahl nicht senden soll.
