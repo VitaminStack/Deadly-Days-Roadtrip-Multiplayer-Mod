@@ -86,9 +86,16 @@ struct SteamNetworkingMessage
 constexpr int32_t kIdentitySteamId = 16;
 constexpr int32_t kConfigInt32 = 1;
 constexpr int32_t kConfigPtr = 5;
+constexpr int32_t kConfigSendRateMax = 11;
 constexpr int32_t kConfigIpAllowWithoutAuth = 23;
 constexpr int32_t kConfigStatusChangedCallback = 201;
 constexpr int kSendUnreliableNoNagle = 1;
+// opt-gegner-spawnverzug: Steam begrenzt jede Verbindung ohne Vorgabe auf 256 KB/s (SendRateMin und SendRateMax). Der Tunnel
+// trägt den ganzen Spielverkehr; der Host sendet bis zu Game::NetRate::CoopBytesPerSecond je Client. Die Obergrenze liegt darüber,
+// damit Steam die Pakete nicht puffert oder verwirft.
+constexpr int32_t kTunnelSendRateMax = 1000000;
+constexpr int kP2POptions = 2;      // Callback, Senderate
+constexpr int kLoopbackOptions = 3; // dazu IpAllowWithoutAuth
 
 struct FlatApi
 {
@@ -161,10 +168,14 @@ public:
         Options[0].Value = kConfigStatusChangedCallback;
         Options[0].DataType = kConfigPtr;
         Options[0].Ptr = reinterpret_cast<void*>(&OnStatusChanged);
-        // Nur für die Verbindung über 127.0.0.1 auf einem PC, P2P authentifiziert Steam selbst.
-        Options[1].Value = kConfigIpAllowWithoutAuth;
+        Options[1].Value = kConfigSendRateMax;
         Options[1].DataType = kConfigInt32;
-        Options[1].Int32 = 1;
+        Options[1].Int32 = kTunnelSendRateMax;
+        // Nur für die Verbindung über 127.0.0.1 auf einem PC, P2P authentifiziert Steam selbst. Darum zuletzt: P2P übergibt
+        // nur die ersten kP2POptions Einträge.
+        Options[2].Value = kConfigIpAllowWithoutAuth;
+        Options[2].DataType = kConfigInt32;
+        Options[2].Int32 = 1;
     }
 
     ~RealSockets() override { Loaded = false; }
@@ -181,9 +192,9 @@ public:
             Api.InitRelay(Utils);
     }
 
-    SteamListenSocket ListenP2P(int VirtualPort) override { return Api.ListenP2P(Self, VirtualPort, 1, Options); }
+    SteamListenSocket ListenP2P(int VirtualPort) override { return Api.ListenP2P(Self, VirtualPort, kP2POptions, Options); }
 
-    SteamListenSocket ListenLoopback(uint16_t Port) override { return Api.ListenIp(Self, Loopback(Port), 2, Options); }
+    SteamListenSocket ListenLoopback(uint16_t Port) override { return Api.ListenIp(Self, Loopback(Port), kLoopbackOptions, Options); }
 
     SteamConnection ConnectP2P(uint64_t SteamId, int VirtualPort) override
     {
@@ -191,10 +202,10 @@ public:
         Identity.Type = kIdentitySteamId;
         Identity.Size = 8;
         Identity.SteamId64 = SteamId;
-        return Api.ConnectP2P(Self, Identity, VirtualPort, 1, Options);
+        return Api.ConnectP2P(Self, Identity, VirtualPort, kP2POptions, Options);
     }
 
-    SteamConnection ConnectLoopback(uint16_t Port) override { return Api.ConnectIp(Self, Loopback(Port), 2, Options); }
+    SteamConnection ConnectLoopback(uint16_t Port) override { return Api.ConnectIp(Self, Loopback(Port), kLoopbackOptions, Options); }
 
     bool Accept(SteamConnection Connection) override { return Api.Accept(Self, Connection) == 1; }
 
@@ -260,7 +271,7 @@ public:
 private:
     FlatApi Api;
     void* Self;
-    SteamNetworkingConfigValue Options[2]{};
+    SteamNetworkingConfigValue Options[kLoopbackOptions]{};
 };
 }
 

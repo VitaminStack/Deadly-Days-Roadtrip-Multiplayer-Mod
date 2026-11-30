@@ -306,6 +306,7 @@ void Tick()
     { const GameThread::SlowScope Watch("Projektile"); TickProjectiles(Role, Second); }
     TickItemAbilities(Role, Second);
     { const GameThread::SlowScope Watch("Bewegung"); TickMovement(Role, Second); }
+    TickNetRate(Role, Second);
     if (ListOn(Player))
         { const GameThread::SlowScope Watch("Blickrichtung"); TickFacing(Role, Second); }
     { const GameThread::SlowScope Watch("Laufanimation"); TickWalkAnimation(Role, Second); }
