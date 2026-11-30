@@ -38,7 +38,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `coop-spielstand` | P2 | [Verbesserung](#verbesserungen) | parallel | viel |
 | `coop-inventar-geteilt` | P2 | [Verbesserung](#verbesserungen) | zentral | viel |
 
-**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 19, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
+**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 20, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
 <!-- frei:end -->
 
 ## Probleme
