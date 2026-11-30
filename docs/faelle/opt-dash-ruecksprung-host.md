@@ -14,7 +14,7 @@ oder `py tools/spike/camera_jitter.py <host-pid> <client-pid> --seconds N`.
 - [Belegt, Live-Sitzung 28.11.2026, Host-Aufzeichnung] Während des Dash der Client-Figur (Tempo 6500) springt ihre Kopie beim Host
   etwa alle 30 ms um 30 bis 210 Einheiten zurück, 3120 Ereignisse `back` in rund 63 Minuten.
 - [Belegt, ebenda] 116 Sekunden mit mindestens 10 Rücksprüngen je Sekunde (bis 39), alle in Sekunden mit Dash-Tempo; Sprünge
-  37 bis 1146 Einheiten. Passt zur Meldung, der Host sehe die Client-Figur doppelt (siehe `opt-schuss-animation`).
+  37 bis 1146 Einheiten. Die doppelte Client-Figur beim Host trat auch beim Laufen auf, Ursache dort in `opt-schuss-animation`.
 - [Belegt, ein PC, `-NetProfile Internet`] Der Host lässt die Client-Figur den Dodge selbst ausführen (Tempo −6500) und setzt sie
   danach auf die verspäteten Orte vom Client zurück: Rücksprung um 244 und 234 Einheiten in zwei von zwei Läufen. Beim Client läuft
   derselbe Dodge glatt. Im Host-Log `Client-Dodge (Schluessel 1) mit gemeldeter Richtung …`.

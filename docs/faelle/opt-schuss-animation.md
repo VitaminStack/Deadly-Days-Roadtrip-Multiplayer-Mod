@@ -39,11 +39,13 @@ Frühere Meldungen: im Live-Test 26.11. gleitet sie beim Host starr, die Laufani
 - [Widerlegt] Falscher Offset des Schalters `+0xC0` im Build 26786272, der den Modus jede Sekunde neu setzt: Log nennt nur ein Setzen,
   der Schalter bleibt 1.
 - [Vermutung] Dieselben Lücken lassen die gemeinsame Kamera des Hosts rucken, wenn sich Figuren bewegen (siehe `opt-kamera-ruck`).
-- [Vermutung] Live 28.11. sah der Host die Client-Figur doppelt (eine gleitet starr, eine zittert). Im Speicher gibt es je
-  Figur nur einen Actor, ein Mesh, ein Wackeln (ein PC, 30.11.); ein Wechsel der Figurwahl fand live nicht statt. Die Host-Aufzeichnung
-  zeigt 116 Sekunden mit 10 bis 39 Rücksprüngen der Client-Figur je Sekunde, alle während ihres Dash (Tempo bis 6500), Sprünge 37 bis
-  1146 Einheiten. Die Figur pendelt dabei zwischen eigenem Dodge des Hosts und verspätetem Client-Ort und wirkt wie zwei Figuren.
-  Ursache und Fix in `opt-dash-ruecksprung-host`. Offen: ob der Mensch die Doppelung nur beim Dash sah.
+- [Vermutung] Live 28.11. sah der Host die Client-Figur doppelt, beim Laufen und beim Dash: eine gleitet starr ohne Animation,
+  eine zittert. Im Speicher gibt es je Figur nur einen Actor, ein Mesh, ein Wackeln (ein PC, 30.11.); die Figurwahl wechselte live
+  nicht. Beim Laufen springt der Ort der Kopie nicht zurück (Host-Aufzeichnung, 624 Laufsekunden: 135 Rückwärtsschritte in 84253
+  Kamera-Aufrufen, 37 % ohne Ortsänderung). Erklärung: Das Wackeln wechselt fast jedes Bild zwischen Standhaltung (Tempo 0) und
+  Laufhaltung (doppeltes Tempo); bei 60 Bildern je Sekunde sieht das Auge beide Haltungen übereinander, die starre gleitet mit dem Ort.
+  Gleiche Ursache wie das Zittern. Beim Dash kommen Rücksprünge des Orts hinzu (116 Sekunden mit 10 bis 39 je Sekunde, siehe
+  `opt-dash-ruecksprung-host`).
 - [Belegt, ein PC, offen live] Geisterwaffen („Waffen übereinander“) kamen aus dem Host-Zustand nach einer Aufwertung im Client-Edit;
   dagegen ist #224 gemergt, live nicht bestätigt (`tools/spike/hands.py`).
 
