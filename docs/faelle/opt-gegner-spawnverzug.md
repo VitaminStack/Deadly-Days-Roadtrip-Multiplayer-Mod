@@ -23,7 +23,13 @@ beim Client an ganz anderen Stellen als beim Host.
 - [Belegt, ebenda] Testweise zur Laufzeit beim Host `MaxClientRate`, `MaxInternetClientRate` und `CurrentNetSpeed` der
   Client-Verbindung auf 1000000 gesetzt (direkter Speicherschreibzugriff, nur Diagnose): beim Client nun etwa 2740 Gegner-Updates
   je Sekunde (Median 9 je Gegner) und etwa 690 Projektil-Updates.
-- [Belegt, ebenda] Auf einem PC läuft die Verbindung als `IpConnection` direkt, ohne Steam-Tunnel; dort bremst allein die Netzrate.
+- [Widerlegt, ein PC, 30.11.2026] „Auf einem PC ohne Steam-Tunnel“: Mit `-Tunnel Lobby` zeigt die 30-s-Zeile `Transport:` im Client-Log
+  den Spielverkehr „von Steam“ (etwa 90 KB/s unter Last). Auch auf einem PC laufen die Pakete über Steam Networking Sockets.
+- [Belegt, ein PC, 30.11.2026, ohne Figurbewegung] Bei etwa 240 Gegnern nach 25 Wellen und Engine-Rate: Spawnverzug Median 0 s,
+  Host ändert Orte im Median 3,4-mal je Gegner und Sekunde, beim Client kommen im Median 1,1 an. Durchsatz unter 100 KB/s. Die
+  Gegner standen meist (Figur unbewegt), daher weit unter den 14,5 der ersten Messung; der Fall „Sättigung“ war so nicht nachgestellt.
+- [Belegt, ebenda] Mit 500000 B/s endete der zweite Lauf durch den Absturz aus `airdrop-auswahl-absturz` (unabhängig von der Rate,
+  dieselbe Stelle am Morgen ohne diesen Code); die Werte dieses Laufs gelten nicht.
 
 ## Hypothesen
 
@@ -39,19 +45,19 @@ beim Client an ganz anderen Stellen als beim Host.
 
 ## Lösungsansatz
 
-Lokal zuerst, nur native Replikation, keine neue Nachricht, keine `ModVersion`:
-1. Host: je Sekunde `MaxClientRate` und `MaxInternetClientRate` des `UNetDriver` sowie `CurrentNetSpeed` jeder Client-Verbindung auf
-   einen festen Wert (Ausgang 1000000 B/s) setzen, Entscheidung als Policy mit doctest. Feste Offsets nur in `Offsets.h`,
-   geprüft in `SdkChecks.cpp`, soweit das SDK sie kennt.
-2. Steam-Tunnel: Senderate und Sendepuffer beim Öffnen der Verbindung passend zur Netzrate setzen.
-3. Falls die Rate allein nicht reicht: `NetUpdateFrequency` der Gegner senken (etwa 20) und `NetPriority` der Spielerfiguren über
-   die der Gegner heben, beides nur beim Host.
-4. Messen: Gegner-Updates je Sekunde beim Client unter Last, Spawnverzug mit `enemy_sync.py`, Bildrate des Hosts; dann zwei PCs.
+Lokal zuerst, nur native Replikation, keine neue Nachricht, keine `ModVersion`. Umgesetzt auf dem Branch:
+1. Host: je Sekunde `MaxClientRate`, `MaxInternetClientRate` und `CurrentNetSpeed` jeder Client-Verbindung auf 500000 B/s
+   (`src/Game/NetRatePolicy.h`, `NetRatePatches.cpp`, Felder über Reflexion). `DDCOOP_TEST_NET_RATE` ersetzt den Wert zum Messen, 0 lässt
+   die Engine-Werte stehen.
+2. Steam-Tunnel: `SendRateMax` 1000000 B/s beim Öffnen. **[Vermutung]** Der Wert 11 der Konfigurations-ID stammt aus einer Zusammenfassung
+   des Steam-Headers, nicht aus dem Header selbst; ob `SendRateMin` mitgesetzt werden muss, ist ungeprüft.
+Offen, falls die Rate nicht reicht: `NetUpdateFrequency` der Gegner senken, `NetPriority` der Figuren heben, beides nur beim Host.
 
 ## Nächster Schritt
 
-Schritt 1 umsetzen und auf einem PC bei etwa 300 Gegnern messen. Davor den Gesamtdurchsatz beim Host bestimmen (gesendete Bytes je
-Sekunde), damit der Zielwert nicht über eine übliche Heimleitung geht.
+Lastmessung mit bewegter Figur (der Mensch läuft während des Messfensters, damit Gegner folgen) und `-RealSave`, je einmal mit
+`DDCOOP_TEST_NET_RATE=0`, 500000 und 1000000: Spawnverzug (`enemy_sync.py`), Ortsupdates je Gegner auf beiden Seiten bei gleicher
+Gegnerzahl, Durchsatz aus der `Transport:`-Zeile. Davor Konfigurations-ID 11 und `SendRateMin` am Steam-Header belegen.
 
 ## Abnahme
 
