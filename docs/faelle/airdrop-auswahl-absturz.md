@@ -36,9 +36,11 @@ Das Log nennt je Panel einmal Panel, Objektname, Klasse, offen oder geschlossen 
 
 ## Nächster Schritt
 
-Auf einem PC mit zwei Instanzen nachstellen: Händler-Event (`DDCOOP_TEST_MAP_PROFILE` mit `MGP_MerchantEvent`, `..._EVERY=2`), beim
-Client etwas kaufen, weiterreisen und auf der nächsten Karte die erste Airdrop-Auswahl beim Client öffnen. Erwartet: kein Absturz;
-erscheint „ohne Inventar ausgelassen“, dann Objektname und Zustand festhalten und prüfen, ob die Auswahl normal aufgebaut wird.
+Ein Live-Lauf ohne Absturz belegt nichts, solange der Auslöser unbekannt ist: Der Händler-Weg vom 26.11. lief ohne
+„ohne Inventar“. Bestätigen lässt sich der Fix nur per erzwungener Gegenprobe auf einem PC: `ForceUpdateFromComponent` an einem
+Inventar-Panel ohne Inventar auslösen. Ohne Fix muss der Absturz bei `0x596BF0F` kommen, mit Fix „ohne Inventar ausgelassen“,
+kein Absturz und danach „jetzt mit Inventar auf“. Steht „ohne Inventar ausgelassen“ zufällig in einem Live-Log, Objektname und
+Zustand festhalten, damit klärt sich die Ursache.
 
 ## Abnahme
 
