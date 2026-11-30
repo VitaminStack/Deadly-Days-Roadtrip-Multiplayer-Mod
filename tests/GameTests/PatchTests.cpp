@@ -1558,13 +1558,14 @@ TEST_CASE("airdrop-auswahl-absturz: Panel-Aufbau nur mit Panel und Inventar")
     CHECK(PanelInventoryStep(0, 0, false, true) == PanelStep::Skip);
 }
 
-TEST_CASE("airdrop-panel-init: Panel ohne Inventar erst initialisieren, dann aus dem PlayerState ergänzen")
+TEST_CASE("airdrop-auswahl-absturz: Panel ohne Inventar nach der Init aus dem PlayerState ergänzen")
 {
     using Game::Patches::PanelInventoryStep;
     using Game::Patches::PanelStep;
-    // Init (0x5A92AD0) noch nicht gelaufen: SetupInventory hätte sie zuerst gerufen; der Schutz darf sie nicht verhindern.
-    CHECK(PanelInventoryStep(0x1000, 0, false, false) == PanelStep::Initialize);
-    CHECK(PanelInventoryStep(0x1000, 0, false, true) == PanelStep::Initialize);
+    // Init (0x5A92AD0) noch nicht gelaufen: auslassen wie bisher, NativeConstruct ruft sie selbst. Die Mod ruft sie nie: Ohne Figur
+    // liest sie einen Nullzeiger (0x5A92C6D).
+    CHECK(PanelInventoryStep(0x1000, 0, false, false) == PanelStep::Skip);
+    CHECK(PanelInventoryStep(0x1000, 0, false, true) == PanelStep::Skip);
     // Live-Test 30.11.: Init lief vor dem PlayerState des Clients, Panel bleibt ohne Inventar markiert. Mit PlayerState und Figur
     // die übersprungenen Felder nachtragen.
     CHECK(PanelInventoryStep(0x1000, 0, true, true) == PanelStep::Complete);
