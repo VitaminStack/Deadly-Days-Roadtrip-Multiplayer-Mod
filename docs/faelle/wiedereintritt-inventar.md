@@ -81,8 +81,15 @@ Rüstung (`client-raumanzug`): Das Bild merkt sich auch die Rüstungspunkte. Die
 die Punkte danach auf den Stand beim Trennen, höchstens das Maximum, und nimmt nichts weg (das Spiel füllt zum Missionsbeginn selbst auf).
 Hat die neue Figur schon genau das gemerkte Inventar (nur die Startausrüstung ihrer Wahl), tauscht der Host nichts aus.
 Gemessen am 01.12.2026: 4 von 5 beim Trennen, neue Figur 3 von 3, nach der Rückgabe 4 von 5 bei Host und Client.
-Offen: Ist der Host beim Wiedereinstieg durch eine Airdrop-Auswahl eingefroren (Zeitfaktor 0), kam der Client einmal nicht in die Welt
-(0 Spieler, kein GameState); nicht gegen `main` gemessen.
+Maximum 8 statt 5 beim Client (2 von 10 Runden mit `-NetProfile Internet`): Ursache war nicht die Rückgabe, der Anzug lag schon vorher
+doppelt. Die Rucksack-Anfrage des Clients kam nach dem Ausrüstungsschritt des Hosts und baute die Anzug-Wirkungen ein zweites Mal auf;
+der Host lässt sie jetzt aus (siehe [Spieler und Kamera](../themen/SPIELER_UND_KAMERA.md)). Danach 20 von 20 Runden ohne Abweichung.
+Auf der Routenkarte beginnt die neue Figur mit 0 von 3; Routenkarte und Rundenübersicht zeigen keine Rüstung, zum Missionsbeginn füllt das
+Spiel auf (gemessen: Client 5 von 5 mit Zusatzrüstung, wie beim Host). Ohne Wiedereinstieg behält eine Figur dort ihre Rüstung aus der Mission.
+Offen: Wiedereinstieg, während der Host in einer Airdrop-Auswahl steht (Zeitfaktor 0,0001, Pauser gesetzt). Der Client kam auf `main`
+1 von 1 und mit diesem Stand 2 von 3 Malen nicht in die Welt (0 Spieler, `HUD: zurückgehalten`); dabei legte der Host keine Figur für ihn
+an. Ein frisch gestarteter Client-Prozess kam während derselben Sperre herein. Bestätigt der Host dann, wartet er auf den Client, der nie
+wählen kann (`Bestätigen: Host bereit, wartet auf 1 Client(s)`), die Pause endet nicht.
 
 Nicht enthalten: Powerups (`PowerUpInventory_Player1`), Glücksschutz und die Kistenstufen des Inventars (`levelUpCrateLevels`), Modifikatoren
 und Community-Namen einzelner Items. Vermutung: Powerups gehen beim Wiederbeitritt ebenso verloren, nicht geprüft.
