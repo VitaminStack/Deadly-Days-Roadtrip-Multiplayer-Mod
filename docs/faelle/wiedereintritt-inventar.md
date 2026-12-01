@@ -79,7 +79,10 @@ die Rückgabe.
 Rüstung (`client-raumanzug`): Das Bild merkt sich auch die Rüstungspunkte. Die neue Figur beginnt mit der Rüstung ihrer Startausrüstung
 (der Host wartet mit dem Ausrüstungsschritt auf die Wahl des Clients). Zurückgegebene Rüstungs-Items heben nur das Maximum; der Host setzt
 die Punkte danach auf den Stand beim Trennen, höchstens das Maximum, und nimmt nichts weg (das Spiel füllt zum Missionsbeginn selbst auf).
+Hat die neue Figur schon genau das gemerkte Inventar (nur die Startausrüstung ihrer Wahl), tauscht der Host nichts aus.
 Gemessen am 01.12.2026: 4 von 5 beim Trennen, neue Figur 3 von 3, nach der Rückgabe 4 von 5 bei Host und Client.
+Offen: Ist der Host beim Wiedereinstieg durch eine Airdrop-Auswahl eingefroren (Zeitfaktor 0), kam der Client einmal nicht in die Welt
+(0 Spieler, kein GameState); nicht gegen `main` gemessen.
 
 Nicht enthalten: Powerups (`PowerUpInventory_Player1`), Glücksschutz und die Kistenstufen des Inventars (`levelUpCrateLevels`), Modifikatoren
 und Community-Namen einzelner Items. Vermutung: Powerups gehen beim Wiederbeitritt ebenso verloren, nicht geprüft.

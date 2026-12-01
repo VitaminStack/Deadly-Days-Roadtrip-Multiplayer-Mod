@@ -24,6 +24,7 @@
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
 #include "Game/RemoteP2Policy.h"
 
 #ifdef DDCOOP_WITH_SDK
@@ -159,7 +160,7 @@ int32_t Broadcast(uintptr_t Set, uintptr_t DelegateOffset, float Value, std::str
         } Params{Value};
         Objects::ProcessEvent(Object, Function, &Params);
     }
-    if (!Reported.exchange(true))
+    if (CurrentRole() == NetRole::Client && !Reported.exchange(true))
         Core::Log::Info("Lebensleisten: erster Broadcast beim Client, {} Empfänger", Num);
     return Num;
 }
@@ -385,38 +386,45 @@ std::span<const Patch> HealthBarPatches()
 // client-raumanzug, Host: Leiste über der Figur (WP_World_Player_HealthBar_C, am OnMaxArmorChanged des Attributsatzes angemeldet).
 // Ihre Schildleiste (WBP_Base_ShieldBar_C) merkt sich die Zahl der Schilde; während des Ladens erzeugt ihr SetNumberOfShields
 // aber keine Symbole (gemessen: kein WidgetBlueprintLibrary.Create, eine Sekunde später schon). Die Rüstung der Client-Figur
-// entsteht beim Host genau dann. Fehlen die Symbole, ruft der Host die beiden Funktionen der Leiste noch einmal.
-// Blueprint-Felder aus dem SDK, docs/OFFSETS.md.
+// entsteht beim Host genau dann. Fehlen die Symbole, ruft der Host die Funktionen der Leiste noch einmal: erst 0, weil
+// SetNumberOfShields nur aufbaut, was über die gemerkte Zahl hinausgeht, dann die Zahl und die aktiven Schilde.
 void RebuildShieldBars(uintptr_t Set)
 {
-    constexpr uintptr_t BarShieldBar = 0x458, ShieldChildren = 0x358, ShieldActive = 0x368, ShieldNumber = 0x36C;
+    constexpr Reflection::FieldSpec BarSpec{"", "WP_World_Player_HealthBar_C", "WBP_MiniShieldBar", "ObjectProperty", 8};
+    constexpr Reflection::FieldSpec ChildrenSpec{"", "WBP_Base_ShieldBar_C", "ShieldChildren", "ArrayProperty", 16};
+    constexpr Reflection::FieldSpec ActiveSpec{"", "WBP_Base_ShieldBar_C", "CurrentNumberActiveShields", "IntProperty", 4};
+    constexpr Reflection::FieldSpec NumberSpec{"", "WBP_Base_ShieldBar_C", "CurrentShieldNumber", "IntProperty", 4};
     const uintptr_t Data = Memory::ReadPointer(Set + OnMaxArmorChanged).value_or(0);
     const int32_t Num = Memory::Read<int32_t>(Set + OnMaxArmorChanged + 8).value_or(0);
     for (int32_t i = 0; Data && i < Num && i < 8; ++i)
     {
         const auto Binding = Memory::Read<ScriptDelegate>(Data + sizeof(ScriptDelegate) * i);
         const uintptr_t Bar = Binding ? ResolveWeak(Binding->ObjectIndex, Binding->ObjectSerial) : 0;
-        const uintptr_t Shield = Bar && Objects::IsA(Bar, "WP_World_Player_HealthBar_C") ? Memory::ReadPointer(Bar + BarShieldBar).value_or(0) : 0;
+        if (!Bar || !Objects::IsA(Bar, "WP_World_Player_HealthBar_C"))
+            continue;
+        const auto BarField = Reflection::Property(BarSpec);
+        const uintptr_t Shield = BarField ? Memory::ReadPointer(Bar + BarField->Offset).value_or(0) : 0;
         if (!Shield || !Objects::IsA(Shield, "WBP_Base_ShieldBar_C"))
             continue;
-        const int32_t Number = Memory::Read<int32_t>(Shield + ShieldNumber).value_or(0);
-        const int32_t Active = Memory::Read<int32_t>(Shield + ShieldActive).value_or(0);
-        if (!RebuildShieldBar(Number, Memory::Read<int32_t>(Shield + ShieldChildren + 8).value_or(-1)))
+        const auto Children = Reflection::Property(ChildrenSpec), Lit = Reflection::Property(ActiveSpec), Shields = Reflection::Property(NumberSpec);
+        if (!Children || !Lit || !Shields)
             continue;
-        static const uintptr_t SetNumber = Objects::FindObject("SetNumberOfShields", "WBP_Base_ShieldBar_C");
-        static const uintptr_t SetActive = Objects::FindObject("SetNumberActiveShields", "WBP_Base_ShieldBar_C");
+        const int32_t Number = Memory::Read<int32_t>(Shield + Shields->Offset).value_or(0);
+        const int32_t Active = Memory::Read<int32_t>(Shield + Lit->Offset).value_or(0);
+        if (!RebuildShieldBar(Number, Memory::Read<int32_t>(Shield + Children->Offset + 8).value_or(-1)))
+            continue;
+        static const uintptr_t SetNumber = Reflection::Function("", "WBP_Base_ShieldBar_C", "SetNumberOfShields");
+        static const uintptr_t SetActive = Reflection::Function("", "WBP_Base_ShieldBar_C", "SetNumberActiveShields");
         if (!SetNumber || !SetActive)
             continue;
-        // SetNumberOfShields baut nur auf, was über die gemerkte Zahl hinausgeht; darum zuerst auf 0.
-        const int32_t Zero = 0;
-        Memory::WriteBytes(Shield + ShieldNumber, &Zero, sizeof(Zero));
         struct
         {
             int32_t Value;
-        } Count{Number}, Lit{Active};
+        } None{0}, Count{Number}, Shown{Active};
+        Objects::ProcessEvent(Shield, SetNumber, &None);
         Objects::ProcessEvent(Shield, SetNumber, &Count);
-        Objects::ProcessEvent(Shield, SetActive, &Lit);
-        const int32_t Built = Memory::Read<int32_t>(Shield + ShieldChildren + 8).value_or(0);
+        Objects::ProcessEvent(Shield, SetActive, &Shown);
+        const int32_t Built = Memory::Read<int32_t>(Shield + Children->Offset + 8).value_or(0);
         static int Reports = 0;
         if (Built > 0 && Reports < 5 && ++Reports)
             Core::Log::Info("Rüstung: Leiste über der Figur hatte {} Schilde ohne Symbole, beim Host nachgebaut ({} Symbole)", Number, Built);

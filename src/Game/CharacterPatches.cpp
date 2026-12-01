@@ -95,6 +95,8 @@ struct
         uint64_t Since = 0;
     };
     std::vector<Waiting> Waits;
+    // Applier, deren nächster Ausrüstungsschritt ohne Wahl nativ laufen darf (Wartezeit abgelaufen).
+    std::vector<uintptr_t> Native;
 } C;
 
 uintptr_t Pointer(uintptr_t Address)
@@ -199,32 +201,40 @@ void RunEquipmentStep(uintptr_t Applier, uintptr_t Definition)
 }
 
 // Merkt einen Ausrüstungsschritt, der auf die Wahl wartet. Je Applier ein Eintrag, eine bekannte Definition bleibt erhalten.
-void WaitForChoice(uintptr_t Applier, uintptr_t Given, const char* What)
+// Falsch, wenn er sich nicht merken lässt; der Aufrufer führt den Schritt dann nativ aus, damit keiner verloren geht.
+bool WaitForChoice(uintptr_t Applier, uintptr_t Given, const char* What)
 {
     for (auto& Wait : C.Waits)
         if (Wait.Applier.Object == Applier && Objects::IsLive(Wait.Applier))
         {
             if (Given)
                 Wait.Given = Given;
-            return;
+            return true;
         }
     const Objects::Ref Held = Objects::RefTo(Applier);
     if (!Held.Object || C.Waits.size() >= 16)
-        return;
+        return false;
     C.Waits.push_back({Held, Given, GetTickCount64()});
     Core::Log::Info("Charakterwahl: {} der Client-Figur wartet auf die Wahl ihres Spielers", What);
+    return true;
 }
 
 void __fastcall StartEquipmentHook(uintptr_t Applier, uintptr_t Given)
 {
+    if (std::erase(C.Native, Applier))
+    {
+        RunEquipmentStep(Applier, Given);
+        return;
+    }
     const uintptr_t Pawn = Pointer(Applier + ComponentOwner);
     const bool Remote = RemoteFigure(Pawn);
     const std::string* Name = Remote ? WantedFor(Pawn) : nullptr;
     switch (ChooseEquipmentStep(CurrentRole() == NetRole::Host, Remote, Name ? *Name : std::string{}, Memory::NameOf(Given)))
     {
     case EquipmentStep::Wait:
-        WaitForChoice(Applier, Given, "Ausrüstungsschritt");
-        return;
+        if (WaitForChoice(Applier, Given, "Ausrüstungsschritt"))
+            return;
+        break;
     case EquipmentStep::Wanted:
         if (const uintptr_t Wanted = Definition(*Name))
         {
@@ -269,31 +279,34 @@ void __fastcall CreateBackpackHook(uintptr_t Inventory, uintptr_t Frame)
             }
             break;
         case BackpackRequest::Wait:
-            WaitForChoice(Applier, 0, "Rucksack-Anfrage");
-            return;
+            if (WaitForChoice(Applier, 0, "Rucksack-Anfrage"))
+                return;
+            break;
         case BackpackRequest::Native:
             break;
         }
     OriginalCreateBackpack(Inventory, Frame);
 }
 
-// Aufgeschobene Ausrüstungsschritte: mit der Wahl ausführen, sobald sie da ist; nach ChoiceWaitMs nativ.
+// Aufgeschobene Ausrüstungsschritte: Sobald die Wahl da ist, wendet der Host sie ganz neu an, nach ChoiceWaitMs die native
+// Definition. Nicht nur den Schritt nachholen: Das Spiel füllt die Rüstung der Startausrüstung erst in den Schritten danach
+// (gemessen: nur der Schritt ließ sie bei 0 von 3).
 void TickWaits()
 {
     if (C.Waits.empty())
         return;
     const uint64_t Now = GetTickCount64();
-    std::erase_if(C.Waits, [Now](const auto& Wait)
+    std::vector<std::pair<uintptr_t, uintptr_t>> Ready; // Applier, Definition; erst nach dem Aufräumen anwenden
+    std::erase_if(C.Waits, [&](const auto& Wait)
     {
         if (!Objects::IsLive(Wait.Applier))
             return true;
         const uintptr_t Applier = Wait.Applier.Object;
-        const uintptr_t Pawn = Pointer(Applier + ComponentOwner);
-        const std::string* Name = WantedFor(Pawn);
+        const std::string* Name = WantedFor(Pointer(Applier + ComponentOwner));
         if (const uintptr_t Wanted = Name ? Definition(*Name) : 0)
         {
-            Core::Log::Info("Charakterwahl: Ausrüstung des Clients aus {} angelegt, {} ms nach dem Schritt", *Name, Now - Wait.Since);
-            RunEquipmentStep(Applier, Wanted);
+            Core::Log::Info("Charakterwahl: Wahl {} des Clients da, {} ms nach dem Ausrüstungsschritt", *Name, Now - Wait.Since);
+            Ready.emplace_back(Applier, Wanted);
             return true;
         }
         if (!ChoiceWaitOver(Wait.Since, Now))
@@ -301,9 +314,16 @@ void TickWaits()
         const uintptr_t Given = Alive(Wait.Given) ? Wait.Given : Definition(AppliedName(Applier));
         Core::Log::Warn("Charakterwahl: keine Wahl des Clients nach {} ms, Ausrüstung nativ aus {}", Now - Wait.Since, Given ? Memory::NameOf(Given) : "-");
         if (Given)
-            RunEquipmentStep(Applier, Given);
+        {
+            C.Native.push_back(Applier);
+            Ready.emplace_back(Applier, Given);
+        }
         return true;
     });
+    for (const auto& [Applier, Chosen] : Ready)
+        Apply(Applier, Chosen, "nach dem Warten");
+    if (C.Native.size() > 32)
+        C.Native.clear();
 }
 
 // Applier-Komponente der Figur, direkt aus ADDCharacter.CharacterDefinitionApplier. Eine volle GObjects-Suche hielt den Frame
@@ -391,13 +411,14 @@ std::span<const Patch> CharacterPatches()
 // Sekunden-Abgleich: Änderungen der Gegenseite in der MetaBase und Figuren, die vor der ersten Nachricht entstanden.
 void TickCharacters(NetRole Role, bool Second)
 {
+    // Auch ohne Rolle (beim Laden kurz „allein“): Ein aufgeschobener Schritt geht nie verloren, er läuft spätestens nach
+    // ChoiceWaitMs nativ.
+    TickWaits();
     if (Role == NetRole::Standalone)
     {
-        C.Waits.clear();
         C.Requests.clear();
         return;
     }
-    TickWaits();
     if (!Second)
         return;
     std::erase_if(C.Requests, [](const auto& Entry) { return !Alive(Entry.first) || !Objects::IsA(Entry.first, "CharacterDefinitionApplier"); });

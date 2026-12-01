@@ -19,8 +19,10 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Klassen-Vorgaben (4 Felder, Pistole) und der Anzug fehlte (`client-raumanzug`, Live-Test 01.12.2026). Der Host führt in diesem Fall den
   Ausrüstungsschritt mit der Wahl des Spielers aus, im Log `Charakterwahl: Rucksack des Clients aus … angelegt`.
 - Die Figur eines Clients bekommt beim Host im Ausrüstungsschritt immer die Wahl ihres Spielers. Fehlt die noch (Hot Join und
-  Wiedereinstieg: neue PlayerId, die Wahl kommt 30 bis 300 ms nach dem Spawn), wartet der Schritt auf sie, höchstens 5 s, dann läuft er
-  nativ. Vorher bekam die Figur zuerst die Ausrüstung des Hosts. Im Log `Charakterwahl: Ausrüstungsschritt der Client-Figur wartet …`.
+  Wiedereinstieg: neue PlayerId, die Wahl kommt 30 bis 300 ms nach dem Spawn), wartet der Schritt auf sie, höchstens 5 s. Dann wendet der
+  Host die Wahl (oder nach der Wartezeit die native Definition) ganz neu an, nicht nur den Schritt: Die Rüstung der Startausrüstung füllt
+  das Spiel erst in den Schritten danach. Vorher bekam die Figur zuerst die Ausrüstung des Hosts. Im Log
+  `Charakterwahl: Ausrüstungsschritt der Client-Figur wartet …`.
 - Das Spiel wendet eine Definition über einen Zeitgeber im nächsten Bild an, der in der Pause (Laden, Routenkarte) steht. Der Abgleich
   wendet eine ausstehende Wahl darum nicht erneut an: in der Pause gar nicht, sonst frühestens nach 10 s. Regeln in `CharacterPolicy.h`.
 
