@@ -189,6 +189,7 @@ struct
     std::vector<uintptr_t> Items;   // Ausgangsstand MyItems
     std::vector<ItemState> States;  // je Item, Source = Index
     std::vector<Loose> Raw;         // lager-edit-stabil: rohe Lage je Item beim Beginn, auch außerhalb des Rucksacks
+    std::vector<std::string> Labels; // lager-rezepte-client: Daten, Seltenheit und Zustand je Item beim Beginn, fürs Log des Edits
     std::vector<Tile> Slots;        // Ausgangsfelder
     std::vector<uintptr_t> Choices; // lokale Anzeige-Instanzen
     std::unordered_map<uintptr_t, uint8_t> RemoveContext;
@@ -927,6 +928,9 @@ void BeginClient(uintptr_t Inventory, const std::vector<uintptr_t>& Choices, uin
     {
         Session.States.push_back(ReadItem(Session.Items[i], Slots, static_cast<uint16_t>(i)));
         Session.Raw.push_back(ReadLoose(Session.Items[i], Session.Items));
+        const uintptr_t Rarity = Pointer(Session.Items[i] + ItemRarity);
+        Session.Labels.push_back(std::format("{} {}, {}", ItemLabel(Session.Items[i]), Rarity ? Memory::NameOf(Rarity) : std::string("ohne Seltenheit"),
+                                             Session.States.back().Broken ? "kaputt" : "heil"));
     }
     for (const SlotInfo& Slot : Slots)
         Session.Slots.push_back(Slot.At);
@@ -1188,10 +1192,21 @@ std::optional<Edit> FinishClient(uint64_t SessionId, uint64_t Revision, std::opt
     Core::Log::Info("Inventar lokal: Edit {} mit {} Items, {} neuen Feldern, {} Aufwertungen, {} Käufen, {} Kopien{}", Result.Id, Result.Items.size(),
                     Result.NewSlots.size(), Result.Upgrades.size(), Result.Purchases.size(), Result.Copies.size(),
                     Result.Choice ? ", Belohnung " + std::to_string(*Result.Choice) : std::string{});
+    // lager-rezepte-client: je Quelle auch Daten, Seltenheit und Zustand beim Beginn, damit sich die Zeile mit der Auflösung im Log des
+    // Hosts vergleichen lässt (Live-Test 01.12.2026: Der Host löste Quellen auf andere Instanzen gleicher Daten auf).
     for (const ItemState& Item : Result.Items)
-        Core::Log::Info("Inventar lokal:   Quelle {} vorhanden {} Rucksack {} Drehung {} Pivot ({}, {}) {} Felder{}{}", Item.Source, Item.Present,
-                        Item.InBackpack, Item.Turns, Item.Pivot.first, Item.Pivot.second, Item.Tiles.size(), Item.Broken ? ", kaputt" : "",
+        Core::Log::Info("Inventar lokal:   Quelle {} ({}) vorhanden {} Rucksack {} Drehung {} Pivot ({}, {}) {} Felder{}{}", Item.Source,
+                        Item.Source < Session.Labels.size() ? Session.Labels[Item.Source] : std::string("Belohnung"), Item.Present, Item.InBackpack,
+                        Item.Turns, Item.Pivot.first, Item.Pivot.second, Item.Tiles.size(), Item.Broken ? ", kaputt" : "",
                         IsSold(Item) ? ", verkauft" : "");
+    for (size_t K = 0; K < Result.Upgrades.size(); ++K)
+    {
+        std::string Inputs;
+        for (const uint16_t Source : Result.Upgrades[K].Inputs)
+            Inputs += std::format(" {}", Source);
+        Core::Log::Info("Inventar lokal:   Aufwertung {} aus Quellen{} zu {} {}", K + 1, Inputs, Result.Upgrades[K].Data,
+                        Result.Upgrades[K].Rarity.empty() ? "ohne Seltenheit" : Result.Upgrades[K].Rarity);
+    }
     return Result;
 }
 

@@ -480,7 +480,8 @@ std::vector<uintptr_t> ItemsOf(uintptr_t Inventory)
 std::string ItemText(uintptr_t Item)
 {
     const uintptr_t Data = Read<uintptr_t>(Item + 0xE0), Rarity = Read<uintptr_t>(Item + 0x118);
-    return (Data ? NameOf(Data) : std::string("?")) + " " + (Rarity ? NameOf(Rarity) : std::string("-")) + (Read<uint8_t>(Item + 0x180) ? " Rucksack" : "");
+    return (Data ? NameOf(Data) : std::string("?")) + " " + (Rarity ? NameOf(Rarity) : std::string("-")) + (Read<uint8_t>(Item + 0x110) ? " kaputt" : "") +
+           (Read<uint8_t>(Item + 0x180) ? " Rucksack" : "");
 }
 }
 
@@ -647,9 +648,14 @@ void ShopCommand(const std::wstring& Args)
         const uintptr_t Inventory = LocalInventory();
         const uintptr_t Upgrade = FindObject("UpgradeItems", "InventoryComponent");
         const std::vector<uintptr_t> Items = ItemsOf(Inventory);
+        // lager-rezepte-client: "!shop upgrade <a> <b>" legt genau die Items an den Plaetzen a und b der Liste aus "!shop list" zusammen.
+        int First = -1, Second = -1;
+        const bool Chosen = Space != std::string::npos && sscanf_s(Text.c_str() + Space + 1, "%d %d", &First, &Second) == 2;
         for (size_t a = 0; Upgrade && a < Items.size(); ++a)
             for (size_t b = a + 1; b < Items.size(); ++b)
             {
+                if (Chosen && (static_cast<int>(a) != (std::min)(First, Second) || static_cast<int>(b) != (std::max)(First, Second)))
+                    continue;
                 const uintptr_t Data = Read<uintptr_t>(Items[a] + 0xE0), Rarity = Read<uintptr_t>(Items[a] + 0x118);
                 const uintptr_t Next = Rarity ? Read<uintptr_t>(Rarity + 0x58) : 0; // URarity.NextUpgradableRarity
                 if (!Data || !Next || Data != Read<uintptr_t>(Items[b] + 0xE0) || Rarity != Read<uintptr_t>(Items[b] + 0x118))
@@ -680,7 +686,18 @@ void ShopCommand(const std::wstring& Args)
         // Ausgabe und OutputRarityOverride als Seltenheit (null ohne Vorgabe, so stand es im Log des Clients). FRecipeTableRow:
         // OutputItem +0x18, OutputRarityOverride +0x20, RequiredItems +0x28 als TArray von {Item, RequiredRarityOverride} (0x10).
         // UDataTable: RowStruct +0x28, RowMap +0x30 (Elemente 0x18 Byte, Wert bei +8), Anzahl +0x38, Belegungsbits +0x40 oder +0x50.
-        const std::string Wanted = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+        // lager-rezepte-client: "!shop craft <ItemData> <a> <b> [<c>]" nimmt als Zutaten genau die Items an diesen Plaetzen der Liste aus
+        // "!shop list", ohne sie gegen das Rezept zu pruefen. So laesst sich eine im selben Edit aufgewertete Zutat oder eine andere
+        // Seltenheit erzwingen. Das Panel der Werkbank prueft selbst; dieser Aufruf zeigt nur, was UpgradeItems und der Host annehmen.
+        std::string Wanted = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+        std::vector<int> Forced;
+        if (const size_t NameEnd = Wanted.find(' '); NameEnd != std::string::npos)
+        {
+            int Places[3]{-1, -1, -1};
+            const int Count = sscanf_s(Wanted.c_str() + NameEnd + 1, "%d %d %d", &Places[0], &Places[1], &Places[2]);
+            Forced.assign(Places, Places + (std::max)(Count, 0));
+            Wanted.resize(NameEnd);
+        }
         struct Row
         {
             std::string Table;
@@ -736,7 +753,10 @@ void ShopCommand(const std::wstring& Args)
             if (!Recipe.Output || NameOf(Recipe.Output) != Wanted)
                 continue;
             std::vector<uintptr_t> Inputs;
-            for (const auto& [Item, Rarity] : Recipe.Required)
+            for (const int Place : Forced)
+                if (Place >= 0 && Place < static_cast<int>(Items.size()))
+                    Inputs.push_back(Items[Place]);
+            for (const auto& [Item, Rarity] : Forced.empty() ? Recipe.Required : decltype(Recipe.Required){})
                 for (const uintptr_t Own : Items)
                     if (Read<uintptr_t>(Own + 0xE0) == Item && (!Rarity || Read<uintptr_t>(Own + 0x118) == Rarity) &&
                         std::find(Inputs.begin(), Inputs.end(), Own) == Inputs.end())
@@ -807,9 +827,12 @@ void ShopCommand(const std::wstring& Args)
             Log("Shop: Reparatur nicht moeglich (Inventar, Konto oder Funktion fehlt)");
             return;
         }
-        for (const uintptr_t Item : ItemsOf(Inventory))
+        // lager-rezepte-client: "!shop repair <n>" repariert genau das Item am Platz n der Liste aus "!shop list".
+        const std::vector<uintptr_t> Own = ItemsOf(Inventory);
+        for (size_t At = 0; At < Own.size(); ++At)
         {
-            if (!Read<uint8_t>(Item + 0x110)) // UInventoryItemInstance.Broken
+            const uintptr_t Item = Own[At];
+            if (!Read<uint8_t>(Item + 0x110) || (Index >= 0 && Space != std::string::npos && static_cast<int>(At) != Index)) // UInventoryItemInstance.Broken
                 continue;
             struct
             {

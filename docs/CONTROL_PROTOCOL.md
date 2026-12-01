@@ -13,7 +13,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 |---|---|---|
 | `0x100` Fortschritt | `0x100` Abo, `0x101` Bild, `0x102` Orbs; die Kistenliste in `0x101` nennt seit `ModVersion` 26 auch Kartenkisten ([Kartenkisten](#kartenkisten-mod-kompatibilität-26)) | `Sync/ProgressState.h` |
 | `0x200` Desync-Melder | `0x200` Probe, `0x201` Ergebnis | `Sync/DesyncState.h` |
-| `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18, bis 120 Aufwertungen seit `ModVersion` 25 | `Sync/Inventory/RewardState.h` |
+| `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18, bis 120 Aufwertungen seit `ModVersion` 25, mit Ausgangszustand je Item seit `ModVersion` 30 ([Ausgangszustand](#ausgangszustand-im-edit-mod-kompatibilität-30)) | `Sync/Inventory/RewardState.h` |
 | `0x400` Karte | `0x400` Karte, `0x401` Rundenende, `0x402` Rundenwerte (seit `ModVersion` 19), `0x403` Route (seit `ModVersion` 20) | `Sync/World/MapState.h`, `Sync/World/RouteState.h` |
 | `0x500` Bewegung | `0x500` Dodge-Richtung | `Sync/MovementState.h` |
 | `0x600` Entwickler | `0x600` Anfrage | `Sync/DevState.h` |
@@ -595,6 +595,34 @@ wartet er. Meldet der Host Tag, während beim Client Übergang oder Nacht laufen
 
 Ein Client ab Version 28 sperrt außerdem den Nacht-Takt seiner Komponente, der sonst die Gefahr lokal erhöhte. Ein älterer Client
 bekommt keine Nacht, ein älterer Host keine Ladeabläufe; darum steigt die Version.
+
+## Ausgangszustand im Edit (Mod-Kompatibilität 30)
+
+Aufgabe `lager-rezepte-client`, Befund in der [Fallakte](faelle/lager-rezepte-client.md), Ablauf in
+[Werkbank und Aufwerten beim Client](../src/Game/README.md#werkbank-und-aufwerten-beim-client). Mod-Version 30, weil jedes Item in
+`0x303` vier Byte länger ist und ein neues Flag trägt; ein Host mit Version 29 könnte den Edit nicht lesen.
+
+`0x303` Edit: Jedes Item (auch die Ausgabe einer Aufwertung, eines Kaufs und einer Kopie) hat jetzt 25 Byte plus 8 je Feld:
+
+| Bytes | Inhalt |
+|---:|---|
+| 2 | Index im Ausgangsbild oder Quelle wie bisher |
+| 4 | Prüfsumme des `ItemData`-Objektnamens |
+| 4 | Prüfsumme des Objektnamens der Seltenheit, die das Item beim Client zu Beginn der Bearbeitung hatte (FNV-1a, 0 = unbekannt oder kein Item des Ausgangsbilds) |
+| 1 | Bits wie bisher, dazu Bit 5 = zu Beginn der Bearbeitung beim Client kaputt; Werte über 63 sind ungültig |
+| 1, 4, 8, 1, je 8 | Kontext, `Turns`, Pivot, Anzahl Felder und Felder wie bisher |
+
+Der Host ordnet jedes Item des Ausgangsbilds damit einer eigenen Instanz zu (`ResolveSources` in `InventoryEditPlan.h`): zuerst die
+Instanz am genannten Platz, wenn Daten, Seltenheit und Kaputt-Zustand stimmen, dann eine andere freie Instanz, bei der alle drei
+stimmen. Erst danach gilt wie bis Version 29 der Platz mit gleichen Daten und zuletzt irgendeine freie Instanz mit gleichen Daten; jede
+solche Zuordnung steht als Warnung im Log des Hosts. Eine unbekannte Seltenheit (0) passt zu jeder.
+
+Eine Reparatur bucht der Host nur noch, wenn der Client sie meldet: zu Beginn kaputt (Bit 5), im Edit heil (Bit 4 nicht gesetzt) und
+vorhanden oder Eingabe einer Aufwertung. Ist ein Item beim Host kaputt, das der Client als von Anfang an heil meldet, bleibt es
+kaputt und kostet nichts; bis Version 29 reparierte der Host es und zog den Preis ab.
+
+Zutaten eines Rezepts prüft der Host wie die Werkbank des Spiels: gleiche Daten, nicht kaputt und mindestens die Seltenheit des
+Rezepts (`URarity.RarityValue`), nicht mehr genau sie.
 
 ## Bisher geprüft (05.11.2026, Kontrollkanal vor Diagnoseerweiterung)
 

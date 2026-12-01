@@ -1851,15 +1851,33 @@ uint32_t NextRarityOf(uintptr_t Rarity)
     return Next ? Game::InventoryEdit::NameHash(Memory::NameOf(Next)) : 0u;
 }
 
+// lager-rezepte-client: Daten, Seltenheit und Zustand einer Instanz fürs Log, etwa „ItemData_Grenade Rarity_2_Rare, heil, Rucksack“.
+std::string DescribeItem(uintptr_t Item)
+{
+    if (!Alive(Item))
+        return "Instanz fehlt";
+    const uintptr_t Data = Pointer(Item + ItemData), Rarity = Pointer(Item + ItemRarity);
+    return std::format("{} {}, {}{}", Data ? Memory::NameOf(Data) : std::string("?"), Rarity ? Memory::NameOf(Rarity) : std::string("ohne Seltenheit"),
+                       IsBroken(Item) ? "kaputt" : "heil", Memory::Read<uint8_t>(Item + ItemInBackpack).value_or(0) ? ", Rucksack" : "");
+}
+
+// Ein Rezept der Werkbank mit seinem Text fürs Log: Ausgabe, Vorgabe und je Zutat Daten und verlangte Seltenheit.
+struct NamedRecipe
+{
+    Game::InventoryEdit::Recipe Rule;
+    std::string Text;
+};
+
 // Rezepte der Werkbank aus jeder DataTable mit RowStruct RecipeTableRow (FRecipeTableRow: OutputItem +0x18,
 // OutputRarityOverride +0x20, RequiredItems +0x28 als TArray von {Item, RequiredRarityOverride}). Nur lesend. RowMap ist
 // eine TMap<FName, uint8*> bei +0x30: Elemente (0x18 Byte, Wert bei +8) ab +0x30, Anzahl +0x38, Belegungsbits inline ab
 // +0x40 oder über den Zeiger bei +0x50, freie Plätze +0x64.
-std::vector<Game::InventoryEdit::Recipe> RecipesOfWorkbench()
+std::vector<NamedRecipe> RecipesOfWorkbench()
 {
     using namespace Game::InventoryEdit;
     constexpr uintptr_t RowStruct = 0x28, Rows = 0x30, RowsCount = 0x38, Flags = 0x40, FlagsHeap = 0x50, FreeCount = 0x64;
-    std::vector<Recipe> Result;
+    const auto Name = [](uintptr_t Object) { return Object ? Memory::NameOf(Object) : std::string("beliebig"); };
+    std::vector<NamedRecipe> Result;
     const int32_t Total = Objects::Count();
     for (int32_t i = 0; i < Total; ++i)
     {
@@ -1880,12 +1898,17 @@ std::vector<Game::InventoryEdit::Recipe> RecipesOfWorkbench()
                 continue;
             Recipe Next;
             Next.Output = KindOf(Pointer(Row + 0x18), Pointer(Row + 0x20));
+            std::string Text = std::format("Ausgabe {} ({}) aus", Name(Pointer(Row + 0x18)),
+                                           Pointer(Row + 0x20) ? Memory::NameOf(Pointer(Row + 0x20)) : std::string("ohne Vorgabe"));
             const uintptr_t Required = Pointer(Row + 0x28);
             const int32_t Needed = Memory::Read<int32_t>(Row + 0x30).value_or(0);
             for (int32_t n = 0; Required && n < Needed && n <= static_cast<int32_t>(MaxUpgradeInputs); ++n)
+            {
                 Next.Required.push_back(KindOf(Pointer(Required + 0x10 * n), Pointer(Required + 0x10 * n + 8)));
+                Text += std::format(" {} ({})", Name(Pointer(Required + 0x10 * n)), Name(Pointer(Required + 0x10 * n + 8)));
+            }
             if (Next.Output.Data && !Next.Required.empty() && Next.Required.size() <= MaxUpgradeInputs)
-                Result.push_back(std::move(Next));
+                Result.push_back({std::move(Next), std::move(Text)});
         }
     }
     return Result;
@@ -1912,12 +1935,25 @@ bool CanUpgradeTogether(uintptr_t First, uintptr_t Second, uintptr_t Context)
 
 // Host: Aufwertungen eines Edits prüfen, bevor sich etwas ändert. Live hält je Source die Instanz beim Host (0, solange sie
 // noch nicht existiert: Wahl, frühere Ausgabe), Kinds deren Art. Objects bekommt je Aufwertung Daten und Seltenheit.
+// lager-rezepte-client: Texts nennt je Source ohne Instanz Daten und Seltenheit; bei einer Ablehnung steht jede Eingabe mit Daten,
+// Seltenheit und Kaputt-Zustand der aufgelösten Instanz im Log, bei einem Rezept auch die verlangten Zutaten.
 bool CheckUpgrades(const Game::InventoryEdit::Edit& Value, std::unordered_map<uint16_t, uintptr_t> Live,
-                   std::unordered_map<uint16_t, std::pair<Game::InventoryEdit::ItemKind, uint32_t>> Kinds, uintptr_t Inventory,
-                   std::vector<std::pair<uintptr_t, uintptr_t>>& Objects_)
+                   std::unordered_map<uint16_t, std::pair<Game::InventoryEdit::ItemKind, uint32_t>> Kinds,
+                   std::unordered_map<uint16_t, std::string> Texts, uintptr_t Inventory, std::vector<std::pair<uintptr_t, uintptr_t>>& Objects_)
 {
     using namespace Game::InventoryEdit;
-    std::optional<std::vector<Recipe>> Recipes;
+    std::optional<std::vector<NamedRecipe>> Recipes;
+    const auto LogInputs = [&](size_t K)
+    {
+        const Upgrade& Next = Value.Upgrades[K];
+        for (size_t i = 0; i < Next.Inputs.size(); ++i)
+        {
+            const uint16_t Source = Next.Inputs[i];
+            const uintptr_t Item = Live.contains(Source) ? Live[Source] : 0;
+            Core::Log::Warn("Inventar lokal:   Aufwertung {} Eingabe {}: Quelle {} = {}", K + 1, i + 1, Source,
+                            Item ? DescribeItem(Item) : Texts.contains(Source) ? Texts[Source] : std::string("unbekannt"));
+        }
+    };
     for (size_t K = 0; K < Value.Upgrades.size(); ++K)
     {
         const Upgrade& Next = Value.Upgrades[K];
@@ -1936,6 +1972,7 @@ bool CheckUpgrades(const Game::InventoryEdit::Edit& Value, std::unordered_map<ui
             if (It == Kinds.end())
             {
                 Core::Log::Warn("Inventar lokal: Eingabe {} der Aufwertung {} unbekannt", Source, K + 1);
+                LogInputs(K);
                 return false;
             }
             In.push_back(It->second.first);
@@ -1947,29 +1984,38 @@ bool CheckUpgrades(const Game::InventoryEdit::Edit& Value, std::unordered_map<ui
         if (Merge && Instances[0] && Instances[1] && !CanUpgradeTogether(Instances[0], Instances[1], Inventory))
         {
             Core::Log::Warn("Inventar lokal: Aufwertung {}: die Eingaben lassen sich nativ nicht zusammen aufwerten", K + 1);
+            LogInputs(K);
             Merge = false;
         }
         if (!Merge)
         {
             if (!Recipes)
                 Recipes = RecipesOfWorkbench();
-            if (!IsRecipe(*Recipes, In, Out))
+            std::vector<Recipe> Rules;
+            for (const NamedRecipe& Candidate : *Recipes)
+                Rules.push_back(Candidate.Rule);
+            if (!IsRecipe(Rules, In, Out))
             {
-                // lager-rezepte-client: Rezepte zu dieser Ausgabe mit Vorgabe und Zahl der Zutaten, damit die Ursache im Log steht.
-                std::string Same;
-                for (const Recipe& Candidate : *Recipes)
-                    if (Candidate.Output.Data == Out.Data)
-                        Same += std::format(" (Vorgabe {}, {} Zutaten)", Candidate.Output.Rarity ? "ja" : "nein", Candidate.Required.size());
-                Core::Log::Warn("Inventar lokal: Aufwertung {} zu {} {} mit {} Eingaben passt weder zum Ablegen noch zu einem der {} Rezepte;"
-                                " Rezepte zu dieser Ausgabe:{}",
-                                K + 1, Next.Data, Next.Rarity.empty() ? "ohne Seltenheit" : Next.Rarity, In.size(), Recipes->size(),
-                                Same.empty() ? " keine" : Same);
+                // lager-rezepte-client: jede Eingabe und die Rezepte zu dieser Ausgabe mit ihren Zutaten, damit die Ursache im Log steht.
+                Core::Log::Warn("Inventar lokal: Aufwertung {} zu {} {} mit {} Eingaben passt weder zum Ablegen noch zu einem der {} Rezepte", K + 1,
+                                Next.Data, Next.Rarity.empty() ? "ohne Seltenheit" : Next.Rarity, In.size(), Recipes->size());
+                LogInputs(K);
+                size_t Same = 0;
+                for (const NamedRecipe& Candidate : *Recipes)
+                    if (Candidate.Rule.Output.Data == Out.Data)
+                    {
+                        Core::Log::Warn("Inventar lokal:   Rezept zu dieser Ausgabe: {}", Candidate.Text);
+                        ++Same;
+                    }
+                if (!Same)
+                    Core::Log::Warn("Inventar lokal:   kein Rezept zu dieser Ausgabe");
                 return false;
             }
         }
         Core::Log::Info("Inventar lokal: Aufwertung {} geprüft ({}), {} Eingaben zu {} {}", K + 1, Merge ? "Ablegen" : "Rezept", In.size(), Next.Data,
                         Next.Rarity);
         Kinds[UpgradeSource(K)] = {Out, NextRarityOf(Found[0].second)};
+        Texts[UpgradeSource(K)] = std::format("Ausgabe der Aufwertung {}: {} {}", K + 1, Next.Data, Next.Rarity.empty() ? "ohne Seltenheit" : Next.Rarity);
         Objects_.push_back(Found[0]);
     }
     return true;
@@ -2043,6 +2089,15 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
             return Rejected(EditReason::ItemMissing);
         }
     }
+    // lager-rezepte-client: je Quelle die Instanz, auf die der Host sie auflöst, mit Platz, Daten, Seltenheit und Zustand. Im Live-Test am
+    // 01.12.2026 fehlte genau das, um zwei Ablehnungen zu erklären.
+    for (size_t i = 0; i < Value.Items.size(); ++i)
+        if (i != ChoiceAt)
+        {
+            const size_t At = static_cast<size_t>(std::find(Items.begin(), Items.end(), Resolved[i]) - Items.begin());
+            Core::Log::Info("Inventar lokal:   Quelle {} -> Platz {}{}: {}", Value.Items[i].Source, At,
+                            At == Value.Items[i].Source ? "" : " (Ersatz, am Platz der Quelle liegt etwas anderes)", DescribeItem(Resolved[i]));
+        }
     const std::vector<SlotInfo> Slots = SlotsOf(Inventory);
     std::vector<Tile> Existing, Others;
     for (const SlotInfo& Slot : Slots)
@@ -2080,7 +2135,10 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
         // inventar-client-abweichung: Auch eine im selben Edit reparierte und dann aufgewertete Eingabe ist eine Reparatur.
         const bool Input = Consumed.contains(Want.Source);
         if ((Want.Present || Input) && !Want.Broken && Broken)
+        {
             Repairs.push_back({Resolved[i], RepairPrice(Resolved[i]), Input});
+            Core::Log::Info("Handel: Reparatur für Quelle {} ({}), Preis {}", Want.Source, DescribeItem(Resolved[i]), Repairs.back().Price);
+        }
         if (IsSold(Want))
         {
             if (IsReward(Resolved[i]))
@@ -2176,14 +2234,24 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
             Live[Value.Items[i].Source] = Resolved[i];
             Kinds[Value.Items[i].Source] = {KindOf(Pointer(Resolved[i] + ItemData), Rarity), NextRarityOf(Rarity)};
         }
+    std::unordered_map<uint16_t, std::string> Texts; // Quellen ohne Instanz, fürs Log einer abgelehnten Aufwertung
+    const auto NameOrNone = [](uintptr_t Object) { return Object ? Memory::NameOf(Object) : std::string("ohne Seltenheit"); };
     if (Value.Choice)
+    {
         Kinds[ChoiceSource] = {KindOf(Host.Data[*Value.Choice].first, Host.Data[*Value.Choice].second), NextRarityOf(Host.Data[*Value.Choice].second)};
+        Texts[ChoiceSource] = std::format("Belohnung {}: {} {}", *Value.Choice, Memory::NameOf(Host.Data[*Value.Choice].first),
+                                          NameOrNone(Host.Data[*Value.Choice].second));
+    }
     for (size_t K = 0; K < Wares.size(); ++K)
+    {
         Kinds[PurchaseSource(K)] = {KindOf(Wares[K].first, Wares[K].second), NextRarityOf(Wares[K].second)};
+        Texts[PurchaseSource(K)] = std::format("Kauf {}: {} {}", K + 1, Memory::NameOf(Wares[K].first), NameOrNone(Wares[K].second));
+    }
     for (size_t K = 0; K < Originals.size(); ++K)
     {
         const uintptr_t Rarity = Pointer(Originals[K] + ItemRarity);
         Kinds[CopySource(K)] = {KindOf(Pointer(Originals[K] + ItemData), Rarity), NextRarityOf(Rarity)};
+        Texts[CopySource(K)] = std::format("Kopie {} von {}", K + 1, DescribeItem(Originals[K]));
     }
     std::vector<std::pair<uintptr_t, uintptr_t>> Outputs;
     // Die native Prüfung sieht reparierte Eingaben nur repariert: Kaputt-Flag für die Prüfung kurz löschen, danach zurück.
@@ -2194,7 +2262,7 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
                 Memory::WriteBytes(Next.Item + ItemBroken, &Flag, sizeof(Flag));
     };
     SetBroken(0);
-    const bool UpgradesOk = Value.Upgrades.empty() || CheckUpgrades(Value, Live, Kinds, Inventory, Outputs);
+    const bool UpgradesOk = Value.Upgrades.empty() || CheckUpgrades(Value, Live, Kinds, Texts, Inventory, Outputs);
     SetBroken(1);
     if (!UpgradesOk)
     {
