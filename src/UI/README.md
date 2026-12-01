@@ -23,8 +23,8 @@ Thread und ist nur wählbar, wenn `OverlayStatus::CanChooseMode` gilt (keine Sit
 Spielbilds, unabhängig davon, ob das Statusfenster mit F8 eingeblendet ist; ein leerer Text nimmt sie weg. Das Fenster gehört dem
 Spielfenster, ist nie aktivierbar (`WS_EX_NOACTIVATE`, `SWP_NOACTIVATE`), lässt Klicks durch (`WS_EX_TRANSPARENT`, `HTTRANSPARENT`)
 und verschwindet bei minimiertem Spiel. Thread-sicher, höchstens 256 Bytes, keine Engine-Aufrufe. Einziger Nutzer ist bisher `Sync`
-(`BindNoticeSink` in `src/Mod`): „Der Host hat das Spiel angehalten“, solange nur der Host die Weltzeit hält, etwa bei der
-Abschlusstafel nach dem Bosstod. Grenzen wie beim Statusfenster: kein exklusives Vollbild, aus mit `overlay_enabled=false`.
+(`BindNoticeSink` in `src/Mod`): „A player paused the game“, solange ein anderer Spieler die Weltzeit hält: beim Client der Host, etwa bei der
+Abschlusstafel nach dem Bosstod, beim Host ein Client mit offenem Pausemenü. Grenzen wie beim Statusfenster: kein exklusives Vollbild, aus mit `overlay_enabled=false`.
 [Befund und Messung](../../docs/archive/GAME_ANALYSIS.md#hinweis-beim-client-wenn-der-host-die-welt-anhält-opt-boss-tafel-client).
 
 ## Konfiguration

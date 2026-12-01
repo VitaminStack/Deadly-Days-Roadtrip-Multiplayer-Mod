@@ -2,13 +2,18 @@
 
 #include <cmath>
 #include <chrono>
+#include <optional>
+#include <string>
 #include <vector>
 #include "Core/Dispatcher.h"
+#include "Core/Log.h"
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/ProgressPolicy.h"
+#include "Game/Reflection.h"
 #include "Game/RemoteP2Policy.h"
 
 #ifdef DDCOOP_WITH_SDK
@@ -58,6 +63,35 @@ bool Live(uintptr_t Object)
 {
     const auto Flags = Memory::Read<uint32_t>(Object + Offsets::UObject::Flags);
     return Flags && !(*Flags & 0x30);
+}
+
+// Text, an den LevelText gebunden ist. Ihn setzt auch das Spiel beim Client (lokales Levelsystem, dort Level 1).
+constexpr Reflection::FieldSpec OverlayDisplayLevel{"/Game/DDSurvivors/Widgets/WP_PlayerOverlay", "WP_PlayerOverlay_C", "DisplayLevel",
+                                                    "StrProperty", 0x10};
+
+// DisplayLevel ohne Nullzeichen, leer ohne Text; nullopt, wenn das Feld nicht lesbar ist.
+std::optional<std::u16string> ReadDisplayLevel(uintptr_t Widget, int32_t Offset)
+{
+    const auto Data = Memory::ReadPointer(Widget + Offset);
+    const auto Count = Memory::Read<int32_t>(Widget + Offset + 8);
+    if (!Data || !Count || *Count < 0 || *Count > 16)
+        return std::nullopt;
+    if (!*Data || *Count == 0)
+        return std::u16string{};
+    std::u16string Text(size_t(*Count), u'\0');
+    if (!Memory::ReadBytes(*Data, Text.data(), Text.size() * sizeof(char16_t)))
+        return std::nullopt;
+    while (!Text.empty() && Text.back() == u'\0')
+        Text.pop_back();
+    return Text;
+}
+
+std::string Narrow(const std::u16string& Text)
+{
+    std::string Result;
+    for (const char16_t Char : Text)
+        Result += Char < 0x80 ? char(Char) : '?';
+    return Result;
 }
 }
 
@@ -126,6 +160,7 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
         UpdateLevel = Objects::FindObject("UpdateLevel", "WP_PlayerOverlay_C");
     if (!Players || Count < 1 || Count > MaxPlayers || !SetPercent || !UpdateLevel)
         return 0;
+    const auto Text = Reflection::Property(OverlayDisplayLevel);
     if (std::chrono::steady_clock::now() >= NextScan)
     {
         NextScan = std::chrono::steady_clock::now() + std::chrono::seconds(1);
@@ -162,8 +197,17 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
         float Percent = Value.Fraction;
         int32_t Level = Value.Level;
         Objects::ProcessEvent(Bar, SetPercent, &Percent);
-        if (Ref.Level != Level)
+        // Das Spiel setzt die Zahl beim Client auch selbst (SetupLevel, OnLevelChanged seines lokalen Levelsystems). Darum den
+        // angezeigten Text pruefen; nur wenn er nicht lesbar ist, wie bisher nach dem zuletzt gesetzten Wert gehen.
+        const auto Display = Text ? ReadDisplayLevel(Widget, Text->Offset) : std::nullopt;
+        if (Display ? !LevelTextShows(*Display, Level) : Ref.Level != Level)
         {
+            if (Display && Ref.Level == Level)
+            {
+                static unsigned Repairs = 0;
+                if (Repairs++ < 5)
+                    Core::Log::Info("XP-Anzeige: Levelzahl im HUD zeigte '{}' statt {}, neu gesetzt", Narrow(*Display), Level);
+            }
             Objects::ProcessEvent(Widget, UpdateLevel, &Level);
             Ref.Level = Level;
         }

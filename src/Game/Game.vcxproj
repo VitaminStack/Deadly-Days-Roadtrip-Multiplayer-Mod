@@ -173,6 +173,7 @@
     <ClInclude Include="NightPolicy.h" />
     <ClInclude Include="ThreatAdapter.h" />
     <ClInclude Include="ThreatPolicy.h" />
+    <ClInclude Include="ProgressPolicy.h" />
     <ClInclude Include="BossBarAdapter.h" />
     <ClInclude Include="BossBarPolicy.h" />
     <ClInclude Include="ZoneGoalAdapter.h" />
