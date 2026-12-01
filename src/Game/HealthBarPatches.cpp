@@ -6,6 +6,8 @@
 // Außerdem klemmt der Client die Rüstung nicht mehr selbst auf ein kurz gesunkenes MaxArmor (Missionswechsel), das tut der Host.
 // lager-hp-abweichung: Beim OnRep_MaxHealth der fremden Figur behält der Client den replizierten aktuellen Wert des Hosts
 // (AttributeReplicationPolicy.h) und klemmt ihre HP in diesem OnRep nicht selbst.
+// client-raumanzug, Host: Schild-Symbole der Leiste über der Client-Figur nachbauen (ArmorPolicy.h), Rüstung lesen und setzen
+// (ArmorAdapter.h).
 #include <windows.h>
 
 #include <atomic>
@@ -15,11 +17,14 @@
 
 #include "Core/Hooks.h"
 #include "Core/Log.h"
+#include "Game/ArmorAdapter.h"
+#include "Game/ArmorPolicy.h"
 #include "Game/AttributeReplicationPolicy.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
 #include "Game/RemoteP2Policy.h"
 
 #ifdef DDCOOP_WITH_SDK
@@ -122,6 +127,8 @@ uintptr_t FindFunction(uintptr_t Object, uint64_t Name)
 }
 
 std::atomic<bool> Reported = false;
+// Wahr, sobald die Signaturen von SetNumericValueChecked und GetArmorAttribute geprüft sind (Patch der Klemmung).
+bool ArmorWriteReady = false;
 std::atomic<bool> ReportedArmor = false;
 std::atomic<bool> ReportedClamp = false;
 
@@ -153,7 +160,7 @@ int32_t Broadcast(uintptr_t Set, uintptr_t DelegateOffset, float Value, std::str
         } Params{Value};
         Objects::ProcessEvent(Object, Function, &Params);
     }
-    if (!Reported.exchange(true))
+    if (CurrentRole() == NetRole::Client && !Reported.exchange(true))
         Core::Log::Info("Lebensleisten: erster Broadcast beim Client, {} Empfänger", Num);
     return Num;
 }
@@ -354,7 +361,8 @@ bool ApplyArmorClamp(Code::Writer& Code)
     const auto Delta = Code::Rel32(At(ClampToMaxCall) + 5, reinterpret_cast<uintptr_t>(Stub));
     if (Code.Failed() || !Delta)
         return false;
-    return Code::WriteCode(At(ClampToMaxCall) + 1, &*Delta, sizeof(*Delta));
+    ArmorWriteReady = Code::WriteCode(At(ClampToMaxCall) + 1, &*Delta, sizeof(*Delta));
+    return ArmorWriteReady;
 }
 
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
@@ -366,11 +374,61 @@ const Patch List[] = {
     {"Rüstungsleisten beim Client", &CheckArmorBars, &ApplyArmorBars, ArmorBarsSites},
     {"Rüstung beim Client nicht lokal klemmen", &CheckArmorClamp, &ApplyArmorClamp, ArmorClampSites},
 };
+
+constexpr uintptr_t PlayerStateHealthSetOffset = 0x380; // DDPlayerState.HealthAttributeSet
 }
 
 std::span<const Patch> HealthBarPatches()
 {
     return List;
+}
+
+// client-raumanzug, Host: Leiste über der Figur (WP_World_Player_HealthBar_C, am OnMaxArmorChanged des Attributsatzes angemeldet).
+// Ihre Schildleiste (WBP_Base_ShieldBar_C) merkt sich die Zahl der Schilde; während des Ladens erzeugt ihr SetNumberOfShields
+// aber keine Symbole (gemessen: kein WidgetBlueprintLibrary.Create, eine Sekunde später schon). Die Rüstung der Client-Figur
+// entsteht beim Host genau dann. Fehlen die Symbole, ruft der Host die Funktionen der Leiste noch einmal: erst 0, weil
+// SetNumberOfShields nur aufbaut, was über die gemerkte Zahl hinausgeht, dann die Zahl und die aktiven Schilde.
+void RebuildShieldBars(uintptr_t Set)
+{
+    constexpr Reflection::FieldSpec BarSpec{"", "WP_World_Player_HealthBar_C", "WBP_MiniShieldBar", "ObjectProperty", 8};
+    constexpr Reflection::FieldSpec ChildrenSpec{"", "WBP_Base_ShieldBar_C", "ShieldChildren", "ArrayProperty", 16};
+    constexpr Reflection::FieldSpec ActiveSpec{"", "WBP_Base_ShieldBar_C", "CurrentNumberActiveShields", "IntProperty", 4};
+    constexpr Reflection::FieldSpec NumberSpec{"", "WBP_Base_ShieldBar_C", "CurrentShieldNumber", "IntProperty", 4};
+    const uintptr_t Data = Memory::ReadPointer(Set + OnMaxArmorChanged).value_or(0);
+    const int32_t Num = Memory::Read<int32_t>(Set + OnMaxArmorChanged + 8).value_or(0);
+    for (int32_t i = 0; Data && i < Num && i < 8; ++i)
+    {
+        const auto Binding = Memory::Read<ScriptDelegate>(Data + sizeof(ScriptDelegate) * i);
+        const uintptr_t Bar = Binding ? ResolveWeak(Binding->ObjectIndex, Binding->ObjectSerial) : 0;
+        if (!Bar || !Objects::IsA(Bar, "WP_World_Player_HealthBar_C"))
+            continue;
+        const auto BarField = Reflection::Property(BarSpec);
+        const uintptr_t Shield = BarField ? Memory::ReadPointer(Bar + BarField->Offset).value_or(0) : 0;
+        if (!Shield || !Objects::IsA(Shield, "WBP_Base_ShieldBar_C"))
+            continue;
+        const auto Children = Reflection::Property(ChildrenSpec), Lit = Reflection::Property(ActiveSpec), Shields = Reflection::Property(NumberSpec);
+        if (!Children || !Lit || !Shields)
+            continue;
+        const int32_t Number = Memory::Read<int32_t>(Shield + Shields->Offset).value_or(0);
+        const int32_t Active = Memory::Read<int32_t>(Shield + Lit->Offset).value_or(0);
+        if (!RebuildShieldBar(Number, Memory::Read<int32_t>(Shield + Children->Offset + 8).value_or(-1)))
+            continue;
+        static const uintptr_t SetNumber = Reflection::Function("", "WBP_Base_ShieldBar_C", "SetNumberOfShields");
+        static const uintptr_t SetActive = Reflection::Function("", "WBP_Base_ShieldBar_C", "SetNumberActiveShields");
+        if (!SetNumber || !SetActive)
+            continue;
+        struct
+        {
+            int32_t Value;
+        } None{0}, Count{Number}, Shown{Active};
+        Objects::ProcessEvent(Shield, SetNumber, &None);
+        Objects::ProcessEvent(Shield, SetNumber, &Count);
+        Objects::ProcessEvent(Shield, SetActive, &Shown);
+        const int32_t Built = Memory::Read<int32_t>(Shield + Children->Offset + 8).value_or(0);
+        static int Reports = 0;
+        if (Built > 0 && Reports < 5 && ++Reports)
+            Core::Log::Info("Rüstung: Leiste über der Figur hatte {} Schilde ohne Symbole, beim Host nachgebaut ({} Symbole)", Number, Built);
+    }
 }
 
 // lager-hp-abweichung, Host: HP und MaxHP jedes Spielers (DDPlayerState.HealthAttributeSet) je Takt; ändern sie sich in der Pause,
@@ -396,6 +454,11 @@ void TickHealthReplication(NetRole Role)
     const uintptr_t State = Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0);
     const uintptr_t Players = State ? Memory::ReadPointer(State + Offsets::AGameStateBase::PlayerArray).value_or(0) : 0;
     const int32_t Count = State ? Memory::Read<int32_t>(State + Offsets::AGameStateBase::PlayerArray + 8).value_or(0) : 0;
+    static uint64_t NextShieldCheck = 0;
+    const uint64_t NowMs = GetTickCount64();
+    const bool ShieldCheck = NowMs >= NextShieldCheck;
+    if (ShieldCheck)
+        NextShieldCheck = NowMs + 1000;
     for (int32_t i = 0; Players && i < Count && i < MaxPlayers; ++i)
     {
         const uintptr_t Player = Memory::ReadPointer(Players + 8 * i).value_or(0);
@@ -404,6 +467,8 @@ void TickHealthReplication(NetRole Role)
         const auto Max = Set ? Memory::Read<float>(Set + MaxHealth + AttributeCurrentValue) : std::nullopt;
         if (!Hp || !Max)
             continue;
+        if (ShieldCheck)
+            RebuildShieldBars(Set);
         const auto It = Seen.find(Player);
         const bool Changed = It != Seen.end() && It->second != std::make_pair(*Hp, *Max);
         Seen[Player] = {*Hp, *Max};
@@ -420,5 +485,35 @@ void TickHealthReplication(NetRole Role)
                             Memory::Read<int32_t>(Player + PlayerStatePlayerId).value_or(-1), *Hp, *Max,
                             ForceNetUpdate ? "" : " (ForceNetUpdate fehlt)");
     }
+}
+}
+
+namespace Game::PlayerArmor
+{
+std::optional<Values> Read(uintptr_t PlayerState)
+{
+    using namespace Game::Patches;
+    const uintptr_t Set = PlayerState ? Memory::ReadPointer(PlayerState + PlayerStateHealthSetOffset).value_or(0) : 0;
+    const auto Now = Set ? Memory::Read<float>(Set + Armor + AttributeCurrentValue) : std::nullopt;
+    const auto Max = Set ? Memory::Read<float>(Set + MaxArmor + AttributeCurrentValue) : std::nullopt;
+    if (!Now || !Max)
+        return std::nullopt;
+    return Values{*Now, *Max};
+}
+
+bool Set(uintptr_t PlayerState, float Value)
+{
+    using namespace Game::Patches;
+    const uintptr_t Attributes = PlayerState ? Memory::ReadPointer(PlayerState + PlayerStateHealthSetOffset).value_or(0) : 0;
+    if (!ArmorWriteReady || !Attributes || !(Value >= 0.0f))
+        return false;
+    // Basis direkt, dann der aktuelle Wert auf dem Weg der Klemmung des Spiels in PostAttributeChange (meldet die Änderung für die
+    // Replikation). SetNumericValueChecked allein setzt nur den aktuellen Wert (gemessen: Rüstung 4, Basis 3); der nächste Treffer
+    // rechnete dann von der alten Basis. Die Rüstung hat keinen Aggregator, den ein Effekt mit Dauer anlegen würde.
+    Memory::WriteBytes(Attributes + Armor + AttributeBaseValue, &Value, sizeof(Value));
+    reinterpret_cast<SetNumericValueCheckedFn>(At(SetNumericValueChecked))(reinterpret_cast<GetAttributeFn>(At(GetArmorAttribute))(), &Value, Attributes);
+    // Die Leisten des Hosts hängen am Delegate, den nur ein GameplayEffect auslöst.
+    Broadcast(Attributes, OnArmorChanged, Memory::Read<float>(Attributes + Armor + AttributeCurrentValue).value_or(Value));
+    return true;
 }
 }

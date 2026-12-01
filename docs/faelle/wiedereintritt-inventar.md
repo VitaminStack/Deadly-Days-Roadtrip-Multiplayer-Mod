@@ -76,6 +76,18 @@ und der Host in MetaBase oder Hauptmenü verwerfen die Bilder. Testschalter `DDC
 unterscheidet; `=2` legt zusätzlich den Anzug des Astronauten in den Rucksack. `Test-Rejoin.ps1 -SettleSeconds 15` wartet lange genug auf
 die Rückgabe.
 
+Rüstung (`client-raumanzug`): Das Bild merkt sich auch die Rüstungspunkte. Die neue Figur beginnt mit der Rüstung ihrer Startausrüstung
+(der Host wartet mit dem Ausrüstungsschritt auf die Wahl des Clients). Zurückgegebene Rüstungs-Items heben nur das Maximum; der Host setzt
+die Punkte danach auf den Stand beim Trennen, höchstens das Maximum, und nimmt nichts weg (das Spiel füllt zum Missionsbeginn selbst auf).
+Hat die neue Figur schon genau das gemerkte Inventar (nur die Startausrüstung ihrer Wahl), tauscht der Host nichts aus.
+Gemessen am 01.12.2026: 4 von 5 beim Trennen, neue Figur 3 von 3, nach der Rückgabe 4 von 5 bei Host und Client.
+Maximum 8 statt 5 beim Client (2 von 10 Runden mit `-NetProfile Internet`): Ursache war nicht die Rückgabe, der Anzug lag schon vorher
+doppelt. Die Rucksack-Anfrage des Clients kam nach dem Ausrüstungsschritt des Hosts und baute die Anzug-Wirkungen ein zweites Mal auf;
+der Host lässt sie jetzt aus (siehe [Spieler und Kamera](../themen/SPIELER_UND_KAMERA.md)). Danach 20 von 20 Runden ohne Abweichung.
+Auf der Routenkarte beginnt die neue Figur mit 0 von 3; Routenkarte und Rundenübersicht zeigen keine Rüstung, zum Missionsbeginn füllt das
+Spiel auf (gemessen: Client 5 von 5 mit Zusatzrüstung, wie beim Host). Ohne Wiedereinstieg behält eine Figur dort ihre Rüstung aus der Mission.
+Offen: Wiedereinstieg, während der Host in einer Airdrop-Auswahl steht, eigene Aufgabe [wiedereintritt-airdrop-pause](wiedereintritt-airdrop-pause.md).
+
 Nicht enthalten: Powerups (`PowerUpInventory_Player1`), Glücksschutz und die Kistenstufen des Inventars (`levelUpCrateLevels`), Modifikatoren
 und Community-Namen einzelner Items. Vermutung: Powerups gehen beim Wiederbeitritt ebenso verloren, nicht geprüft.
 

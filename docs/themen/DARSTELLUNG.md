@@ -7,6 +7,10 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod spielt diese Darstellung beim Client lokal nach, ohne zweite Autorität:
 
 - Lebens-, Ausdauer-, Rüstungs-, Bus- und Lootbalken aus replizierten Werten.
+- Schilde über der Client-Figur beim Host: Die Schildleiste der Figur merkt sich die Zahl ihrer Schilde, erzeugt die Symbole während des
+  Ladens aber nicht, und genau dann entsteht die Rüstung der Client-Figur. Der Host prüft jede Sekunde die Leisten an
+  `OnMaxArmorChanged` und ruft bei einer Zahl ohne Symbole `SetNumberOfShields` (erst 0, dann die Zahl) und `SetNumberActiveShields` noch einmal
+  (`HealthBarPatches.cpp`, `ArmorPolicy.h`), im Log `Rüstung: Leiste über der Figur hatte … Schilde ohne Symbole`.
 - MaxHP der fremden Figur: Der Client kennt ihre GameplayEffects nicht. Das native `OnRep_MaxHealth` setzt den replizierten Wert darum ohne Items wie Faules Herz oder Pizzastück zurück (gemessen: repliziert 200, danach 100). Der Client setzt den replizierten Wert wieder ein und klemmt ihre HP in diesem OnRep nicht selbst.
 - In der Pause (Lager, Routenkarte) schickt der Host einen PlayerState erst, wenn etwas ihn anstößt (gemessen: ein neuer Effekt ja, eine reine Änderung des Attributs nein). Ändern sich HP oder MaxHP eines Spielers in der Pause, ruft der Host `ForceNetUpdate`; sonst sah der Client geklemmte HP erst nach der Reise.
 - Gegentest für beides: `DDCOOP_FOREIGN_HEALTH_NATIVE=1`, im Spiel noch nicht mit sichtbarem Unterschied gefahren (nach einem Neustart nur des Clients überschreibt auch das native OnRep nichts).

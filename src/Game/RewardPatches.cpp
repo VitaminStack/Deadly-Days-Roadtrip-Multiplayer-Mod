@@ -26,6 +26,8 @@
 #include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Core/Version.h"
+#include "Game/ArmorAdapter.h"
+#include "Game/ArmorPolicy.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/InventoryEditRuntime.h"
@@ -2853,6 +2855,8 @@ uint64_t InventoryIdentity(uintptr_t Inventory)
     return ((static_cast<uint64_t>(static_cast<uint32_t>(Held.Index)) << 32) ^ Held.Object) | 1;
 }
 
+// UActorComponent.OwnerPrivate: der PlayerState, dem das Inventar gehört.
+constexpr uintptr_t InventoryOwnerOffset = 0xA8;
 std::optional<Game::Rejoin::Snapshot> ReadSnapshot(uintptr_t Inventory)
 {
     if (!Alive(Inventory))
@@ -2882,6 +2886,8 @@ std::optional<Game::Rejoin::Snapshot> ReadSnapshot(uintptr_t Inventory)
         Saved.Tiles = State.Tiles;
         Result.Items.push_back(std::move(Saved));
     }
+    if (const auto Armor = Game::PlayerArmor::Read(Pointer(Inventory + InventoryOwnerOffset)))
+        Result.Armor = Armor->Armor;
     return Result;
 }
 
@@ -3128,6 +3134,9 @@ void SeedForTest(uintptr_t Inventory)
 }
 }
 
+// Konto -> (Rüstung beim Trennen, Zeit der Rückgabe des Inventars), bis das Maximum wieder da ist.
+std::map<uint64_t, std::pair<float, uint64_t>> PendingArmor;
+
 void TickRejoin(std::span<const RemoteAccount> Clients)
 {
     using namespace Game::Patches;
@@ -3183,10 +3192,34 @@ void TickRejoin(std::span<const RemoteAccount> Clients)
         if (HadLeft && !RejoinLedger.HasLeft(Account) && !Restore)
             Core::Log::Info("Wiedereintritt: Client wieder verbunden, Inventar unverändert da");
         if (Restore)
-            RejoinLedger.Done(Account, Alive(Inventory) && Identity == Restore->Inventory && RestoreSnapshot(Inventory, Restore->Saved));
+        {
+            const bool Ok = Alive(Inventory) && Identity == Restore->Inventory && RestoreSnapshot(Inventory, Restore->Saved);
+            RejoinLedger.Done(Account, Ok);
+            if (Ok && Restore->Saved.Armor > 0)
+                PendingArmor[Account] = {Restore->Saved.Armor, Now};
+        }
         else if (Identity)
             SeedForTest(Inventory);
+        // Rüstung wie beim Trennen: erst wenn das Maximum aus dem zurückgegebenen Inventar da ist, sonst begrenzt das Spiel auf 0.
+        if (const auto Pending = PendingArmor.find(Account); Pending != PendingArmor.end() && Inventory)
+        {
+            const uintptr_t PlayerState = Pointer(Inventory + InventoryOwnerOffset);
+            const auto Values = Game::PlayerArmor::Read(PlayerState);
+            const bool Late = Now - Pending->second.second > 3000;
+            if (Values && (Values->Maximum >= Pending->second.first || Late))
+            {
+                const int Missing = Game::ArmorToGive(Pending->second.first, Values->Armor, Values->Maximum);
+                const bool Given = Missing > 0 && Game::PlayerArmor::Set(PlayerState, Values->Armor + static_cast<float>(Missing));
+                if (Missing > 0)
+                    Core::Log::Info("Wiedereintritt: Rüstung des Clients war {} beim Trennen, jetzt {} von {}, {} Punkte {}", Pending->second.first,
+                                    Values->Armor, Values->Maximum, Missing, Given ? "zurückgegeben" : "nicht zurückgegeben (Schreibweg fehlt)");
+                PendingArmor.erase(Pending);
+            }
+            else if (!Values || Late)
+                PendingArmor.erase(Pending);
+        }
     }
+    std::erase_if(PendingArmor, [&Absent](const auto& Entry) { return Absent(Entry.first); });
 }
 
 void ForgetRejoin(const char* Why)
