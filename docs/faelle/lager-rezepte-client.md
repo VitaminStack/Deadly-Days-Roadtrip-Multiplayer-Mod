@@ -95,6 +95,45 @@ nicht entschieden:
   MaxHP auf einer Seite. Im Test hatten beide Figuren volle HP, und die Minigun passte nicht in den Start-Rucksack; darum nicht widerlegt.
   Eigene Aufgabe `lager-hp-abweichung`: Ursache war MaxHP der fremden Figur beim Client, siehe [DARSTELLUNG](../themen/DARSTELLUNG.md#überblick).
 
+## Wieder abgelehnt im Live-Test (01.12.2026 abends, zwei PCs, Mod-Version 29)
+
+Der Bestätigungstest ist durchgefallen. Ausgewertet aus den Logs beider Seiten. Die zwei Ablehnungen haben verschiedene Ursachen, beide sind noch nicht nachgestellt.
+
+- [Belegt, Client-Log] Zwei Lager-Bearbeitungen des Clients in derselben Runde, beide mit `Host hat Edit … abgelehnt: eine Aufwertung
+  besteht die Prüfung des Hosts nicht`, danach `Ausgangsstand wiederhergestellt (vom Host abgelehnt), vollständig=true` und
+  `Lager: Edit abgelehnt, Bereit zurückgenommen`. Die Rücknahme lief also richtig, aber alle Aufwertungen der Runde gingen verloren.
+- [Belegt] Erste Bearbeitung: 24 Items, 4 neue Felder, 9 Aufwertungen. Reparatur Edelstein und Granate, dann Granate Ungewöhnlich und
+  Selten, Rollerblades Selten und Episch, Abgesägte Schrotflinte Selten und Episch, SMG Selten und Episch (alle Ablegen), zuletzt Dynamit
+  an der Werkbank (`ohne Seltenheit (Spiel gab Rarity_4_Legendary)`), Verkauf von Revolver und Messer (beide kaputt).
+- [Belegt] Zweite Bearbeitung ohne Werkbank: 15 Items, 8 Aufwertungen, alle Ablegen. Rollerblades Selten und Episch, Reparatur Granate,
+  Granate Ungewöhnlich und Selten, Reparatur Abgesägte Schrotflinte, Schrotflinte Selten und Episch, SMG Selten und Episch, Verkauf Messer.
+  Das Werkbank-Rezept ist also nicht die einzige Ursache.
+- [Belegt] Übernommen wurden am selben Abend: fünf Airdrop-Bearbeitungen mit je einer Ablegen-Aufwertung und eine Lager-Bearbeitung mit
+  24 Items, 4 neuen Feldern, fünf Reparaturen, sieben Verkäufen und **einer** Aufwertung (Tommy Gun repariert und dann aufgewertet).
+  Reparatur plus Aufwertung derselben Eingabe, Verkäufe kaputter Items und neue Felder gehen also.
+- [Belegt, Host-Log] Erste Bearbeitung: Der Host prüfte die Aufwertungen 1 bis 8 als `geprüft (Ablegen)`, auch die verketteten
+  (Ausgabe einer Aufwertung als Eingabe der nächsten). Abgelehnt hat er Aufwertung 9: `zu ItemData_Dynamite ohne Seltenheit mit 2
+  Eingaben passt weder zum Ablegen noch zu einem der 20 Rezepte; Rezepte zu dieser Ausgabe: (Vorgabe nein, 2 Zutaten)`. Das Rezept
+  gibt es also, die Zahl der Zutaten stimmt, aber Daten oder Seltenheit einer Zutat passen für `IsRecipe` nicht. Eine Zutat war die im
+  selben Edit zweimal aufgewertete Granate (Selten), die andere ein Feuerwerk, dessen Seltenheit in keinem Log steht.
+- [Belegt, Host-Log] Zweite Bearbeitung, 84 s später: abgelehnt schon bei Aufwertung 1, `die Eingaben lassen sich nativ nicht zusammen
+  aufwerten`, danach `zu ItemData_Rollerblades Rarity_2_Rare mit 2 Eingaben passt weder zum Ablegen noch zu einem der 20 Rezepte`.
+  Dieselbe Aufwertung (zwei Rollerblades zu Selten) hatte der Host in der ersten Bearbeitung als Aufwertung 3 angenommen.
+  `CanItemsBeUpgradedTogether` sah beim zweiten Mal also zwei andere Instanzen oder einen anderen Zustand.
+- [Belegt, Host-Log] Der Host zählt mehr Reparaturen, als der Client von Hand ausgelöst hat: 5 statt 2 in der ersten und 4 statt 2 in
+  der zweiten Bearbeitung, 10 statt 5 in der später übernommenen. Als Reparatur zählt jedes Item, das beim Host kaputt ist und das der
+  Client als heil meldet. Ob der Client den Kaputt-Zustand dieser Items nicht kennt oder mehrere auf einmal repariert, ist offen.
+- [Widerlegt] Verkettete Doppel-Aufwertungen als Ursache: In der ersten Bearbeitung bestanden alle acht die Prüfung.
+- **Vermutung zur ersten Ablehnung:** `IsRecipe` verlangt für eine Zutat genau die Seltenheit des Rezepts, die Werkbank des Spiels
+  nimmt auch eine andere; oder die im selben Edit aufgewertete Granate trägt beim Host eine andere Art als erwartet. Nicht gemessen.
+- **Vermutung zur zweiten Ablehnung:** Nach der Rücknahme der ersten Bearbeitung stimmt die Reihenfolge der Items beim Client nicht mehr
+  mit der des Hosts überein, und der Host löst die Quellen des nächsten Edits auf andere Instanzen gleicher Art auf (etwa ein
+  ungewöhnliches und ein seltenes Paar Rollerblades). Die Art-Prüfung `IsMerge` lässt das durch, die native Prüfung nicht. Nicht gemessen.
+- Nächster Schritt: auf einem PC nachstellen. Für die erste: Dynamit an der Werkbank mit einer im selben Edit aufgewerteten Granate und
+  mit Zutaten anderer Seltenheit als im Rezept, dazu im Log der Ablehnung die Art jeder Eingabe und die verlangten Zutaten ausgeben.
+  Für die zweite: eine Bearbeitung ablehnen lassen und danach dieselben Ablegen-Aufwertungen bei mehreren gleichen Items verschiedener
+  Seltenheit bestätigen; im Log je Quelle die aufgelöste Instanz mit Seltenheit und Kaputt-Zustand ausgeben.
+
 ## Grenzen und offen
 
 - Ohne Vorgabe kennt der Host die Seltenheit der Ausgabe erst nach `UpgradeItems`. Seine Prüfung führt sie bis dahin ohne Seltenheit.
