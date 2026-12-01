@@ -16,7 +16,10 @@ game“ sehen.
   24 s vor dem Boss und 3 s nach dem Bosstod (BlobBall). Die Logik in `PauseSync.cpp` schaltet also richtig.
 - [Tester, Client] Bei keiner dieser Pausen war der Hinweis zu sehen.
 - [Tester, Host] Als der Client pausierte, erschien der Hinweis beim Host erst rund 90 s später. Der Host war nicht aus dem Spiel
-  herausgewechselt. Sein Log liegt nicht vor.
+  herausgewechselt.
+- [Belegt, Host-Log] Der Host schaltete richtig und sofort: `Pause: Host hält die Pause des Clients`, 1,0 s später `Pause: Hinweis an`,
+  120 s später `Freigabe, Client hat geschlossen` und `Hinweis weg`. Auch bei drei weiteren Pausen des Clients steht `Hinweis an`.
+  Das Problem ist also auf beiden Seiten die Anzeige des Fensters, nicht die Logik.
 - [Belegt, Flugschreiber des Clients] In diesen rund zwei Minuten stand die Serverzeit durchgehend. Der Host hielt die Pause des Clients
   also von Anfang an, nur die Anzeige kam spät.
 - [Belegt, Fenster des Clients nur lesend geprüft, dreimal über die Sitzung] Das Hinweisfenster (`DDCoop.Notice`) gehört dem Spielfenster,
@@ -31,12 +34,11 @@ game“ sehen.
   das Fenster aber schon seit einer Stunde über dem Spielfenster und war trotzdem nicht zu sehen.
 - [Vermutung] Das Fenster wird gezeigt, aber nicht dargestellt (etwa nicht gemalt oder vom randlosen Vollbild des Spiels nicht
   überlagert). Nicht gemessen.
-- [Vermutung] Beim Host schaltete die Logik spät, weil sein eigenes Pausemenü kurz vorher offen war oder sein Zustand nicht lesbar war
-  (`TickPause` zeigt beim Host nur bei geschlossenem, lesbarem Menü). Entscheidet das Host-Log.
+- [Widerlegt] Beim Host schaltete die Logik spät: Sein Log zeigt `Hinweis an` 1,0 s nach der Übernahme der Pause.
+- [Offen] Was den Hinweis beim Host nach rund 90 s sichtbar machte. In seinem Log steht zu dem Zeitpunkt nichts.
 
 ## Nächster Schritt
 
-- Host-Log: Zeit von `Pause: Host hält die Pause des Clients` und `Pause: Hinweis an` nach dem Pausieren des Clients.
 - Auf einem PC im selben Anzeigemodus nachstellen und das Hinweisfenster **während** des Hinweises messen: sichtbar, Reihenfolge,
   Bild aus dem Fenster selbst (`PrintWindow`), dazu prüfen, ob das Statusfenster (F8) in diesem Modus über dem Spiel erscheint.
 

@@ -13,7 +13,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   gespeicherten offenen Run nach dem Hauptmenü fort, kann er ihn so mit einem anderen Modus weiterspielen
   ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#koop-modus-mod-kompatibilität-23)).
 - Inventar-Unterobjekte laufen über den klassischen Replikationspfad.
-- Der Client bearbeitet sein Inventar lokal mit den nativen Abläufen. Beim Bestätigen schickt er einen Edit, den der Host als einzige Autorität übernimmt oder ablehnt (Airdrop-Auswahl, Lager, Händler, Werkbank, Kopierladen). Zu zweit lehnte der Host Lager-Edits mit mehreren, auch verketteten Aufwertungen ab, das Lager fiel dann ganz auf den Ausgangsstand zurück ([lager-rezepte-client](../faelle/lager-rezepte-client.md)).
+- Der Client bearbeitet sein Inventar lokal mit den nativen Abläufen. Beim Bestätigen schickt er einen Edit, den der Host als einzige Autorität übernimmt oder ablehnt (Airdrop-Auswahl, Lager, Händler, Werkbank, Kopierladen). Zu zweit lehnte der Host einen Lager-Edit mit Dynamit von der Werkbank und danach einen mit reinen Ablegen-Aufwertungen ab, das Lager fiel beide Male ganz auf den Ausgangsstand zurück ([lager-rezepte-client](../faelle/lager-rezepte-client.md)).
 - Kopierladen (`opt-kopierladen`): Eine Kopie des Clients geht sofort als Edit an den Host. Der Host kopiert seine eigene Instanz des Originals
   (Daten, Seltenheit, Zustand), legt sie im Inventar des Clients ab und bucht den Preis des Panels; die Kopie repliziert wie jede Vergabe
   ([Kopierladen beim Client](../../src/Game/README.md#kopierladen-beim-client)).

@@ -7,7 +7,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Gegner, Spawning und Pooling laufen beim Host; der Client sieht sie über die native Replikation.
 - Was beim Host nur lokal entsteht, zeigt der Client nach: Warnanzeigen der Angriffe (Kreise, Sprint-Striche und die Anzeigen, die Blueprints von Fähigkeiten und Gegnerprojektilen direkt über die Niagara-Bibliothek anlegen, etwa der Kreis unter der Note des Yodlers), Schadenszahlen, Gegner-Sounds, Bedrohungsstufe.
 - Boss-Leisten: Der Client zeigt wie der Host nur die HP der laufenden Phase und erst ab Kampfbeginn, umgesetzt für alle Bosse. Zu zweit bestätigt sind bisher der Lazy-Boss und der BlobBall (Client-Seite, Phase 1 und 2 bis zum Tod); offen sind der HQ-Endboss und ein Beitritt mitten im Kampf.
-- Hält der Host die Weltzeit an (etwa nach dem Bosstod), schaltet der Client nach 1 s den Hinweis „A player paused the game“ ein. Zu zweit im randlosen Vollbild war er beim Client nicht zu sehen, obwohl das Log ihn als eingeschaltet meldet ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
+- Hält der Host die Weltzeit an (etwa nach dem Bosstod), schaltet der Client nach 1 s den Hinweis „A player paused the game“ ein. Zu zweit im randlosen Vollbild war er nicht oder erst viel später zu sehen, obwohl die Logs beider Seiten ihn als eingeschaltet melden ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
 - Den Sensenmann erzeugt nur der Host. Kommt er beim Client an, holt dieser Ansage, Ton und Stoppuhr lokal nach, ohne Nachricht; die Ausweitung der Spawn-Biome bleibt beim Host ([Fallakte](../faelle/opt-sensenmann-ansage-client.md)).
 
 ## Code
