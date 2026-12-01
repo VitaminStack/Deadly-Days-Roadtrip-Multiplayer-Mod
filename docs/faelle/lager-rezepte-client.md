@@ -95,6 +95,30 @@ nicht entschieden:
   MaxHP auf einer Seite. Im Test hatten beide Figuren volle HP, und die Minigun passte nicht in den Start-Rucksack; darum nicht widerlegt.
   Eigene Aufgabe `lager-hp-abweichung`: Ursache war MaxHP der fremden Figur beim Client, siehe [DARSTELLUNG](../themen/DARSTELLUNG.md#überblick).
 
+## Wieder abgelehnt im Live-Test (01.12.2026 abends, zwei PCs, Mod-Version 29)
+
+Der Bestätigungstest ist durchgefallen. Es liegt nur das Log des Clients vor; welche Aufwertung der Host ablehnte, steht in seinem Log.
+
+- [Belegt, Client-Log] Zwei Lager-Bearbeitungen des Clients in derselben Runde, beide mit `Host hat Edit … abgelehnt: eine Aufwertung
+  besteht die Prüfung des Hosts nicht`, danach `Ausgangsstand wiederhergestellt (vom Host abgelehnt), vollständig=true` und
+  `Lager: Edit abgelehnt, Bereit zurückgenommen`. Die Rücknahme lief also richtig, aber alle Aufwertungen der Runde gingen verloren.
+- [Belegt] Erste Bearbeitung: 24 Items, 4 neue Felder, 9 Aufwertungen. Reparatur Edelstein und Granate, dann Granate Ungewöhnlich und
+  Selten, Rollerblades Selten und Episch, Abgesägte Schrotflinte Selten und Episch, SMG Selten und Episch (alle Ablegen), zuletzt Dynamit
+  an der Werkbank (`ohne Seltenheit (Spiel gab Rarity_4_Legendary)`), Verkauf von Revolver und Messer (beide kaputt).
+- [Belegt] Zweite Bearbeitung ohne Werkbank: 15 Items, 8 Aufwertungen, alle Ablegen. Rollerblades Selten und Episch, Reparatur Granate,
+  Granate Ungewöhnlich und Selten, Reparatur Abgesägte Schrotflinte, Schrotflinte Selten und Episch, SMG Selten und Episch, Verkauf Messer.
+  Das Werkbank-Rezept ist also nicht die einzige Ursache.
+- [Belegt] Übernommen wurden am selben Abend: fünf Airdrop-Bearbeitungen mit je einer Ablegen-Aufwertung und eine Lager-Bearbeitung mit
+  24 Items, 4 neuen Feldern, fünf Reparaturen, sieben Verkäufen und **einer** Aufwertung (Tommy Gun repariert und dann aufgewertet).
+  Reparatur plus Aufwertung derselben Eingabe, Verkäufe kaputter Items und neue Felder gehen also.
+- **Vermutung:** Die Ursache liegt bei den verketteten Doppel-Aufwertungen (Ausgabe einer Aufwertung ist Eingabe der nächsten im selben
+  Edit) oder bei mehreren Aufwertungen in einem Lager-Edit. Nur die abgelehnten Bearbeitungen hatten beides. Aus `CheckUpgrades` und
+  `IsMerge` ist das beim Lesen nicht erklärbar; auf einem PC gingen verkettete Messer-Aufwertungen.
+- Nächster Schritt: im Host-Log die Warnzeile direkt vor `Edit … mit 9 Aufwertungen abgelehnt` und `… mit 8 Aufwertungen abgelehnt`
+  lesen (`Aufwertung N … passt weder zum Ablegen noch zu einem der 20 Rezepte`, `… lassen sich nativ nicht zusammen aufwerten` oder
+  `… unbekannt`); die Zeilen `Aufwertung K geprüft` davor zeigen, wie weit die Prüfung kam. Danach auf einem PC mit denselben Items
+  nachstellen (Granate reparieren, zweimal aufwerten, im selben Edit ein zweites Item zweimal aufwerten).
+
 ## Grenzen und offen
 
 - Ohne Vorgabe kennt der Host die Seltenheit der Ausgabe erst nach `UpgradeItems`. Seine Prüfung führt sie bis dahin ohne Seltenheit.

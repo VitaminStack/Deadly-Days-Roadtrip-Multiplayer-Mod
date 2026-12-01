@@ -6,8 +6,8 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 
 - Gegner, Spawning und Pooling laufen beim Host; der Client sieht sie über die native Replikation.
 - Was beim Host nur lokal entsteht, zeigt der Client nach: Warnanzeigen der Angriffe (Kreise, Sprint-Striche und die Anzeigen, die Blueprints von Fähigkeiten und Gegnerprojektilen direkt über die Niagara-Bibliothek anlegen, etwa der Kreis unter der Note des Yodlers), Schadenszahlen, Gegner-Sounds, Bedrohungsstufe.
-- Boss-Leisten: Der Client zeigt wie der Host nur die HP der laufenden Phase und erst ab Kampfbeginn, umgesetzt für alle Bosse. Zu zweit bestätigt ist bisher nur der Lazy-Boss.
-- Hält der Host die Weltzeit an (etwa nach dem Bosstod), zeigt der Client nach 1 s den Hinweis „A player paused the game“.
+- Boss-Leisten: Der Client zeigt wie der Host nur die HP der laufenden Phase und erst ab Kampfbeginn, umgesetzt für alle Bosse. Zu zweit bestätigt sind bisher der Lazy-Boss und der BlobBall (Client-Seite, Phase 1 und 2 bis zum Tod); offen sind der HQ-Endboss und ein Beitritt mitten im Kampf.
+- Hält der Host die Weltzeit an (etwa nach dem Bosstod), schaltet der Client nach 1 s den Hinweis „A player paused the game“ ein. Zu zweit im randlosen Vollbild war er beim Client nicht zu sehen, obwohl das Log ihn als eingeschaltet meldet ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
 - Den Sensenmann erzeugt nur der Host. Kommt er beim Client an, holt dieser Ansage, Ton und Stoppuhr lokal nach, ohne Nachricht; die Ausweitung der Spawn-Biome bleibt beim Host ([Fallakte](../faelle/opt-sensenmann-ansage-client.md)).
 
 ## Code
@@ -26,7 +26,7 @@ Mehr: [src/Sync/Enemies/README.md](../../src/Sync/Enemies/README.md).
 
 ## Offene Fehler
 
-Keine eigene Fallakte. Bestätigungstests stehen bei `opt-boss-phasenleiste`, `opt-boss-tafel-client` und `opt-endboss-leiste` in [TODO.md](../../TODO.md), bei `opt-sensenmann-ansage-client` unter [Bestätigungstests ausstehend](../ERLEDIGT.md#bestätigungstests-ausstehend).
+Der Pausenhinweis ist eingeschaltet, aber nicht zu sehen: [opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md). Bestätigungstests stehen bei `opt-boss-phasenleiste`, `opt-endboss-leiste` und `opt-sensenmann-ansage-client` unter [Bestätigungstests ausstehend](../ERLEDIGT.md#bestätigungstests-ausstehend).
 
 ## Historie
 
