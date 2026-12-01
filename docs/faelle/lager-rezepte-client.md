@@ -86,6 +86,7 @@ Unit-Tests in `tests/GameTests/InventoryEditTests.cpp` (`lager-rezepte-client: �
 
 ## Abnahme
 
+Eingetragen als Bestätigungstest `lager-ablehnung` unter [Bestätigungstests ausstehend](../ERLEDIGT.md#bestätigungstests-ausstehend).
 Auf zwei PCs im echten Run: Der Client fertigt an der Werkbank von Hand ein Rezept mit einer Zutat über der verlangten Seltenheit (etwa Dynamit mit Feuerwerk Episch) und legt in derselben Runde mehrere gleiche Items verschiedener Seltenheit zusammen.
 Der Host übernimmt vollständig, Seltenheiten und Inventar sind nach der Reise gleich, der Schrott sinkt nur um die Reparaturen, die der Client ausgelöst hat.
 Lehnt der Host doch ab, nennt sein Log die Eingaben und das Rezept, und die nächste Bearbeitung derselben Runde geht durch.
