@@ -379,6 +379,7 @@ void ScrapCommand(const std::wstring& Args)
 //   !shop callat <n> <Klasse> <Funktion>   dasselbe nur an der n-ten Instanz, etwa OnChoose an einem Routenknoten
 //   !shop upgrade      zwei gleiche Items des eigenen Inventars ueber UInventoryComponent.UpgradeItems zur naechsten Seltenheit
 //   !shop recipes      alle Rezepttabellen mit Zeilen; "!shop craft <ItemData>" fuehrt das Rezept mit dieser Ausgabe aus (lager-rezepte-client)
+//   !shop bench <n> <ItemData>   Werkbank des Spiels am Inventar-Panel n: Rezept anzeigen, automatisch fuellen, fertigen
 //   !shop repair      erstes kaputtes Item des eigenen Inventars wie der Reparieren-Knopf (Preis lokal abziehen, RepairItem)
 //   !shop place <ItemData>   eigenes Item mit den Aufrufen des Panels in den Rucksack legen, "take" nimmt es heraus
 //   !shop choose <n>   n-te Belohnung der offenen Auswahl annehmen
@@ -678,7 +679,7 @@ void ShopCommand(const std::wstring& Args)
             }
         Log("Shop: keine zwei gleichen aufwertbaren Items im eigenen Inventar");
     }
-    else if (Action == "recipes" || Action == "craft")
+    else if (Action == "recipes" || Action == "craft" || Action == "bench")
     {
         // Testhilfe (lager-rezepte-client): "!shop recipes" listet jede DataTable, deren RowStruct "Recipe" im Namen traegt, mit
         // allen Zeilen (Ausgabe, OutputRarityOverride, Zutaten mit Seltenheit). "!shop craft <ItemData>" fuehrt das Rezept mit dieser
@@ -698,11 +699,29 @@ void ShopCommand(const std::wstring& Args)
             Forced.assign(Places, Places + (std::max)(Count, 0));
             Wanted.resize(NameEnd);
         }
+        // "!shop bench <n> <ItemData>" bedient die Werkbank des Spiels selbst am Inventar-Panel n (aus "!shop panels"), ohne Eingaben:
+        // RecipePanel.DisplayRecipe mit der Zeile des Rezepts, InventoryPanel.FillRecipePanelWithIngredients (der Knopf "automatisch
+        // fuellen") und InventoryPanel.ConfirmAllStagedIngredients (Fertigen). Anders als "craft" waehlt und prueft hier das Spiel die
+        // Zutaten; so zeigt sich, was die Werkbank annimmt, etwa eine hoehere Seltenheit als im Rezept.
+        int BenchPanel = -1;
+        if (Action == "bench")
+        {
+            char Name[128]{};
+            const std::string Raw = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+            if (sscanf_s(Raw.c_str(), "%d %127s", &BenchPanel, Name, static_cast<unsigned>(sizeof(Name))) != 2)
+            {
+                Log("Shop: bench braucht <Panel> <ItemData>");
+                return;
+            }
+            Wanted = Name;
+            Forced.clear();
+        }
         struct Row
         {
             std::string Table;
             uintptr_t Output = 0, Rarity = 0;
             std::vector<std::pair<uintptr_t, uintptr_t>> Required;
+            uintptr_t Entry = 0;
         };
         std::vector<Row> Rows;
         for (const uintptr_t Table : InstancesOf("DataTable", 0x10))
@@ -722,7 +741,7 @@ void ShopCommand(const std::wstring& Args)
                 const uintptr_t Entry = Read<uintptr_t>(Data + 0x18 * r + 8);
                 if (!Entry)
                     continue;
-                Row Next{NameOf(Table), Read<uintptr_t>(Entry + 0x18), Read<uintptr_t>(Entry + 0x20), {}};
+                Row Next{NameOf(Table), Read<uintptr_t>(Entry + 0x18), Read<uintptr_t>(Entry + 0x20), {}, Entry};
                 const uintptr_t Required = Read<uintptr_t>(Entry + 0x28);
                 const int32_t Needed = Read<int32_t>(Entry + 0x30);
                 for (int32_t n = 0; Required && n < Needed && n < 16; ++n)
@@ -748,6 +767,47 @@ void ShopCommand(const std::wstring& Args)
         const uintptr_t Upgrade = FindObject("UpgradeItems", "InventoryComponent");
         const uintptr_t Inventory = LocalInventory();
         const std::vector<uintptr_t> Items = ItemsOf(Inventory);
+        if (Action == "bench")
+        {
+            std::vector<uintptr_t> Panels;
+            for (const uintptr_t Panel : InstancesOf("InventoryPanel"))
+                if (Read<uintptr_t>(Panel + 0x370) == Inventory)
+                    Panels.push_back(Panel);
+            const uintptr_t GetPanel = FindObject("GetRecipePanel", "InventoryPanel"), Display = FindObject("DisplayRecipe", "RecipePanel");
+            const uintptr_t Fill = FindObject("FillRecipePanelWithIngredients", "InventoryPanel");
+            const uintptr_t Confirm = FindObject("ConfirmAllStagedIngredients", "InventoryPanel");
+            const Row* Recipe = nullptr;
+            for (const Row& Next : Rows)
+                if (!Recipe && Next.Output && NameOf(Next.Output) == Wanted)
+                    Recipe = &Next;
+            if (BenchPanel < 0 || BenchPanel >= static_cast<int>(Panels.size()) || !GetPanel || !Display || !Fill || !Confirm || !Recipe)
+            {
+                Log("Shop: bench: Panel, Rezept oder Funktion fehlt");
+                return;
+            }
+            uintptr_t RecipePanel = 0;
+            Call(Panels[BenchPanel], GetPanel, &RecipePanel);
+            if (!RecipePanel)
+            {
+                Log("Shop: bench: Panel hat kein Rezept-Panel");
+                return;
+            }
+            // FRecipeTableRow als Wert (0x40 Byte): Kopie der Tabellenzeile, das Spiel kopiert sie in das Panel.
+            uint8_t Entry[0x40];
+            for (size_t i = 0; i < sizeof(Entry); i += 8)
+                *reinterpret_cast<uintptr_t*>(Entry + i) = Read<uintptr_t>(Recipe->Entry + i);
+            Call(RecipePanel, Display, Entry);
+            Call(Panels[BenchPanel], Fill, nullptr);
+            Call(Panels[BenchPanel], Confirm, nullptr);
+            const std::vector<uintptr_t> After = ItemsOf(Inventory);
+            std::string Made = "nichts";
+            for (const uintptr_t Item : After)
+                if (std::find(Items.begin(), Items.end(), Item) == Items.end())
+                    Made = ItemText(Item);
+            Log("Shop: Werkbank des Spiels fuer " + Wanted + " an Panel " + std::to_string(BenchPanel) + ", " + std::to_string(Items.size()) + " Items vorher, " +
+                std::to_string(After.size()) + " danach, neu: " + Made);
+            return;
+        }
         for (const Row& Recipe : Rows)
         {
             if (!Recipe.Output || NameOf(Recipe.Output) != Wanted)
