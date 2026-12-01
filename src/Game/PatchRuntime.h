@@ -128,12 +128,16 @@ void TickMap(NetRole Role, bool Second);
 // spawn-nach-kartenaufbau, Client, aus der Freiräumung am Busplatz: Ort der eigenen Figur ins Log. Der Generator hat sie
 // da schon an den Bus gesetzt, wenn es sie gab.
 void NoteBusPlacement();
-// busplatz-ohne-boden, Client, aus der Freiräumung am Busplatz, vor (false) und nach (true) dem Original: Boden am Busort
-// prüfen, ins Log schreiben und die eigene Figur halten, solange dort kein Boden ist (BusFloorPatches.cpp).
+// busplatz-ohne-boden, Host und Client, aus der Freiräumung am Busplatz, vor (false) und nach (true) dem Original: Boden am
+// Busort prüfen, ins Log schreiben und die eigene Figur halten, solange die Weltzeit steht oder dort kein Boden ist (BusFloorPatches.cpp).
 void NoteBusFloor(bool AfterClear);
+// busplatz-ohne-boden: Actor des Bodens am Bus aus der Prüfung vor der Freiräumung, 0 ohne. Die Freiräumung schont ihn; beim Host
+// nahm sie im Labyrinth sonst die Kachel unter dem Bus weg (BP_Labyrinth_Entrance_C).
+uintptr_t BusFloorActor();
 // busplatz-vor-figur, Client, aus der Freiräumung am Busplatz vor jeder Prüfung: Schonliste und Bus ins Log. Num -1 ohne Liste.
 void NoteBusKeep(const uintptr_t* Keep, int32_t Num, bool GameState);
-// busplatz-ohne-boden, Client, jeden Frame: Messung, Halten und Loslassen nach dem Busplatz, Testschalter für späten Boden.
+// busplatz-ohne-boden, Host und Client, jeden Frame: Messung, Halten, Loslassen und Auffangen nach dem Busplatz; beim Client
+// auch die Testschalter für späten Boden.
 void TickBusFloor(NetRole Role);
 void TickCharacters(NetRole Role, bool Second);
 // opt-gegner-indikatoren, Client: Striche ohne Nachricht und abgelaufene Kreise ausblenden.

@@ -34,8 +34,19 @@ struct Snapshot
 {
     std::vector<SavedItem> Items; // MyItems in replizierter Reihenfolge, ohne Belohnungen einer offenen Auswahl
     std::vector<Tile> Slots;      // Rucksackfelder, sortiert
-    bool operator==(const Snapshot&) const = default;
+    float Armor = 0;              // Rüstungspunkte; das Inventar bringt nur das Maximum zurück (ArmorPolicy.h)
+    // Vergleicht nur das Inventar. Die Rüstung ändert sich mit jedem Treffer und darf die Ruhezeit vor der Rückgabe nicht neu starten.
+    bool operator==(const Snapshot& Other) const
+    {
+        return Items == Other.Items && Slots == Other.Slots;
+    }
 };
+
+// Wahr, wenn beide Bilder dieselben Items an denselben Plätzen und dieselben Felder haben, gleich in welcher Reihenfolge.
+inline bool SameContent(const Snapshot& A, const Snapshot& B)
+{
+    return A.Slots == B.Slots && A.Items.size() == B.Items.size() && std::is_permutation(A.Items.begin(), A.Items.end(), B.Items.begin());
+}
 
 // Ein neuer PlayerState legt sein Startinventar nicht auf einmal an (Charakterwahl, Startausrüstung). Erst wenn das Inventar so
 // lange da ist und sich so lange nicht geändert hat, ersetzt der Host es.
@@ -50,7 +61,8 @@ struct Restore
 // Je Steam-Identität ein Eintrag. Ablauf je Takt beim Host:
 //   verbunden, gleiches Inventar   -> Bild nachführen
 //   Peer weg                        -> Eintrag als verlassen merken, Bild eingefroren
-//   wieder da, neues Inventar       -> nach SettleMs/StableMs einmal Restore, danach Bild wieder nachführen
+//   wieder da, neues Inventar       -> nach SettleMs/StableMs einmal Restore, danach Bild wieder nachführen;
+//                                      hat es schon den gemerkten Inhalt, kein Restore
 //   wieder da, altes Inventar       -> kurzer Ausfall des Kontrollkanals, kein Restore
 //   neues Inventar ohne Trennung    -> Reise oder neuer Tag: das Spiel trägt das Inventar selbst hinüber, kein Restore
 // So bucht nichts doppelt: Jedes neue Inventar bekommt höchstens einen Restore, und nur nach einer beobachteten Trennung.
@@ -110,6 +122,13 @@ public:
         }
         if (Busy || NowMs - R.FirstSeen < SettleMs || NowMs - R.LastChange < StableMs)
             return std::nullopt;
+        if (SameContent(*Now, R.Saved))
+        {
+            // Die neue Figur hat schon genau das gemerkte Inventar (Startausrüstung ihrer Wahl, nichts dazugewonnen): nichts
+            // austauschen. Ein Tausch gleicher Items nähme und gäbe ihre Wirkungen ohne Not.
+            Adopt(R, Inventory, *Now);
+            return std::nullopt;
+        }
         R.Restoring = true;
         return Restore{Inventory, R.Saved};
     }

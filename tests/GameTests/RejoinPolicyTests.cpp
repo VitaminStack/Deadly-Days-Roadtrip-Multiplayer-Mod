@@ -190,3 +190,50 @@ TEST_CASE("wiedereintritt-inventar: Rucksackfelder angleichen")
     CHECK(Again.empty());
     CHECK(Remove == std::vector<Tile>{{5, 5}});
 }
+
+TEST_CASE("client-raumanzug: Rüstung gehört zum Bild, startet die Ruhezeit aber nicht neu")
+{
+    Ledger L;
+    const uint64_t Keys[] = {Alice};
+    Snapshot Before = Played();
+    Before.Armor = 4;
+    L.Connected(Keys);
+    CHECK_FALSE(L.Tick(Alice, OldInventory, Before, false, 0));
+    L.Connected({});
+    L.Connected(Keys);
+    // Neues Inventar; die Rüstung ändert sich laufend (Treffer), das Inventar nicht.
+    uint64_t T = 1000;
+    Snapshot Now = Start();
+    std::optional<Restore> Result;
+    for (; T <= 1000 + SettleMs && !Result; T += 500)
+    {
+        Now.Armor = static_cast<float>(T % 3);
+        Result = L.Tick(Alice, NewInventory, Now, false, T);
+    }
+    REQUIRE(Result);
+    CHECK(Result->Saved.Armor == 4);
+}
+
+TEST_CASE("client-raumanzug: neue Figur mit genau dem gemerkten Inventar bekommt keinen Tausch")
+{
+    Ledger L;
+    const uint64_t Keys[] = {Alice};
+    L.Connected(Keys);
+    CHECK_FALSE(L.Tick(Alice, OldInventory, Played(), false, 0));
+    L.Connected({});
+    L.Connected(Keys);
+    // Dieselben Items in anderer Reihenfolge, etwa die Startausrüstung der eigenen Wahl.
+    Snapshot Same = Played();
+    std::swap(Same.Items[0], Same.Items[2]);
+    CHECK(SameContent(Same, Played()));
+    for (uint64_t T = 1000; T <= 1000 + SettleMs + StableMs; T += 500)
+        CHECK_FALSE(L.Tick(Alice, NewInventory, Same, false, T));
+    CHECK_FALSE(L.HasLeft(Alice));
+    // Danach folgt das Bild dem neuen Inventar; eine weitere Trennung gibt wieder zurück.
+    L.Connected({});
+    L.Connected(Keys);
+    std::optional<Restore> Result;
+    for (uint64_t T = 30000; T <= 30000 + SettleMs + StableMs && !Result; T += 500)
+        Result = L.Tick(Alice, ThirdInventory, Start(), false, T);
+    CHECK(Result);
+}

@@ -1,4 +1,5 @@
 #include <doctest.h>
+#include <string>
 #include "Sync/Players/PauseState.h"
 
 using namespace Sync::Pause;
@@ -194,6 +195,21 @@ TEST_CASE("Pause: kein Hinweis bei eigener Pause, kurzer Pause, ohne Verbindung 
     CHECK_FALSE(Off.Update(false, true, false, World, 9000));
     CHECK_FALSE(Off.Update(true, true, false, 0, 9000));
     CHECK_FALSE(Off.Update(true, true, false, 0, 19000));
+}
+
+TEST_CASE("Pause: Hinweis nennt keinen Host, sondern einen Spieler")
+{
+    CHECK(std::string(PauseNoticeText) == "A player paused the game");
+}
+
+TEST_CASE("Pause: Hinweis beim Host, solange er die Pause eines Clients hält und sein Menü zu ist")
+{
+    // Beim Host: WorldPaused ist die gehaltene Pause eines Clients, LocalHold das eigene Pausemenü.
+    RemotePauseNotice Notice;
+    CHECK_FALSE(Notice.Update(true, true, false, World, 0));
+    CHECK(Notice.Update(true, true, false, World, RemotePauseNoticeDelayMs));
+    CHECK_FALSE(Notice.Update(true, true, true, World, RemotePauseNoticeDelayMs + 10)); // Host öffnet eigenes Menü
+    CHECK_FALSE(Notice.Update(true, false, false, World, RemotePauseNoticeDelayMs + 20)); // Client schließt
 }
 
 TEST_CASE("Pause: Weltwechsel und Trennung nehmen den Hinweis weg")
