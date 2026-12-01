@@ -15,7 +15,8 @@ gesetzt wurde (das schreibt `UpdateLevel(1)` des Spiels aus dem lokalen Levelsys
 ## Belege
 
 - [Gemeldet] Live-Test 01.12.2026, zwei PCs, Mod-Version 29: Nach Neustart und Hot Join direkt in `DDDynamic_Map` (Tag 5, Nacht, Labyrinth-Karte)
-  waren Inventar und XP-Leiste da, die Levelzahl im HUD fehlte („mein level war weg“). Das Client-Log meldet 0,5 s nach dem Einstieg
+  waren Inventar und XP-Leiste da, die Levelzahl im HUD war weg („mein level war weg“). Nachfrage beim Nutzer am selben Tag:
+  Das HUD zeigte nicht gar keine Zahl, sondern eine falsche, nämlich 1. Das Client-Log meldet 0,5 s nach dem Einstieg
   `XP-Anzeige: Host-Level 29 … 1 HUD(s)`, 70 s später 30 bis 33. Danach öffneten und schlossen sich beim Client mehrere
   Belohnungspanels (Airdrop-Auswahl Sitzung 28, 29, 30 …) ohne weiteren Levelwechsel.
 - [Belegt, SDK und Spiel] Die Zahl ist `LevelText` (`UDynamicTextBlock`) im `WP_PlayerOverlay_C`. Ihr `TextDelegate` hängt an einem
@@ -31,6 +32,8 @@ gesetzt wurde (das schreibt `UpdateLevel(1)` des Spiels aus dem lokalen Levelsys
   Host-Level gegenüber ihrem letzten Aufruf änderte (`WidgetRef::Level`).
 - [Belegt, Spiel, mit Fix] Hot Join bei Host-Level 22: Client und Host zeigen 22 (PrintWindow). Danach `DisplayLevel` beim Client auf „1“
   gesetzt: 140 ms später wieder 22, Log `XP-Anzeige: Levelzahl im HUD zeigte '1' statt 22, neu gesetzt`.
+- [Gemeldet, passt zum Befund] Die angezeigte 1 ist genau der Level des lokalen Levelsystems beim Client. Die Zahl war also nicht
+  verdeckt, sondern `DisplayLevel` stand auf „1“; diesen Fall korrigiert der Fix.
 - [Vermutung] Im Live-Test hat ein nativer Ablauf beim Client nach dem ersten Abgleich die Zahl aus dem lokalen Levelsystem neu gesetzt (etwa
   `SetupLevel` nach `CheckPlayerState`, das Schließen eines Belohnungspanels oder `OnLevelChanged` des lokalen Levelsystems). Auf einem PC
   nicht ausgelöst durch Hot Join (Level 8, 34, 63) und Hot Join mit offenem Belohnungspanel. Nicht geprüft: Schließen des Panels beim Client,
@@ -53,6 +56,6 @@ Korrektur nach einem schon gesetzten Wert schreibt höchstens fünfmal je Prozes
 
 ## Offen
 
-- Test zu zweit, am besten mit Levelaufstiegen und Belohnungswahl nach dem Hot Join. Erscheint dort die Korrekturzeile, nennt sie den Wert, den das Spiel gesetzt hatte. Fehlt die Zahl trotz richtigem
-  `DisplayLevel`, ist die Ursache eine andere (Sichtbarkeit oder ein anderes Widget).
+- Test zu zweit, am besten mit Levelaufstiegen und Belohnungswahl nach dem Hot Join. Erwartet: die Korrekturzeile mit '1' und danach
+  die Zahl des Hosts im HUD.
 - Herkunft der lokalen XP des Clients.
