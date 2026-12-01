@@ -25,7 +25,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Missionsstruktur daraus selbst und setzt die Route direkt vor dem Nachziehen des Tagesendes. Nach dem Weltwechsel steht wieder seine
   eigene Run-Info in der GameInstance ([opt-routenkarte](../faelle/opt-routenkarte.md)). Die Gefahrenstufe unter der Stoppuhr setzt
   beim Client die Haupt-UI mit der Stufe aus `0xC00`, auch nach jeder Reise neu (`ThreatAdapter.cpp`).
-- Pausiert ein Spieler, zeigt der andere nach 1 s den Hinweis „A player paused the game“: der Client, wenn der Host die Welt anhält; der Host, solange er die Pause eines Clients mit offenem Pausemenü hält (das Pausemenü des Clients meldet sich beim Host). Wer selbst sein Pausemenü offen hat, sieht keinen Hinweis.
+- Pausiert ein Spieler, zeigt der andere nach 1 s den Hinweis „A player paused the game“: der Client, wenn der Host die Welt anhält; der Host, solange er die Pause eines Clients mit offenem Pausemenü hält (das Pausemenü des Clients meldet sich beim Host). Wer selbst sein Pausemenü offen hat, sieht keinen Hinweis. Zu zweit im randlosen Vollbild war der Hinweis beim Client nicht und beim Host erst rund 90 s später zu sehen, obwohl die Logik ihn auf beiden Seiten nach 1 s einschaltet ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
 - Beim Run-Ende (Sieg oder Niederlage) kehren beide in die MetaBase zurück; der Client übernimmt keinen fremden Run-Stand in seinen Spielstand.
 
 ## Code
