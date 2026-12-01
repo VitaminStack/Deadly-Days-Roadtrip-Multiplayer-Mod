@@ -36,6 +36,21 @@ Messweg: Gegner aus `ULevel::Actors` beider Instanzen lesen und zählen, wie oft
 (`tools/spike/enemy_sync.py` für den Spawnverzug). Fenster mit offener Airdrop-Auswahl gelten nicht, die Welt pausiert dann.
 Offen ist die Bestätigung auf zwei PCs: Ping und Anteil beim Client; steigt der Ping unter Last, die Rate auf 500000 senken.
 
+## NetGUID-Tabelle
+
+Eigene Nachrichten nennen Actors über ihre Unreal-NetGUID (Schadenszahlen, Warnanzeigen, Airdrop-Kisten, Nachladesound, Fortschritt, Desync-Melder).
+Sie steht in der Tabelle `ObjectLookup` im GUID-Cache des NetDrivers, Layout in [OFFSETS](../OFFSETS.md#felder-fuer-den-eigenen-sync-sdk-sync-bedarf) (Zeile `FNetGUIDCache`). Auf `26786272` gemessen: gesetzte Belegungsbits = Num − NumFreeIndices; die Mod prüft das bei jedem Durchlauf selbst.
+
+- Die Tabelle wächst über die Sitzung und schrumpft nicht, auch nicht bei einer Reise: 117504 Plätze nach 62 Minuten zu zweit, zuletzt rund 1900 neue Plätze je Minute.
+- `src/Game/NetworkObjects.cpp` hält darum ein Abbild mit Suche in beide Richtungen (`NetworkGuidFor`, `NetworkObjectFor`). Ein Treffer prüft nur seinen einen Platz im Spiel.
+- Erst ein Fehltreffer liest die Tabelle neu: höchstens einmal je Takt (16 ms), wenn sich ihr Kopf geändert hat, sonst nach 250 ms. Der Durchlauf liest blockweise und ändert die Suche nur für geänderte Plätze.
+- `WatchNetworkObjects` führt eine Teilmenge nach Klasse mit (Kisten und Airdrops), damit niemand alle Einträge durchgeht.
+- Die NetGUID des GameState merkt sich `ReadProgressContext` je Cache und Zustand (`NetGuids::GuidMemo`).
+- Obergrenze sind 16 Mio. Plätze (`NetGuids::MaxSlots`). Sie weist nur unmögliche Zählerstände ab; jedes Lesen ist abgesichert und der Cache über seinen Rückverweis auf den NetDriver geprüft.
+- Ist die Tabelle nicht lesbar, steht einmal je Grund `GUID-Tabelle nicht lesbar: …` im Log, danach einmal `GUID-Tabelle wieder lesbar`. Level und Fortschritt laufen mit der gemerkten NetGUID weiter.
+- Testschalter: `DDCOOP_TEST_GUID_TIMING=1` schreibt alle 10 s `GUID-Tabelle: Num … Max … Einträge …` mit Abfragen, Durchläufen und deren Dauer. `DDCOOP_TEST_GUID_SLOT_LIMIT=<n>` senkt die Obergrenze, um die Meldung ohne kaputte Tabelle zu prüfen.
+- Nur lesend von außen: `py tools/spike/guidcache.py <pid>` zeigt Einträge und Plätze.
+
 ## Code
 
 | Datei | Aufgabe | Test |
@@ -47,6 +62,7 @@ Offen ist die Bestätigung auf zwei PCs: Ping und Anteil beim Client; steigt der
 | `src/Net/SteamLobbyApi.cpp`, `src/Mod/Lobby.cpp` | Steam-Lobby erstellen und beitreten | `tests/NetTests/SessionTests.cpp` |
 | `src/Sync/SessionLog.cpp` | Zustandszeile und Testermarken im Log | `tests/NetTests/SessionLogTests.cpp` |
 | `src/Game/NetRatePolicy.h`, `src/Game/NetRatePatches.cpp` | Senderate des Hosts je Client | `tests/GameTests/NetRatePolicyTests.cpp` |
+| `src/Game/NetworkObjectsPolicy.h`, `src/Game/NetworkObjects.cpp` | NetGUID-Tabelle lesen, Abbild und Suche | `tests/GameTests/NetworkObjectsPolicyTests.cpp` |
 
 Mehr zum Aufbau: [src/Net/README.md](../../src/Net/README.md).
 
