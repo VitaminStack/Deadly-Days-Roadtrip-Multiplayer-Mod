@@ -11,7 +11,13 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Beide sehen eine gemeinsame Kamera. Der Client nimmt die Kamera-Spieler aus der `PlayerArray` statt aus dem GameMode.
 - Der Client macht die Mesh-Bauteile aller nicht replizierten Kacheln (`MapTile`, MetaBase-Kacheln) im ersten Bild jeder Welt und danach jede Sekunde vorab statisch, im Log `Kamera: … Kacheln vorab statisch gemacht`. Auf einem beweglichen Boden schickt der Client seinen Ort relativ zum Boden; der Host kennt die Kachel nicht und setzte die Client-Figur dann für einen Zug nahe den Weltursprung, die gemeinsame Kamera zog mit (`opt-kamera-ruck`, darum `ModVersion` 27, [Kontrollprotokoll](../CONTROL_PROTOCOL.md#kachelboden-beim-client-mod-kompatibilität-27)). Andere bewegliche, nicht replizierte Böden stellt die Mod erst unter der Figur um, im Log `Kamera: Boden erst unter der Figur statisch gemacht`.
 - Nach dem Dodge (`GA_Dash`) repariert die Mod beim Client Reibung und Schwerkraft; die Figur des Clients dodgt bei HP 0 nicht.
-- Lauftempo und Beschleunigung: Das Spiel setzt `MaxWalkSpeed` (gleich dem Attribut `MovementSpeed`) und `MaxAcceleration` (3,5-faches Attribut) nur beim Host. Beim Client übernimmt die Mod beide Werte bei jeder Änderung des replizierten Attributs, für die eigene und für fremde Figuren. Upgrades, Items, Trefferbremse und Kriechen im Tod bucht weiter nur der Host, es gibt keine eigene Nachricht. Lesewerkzeug: `tools/spike/movement_speed.py`.- Die Figurenwahl der MetaBase geht in beide Richtungen; der Host spielt mit der Definition des Clients.
+- Lauftempo und Beschleunigung: Das Spiel setzt `MaxWalkSpeed` (gleich dem Attribut `MovementSpeed`) und `MaxAcceleration` (3,5-faches Attribut) nur beim Host. Beim Client übernimmt die Mod beide Werte bei jeder Änderung des replizierten Attributs, für die eigene und für fremde Figuren. Upgrades, Items, Trefferbremse und Kriechen im Tod bucht weiter nur der Host, es gibt keine eigene Nachricht. Lesewerkzeug: `tools/spike/movement_speed.py`.
+- Die Figurenwahl der MetaBase geht in beide Richtungen; der Host spielt mit der Definition des Clients. Rucksackform und Startausrüstung
+  (beim Astronauten der Anzug `ItemData_SpaceSuite_Character`, Rüstung 3) legt der Ausrüstungsschritt des Appliers einmal an: Er schreibt die
+  Vorgaben der Definition ins Inventar und ruft das Server-RPC `CreateDefaultBackpack`, danach gilt `HasCreatedDefaultBackpack`. Der eigene
+  Schritt des Clients schickt dieses RPC ohne Vorgaben an den Host; kam es dort vor dem Schritt des Hosts an, entstand der Rucksack aus den
+  Klassen-Vorgaben (4 Felder, Pistole) und der Anzug fehlte (`client-raumanzug`, Live-Test 01.12.2026). Der Host führt in diesem Fall den
+  Ausrüstungsschritt mit der Wahl des Spielers aus, im Log `Charakterwahl: Rucksack des Clients aus … angelegt`.
 
 ## Code
 
@@ -24,7 +30,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 | `src/Game/LocalDevicePatches.cpp`, `src/Game/LocalDevicePolicy.h` | Lokale Geräte bleiben bei Spieler 0 | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/CameraPatches.cpp`, `src/Game/TileFloorPolicy.h` | Gemeinsame Kamera, Kacheln vorab statisch, Bewegungs-Restrictor ohne GameState | `tests/GameTests/PatchTests.cpp` (Restrictor), `tests/GameTests/TileFloorPolicyTests.cpp` |
 | `src/Game/MovementPatches.cpp`, `src/Game/MovementPolicy.h`, `src/Game/DashAdapter.h` | Dodge-Reparaturen, Lauftempo und Beschleunigung aus dem Attribut, fremde Figur folgt repliziertem Ort | `tests/GameTests/PatchTests.cpp`, `tests/NetTests/MovementTests.cpp` |
-| `src/Game/CharacterPatches.cpp`, `src/Sync/Players/CharacterSync.cpp` | Figurenwahl in beide Richtungen | – |
+| `src/Game/CharacterPatches.cpp`, `src/Game/CharacterPolicy.h`, `src/Sync/Players/CharacterSync.cpp` | Figurenwahl in beide Richtungen, Rucksack des Clients aus seiner Wahl | `tests/GameTests/CharacterPolicyTests.cpp` |
 | `src/Game/ClientPatches.cpp` | Client: Stellen, die Host-Objekte erwarten | `tests/GameTests/PatchTests.cpp` |
 
 ## Offene Fehler

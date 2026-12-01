@@ -9,6 +9,12 @@
 // ihre eigene Figur; die Spielwerte der Client-Figuren rechnet wie bisher der Host, mit der Definition jedes Clients.
 // Anwenden: dieselbe interne Funktion, die CharacterSelectionChanged aufruft. ApplyInitialCharacterDefinition einer
 // Remote-Figur nimmt beim Spawn gleich die Wahl der Gegenseite, ein Sekunden-Abgleich folgt Änderungen in der MetaBase.
+//
+// client-raumanzug: Rucksackform und Startausrüstung legt der Ausrüstungsschritt des Appliers einmal an (Server-RPC
+// CreateDefaultBackpack, danach HasCreatedDefaultBackpack). Der eigene Schritt des Clients schickt dieses RPC ohne Parameter an
+// den Host, der es mit den Vorgaben ausführt, die das Inventar dort gerade hat. Kommt es vor dem Schritt des Hosts an, sind das
+// die Klassen-Vorgaben (4 Felder, Pistole), und der Astronaut verliert seinen Anzug. Der Host führt dann stattdessen den
+// Ausrüstungsschritt mit der Wahl dieses Spielers aus.
 #include <map>
 #include <optional>
 #include <string>
@@ -17,6 +23,7 @@
 #include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Game/CharacterAdapter.h"
+#include "Game/CharacterPolicy.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
@@ -29,6 +36,8 @@ namespace
 {
 constexpr uintptr_t ApplyInitial = 0x5838370;    // UCharacterDefinitionApplier::ApplyInitialCharacterDefinition (Rumpf)
 constexpr uintptr_t ApplyDefinition = 0x5841F40; // intern: wendet eine Definition an, aus CharacterSelectionChanged
+constexpr uintptr_t StartEquipment = 0x5838450;  // intern, nach dem Laden der Definition: Vorgaben ins Inventar, CreateDefaultBackpack
+constexpr uintptr_t CreateBackpack = 0x595FA80;  // UInventoryComponent::CreateDefaultBackpack, Rumpf (vtable +0x530)
 
 // Engine: UActorComponent.Owner, APawn.PlayerState und Controller, APlayerController.Player.
 constexpr uintptr_t ComponentOwner = 0xA8;
@@ -48,10 +57,14 @@ constexpr Reflection::FieldSpec DefinitionsSpec{"/Script/DDSurvivors", "Characte
 // Repliziert, auf allen Seiten gleich: ordnet die Wahl der Figur zu.
 constexpr Reflection::FieldSpec PlayerIdSpec{"/Script/Engine", "PlayerState", "PlayerId", "IntProperty", 4};
 constexpr uintptr_t PlayerStateOwner = 0x158; // AActor.Owner des PlayerState: sein Controller
+constexpr Reflection::FieldSpec PawnSpec{"/Script/Engine", "PlayerState", "PawnPrivate", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec BackpackCreatedSpec{"/Script/DDSurvivors", "InventoryComponent", "HasCreatedDefaultBackpack", "BoolProperty", 1};
 
 using ApplyInitialFn = void(__fastcall*)(uintptr_t);
 using ApplyDefinitionFn = void(__fastcall*)(uintptr_t, uintptr_t);
 ApplyInitialFn OriginalApplyInitial = nullptr;
+ApplyDefinitionFn OriginalStartEquipment = nullptr;
+ApplyDefinitionFn OriginalCreateBackpack = nullptr; // (Inventar, FFrame aus dem Thunk), der Rumpf nutzt nur das Inventar
 
 struct
 {
@@ -59,6 +72,8 @@ struct
     uintptr_t Manager = 0;
     uintptr_t Pawn = 0, Applier = 0;
     uint64_t Applied = 0;
+    bool InEquipmentStep = false; // ein Ausrüstungsschritt dieser Instanz läuft gerade
+    uint64_t Redirected = 0;
 } C;
 
 uintptr_t Pointer(uintptr_t Address)
@@ -152,6 +167,40 @@ void __fastcall ApplyInitialHook(uintptr_t Applier)
     OriginalApplyInitial(Applier);
 }
 
+void __fastcall StartEquipmentHook(uintptr_t Applier, uintptr_t Definition)
+{
+    const bool Outer = std::exchange(C.InEquipmentStep, true);
+    OriginalStartEquipment(Applier, Definition);
+    C.InEquipmentStep = Outer;
+}
+
+uintptr_t ApplierOf(uintptr_t Pawn);
+
+// Figur, der dieses Inventar gehört: Owner der Komponente ist der PlayerState, dessen PawnPrivate die Figur.
+uintptr_t PawnOfInventory(uintptr_t Inventory)
+{
+    const auto Field = Reflection::Property(PawnSpec);
+    const uintptr_t PlayerState = Pointer(Inventory + ComponentOwner);
+    return Field && Alive(PlayerState) && Objects::IsA(PlayerState, "PlayerState") ? Pointer(PlayerState + Field->Offset) : 0;
+}
+
+void __fastcall CreateBackpackHook(uintptr_t Inventory, uintptr_t Frame)
+{
+    const auto Created = Reflection::Property(BackpackCreatedSpec);
+    const uintptr_t Pawn = Created ? PawnOfInventory(Inventory) : 0;
+    const std::string* Name = Pawn ? WantedFor(Pawn) : nullptr;
+    if (Created && RedirectClientBackpack(CurrentRole() == NetRole::Host, C.InEquipmentStep,
+                                          Memory::Read<uint8_t>(Inventory + Created->Offset).value_or(1) != 0, RemoteFigure(Pawn), Name != nullptr))
+        if (const uintptr_t Applier = ApplierOf(Pawn), Wanted = Definition(*Name); Applier && Wanted)
+        {
+            if (++C.Redirected <= 20)
+                Core::Log::Info("Charakterwahl: Rucksack des Clients aus {} angelegt, nicht aus den Vorgaben (Anfrage vor dem Schritt des Hosts)", *Name);
+            StartEquipmentHook(Applier, Wanted);
+            return;
+        }
+    OriginalCreateBackpack(Inventory, Frame);
+}
+
 // Applier-Komponente der Figur, direkt aus ADDCharacter.CharacterDefinitionApplier. Eine volle GObjects-Suche hielt den Frame
 // 10 bis 11 ms auf (opt-charakter-takt); sie bleibt nur als Rückfall, falls das Feld fehlt, und dann einmal je Figur.
 bool IsApplierOf(uintptr_t Applier, uintptr_t Pawn)
@@ -206,10 +255,26 @@ bool ApplyApplyInitial(Code::Writer&)
                                 reinterpret_cast<void**>(&OriginalApplyInitial));
 }
 
+bool CheckBackpack()
+{
+    return Code::Expect(At(StartEquipment), {0x48, 0x89, 0x5C, 0x24, 0x10, 0x55, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55}, "Ausrüstungsschritt des Appliers") &&
+           Code::Expect(At(CreateBackpack), {0x40, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x80, 0xB9, 0xC8, 0x00, 0x00, 0x00}, "CreateDefaultBackpack");
+}
+
+bool ApplyBackpack(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(StartEquipment)), reinterpret_cast<void*>(&StartEquipmentHook),
+                                reinterpret_cast<void**>(&OriginalStartEquipment)) &&
+           Core::Hooks::Install(reinterpret_cast<void*>(At(CreateBackpack)), reinterpret_cast<void*>(&CreateBackpackHook),
+                                reinterpret_cast<void**>(&OriginalCreateBackpack));
+}
+
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
 constexpr uintptr_t ApplyInitialSites[] = {ApplyInitial, ApplyDefinition};
+constexpr uintptr_t BackpackSites[] = {StartEquipment, CreateBackpack};
 const Patch List[] = {
     {"Figur der Gegenseite mit deren Charakterwahl", CheckApplyInitial, ApplyApplyInitial, ApplyInitialSites},
+    {"Rucksack des Clients aus seiner Charakterwahl", CheckBackpack, ApplyBackpack, BackpackSites},
 };
 }
 

@@ -45,6 +45,7 @@
     <ClCompile Include="TelegraphPolicyTests.cpp" />
     <ClCompile Include="ZoneGoalPolicyTests.cpp" />
     <ClCompile Include="BloodPolicyTests.cpp" />
+    <ClCompile Include="CharacterPolicyTests.cpp" />
     <ClCompile Include="EnemySoundPolicyTests.cpp" />
     <ClCompile Include="HandPreviewTests.cpp" />
     <ClCompile Include="HandEffectPolicyTests.cpp" />

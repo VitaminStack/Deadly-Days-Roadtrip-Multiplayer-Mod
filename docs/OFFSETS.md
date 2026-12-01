@@ -735,17 +735,18 @@ Das SDK stammt vom Vorgänger-Build; die Werte unten lieferten im Spiel plausibl
 | `InventoryPanel.UpgradeDroppedItem` | `0x5A9D370`, Exec-Thunk `0x571E400`; ruft `UpgradeItems` (`0x5984CD0`) bei `0x5A9D71E` |
 | Exec-Thunks | `RemoveFromBackpack` `0x5718980`, `UnoccupyBackpackSlots` `0x56627D0`, `RemoveEquippedWeapon` `0x56C6F80` (Implementierung `0x581C860`), `AddEquippedWeapon` `0x56B9050` (`0x57FE920`) |
 
-## Charakterwahl (`charakter-wahl`)
+## Charakterwahl (`charakter-wahl`, `client-raumanzug`)
 
-Build `26495302`, Disassembly und SDK, im Spieltest vom 10.11.2026 belegt.
+Build `26786272`, Disassembly, SDK und Spieltest 01.12.2026.
 
 | Stelle | Wert |
 |---|---|
-| `UCharacterDefinitionApplier::ApplyInitialCharacterDefinition` | `0x5837220`, Prolog `40 57 48 83 EC 20 80 B9 10 01` |
-| Definition anwenden (intern, aus `CharacterSelectionChanged`) | `0x5840DF0(Applier, Definition)`, Prolog `48 89 5C 24 10 48 89 74 24 18` |
-| `UCharacterDefinitionApplier` | `AppliedCharacterDefinition` (`TSoftObjectPtr`, Assetname bei `+0x10`) `0xE8` |
-| `UCharacterSelectionManager` | `CharacterDefinitions` `0x58`, `SelectedCharacters` (`TMap<int32, Def*>`) `0x68`, `SelectedCharacterID` `0xB8` |
-| Spielerindex des Appliers | vfunc `+0x330` von `Pawn.Controller.Player`, ohne LocalPlayer Index 0 |
+| `ApplyInitialCharacterDefinition` | `0x5838370` |
+| Definition anwenden (intern) | `0x5841F40(Applier, Definition)`, asynchron |
+| Ausrüstungsschritt (intern) | `0x5838450(Applier, Definition)`: Vorgaben ins Inventar, dann `CreateDefaultBackpack` |
+| `CreateDefaultBackpack` | Server-RPC, Rumpf `0x595FA80`; Vorgaben `0xD0`/`0xE0`/`0xF0`, Flag `0x148` |
+| `UCharacterSelectionManager` | `CharacterDefinitions` `0x58`, `SelectedCharacters` `0x68` |
+| Spielerindex des Appliers | vfunc `+0x330` von `Pawn.Controller.Player`, ohne LocalPlayer 0 |
 
 ## Warnanzeigen der Gegner (`opt-gegner-indikatoren`, `gegner-warnkreise-client`)
 

@@ -51,6 +51,7 @@
 {0x057FEA24, 0, "48 8D BB E4 09 00 00 48 85 D2 74 ??", 0, "DeathVfxScaleSite"}, // BloodPatches.cpp
 {0x0581ED50, 0, "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 48 81 EC F0 00 00 00 0F 29 70 E8 0F 29 78 D8 44 0F 29 40 C8 44 0F 29 48 B8 44 0F 29 50 A8 44 0F 29 58 98", 0, "VfxSpawn"}, // BloodPatches.cpp
 {0x05838370, 0, "40 57 48 83 EC 20 80 B9 10 01 00 00 00", 0, "ApplyInitial"}, // CharacterPatches.cpp
+{0x05838450, 0, "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC F0 00 00 00 48 8B F2 4C 8B F1", 0, "StartEquipment"}, // CharacterPatches.cpp
 {0x0583C03C, 0, "48 8B 07 48 8D 54 24 60 48 8B CF FF 90 D8 06 00 00", 0, "ComponentControllerRead"}, // ClientPatches.cpp
 {0x0583C1B0, 0, "48 8B 9C 24 B8 00 00 00 48 81 C4 90 00 00 00 5F 5E 5D C3 CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1", 0, "ComponentControllerExit"}, // ClientPatches.cpp
 {0x05841F40, 0, "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 4C 8B FA 48 8B D9 45 33 E4 4C 39 A1 18 01 00 00", 0, "ApplyDefinition"}, // CharacterPatches.cpp
@@ -115,6 +116,7 @@
 {0x05938CF0, 0, "40 57 48 83 EC 20 48 8B F9 80 FA 01", 0, "RunSaveRoundChanged"}, // ClientPatches.cpp
 {0x05940CB0, 0, "40 53 48 83 EC 20 48 83 3A 00 48 8B D9 74 ?? 48 8B 4A 08", 0, "RunSaveResave"}, // ClientPatches.cpp
 {0x05943B53, 0, "74 ?? 8B 41 64 44 8B D7 39 41 38", 0, "ThreatFreezeBranch"}, // ClientPatches.cpp
+{0x0595FA80, 0, "40 53 48 83 EC 30 80 B9 C8 00 00 00 00", 0, "CreateBackpack"}, // CharacterPatches.cpp
 {0x0595FB80, 0, "48 89 5C 24 08 55 56 57 48 81 EC C0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 B0 00 00 00 49 8B F9 41 0F B6 E8 48 8B F2 33 C9", 0, "CreateItemInstance"}, // RewardPatches.cpp
 {0x0596E480, 0, "48 89 5C 24 08 57 48 83 EC 20 45 33 C0 48 8B DA 48 8B F9", 0, "HandleItemSold"}, // RewardPatches.cpp
 {0x059702D0, 0, "E9 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 8B 41 08 4C 8B F2 48 8B F9 3B 41 0C 49 63 F0 4C 8D 41 0C 75 ??", 0, "InventoryReadyForReplication"}, // InventoryPatches.cpp
