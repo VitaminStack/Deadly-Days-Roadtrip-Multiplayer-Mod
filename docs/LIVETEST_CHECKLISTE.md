@@ -133,6 +133,7 @@ Boss über die Routenkarte erreichen, nicht per Befehl.
 | `Zustand (Weltwechsel\|Takt): Rolle=… Karte=… Spieler=… Zeitfaktor=… Pause=… Zeitanfragen=… Schrott=… Tank=… Ping=… Verbindungen=… Kontrolle-abgelehnt=…` | beide | Zustand bei jedem Kartenwechsel und alle 60 s; beide Logs nebeneinander zeigen, wo Tank, Schrott oder Zeitanfragen auseinanderlaufen. `-` heißt unbekannt, etwa vor dem Laden der Mission |
 | `MARKE n: Tester hat F9 gedrückt, …` | je Seite | Zeitpunkt eines Fundes mit dem Zustand dieser Seite |
 | `XP-Anzeige: Host-Level N` | Client | Level des Hosts, auch zu Beginn eines neuen Runs |
+| `XP-Anzeige: Levelzahl im HUD zeigte 'X' statt N, neu gesetzt` | Client | Das Spiel hatte die Levelzahl aus dem lokalen Levelsystem gesetzt, die Mod hat den Host-Level zurückgeschrieben ([client-levelzahl](faelle/client-levelzahl.md)) |
 | `Busbalken: Abfahrt beim Client abgeleitet` | Client | Busbalken gestartet |
 | `Boss-Leiste: lokal angelegt` | Client | Boss-Leiste je Eintritt |
 | `Inventar lokal: Host hat Edit … abgelehnt: <Grund>` | Client | Ablehnung mit Grund |
