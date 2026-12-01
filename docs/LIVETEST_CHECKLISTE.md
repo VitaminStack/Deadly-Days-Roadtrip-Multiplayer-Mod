@@ -52,6 +52,7 @@ Lager, Station). Während einer Bearbeitung zeigt der Client seine lokale Vorsch
 | Client plündert ein Auto, nimmt Power-ups und Itemsäcke | Schrott und Benzin wie beim Host | beide F9: `Tank=` und `Schrott=` gleich; Zähler `wieder gezeigt` | `opt-loot-aufnahme-client` |
 | Level-up, danach Level-up-Kiste im Endbildschirm | Kein Schrott-Dauersound beim Client, Kiste ohne Soundfehler | – | `opt-levelup-sound` |
 | Ein abgeschaltetes Item (graues Symbol) | Beim Client gleich abgeschaltet wie beim Host | – | `update-26786272-run` |
+| Client öffnet sein Pausemenü, danach der Host seines | Der jeweils andere sieht nach 1 s „A player paused the game“, nach dem Schließen weg | `Pause: Hinweis an, ein anderer Spieler hält die Weltzeit an` im Log des anderen | `livetest-0112` |
 
 ## Airdrop
 

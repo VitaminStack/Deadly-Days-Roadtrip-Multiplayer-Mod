@@ -12,7 +12,7 @@ Geplante Unterordner, jeweils mit eigener Zuständigkeit:
 
 | Ordner | Inhalt |
 |---|---|
-| `Players/` | Beitritt, Bewegung, Status der Spieler. Pausemenü des Clients beim Host (`PauseState.h`, `PauseSync.cpp`, `pausen-sync`); Hinweis beim Client, solange nur der Host die Weltzeit hält (`RemotePauseNotice`, `opt-boss-tafel-client`, lokal aus dem replizierten Zustand, keine Nachricht) |
+| `Players/` | Beitritt, Bewegung, Status der Spieler. Pausemenü des Clients beim Host (`PauseState.h`, `PauseSync.cpp`, `pausen-sync`); Hinweis bei Host und Client, solange ein anderer Spieler die Weltzeit hält (`RemotePauseNotice`, `opt-boss-tafel-client`, lokal, keine Nachricht) |
 | `World/ThreatState.h` | Bedrohungsstufe des Hosts als Stand für den Client (Nachricht `0xC00`, `opt-bedrohung-sound`) |
 | `World/ZoneGoalState.h` | Stand des Zonenziels des Hosts für den Client (Nachricht `0xD00`, `opt-zonenziel-anzeige`) |
 | `Combat/` | Waffen, Projektile, Treffer, Fähigkeiten. Nachladesound des Hosts für den Client (`WeaponSoundState.h`, Nachricht `0xB00`, `opt-waffen-sound`) |

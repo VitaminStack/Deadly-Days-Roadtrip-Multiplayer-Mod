@@ -196,7 +196,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     CHECK(SendMessageW(Notice, WM_NCHITTEST, 0, 0) == HTTRANSPARENT);
     CHECK(SendMessageW(Notice, WM_MOUSEACTIVATE, 0, 0) == MA_NOACTIVATE);
     const HWND ForegroundBefore = GetForegroundWindow();
-    UI::Overlay().PublishNotice("The host paused the game");
+    UI::Overlay().PublishNotice("A player paused the game");
     SendMessageW(Window, WM_TIMER, 1, 0);
     CHECK_FALSE(IsWindowVisible(Notice)); // Der Testprozess hat kein Spielfenster.
     CHECK(GetForegroundWindow() == ForegroundBefore);

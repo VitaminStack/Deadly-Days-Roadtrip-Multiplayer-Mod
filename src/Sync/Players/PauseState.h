@@ -127,19 +127,22 @@ private:
     bool Pending = false;
 };
 
-// Client: Hinweis, solange der Host die Weltzeit anhält (opt-boss-tafel-client). Die Abschlusstafel nach dem Bosstod, das Pausemenü
+// Hinweis, solange ein anderer Spieler die Weltzeit anhält (opt-boss-tafel-client). Beim Client: der Host. Beim Host: ein Client
+// mit offenem Pausemenü, dessen Pause der Host hält (sonst stand die Welt beim Host ohne Erklärung). Die Abschlusstafel nach dem Bosstod, das Pausemenü
 // und die Airdrop-Auswahl des Hosts pausieren die Welt; die Pause repliziert nativ zum Client, der ohne Tafel und ohne Erklärung
 // steht. Der Hinweis folgt allein aus dem replizierten Zustand: Welt pausiert, aber weder eigenes Pausemenü noch eigene
 // Zeitanfrage. Der Client fordert dafür keine Zeit an und braucht keine Eingabe, der Host entscheidet weiter allein.
 // Rein: Welt als lokale Kennung, Zeit in ms. Kurze Pausen unter der Wartezeit zeigen nichts, das Ende der Pause, ein
 // Weltwechsel und eine getrennte Verbindung nehmen den Hinweis sofort weg.
 inline constexpr uint64_t RemotePauseNoticeDelayMs = 1000;
+inline constexpr const char* PauseNoticeText = "A player paused the game";
 
 class RemotePauseNotice
 {
 public:
-    // Connected: Client mit Verbindung zum Host. WorldPaused: replizierter Pauser gesetzt oder Zeitfaktor 0.
-    // LocalHold: eigenes Pausemenü offen, eigene Zeitanfrage aktiv, eigene Auswahl (Airdrop, Belohnung) offen oder nicht lesbar.
+    // Connected: mit Verbindung. WorldPaused: beim Client replizierter Pauser gesetzt oder Zeitfaktor 0, beim Host gehaltene Pause
+    // eines Clients. LocalHold: eigenes Pausemenü offen, eigene Zeitanfrage aktiv (nur Client), eigene Auswahl (Airdrop, Belohnung,
+    // nur Client) offen oder nicht lesbar.
     bool Update(bool Connected, bool WorldPaused, bool LocalHold, uint64_t World, uint64_t Now)
     {
         const bool Remote = Connected && World != 0 && WorldPaused && !LocalHold;
