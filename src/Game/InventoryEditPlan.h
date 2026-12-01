@@ -521,11 +521,12 @@ inline std::set<uint16_t> ConsumedSources(const Edit& Value)
 }
 
 // Art eines Items für die Regeln: Prüfsummen der Objektnamen von ItemData und Rarity, 0 = keine. Level ist der Rang der Seltenheit
-// (URarity.RarityValue, 0 = unbekannt), Broken der Kaputt-Zustand; beide zählen nur für die Zutaten eines Rezepts (IsRecipe).
+// (URarity.RarityValue, negativ = unbekannt; die niedrigste Seltenheit des Spiels kann den Rang 0 haben), Broken der Kaputt-Zustand;
+// beide zählen nur für die Zutaten eines Rezepts (IsRecipe).
 struct ItemKind
 {
     uint32_t Data = 0, Rarity = 0;
-    float Level = 0;
+    float Level = -1;
     bool Broken = false;
     bool operator==(const ItemKind&) const = default;
 };
@@ -551,12 +552,12 @@ struct Recipe
 // Granate in Selten, der Client fertigte es mit einem Feuerwerk in Episch, der Host verlangte genau Selten und lehnte ab): gleiche Daten,
 // nicht kaputt, und ist eine Seltenheit vorgegeben, dann genau sie oder eine mit höherem Rang. Das Spiel vergleicht dafür
 // URarity.RarityValue von Item und Vorgabe und nimmt jede Zutat für sich, auch mit verschiedenem Abstand zur Vorgabe. Ohne bekannten
-// Rang (Level 0) bleibt es bei genau der Seltenheit.
+// Rang (Level negativ) bleibt es bei genau der Seltenheit.
 constexpr bool IsIngredient(const ItemKind& Need, const ItemKind& Have)
 {
     if (!Need.Data || Need.Data != Have.Data || Have.Broken)
         return false;
-    return !Need.Rarity || Need.Rarity == Have.Rarity || (Need.Level > 0 && Have.Level > Need.Level);
+    return !Need.Rarity || Need.Rarity == Have.Rarity || (Need.Level >= 0 && Have.Level > Need.Level);
 }
 
 // Passt die Aufwertung zu einem Rezept? Jede benötigte Zutat braucht eine eigene Eingabe, die als Zutat passt (IsIngredient).

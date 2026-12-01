@@ -826,6 +826,10 @@ TEST_CASE("lager-rezepte-client: Zutat mit höherer Seltenheit als im Rezept, wi
     const std::vector<Recipe> NoLevels{{{Dynamite, 0}, {{Firework, Rare}, {Grenade, Rare}}}};
     CHECK(IsRecipe(NoLevels, {{Firework, Rare}, {Grenade, Rare}}, {Dynamite, 0}));
     CHECK_FALSE(IsRecipe(NoLevels, {{Firework, Epic}, {Grenade, Rare}}, {Dynamite, 0}));
+    // Die niedrigste Seltenheit hat im Spiel den Rang 0 (gelesen am 01.12.2026: Gewöhnlich 0 bis Ultimativ 6): UZI verlangt eine Pistole in
+    // Gewöhnlich, eine in Ungewöhnlich passt auch. Rang 0 ist also ein bekannter Rang.
+    CHECK(IsIngredient({Firework, 10, 0.0f}, {Firework, Uncommon, 1.0f}));
+    CHECK_FALSE(IsIngredient({Firework, Uncommon, 1.0f}, {Firework, 10, 0.0f}));
     // Zutat ohne Vorgabe im Rezept: jede Seltenheit, aber nicht kaputt.
     CHECK(IsIngredient({Firework, 0}, {Firework, Uncommon, 1.0f}));
     CHECK_FALSE(IsIngredient({Firework, 0}, Broken));

@@ -295,7 +295,8 @@ Bearbeitung bis `!shop confirm <n>`. Die Seltenheiten im eigenen Inventar zeigt 
 Gezielt (gemessen am 01.12.2026): `!shop list` nennt je Item den Platz, `!shop upgrade <a> <b>` legt genau diese zwei zusammen, `!shop repair <n>`
 repariert genau dieses, `!shop craft <ItemData> <a> <b> [<c>]` nimmt genau diese Zutaten, ohne sie zu prüfen. `!shop bench <n> <ItemData>` bedient
 dagegen die Werkbank des Spiels am Panel `n`: Rezept anzeigen, automatisch füllen, fertigen; hier wählt und prüft das Spiel die Zutaten.
-Items vor `!finish` vergeben: Im pausierten Lager kommt beim Client kein neues Item an. Eine offene Airdrop-Auswahl (`DD_OpenAirdrop`) vorher ganz
+Items vor `!finish` vergeben: Im pausierten Lager kommt beim Client kein neues Item an. `!give` legt jedes Item auch dem Host ins Lager;
+mit mehr als fünf Items dort („Lager 7/5“) bleibt sein Bestätigen gesperrt und `run confirm` meldet „MainButton ist deaktiviert“. Eine offene Airdrop-Auswahl (`DD_OpenAirdrop`) vorher ganz
 abschließen, sonst öffnet sich nach dem Lager keine Routenkarte.
 
 **Hände je Waffe ohne Eingaben** (gemessen am 29.11.2026 auf `26786272`, `opt-haende-vorschau-items`): Beim Host `!cheats` und `!give <ItemData>`,

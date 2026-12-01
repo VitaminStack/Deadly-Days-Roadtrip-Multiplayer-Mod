@@ -35,7 +35,8 @@ Items mit `!give` beim Host vor `!finish`, im Lager beim Client die Testhilfen a
   Nach der Rücknahme: Host `[Rollerblades, Rollerblades, Rollerblades, Granate, Feuerwerk]`, Client `[Feuerwerk, Granate, Rollerblades, …]`. Im Live-Log dieselben Items erst als Quellen 3, 4, 7 …, nach der Rücknahme als 0 bis 16.
 - [Belegt, Code] Der Host löste eine Quelle über den Platz auf, sobald dort die Daten stimmten, sonst über das erste freie Item gleicher Daten, blind für Seltenheit und Zustand. **Ursache der zweiten Ablehnung.**
 - [Belegt, ein PC] Die Seltenheiten des Hosts (`0x308`) gelten je Platz. Nach der Rücknahme überschrieb der Client damit die Seltenheit vertauschter Zwillinge (`Seltenheiten: 4 Items … übernommen` direkt danach); eine Seltene zeigte er als Ungewöhnlich.
-- [Belegt, ein PC] Auch ohne Rücknahme weicht die Reihenfolge ab: Stellt die Werkbank Zutaten bereit, bevor die Bearbeitung beginnt, liegen sie beim Client vorn. Der Edit nannte Granate und Feuerwerk als Quellen 0 und 1, beim Host lagen sie auf 4 und 5.
+- [Belegt, ein PC, einmal gesehen] Auch ohne Rücknahme kann die Reihenfolge abweichen: In einer Bearbeitung, die mit dem Fertigen an der Werkbank begann (nach einem schon gemeldeten Bereit), nannte der Edit Granate und Feuerwerk als Quellen 0 und 1, beim Host lagen sie auf 4 und 5.
+  In einem zweiten Lauf mit der Werkbank als erstem Zug stimmten die Plätze. [Vermutung] Das Bereitstellen der Zutaten legt sie beim Client vorn an, bevor die Bearbeitung ihr Ausgangsbild nimmt; Prüfidee: `MyItems` vor und nach `FillRecipePanelWithIngredients` lesen.
 - [Belegt, Live-Log] Die Reparaturzahlen des Live-Tests (5 statt 2, 4 statt 2, 10 statt 5) sind kein Beleg für falsche Buchungen: Das Client-Log schrieb je Bearbeitung höchstens 200 Züge.
   Jede lange Lager-Bearbeitung des Abends hat 196 bis 203 solche Zeilen, die letzte 17 bis 60 s vor dem Bestätigen; spätere Reparaturen fehlen im Log.
 - [Belegt, ein PC] Den Fehlerweg gibt es trotzdem (Reparatur für das falsche Item, oben): Der Host schloss aus „bei mir kaputt, im Edit heil“ auf eine Reparatur und bezahlte sie vom gemeinsamen Schrott.
@@ -58,7 +59,11 @@ Am 01.12.2026 auf einem PC, Stand dieses Branches, dieselben Abläufe:
 - Danach zwei Rollerblades Ungewöhnlich zusammengelegt und den heilen Revolver in den Rucksack: Host `Quelle 1 -> Platz 1 … Rarity_1_Uncommon`, `Quelle 2 -> Platz 2 … Rarity_1_Uncommon`, `Quelle 3 -> Platz 3: ItemData_Revolver …, heil`, „geprüft (Ablegen)“, übernommen, keine Reparatur gebucht.
 - Dynamit über die Werkbank des Spiels aus Feuerwerk Episch und Granate Selten: Host `Quelle 0 -> Platz 4 (anderer Platz als beim Client): ItemData_Grenade Rarity_2_Rare`, `Quelle 1 -> Platz 5 …: ItemData_Firework Rarity_3_Epic`, „geprüft (Rezept)“, Ausgabe `Rarity_4_Legendary` bei Host und Client, übernommen.
 - Danach das Inventar des Clients bei Host und Client Platz für Platz gleich (Daten, Seltenheit, kaputt, Rucksack).
-- Neue Sitzung, eine Bearbeitung mit Dynamit von der Werkbank des Spiels und einem Ablegen, Bestätigen bei Client und Host über den Testkanal (`run confirm`): übernommen, Routenkarte, Reise in die nächste Mission, `Get-Status.ps1 -Inventory` „vollständig, gleich“, kein Absturz.
+- Neue Sitzung, eine Bearbeitung mit Dynamit von der Werkbank des Spiels und einem Ablegen, Bestätigen bei Client und Host über den Testkanal (`run confirm`): übernommen, Routenkarte offen.
+- Reparaturen: Revolver repariert und in den Rucksack, Granate repariert und zweimal aufgewertet. Host `Handel: Reparatur für Quelle 0 …, Preis 12`, `… Quelle 3 …, Preis 18`, „2 von 2 repariert“, Schrott 2300 zu 2270, übernommen.
+  Reguläres Bestätigen, Routenkarte, Reise (`Reise umgeleitet`), danach `Get-Status.ps1 -Inventory` „vollständig, gleich“ und das Inventar des Clients Platz für Platz gleich.
+- Die Kombination aus dem Live-Test in einer Bearbeitung: Granate repariert, zweimal aufgewertet (Selten), damit und mit dem Feuerwerk Episch Dynamit gefertigt. Host: eine Reparatur, „geprüft (Ablegen)“ zweimal, „geprüft (Rezept)“, Ausgabe `Rarity_4_Legendary` bei beiden, übernommen, Inventar gleich.
+- `RarityValue` gelesen: Gewöhnlich 0, Ungewöhnlich 1, Selten 2, Episch 3, Legendär und Super 4, Mythisch 5, Ultimativ 6. Rang 0 ist also ein gültiger Rang; unbekannt ist in `ItemKind` negativ.
 
 Unit-Tests in `tests/GameTests/InventoryEditTests.cpp` (`lager-rezepte-client: …`) und `tests/NetTests/RewardTests.cpp` decken Zutat, Zuordnung, Reparatur, Reihenfolge und das Format ab.
 
@@ -68,6 +73,7 @@ Unit-Tests in `tests/GameTests/InventoryEditTests.cpp` (`lager-rezepte-client: �
 - **Schaden einer Ablehnung:** Der Client verliert weiter die ganze Bearbeitung. Teilweises Übernehmen bräuchte die Abhängigkeiten zwischen Aufwertungen, Reparaturen und Schrott und ein teilweises Zurückrollen beim Client; das ist keine kleine Änderung und nicht umgesetzt.
 - Die Seltenheiten des Hosts (`0x308`) gelten weiter je Platz. Weicht die Reihenfolge beim Client ab (Werkbank vor Beginn der Bearbeitung), kann er die Seltenheit von Zwillingen vertauscht anzeigen, bis das Array neu repliziert.
   Der Host ordnet dann nach der Anzeige des Clients zu, der Edit geht durch; die Ursache der abweichenden Reihenfolge ist damit nicht beseitigt.
+- Im Spiel nicht ausgelöst: ein Item, das beim Host kaputt ist und das der Client als von Anfang an heil meldet (bleibt kaputt, Warnung im Log), und die Zuordnung nur über die Daten (Durchgang 3 und 4 von `ResolveSources`). Beides decken nur die Unit-Tests und der Code ab.
 - Ohne Vorgabe kennt der Host die Seltenheit einer gefertigten Ausgabe erst nach `UpgradeItems`. Legt der Client im selben Edit zwei so gefertigte Ausgaben aufeinander, lehnt der Host ab; in der nächsten Bearbeitung geht es.
 - Items je Edit bleiben auf 96 begrenzt (`MaxItems`).
 - Nebenbeobachtung beim Testen, nicht untersucht: Eine Reise über den Testkanal (`travel`) aus dem Lager einer mit `-Map` gestarteten Sitzung ließ den Host abstürzen (Lesen von `0x100` im Inventar-Panel).

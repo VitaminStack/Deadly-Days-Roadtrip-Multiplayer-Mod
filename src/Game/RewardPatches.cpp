@@ -1839,12 +1839,12 @@ uintptr_t CopyForClient(uintptr_t Controller, uintptr_t Inventory, uintptr_t Ori
 }
 
 // lager-rezepte-client: Rang einer Seltenheit (URarity.RarityValue), mit dem die Werkbank des Spiels Zutat und Vorgabe vergleicht.
-// 0, wenn die Seltenheit fehlt oder das Feld nicht auflösbar ist; IsIngredient verlangt dann genau die Seltenheit des Rezepts.
+// Negativ, wenn die Seltenheit fehlt oder das Feld nicht auflösbar ist; IsIngredient verlangt dann genau die Seltenheit des Rezepts.
 float RarityLevelOf(uintptr_t Rarity)
 {
     static const Reflection::FieldSpec Spec{"/Script/DDSurvivors", "Rarity", "RarityValue", "FloatProperty", 4};
     const auto Field = Alive(Rarity) ? Reflection::Property(Spec) : std::nullopt;
-    return Field ? Memory::Read<float>(Rarity + Field->Offset).value_or(0.0f) : 0.0f;
+    return Field ? Memory::Read<float>(Rarity + Field->Offset).value_or(-1.0f) : -1.0f;
 }
 
 // werkbank-client, Host: Art eines Items aus seinen Datenobjekten.
