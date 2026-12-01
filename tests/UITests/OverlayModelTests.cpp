@@ -287,10 +287,10 @@ TEST_CASE("Notice is independent of lobby status and diagnostics, bounded and re
     Core::Dispatcher Dispatcher;
     UI::OverlayModel Model(Dispatcher);
     CHECK(Model.Snapshot().Notice.empty());
-    Model.PublishNotice("The host paused the game");
+    Model.PublishNotice("A player paused the game");
     Model.Publish(Offline());
     Model.PublishDiagnostics("Desync: ok");
-    CHECK(Model.Snapshot().Notice == "The host paused the game");
+    CHECK(Model.Snapshot().Notice == "A player paused the game");
     CHECK(Model.Snapshot().Diagnostics == "Desync: ok");
     Model.PublishNotice(std::string(400, 'x'));
     CHECK(Model.Snapshot().Notice.size() == 256);

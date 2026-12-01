@@ -212,9 +212,10 @@ dieselbe Uhr.
 
 Mit `DDCOOP_TEST_CLIENT_FLOOR_DELAY_MS=<ms>` schaltet der Client bei seinem Busplatz die Kollision der Komponenten unter dem Busort
 ab und nach so vielen Millisekunden wieder ein, wie bei einem Boden, der spät kommt (`busplatz-ohne-boden`). Log: `Busboden:
-Testschalter …`. Die Mod hält die eigene Figur dann am Busort, bis Boden da ist, höchstens 5 s. `DDCOOP_TEST_CLIENT_BUS_HOLD_OFF=1`
+Testschalter …`. Die Mod hält die eigene Figur dann am Busort, bis Boden da ist, höchstens 5 s laufende Weltzeit. `DDCOOP_TEST_CLIENT_BUS_HOLD_OFF=1`
 schaltet das Halten für den Gegentest ab; mit 1500 ms fällt die Figur dann durch die Karte. Der Host ignoriert beide Schalter. Die
-Zeilen `Busboden: …` zeigen beim Client in jeder Zone Boden, Ort, Modus und Fallgeschwindigkeit am Busplatz und in den Frames danach.
+Zeilen `Busboden: …` zeigen bei Host und Client in jeder Zone Boden, Ort, Modus, Fallgeschwindigkeit und Weltzeit am Busplatz und in
+den Frames danach.
 
 Der Client beginnt seine Kartenerzeugung erst, wenn seine eigene Figur in der PlayerArray steht, höchstens 10 s nach dem Aufruf des
 Spiels (`busplatz-vor-figur`). Log: `Karte: Client wartet auf seine eigene Figur …`, dann `Karte: eigene Figur nach … ms da`. Beim

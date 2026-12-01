@@ -1,7 +1,9 @@
-// Client (busplatz-ohne-boden): Boden unter der eigenen Figur am Busplatz. Die eigene Kartenerzeugung setzt die Figur an den
-// Bus, während noch Generatoren laufen. Die Mod prüft dort den Boden so, wie die Bewegungskomponente der Figur ihn sieht
-// (K2_ComputeFloorDist, mit Kanal und Antworten ihrer Kapsel), schreibt Ort, Modus, Fallgeschwindigkeit und Boden der ersten
-// Frames ins Log und hält die Figur am Busort, solange dort kein Boden ist. Lokal, ohne Nachricht. Regeln in BusFloorPolicy.h.
+// Host und Client (busplatz-ohne-boden): Boden unter der eigenen Figur am Busplatz. Die Kartenerzeugung setzt die Figur an den
+// Bus, während noch Generatoren laufen, seit dem nativen Ladeablauf beim Host auch in der Ladepause. Die Mod prüft dort den Boden
+// so, wie die Bewegungskomponente der Figur ihn sieht (K2_ComputeFloorDist, mit Kanal und Antworten ihrer Kapsel), schreibt Ort,
+// Modus, Fallgeschwindigkeit und Boden der ersten Frames ins Log und hält die Figur am Busort, solange die Weltzeit steht oder
+// dort kein Boden ist. Dann setzt sie die Figur über den Boden und fängt sie auf, falls sie trotzdem durchfällt. Jede Seite nur
+// ihre eigene Figur, lokal, ohne Nachricht. Regeln in BusFloorPolicy.h.
 #include <windows.h>
 
 #include <algorithm>
@@ -17,7 +19,9 @@
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
+#include "Game/PatchPolicy.h"
 #include "Game/PatchRuntime.h"
+#include "Game/PauseAdapter.h"
 #include "Game/Reflection.h"
 #include "Game/WorldAdapter.h"
 
@@ -27,8 +31,9 @@ namespace
 {
 constexpr uintptr_t ObjectClass = 0x10;
 constexpr uintptr_t ActorRole = 0x168;
+constexpr uintptr_t ActorRemoteRole = 0x60;
 constexpr uintptr_t ComponentOwner = 0xA8;
-constexpr uint8_t RoleAutonomousProxy = 2;
+constexpr uint8_t RoleAutonomousProxy = 2, RoleAuthority = 3;
 constexpr uint8_t ModeNone = 0, ModeWalking = 1, ModeFalling = 3;
 
 constexpr Reflection::FieldSpec CharacterMovementField{"/Script/Engine", "Character", "CharacterMovement", "ObjectProperty", 8};
@@ -307,14 +312,34 @@ struct
     uintptr_t Movement = 0;
     Vector Bus;
     ULONGLONG Since = 0;
+    uint64_t SinceRun = 0, ReleasedRun = 0; // laufende Weltzeit (Clock) beim Busplatz und beim Loslassen
+    double StandZ = 0;                      // Mitte der Kapsel auf dem Boden am Bus, nach dem Loslassen
+    Objects::Ref FloorBefore, FloorOwnerBefore; // Boden am Bus vor der Freiräumung und sein Actor
     bool Tracing = false, Deciding = false, Holding = false, LastHit = false;
     uint8_t LastMode = 0xFF;
-    int Frames = 0, Steady = 0;
+    int Frames = 0, Steady = 0, Catches = BusFloorMaxCatches;
 } Bus;
+
+WorldRunClock Clock; // läuft nur, solange die Weltzeit läuft
 
 constexpr int BusFloorEveryFrames = 10;
 
-uintptr_t OwnFigure()
+bool WorldRunning()
+{
+    const auto Time = Pause::ReadWorldTime();
+    return Time && !Time->Pauser && Time->Dilation >= 0.01f;
+}
+
+// Eigene Figur: beim Client die autonome, beim Host die mit Autorität, die kein Client steuert.
+bool IsOwnFigure(uintptr_t Object, NetRole Role)
+{
+    const uint8_t Local = Memory::Read<uint8_t>(Object + ActorRole).value_or(0);
+    if (Role == NetRole::Client)
+        return Local == RoleAutonomousProxy;
+    return Local == RoleAuthority && Memory::Read<uint8_t>(Object + ActorRemoteRole).value_or(0) != RoleAutonomousProxy;
+}
+
+uintptr_t OwnFigure(NetRole Role)
 {
     const uintptr_t World = CurrentWorld();
     const uintptr_t Level = World ? Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel).value_or(0) : 0;
@@ -322,7 +347,7 @@ uintptr_t OwnFigure()
     Objects::ForEachLevelActor(Level, [&](uintptr_t Object)
     {
         if (!Found && Memory::NameOf(Memory::ReadPointer(Object + ObjectClass).value_or(0)) == "BP_DD_Character_C" &&
-            Memory::Read<uint8_t>(Object + ActorRole).value_or(0) == RoleAutonomousProxy)
+            IsOwnFigure(Object, Role))
             Found = Object;
     });
     return Found;
@@ -370,6 +395,15 @@ void StopFigure(uintptr_t Movement)
     }
 }
 
+std::optional<double> HalfHeightOf(uintptr_t Figure)
+{
+    const auto Capsule = Reflection::Property(CapsuleField);
+    const auto Half = Reflection::Property(HalfHeightField);
+    const uintptr_t Component = Capsule ? Memory::ReadPointer(Figure + Capsule->Offset).value_or(0) : 0;
+    const auto Value = Component && Half ? Memory::Read<float>(Component + Half->Offset) : std::nullopt;
+    return Value && *Value > 0 ? std::optional<double>(*Value) : std::nullopt;
+}
+
 std::string CapsuleText(uintptr_t Figure)
 {
     const auto Capsule = Reflection::Property(CapsuleField);
@@ -386,32 +420,48 @@ std::string CapsuleText(uintptr_t Figure)
 bool Decide(const Floor& F, ULONGLONG Now)
 {
     const bool Ground = F.Valid && FloorAtBus(F.Hit, Bus.Bus.Z, F.ImpactZ);
-    switch (NextBusHold(Bus.Holding, Ground, Now - Bus.Since))
+    const bool Running = WorldRunning();
+    const uint64_t Run = Clock.Now();
+    const BusHold Next = NextBusHold(Bus.Holding, Ground, Running, Run - Bus.SinceRun);
+    const auto Half = HalfHeightOf(Bus.Figure.Object);
+    // Stand über dem Boden; ohne Boden oder Kapsel bleibt der Busort.
+    const Vector Stand{Bus.Bus.X, Bus.Bus.Y, Ground && Half ? BusStandZ(F.ImpactZ, *Half) : Bus.Bus.Z};
+    switch (Next)
     {
-    case BusHold::Done:
-        return false;
     case BusHold::Hold:
         if (!Bus.Holding)
-            Core::Log::Warn("Busboden: kein Boden am Bus bei ({:.0f}, {:.0f}, {:.0f}), eigene Figur wird gehalten", Bus.Bus.X, Bus.Bus.Y,
-                            Bus.Bus.Z);
+            Core::Log::Warn("Busboden: {} am Bus bei ({:.0f}, {:.0f}, {:.0f}), eigene Figur wird gehalten",
+                            Running ? "kein Boden" : "Weltzeit steht", Bus.Bus.X, Bus.Bus.Y, Bus.Bus.Z);
         Bus.Holding = true;
         SetMode(Bus.Movement, ModeNone);
         StopFigure(Bus.Movement);
         Teleport(Bus.Figure.Object, Bus.Bus);
         return true;
+    case BusHold::Done:
+        // Nie gehalten: Figur bleibt, wo das Spiel sie hingesetzt hat. Auffangen gilt trotzdem.
+        Bus.StandZ = Stand.Z;
+        Bus.ReleasedRun = Run;
+        Bus.Catches = Ground && Half ? Bus.Catches : BusFloorMaxCatches;
+        return false;
     case BusHold::Release:
     case BusHold::GiveUp:
         break;
     }
-    const bool Released = Ground;
-    Teleport(Bus.Figure.Object, Bus.Bus);
+    Teleport(Bus.Figure.Object, Stand);
     StopFigure(Bus.Movement);
     SetMode(Bus.Movement, ModeFalling);
     Bus.Holding = false;
-    if (Released)
-        Core::Log::Info("Busboden: Boden am Bus nach {} ms da, eigene Figur losgelassen", Now - Bus.Since);
+    Bus.StandZ = Stand.Z;
+    Bus.ReleasedRun = Run;
+    Bus.Steady = 0;
+    if (Next == BusHold::Release)
+        Core::Log::Info("Busboden: Boden am Bus nach {} ms ({} ms laufende Weltzeit) da, eigene Figur bei Z {:.0f} losgelassen", Now - Bus.Since,
+                        Run - Bus.SinceRun, Stand.Z);
     else
-        Core::Log::Warn("Busboden: nach {} ms kein Boden am Bus, eigene Figur losgelassen wie ohne Mod", Now - Bus.Since);
+    {
+        Bus.Catches = BusFloorMaxCatches;
+        Core::Log::Warn("Busboden: nach {} ms laufender Weltzeit kein Boden am Bus, eigene Figur losgelassen wie ohne Mod", Run - Bus.SinceRun);
+    }
     return false;
 }
 }
@@ -434,17 +484,19 @@ void NoteBusKeep(const uintptr_t* Keep, int32_t Num, bool GameState)
 
 void NoteBusFloor(bool AfterClear)
 {
-    if (CurrentRole() != NetRole::Client)
+    const NetRole Role = CurrentRole();
+    if (Role == NetRole::Standalone)
         return;
+    const bool Client = Role == NetRole::Client;
     const ULONGLONG Now = GetTickCount64();
     if (!AfterClear)
     {
-        const uintptr_t Figure = OwnFigure();
+        const uintptr_t Figure = OwnFigure(Role);
         const uintptr_t Movement = MovementOf(Figure);
         const auto At = ActorLocation(Figure);
         if (!Figure || !Movement || !At)
         {
-            Core::Log::Warn("Busboden: Busplatz des Clients ohne eigene Figur, keine Bodenprüfung");
+            Core::Log::Warn("Busboden: Busplatz ({}) ohne eigene Figur, keine Bodenprüfung", Client ? "Client" : "Host");
             Bus = {};
             return;
         }
@@ -454,28 +506,51 @@ void NoteBusFloor(bool AfterClear)
         Bus.Movement = Movement;
         Bus.Bus = *At;
         Bus.Since = Now;
+        Bus.SinceRun = Clock.Advance(Now, !WorldRunning());
+        Bus.Catches = 0;
         Bus.Tracing = true;
-        Bus.Deciding = !TestHoldOff();
-        if (TestHoldOff())
+        // Die Testschalter gelten wie bisher nur beim Client.
+        Bus.Deciding = !(Client && TestHoldOff());
+        if (!Bus.Deciding)
             Core::Log::Warn("Busboden: Testschalter DDCOOP_TEST_CLIENT_BUS_HOLD_OFF, eigene Figur wird nicht gehalten");
-        DelayFloor(Movement, Bus.Bus);
+        if (Client)
+            DelayFloor(Movement, Bus.Bus);
     }
     else if (!Bus.Tracing || Bus.World != CurrentWorld() || !Objects::IsLive(Bus.Figure))
         return;
     const Floor F = ProbeFloor(Bus.Movement, Bus.Bus);
+    if (!AfterClear && F.Hit)
+    {
+        Bus.FloorBefore = Objects::RefTo(F.Component);
+        Bus.FloorOwnerBefore = Objects::RefTo(Memory::ReadPointer(F.Component + ComponentOwner).value_or(0));
+    }
+    // Boden vor der Freiräumung da, danach nicht: lebt er noch, und hat er Kollision?
+    if (AfterClear && !F.Hit && Bus.FloorBefore.Object)
+        Core::Log::Warn("Busboden: Boden nach der Freiräumung weg, Komponente lebt {}, Kollision {}, Actor lebt {}", Objects::IsLive(Bus.FloorBefore),
+                        Objects::IsLive(Bus.FloorBefore) ? static_cast<int>(CollisionOf(Bus.FloorBefore.Object)) : -1,
+                        Objects::IsLive(Bus.FloorOwnerBefore));
     const auto At = ActorLocation(Bus.Figure.Object);
-    Core::Log::Info("Busboden: {} Modus {} bei ({:.0f}, {:.0f}, {:.0f}), Tempo Z {:.0f}, {}, {}",
-                    AfterClear ? "nach der Freiräumung" : "Busplatz,", ModeOf(Bus.Movement), At ? At->X : 0, At ? At->Y : 0, At ? At->Z : 0,
-                    VelocityOf(Bus.Movement).Z, FloorText(F), CapsuleText(Bus.Figure.Object));
+    Core::Log::Info("Busboden: {} ({}) Modus {} bei ({:.0f}, {:.0f}, {:.0f}), Tempo Z {:.0f}, {}, {}, Weltzeit {}",
+                    AfterClear ? "nach der Freiräumung" : "Busplatz,", Client ? "Client" : "Host", ModeOf(Bus.Movement), At ? At->X : 0,
+                    At ? At->Y : 0, At ? At->Z : 0, VelocityOf(Bus.Movement).Z, FloorText(F), CapsuleText(Bus.Figure.Object),
+                    WorldRunning() ? "läuft" : "steht");
     if (Bus.Deciding)
         Bus.Deciding = Decide(F, Now);
 }
 
+uintptr_t BusFloorActor()
+{
+    return Bus.World == CurrentWorld() && Objects::IsLive(Bus.FloorOwnerBefore) ? Bus.FloorOwnerBefore.Object : 0;
+}
+
 void TickBusFloor(NetRole Role)
 {
-    if (Role != NetRole::Client)
+    if (Role == NetRole::Standalone)
         return;
-    TickFloorDelay();
+    const ULONGLONG Now = GetTickCount64();
+    const uint64_t Run = Clock.Advance(Now, !WorldRunning());
+    if (Role == NetRole::Client)
+        TickFloorDelay();
     if (!Bus.Tracing && !Bus.Deciding)
         return;
     if (Bus.World != CurrentWorld() || !Objects::IsLive(Bus.Figure))
@@ -483,24 +558,33 @@ void TickBusFloor(NetRole Role)
         Bus = {};
         return;
     }
-    const ULONGLONG Now = GetTickCount64();
     const Floor F = ProbeFloor(Bus.Movement, Bus.Bus);
     if (Bus.Deciding)
         Bus.Deciding = Decide(F, Now);
     if (!Bus.Tracing)
         return;
     const uint8_t Mode = ModeOf(Bus.Movement);
-    Bus.Steady = Mode == ModeWalking && F.Hit ? Bus.Steady + 1 : 0;
-    const bool Over = BusFloorTraceOver(Bus.Steady, Now - Bus.Since);
+    const auto At = ActorLocation(Bus.Figure.Object);
+    // Nach dem Loslassen doch durchgefallen: zurück an den Bus und wieder halten, bis Boden da ist.
+    if (!Bus.Deciding && At && CatchAtBus(true, Bus.Catches, Run - Bus.ReleasedRun) && BusFellThrough(At->Z, Bus.StandZ))
+    {
+        ++Bus.Catches;
+        Core::Log::Warn("Busboden: eigene Figur nach dem Loslassen bei Z {:.0f} durchgefallen (Stand Z {:.0f}), wieder am Bus gehalten ({}. Mal)",
+                        At->Z, Bus.StandZ, Bus.Catches);
+        Bus.Holding = false;
+        Bus.SinceRun = Run;
+        Bus.Deciding = Decide(Floor{}, Now); // ohne Boden: halten
+        return;
+    }
+    // Steter Gang zählt erst nach dem Loslassen; die Messung endet frühestens dann.
+    Bus.Steady = !Bus.Deciding && Mode == ModeWalking && F.Hit ? Bus.Steady + 1 : 0;
+    const bool Over = !Bus.Deciding && BusFloorTraceOver(Bus.Steady, Run - Bus.ReleasedRun);
     // Jeder der ersten Frames, danach nur bei Änderung von Modus oder Boden und am Ende.
     const bool Changed = Mode != Bus.LastMode || F.Hit != Bus.LastHit;
     Bus.LastMode = Mode, Bus.LastHit = F.Hit;
     if (++Bus.Frames <= BusFloorEveryFrames || Changed || Over)
-    {
-        const auto At = ActorLocation(Bus.Figure.Object);
-        Core::Log::Info("Busboden: Frame {}, +{} ms, Modus {}, Z {:.0f}, Tempo Z {:.0f}, {}", Bus.Frames, Now - Bus.Since, Mode, At ? At->Z : 0,
-                        VelocityOf(Bus.Movement).Z, FloorText(F));
-    }
+        Core::Log::Info("Busboden: Frame {}, +{} ms, Modus {}, Z {:.0f}, Tempo Z {:.0f}, {}{}", Bus.Frames, Now - Bus.Since, Mode, At ? At->Z : 0,
+                        VelocityOf(Bus.Movement).Z, FloorText(F), Bus.Deciding ? ", gehalten" : "");
     if (Over)
         Bus.Tracing = false;
 }
