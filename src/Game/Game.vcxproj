@@ -183,6 +183,8 @@
     <ClInclude Include="ReaperAnnouncementAdapter.h" />
     <ClInclude Include="ReaperAnnouncementPolicy.h" />
     <ClInclude Include="BloodAdapter.h" />
+    <ClInclude Include="ArmorAdapter.h" />
+    <ClInclude Include="ArmorPolicy.h" />
     <ClInclude Include="BloodPolicy.h" />
     <ClInclude Include="CharacterPolicy.h" />
     <ClInclude Include="EnemySoundAdapter.h" />

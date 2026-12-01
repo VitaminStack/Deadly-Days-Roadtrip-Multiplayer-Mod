@@ -34,6 +34,7 @@ struct Snapshot
 {
     std::vector<SavedItem> Items; // MyItems in replizierter Reihenfolge, ohne Belohnungen einer offenen Auswahl
     std::vector<Tile> Slots;      // Rucksackfelder, sortiert
+    float Armor = 0;              // Rüstungspunkte; das Inventar bringt nur das Maximum zurück (ArmorPolicy.h)
     bool operator==(const Snapshot&) const = default;
 };
 

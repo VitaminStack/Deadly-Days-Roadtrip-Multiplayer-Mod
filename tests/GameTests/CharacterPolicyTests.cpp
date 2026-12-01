@@ -7,14 +7,43 @@ using namespace Game;
 TEST_CASE("client-raumanzug: Anfrage des Clients vor dem Schritt des Hosts legt den Rucksack aus seiner Wahl an")
 {
     // Gemessen 01.12.2026: CreateDefaultBackpack des Clients kam beim Host mit Flag 0 vor dessen Schritt mit CD_Astronaut an.
-    CHECK(RedirectClientBackpack(true, false, false, true, true));
+    CHECK(ClientBackpackRequest(true, false, false, true, true) == BackpackRequest::WithChoice);
+    // Hot Join: neue PlayerId, die Wahl kommt rund 0,3 s nach dem Spawn. Nichts aus den Klassen-Vorgaben anlegen.
+    CHECK(ClientBackpackRequest(true, false, false, true, false) == BackpackRequest::Wait);
 }
 
-TEST_CASE("client-raumanzug: alles andere bleibt nativ")
+TEST_CASE("client-raumanzug: jede andere Anfrage bleibt nativ")
 {
-    CHECK_FALSE(RedirectClientBackpack(false, false, false, true, true)); // beim Client geht das RPC nur an den Host
-    CHECK_FALSE(RedirectClientBackpack(true, true, false, true, true));   // innerhalb des Schritts, Vorgaben schon gesetzt
-    CHECK_FALSE(RedirectClientBackpack(true, false, true, true, true));   // Rucksack schon da, nichts doppelt anlegen
-    CHECK_FALSE(RedirectClientBackpack(true, false, false, false, true)); // eigene Figur des Hosts
-    CHECK_FALSE(RedirectClientBackpack(true, false, false, true, false)); // Wahl noch nicht da
+    CHECK(ClientBackpackRequest(false, false, false, true, true) == BackpackRequest::Native); // beim Client geht das RPC nur an den Host
+    CHECK(ClientBackpackRequest(true, true, false, true, true) == BackpackRequest::Native);   // innerhalb des Schritts, Vorgaben gesetzt
+    CHECK(ClientBackpackRequest(true, false, true, true, true) == BackpackRequest::Native);   // Rucksack schon da, nichts doppelt
+    CHECK(ClientBackpackRequest(true, false, false, false, true) == BackpackRequest::Native); // eigene Figur des Hosts
+}
+
+TEST_CASE("client-raumanzug: Ausrüstungsschritt der Client-Figur beim Host nimmt die Wahl des Clients")
+{
+    // Wiedereinstieg 01.12.2026: Die neue Figur bekam ohne Wahl die Ausrüstung des Hosts (CD_Sherrif, 2 Items, 4 Felder).
+    CHECK(ChooseEquipmentStep(true, true, "", "CD_Sherrif") == EquipmentStep::Wait);
+    CHECK(ChooseEquipmentStep(true, true, "CD_Astronaut", "CD_Sherrif") == EquipmentStep::Wanted);
+    CHECK(ChooseEquipmentStep(true, true, "CD_Astronaut", "CD_Astronaut") == EquipmentStep::Given);
+    CHECK(ChooseEquipmentStep(true, false, "", "CD_Sherrif") == EquipmentStep::Given);             // eigene Figur des Hosts
+    CHECK(ChooseEquipmentStep(false, true, "CD_Sherrif", "CD_Astronaut") == EquipmentStep::Given); // Proxy beim Client
+}
+
+TEST_CASE("client-raumanzug: ohne Wahl läuft der Schritt nach der Wartezeit nativ")
+{
+    CHECK_FALSE(ChoiceWaitOver(1000, 1000 + ChoiceWaitMs - 1));
+    CHECK(ChoiceWaitOver(1000, 1000 + ChoiceWaitMs));
+    CHECK_FALSE(ChoiceWaitOver(1000, 500)); // Uhr vor dem Beginn: nicht abbrechen
+}
+
+TEST_CASE("client-raumanzug: der Abgleich wendet eine ausstehende Wahl nicht jede Sekunde neu an")
+{
+    // Host auf der Routenkarte (Pause): Der Zeitgeber des Spiels steht, das Anwenden kam jede Sekunde erneut.
+    CHECK(ApplyChoiceNow(false, false, false, true, 0, 1000));                           // erster Auftrag, auch in der Pause
+    CHECK_FALSE(ApplyChoiceNow(false, true, false, false, 1000, 2000));                  // steht noch aus
+    CHECK(ApplyChoiceNow(false, true, true, true, 1000, 2000));                          // jemand anderes hat inzwischen angewendet
+    CHECK(ApplyChoiceNow(false, true, false, false, 1000, 1000 + ReapplyAfterMs));       // Auftrag ging verloren
+    CHECK_FALSE(ApplyChoiceNow(false, true, false, true, 1000, 1000 + ReapplyAfterMs));  // in der Pause kann er nicht ankommen
+    CHECK_FALSE(ApplyChoiceNow(true, true, false, false, 1000, 1000 + ReapplyAfterMs));
 }

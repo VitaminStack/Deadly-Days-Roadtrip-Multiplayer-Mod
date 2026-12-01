@@ -14,11 +14,15 @@
 // CreateDefaultBackpack, danach HasCreatedDefaultBackpack). Der eigene Schritt des Clients schickt dieses RPC ohne Parameter an
 // den Host, der es mit den Vorgaben ausführt, die das Inventar dort gerade hat. Kommt es vor dem Schritt des Hosts an, sind das
 // die Klassen-Vorgaben (4 Felder, Pistole), und der Astronaut verliert seinen Anzug. Der Host führt dann stattdessen den
-// Ausrüstungsschritt mit der Wahl dieses Spielers aus.
+// Ausrüstungsschritt mit der Wahl dieses Spielers aus. Fehlt die Wahl noch (Hot Join, neue PlayerId), wartet der Schritt auf
+// sie, höchstens ChoiceWaitMs; sonst bekäme die Figur die Ausrüstung des Hosts. Regeln in CharacterPolicy.h.
+#include <windows.h>
+
 #include <map>
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "Core/Hooks.h"
 #include "Core/Log.h"
@@ -28,6 +32,7 @@
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/PauseAdapter.h"
 #include "Game/Reflection.h"
 
 namespace Game::Patches
@@ -74,6 +79,22 @@ struct
     uint64_t Applied = 0;
     bool InEquipmentStep = false; // ein Ausrüstungsschritt dieser Instanz läuft gerade
     uint64_t Redirected = 0;
+    // Eigene Aufträge je Applier: welche Wahl, was damals angewendet war, wann. Gegen erneutes Anwenden in der Pause.
+    struct Request
+    {
+        std::string Name, AppliedThen;
+        uint64_t Since = 0;
+    };
+    std::map<uintptr_t, Request> Requests;
+    // Ausrüstungsschritte, die auf die Wahl ihres Spielers warten. Given: Definition des aufgeschobenen Schritts, 0 wenn nur die
+    // Anfrage des Clients (CreateDefaultBackpack) kam.
+    struct Waiting
+    {
+        Objects::Ref Applier;
+        uintptr_t Given = 0;
+        uint64_t Since = 0;
+    };
+    std::vector<Waiting> Waits;
 } C;
 
 uintptr_t Pointer(uintptr_t Address)
@@ -149,6 +170,7 @@ const std::string* WantedFor(uintptr_t Pawn)
 
 void Apply(uintptr_t Applier, uintptr_t Definition, const char* Why)
 {
+    C.Requests[Applier] = {Memory::NameOf(Definition), AppliedName(Applier), GetTickCount64()};
     reinterpret_cast<ApplyDefinitionFn>(At(ApplyDefinition))(Applier, Definition);
     if (++C.Applied <= 20)
         Core::Log::Info("Charakterwahl: {} eines anderen Spielers angewendet ({})", Memory::NameOf(Definition), Why);
@@ -167,14 +189,56 @@ void __fastcall ApplyInitialHook(uintptr_t Applier)
     OriginalApplyInitial(Applier);
 }
 
-void __fastcall StartEquipmentHook(uintptr_t Applier, uintptr_t Definition)
+uintptr_t ApplierOf(uintptr_t Pawn);
+
+void RunEquipmentStep(uintptr_t Applier, uintptr_t Definition)
 {
     const bool Outer = std::exchange(C.InEquipmentStep, true);
     OriginalStartEquipment(Applier, Definition);
     C.InEquipmentStep = Outer;
 }
 
-uintptr_t ApplierOf(uintptr_t Pawn);
+// Merkt einen Ausrüstungsschritt, der auf die Wahl wartet. Je Applier ein Eintrag, eine bekannte Definition bleibt erhalten.
+void WaitForChoice(uintptr_t Applier, uintptr_t Given, const char* What)
+{
+    for (auto& Wait : C.Waits)
+        if (Wait.Applier.Object == Applier && Objects::IsLive(Wait.Applier))
+        {
+            if (Given)
+                Wait.Given = Given;
+            return;
+        }
+    const Objects::Ref Held = Objects::RefTo(Applier);
+    if (!Held.Object || C.Waits.size() >= 16)
+        return;
+    C.Waits.push_back({Held, Given, GetTickCount64()});
+    Core::Log::Info("Charakterwahl: {} der Client-Figur wartet auf die Wahl ihres Spielers", What);
+}
+
+void __fastcall StartEquipmentHook(uintptr_t Applier, uintptr_t Given)
+{
+    const uintptr_t Pawn = Pointer(Applier + ComponentOwner);
+    const bool Remote = RemoteFigure(Pawn);
+    const std::string* Name = Remote ? WantedFor(Pawn) : nullptr;
+    switch (ChooseEquipmentStep(CurrentRole() == NetRole::Host, Remote, Name ? *Name : std::string{}, Memory::NameOf(Given)))
+    {
+    case EquipmentStep::Wait:
+        WaitForChoice(Applier, Given, "Ausrüstungsschritt");
+        return;
+    case EquipmentStep::Wanted:
+        if (const uintptr_t Wanted = Definition(*Name))
+        {
+            if (++C.Redirected <= 20)
+                Core::Log::Info("Charakterwahl: Ausrüstung des Clients aus {} statt {}", *Name, Memory::NameOf(Given));
+            RunEquipmentStep(Applier, Wanted);
+            return;
+        }
+        break;
+    case EquipmentStep::Given:
+        break;
+    }
+    RunEquipmentStep(Applier, Given);
+}
 
 // Figur, der dieses Inventar gehört: Owner der Komponente ist der PlayerState, dessen PawnPrivate die Figur.
 uintptr_t PawnOfInventory(uintptr_t Inventory)
@@ -188,17 +252,58 @@ void __fastcall CreateBackpackHook(uintptr_t Inventory, uintptr_t Frame)
 {
     const auto Created = Reflection::Property(BackpackCreatedSpec);
     const uintptr_t Pawn = Created ? PawnOfInventory(Inventory) : 0;
-    const std::string* Name = Pawn ? WantedFor(Pawn) : nullptr;
-    if (Created && RedirectClientBackpack(CurrentRole() == NetRole::Host, C.InEquipmentStep,
-                                          Memory::Read<uint8_t>(Inventory + Created->Offset).value_or(1) != 0, RemoteFigure(Pawn), Name != nullptr))
-        if (const uintptr_t Applier = ApplierOf(Pawn), Wanted = Definition(*Name); Applier && Wanted)
+    const bool Remote = RemoteFigure(Pawn);
+    const std::string* Name = Remote ? WantedFor(Pawn) : nullptr;
+    const uintptr_t Applier = Remote ? ApplierOf(Pawn) : 0;
+    if (Created && Applier)
+        switch (ClientBackpackRequest(CurrentRole() == NetRole::Host, C.InEquipmentStep,
+                                      Memory::Read<uint8_t>(Inventory + Created->Offset).value_or(1) != 0, Remote, Name != nullptr))
         {
-            if (++C.Redirected <= 20)
-                Core::Log::Info("Charakterwahl: Rucksack des Clients aus {} angelegt, nicht aus den Vorgaben (Anfrage vor dem Schritt des Hosts)", *Name);
-            StartEquipmentHook(Applier, Wanted);
+        case BackpackRequest::WithChoice:
+            if (const uintptr_t Wanted = Definition(*Name))
+            {
+                if (++C.Redirected <= 20)
+                    Core::Log::Info("Charakterwahl: Rucksack des Clients aus {} angelegt, nicht aus den Vorgaben (Anfrage vor dem Schritt des Hosts)", *Name);
+                RunEquipmentStep(Applier, Wanted);
+                return;
+            }
+            break;
+        case BackpackRequest::Wait:
+            WaitForChoice(Applier, 0, "Rucksack-Anfrage");
             return;
+        case BackpackRequest::Native:
+            break;
         }
     OriginalCreateBackpack(Inventory, Frame);
+}
+
+// Aufgeschobene Ausrüstungsschritte: mit der Wahl ausführen, sobald sie da ist; nach ChoiceWaitMs nativ.
+void TickWaits()
+{
+    if (C.Waits.empty())
+        return;
+    const uint64_t Now = GetTickCount64();
+    std::erase_if(C.Waits, [Now](const auto& Wait)
+    {
+        if (!Objects::IsLive(Wait.Applier))
+            return true;
+        const uintptr_t Applier = Wait.Applier.Object;
+        const uintptr_t Pawn = Pointer(Applier + ComponentOwner);
+        const std::string* Name = WantedFor(Pawn);
+        if (const uintptr_t Wanted = Name ? Definition(*Name) : 0)
+        {
+            Core::Log::Info("Charakterwahl: Ausrüstung des Clients aus {} angelegt, {} ms nach dem Schritt", *Name, Now - Wait.Since);
+            RunEquipmentStep(Applier, Wanted);
+            return true;
+        }
+        if (!ChoiceWaitOver(Wait.Since, Now))
+            return false;
+        const uintptr_t Given = Alive(Wait.Given) ? Wait.Given : Definition(AppliedName(Applier));
+        Core::Log::Warn("Charakterwahl: keine Wahl des Clients nach {} ms, Ausrüstung nativ aus {}", Now - Wait.Since, Given ? Memory::NameOf(Given) : "-");
+        if (Given)
+            RunEquipmentStep(Applier, Given);
+        return true;
+    });
 }
 
 // Applier-Komponente der Figur, direkt aus ADDCharacter.CharacterDefinitionApplier. Eine volle GObjects-Suche hielt den Frame
@@ -286,13 +391,32 @@ std::span<const Patch> CharacterPatches()
 // Sekunden-Abgleich: Änderungen der Gegenseite in der MetaBase und Figuren, die vor der ersten Nachricht entstanden.
 void TickCharacters(NetRole Role, bool Second)
 {
-    if (!Second || Role == NetRole::Standalone || C.Choices.empty())
+    if (Role == NetRole::Standalone)
+    {
+        C.Waits.clear();
+        C.Requests.clear();
         return;
-    ForEachRemoteFigure([](uintptr_t Pawn)
+    }
+    TickWaits();
+    if (!Second)
+        return;
+    std::erase_if(C.Requests, [](const auto& Entry) { return !Alive(Entry.first) || !Objects::IsA(Entry.first, "CharacterDefinitionApplier"); });
+    if (C.Choices.empty())
+        return;
+    const uint64_t Now = GetTickCount64();
+    const auto Time = Game::Pause::ReadWorldTime();
+    const bool Paused = Time && (Time->Pauser || Time->Dilation < 0.01f);
+    ForEachRemoteFigure([Now, Paused](uintptr_t Pawn)
     {
         const std::string* Name = WantedFor(Pawn);
         const uintptr_t Applier = Name ? ApplierOf(Pawn) : 0;
-        if (!Applier || AppliedName(Applier) == *Name)
+        if (!Applier)
+            return;
+        const std::string Applied = AppliedName(Applier);
+        const auto Request = C.Requests.find(Applier);
+        const bool RequestedThis = Request != C.Requests.end() && Request->second.Name == *Name;
+        if (!ApplyChoiceNow(Applied == *Name, RequestedThis, RequestedThis && Request->second.AppliedThen != Applied, Paused,
+                            RequestedThis ? Request->second.Since : 0, Now))
             return;
         if (const uintptr_t Wanted = Definition(*Name))
             Apply(Applier, Wanted, "Änderung");

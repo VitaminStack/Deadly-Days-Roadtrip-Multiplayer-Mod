@@ -76,6 +76,11 @@ und der Host in MetaBase oder Hauptmenü verwerfen die Bilder. Testschalter `DDC
 unterscheidet; `=2` legt zusätzlich den Anzug des Astronauten in den Rucksack. `Test-Rejoin.ps1 -SettleSeconds 15` wartet lange genug auf
 die Rückgabe.
 
+Rüstung (`client-raumanzug`): Das Bild merkt sich auch die Rüstungspunkte. Die neue Figur beginnt mit der Rüstung ihrer Startausrüstung
+(der Host wartet mit dem Ausrüstungsschritt auf die Wahl des Clients). Zurückgegebene Rüstungs-Items heben nur das Maximum; der Host setzt
+die Punkte danach auf den Stand beim Trennen, höchstens das Maximum, und nimmt nichts weg (das Spiel füllt zum Missionsbeginn selbst auf).
+Gemessen am 01.12.2026: 4 von 5 beim Trennen, neue Figur 3 von 3, nach der Rückgabe 4 von 5 bei Host und Client.
+
 Nicht enthalten: Powerups (`PowerUpInventory_Player1`), Glücksschutz und die Kistenstufen des Inventars (`levelUpCrateLevels`), Modifikatoren
 und Community-Namen einzelner Items. Vermutung: Powerups gehen beim Wiederbeitritt ebenso verloren, nicht geprüft.
 
