@@ -6,30 +6,47 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 
 - Das Spiel kennt nur lokales Coop mit zwei `LocalPlayer`. Die Mod trägt den entfernten Spieler beim Host als P2 in die native Coop-Logik ein, ohne zweiten `LocalPlayer`.
 - Der Host spawnt den entfernten Spieler, hält ihn in `SpawnedPlayers`, übernimmt seine Position und verliert ihn weder am Busplatz noch beim Run-Ende.
-- An den Bus setzt der Client seine eigene Figur selbst, in seiner eigenen Kartenerzeugung; der Busplatz des Hosts bewegt sie nicht. Die Zeilen `Spawn-Messung` im Log zeigen das in den ersten 30 s jeder Missionswelt. Dieser Busplatz läuft nur, wenn die eigene Figur da ist, sobald die Erzeugung ihn erreicht; sonst bleiben Figur und Bus fern vom Busort. Darum wartet der Client mit seiner Erzeugung auf die eigene Figur, höchstens 10 s (beim Wiederbeitritt rund 0,5 bis 0,9 s). Fehlt am Busort noch der Boden (Bodenprüfung der Bewegung, `K2_ComputeFloorDist`), hält die Mod die eigene Figur dort, bis er da ist, höchstens 5 s; im Log `Busboden: …`.
+- An den Bus setzt der Client seine eigene Figur selbst, in seiner eigenen Kartenerzeugung; der Busplatz des Hosts bewegt sie nicht. Die Zeilen `Spawn-Messung` im Log zeigen das in den ersten 30 s jeder Missionswelt. Dieser Busplatz läuft nur, wenn die eigene Figur da ist, sobald die Erzeugung ihn erreicht; sonst bleiben Figur und Bus fern vom Busort. Darum wartet der Client mit seiner Erzeugung auf die eigene Figur, höchstens 10 s (beim Wiederbeitritt rund 0,5 bis 0,9 s). Die Freiräumung am Busplatz schont außer den Spielerfiguren auch den Actor des Bodens am Bus. Host und Client halten am Busplatz je ihre eigene Figur am Busort, solange die Weltzeit steht (Ladepause des nativen Ladeablaufs) oder dort kein Boden ist (Bodenprüfung der Bewegung, `K2_ComputeFloorDist`), höchstens 5 s laufende Weltzeit. Dann setzen sie die Figur knapp über den Boden statt mit der Kapsel hinein und fangen sie in den ersten 3 s laufender Weltzeit bis zu dreimal wieder am Bus auf, falls sie trotzdem durchfällt. Lokal, ohne Nachricht; im Log `Busboden: …`.
 - Lokale Eingabegeräte bleiben im Netzwerkspiel beim eigenen Spieler; ohne Netzwerk bleibt das Spiel unverändert.
 - Beide sehen eine gemeinsame Kamera. Der Client nimmt die Kamera-Spieler aus der `PlayerArray` statt aus dem GameMode.
 - Der Client macht die Mesh-Bauteile aller nicht replizierten Kacheln (`MapTile`, MetaBase-Kacheln) im ersten Bild jeder Welt und danach jede Sekunde vorab statisch, im Log `Kamera: … Kacheln vorab statisch gemacht`. Auf einem beweglichen Boden schickt der Client seinen Ort relativ zum Boden; der Host kennt die Kachel nicht und setzte die Client-Figur dann für einen Zug nahe den Weltursprung, die gemeinsame Kamera zog mit (`opt-kamera-ruck`, darum `ModVersion` 27, [Kontrollprotokoll](../CONTROL_PROTOCOL.md#kachelboden-beim-client-mod-kompatibilität-27)). Andere bewegliche, nicht replizierte Böden stellt die Mod erst unter der Figur um, im Log `Kamera: Boden erst unter der Figur statisch gemacht`.
 - Nach dem Dodge (`GA_Dash`) repariert die Mod beim Client Reibung und Schwerkraft; die Figur des Clients dodgt bei HP 0 nicht.
-- Lauftempo und Beschleunigung: Das Spiel setzt `MaxWalkSpeed` (gleich dem Attribut `MovementSpeed`) und `MaxAcceleration` (3,5-faches Attribut) nur beim Host. Beim Client übernimmt die Mod beide Werte bei jeder Änderung des replizierten Attributs, für die eigene und für fremde Figuren. Upgrades, Items, Trefferbremse und Kriechen im Tod bucht weiter nur der Host, es gibt keine eigene Nachricht. Lesewerkzeug: `tools/spike/movement_speed.py`.- Die Figurenwahl der MetaBase geht in beide Richtungen; der Host spielt mit der Definition des Clients.
+- Lauftempo und Beschleunigung: Das Spiel setzt `MaxWalkSpeed` (gleich dem Attribut `MovementSpeed`) und `MaxAcceleration` (3,5-faches Attribut) nur beim Host. Beim Client übernimmt die Mod beide Werte bei jeder Änderung des replizierten Attributs, für die eigene und für fremde Figuren. Upgrades, Items, Trefferbremse und Kriechen im Tod bucht weiter nur der Host, es gibt keine eigene Nachricht. Lesewerkzeug: `tools/spike/movement_speed.py`.
+- Die Figurenwahl der MetaBase geht in beide Richtungen; der Host spielt mit der Definition des Clients. Rucksackform und Startausrüstung
+  (beim Astronauten der Anzug `ItemData_SpaceSuite_Character`, Rüstung 3) legt der Ausrüstungsschritt des Appliers einmal an: Er schreibt die
+  Vorgaben der Definition ins Inventar und ruft das Server-RPC `CreateDefaultBackpack`, danach gilt `HasCreatedDefaultBackpack`. Der eigene
+  Schritt des Clients schickt dieses RPC ohne Vorgaben an den Host; kam es dort vor dem Schritt des Hosts an, entstand der Rucksack aus den
+  Klassen-Vorgaben (4 Felder, Pistole) und der Anzug fehlte (`client-raumanzug`, Live-Test 01.12.2026). Der Host führt in diesem Fall den
+  Ausrüstungsschritt mit der Wahl des Spielers aus, im Log `Charakterwahl: Rucksack des Clients aus … angelegt`. Kommt die Anfrage erst
+  danach, lässt der Host sie aus (`… ausgelassen, Wirkungen bleiben`): Mit angelegtem Rucksack baut der native Rumpf nur alle
+  Rucksack-Wirkungen neu auf. Dieser zweite Effektsatz fiel beim Wiedereinstieg in die erste Replikation der Figur, und beim Client blieb in
+  2 von 10 Runden der erste, beim Host schon entfernte Satz zusätzlich stehen (Anzug doppelt, Maximum 8 statt 5). Warum der alte Satz
+  verspätet ankommt, ist Vermutung (ein verlorenes zuverlässiges Paket, das Unreal unverändert neu schickt).
+- Die Figur eines Clients bekommt beim Host im Ausrüstungsschritt immer die Wahl ihres Spielers. Fehlt die noch (Hot Join und
+  Wiedereinstieg: neue PlayerId, die Wahl kommt 30 bis 300 ms nach dem Spawn), wartet der Schritt auf sie, höchstens 5 s. Dann wendet der
+  Host die Wahl (oder nach der Wartezeit die native Definition) ganz neu an, nicht nur den Schritt: Die Rüstung der Startausrüstung füllt
+  das Spiel erst in den Schritten danach. Vorher bekam die Figur zuerst die Ausrüstung des Hosts. Im Log
+  `Charakterwahl: Ausrüstungsschritt der Client-Figur wartet …`.
+- Das Spiel wendet eine Definition über einen Zeitgeber im nächsten Bild an, der in der Pause (Laden, Routenkarte) steht. Der Abgleich
+  wendet eine ausstehende Wahl darum nicht erneut an: in der Pause gar nicht, sonst frühestens nach 10 s. Regeln in `CharacterPolicy.h`.
 
 ## Code
 
 | Datei | Aufgabe | Test |
 |---|---|---|
 | `src/Game/PlayerPatches.cpp` | Host: Spawn, Spielerindex, `SpawnedPlayers`, Position, Busplatz, Run-Ende | `tests/GameTests/PatchTests.cpp` |
-| `src/Game/BusFloorPatches.cpp`, `src/Game/BusFloorPolicy.h` | Client: Boden am eigenen Busplatz prüfen, Figur ohne Boden am Busort halten | `tests/GameTests/BusFloorPolicyTests.cpp` |
+| `src/Game/BusFloorPatches.cpp`, `src/Game/BusFloorPolicy.h` | Host und Client: Boden am eigenen Busplatz prüfen, Figur in der Ladepause und ohne Boden am Busort halten, über dem Boden loslassen, auffangen | `tests/GameTests/BusFloorPolicyTests.cpp` |
 | `src/Game/MapPatches.cpp`, `src/Game/MapPolicy.h` | Client: Erzeugung wartet auf die eigene Figur, damit sein Busplatz läuft | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/RemoteP2Patches.cpp`, `src/Game/RemoteP2Policy.h` | Host: entfernter Spieler als P2 | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/LocalDevicePatches.cpp`, `src/Game/LocalDevicePolicy.h` | Lokale Geräte bleiben bei Spieler 0 | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/CameraPatches.cpp`, `src/Game/TileFloorPolicy.h` | Gemeinsame Kamera, Kacheln vorab statisch, Bewegungs-Restrictor ohne GameState | `tests/GameTests/PatchTests.cpp` (Restrictor), `tests/GameTests/TileFloorPolicyTests.cpp` |
 | `src/Game/MovementPatches.cpp`, `src/Game/MovementPolicy.h`, `src/Game/DashAdapter.h` | Dodge-Reparaturen, Lauftempo und Beschleunigung aus dem Attribut, fremde Figur folgt repliziertem Ort | `tests/GameTests/PatchTests.cpp`, `tests/NetTests/MovementTests.cpp` |
-| `src/Game/CharacterPatches.cpp`, `src/Sync/Players/CharacterSync.cpp` | Figurenwahl in beide Richtungen | – |
+| `src/Game/CharacterPatches.cpp`, `src/Game/CharacterPolicy.h`, `src/Sync/Players/CharacterSync.cpp` | Figurenwahl in beide Richtungen, Rucksack des Clients aus seiner Wahl | `tests/GameTests/CharacterPolicyTests.cpp` |
 | `src/Game/ClientPatches.cpp` | Client: Stellen, die Host-Objekte erwarten | `tests/GameTests/PatchTests.cpp` |
 
 ## Offene Fehler
 
-- Client fällt live im Labyrinth-Event durch die Karte, Ursache offen. Die Vermutung „Host setzt die Figuren zu früh an den Bus“ ist widerlegt, siehe [spawn-nach-kartenaufbau](../faelle/spawn-nach-kartenaufbau.md). Bearbeitet sind zwei Ursachen: [busplatz-vor-figur](../faelle/busplatz-vor-figur.md) (Erzeugung des Clients vor seiner eigenen Figur; beim Wiederbeitritt belegt und behoben, beim Zonenstart über zwei PCs weiter Vermutung) und [busplatz-ohne-boden](../faelle/busplatz-ohne-boden.md) (Boden am Bus noch ohne Kollision; auf einem PC nie gesehen, mit Testschalter nachgestellt, die Mod hält die Figur jetzt bis zum Boden).
+- Im Labyrinth-Event nahm die Freiräumung am Busplatz des Hosts in der Ladepause die Kachel unter dem Bus weg (`BP_Labyrinth_Entrance_C`), live fielen am 01.12. beide Figuren. Die Freiräumung schont jetzt auf beiden Seiten den Actor des Bodens am Bus; auf einem PC 3 von 3 Zonen sauber, Bestätigung zu zweit offen ([busplatz-ohne-boden](../faelle/busplatz-ohne-boden.md)). Die Vermutung „Host setzt die Figuren zu früh an den Bus“ ist widerlegt, siehe [spawn-nach-kartenaufbau](../faelle/spawn-nach-kartenaufbau.md). Bearbeitet sind zwei Ursachen: [busplatz-vor-figur](../faelle/busplatz-vor-figur.md) (Erzeugung des Clients vor seiner eigenen Figur; beim Wiederbeitritt belegt und behoben, beim Zonenstart über zwei PCs weiter Vermutung) und [busplatz-ohne-boden](../faelle/busplatz-ohne-boden.md) (Boden am Bus noch ohne Kollision; auf einem PC nie gesehen, mit Testschalter nachgestellt, die Mod hält die Figur jetzt bis zum Boden).
 
 ## Historie
 

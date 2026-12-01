@@ -267,19 +267,19 @@ TEST_CASE("Diagnostics remain independent of lobby refreshes and pending actions
     Model.Bind([&](UI::LobbyRequest) { ++Calls; });
     Model.Publish(Offline());
     REQUIRE(Model.Submit({UI::LobbyAction::Create}));
-    Model.PublishDiagnostics("Desync: ABWEICHUNG Inventar");
+    Model.PublishDiagnostics("Desync: MISMATCH Inventory");
     auto Status = Offline();
     Status.Message = "Lobby refresh";
     Model.Publish(Status);
     const auto View = Model.Snapshot();
-    CHECK(View.Diagnostics == "Desync: ABWEICHUNG Inventar");
+    CHECK(View.Diagnostics == "Desync: MISMATCH Inventory");
     CHECK(View.Status.Message == "Lobby refresh");
     CHECK(View.Pending);
     Dispatcher.Drain();
     CHECK(Calls == 1);
     Model.PublishDiagnostics(std::string(600, 'x'));
     CHECK(Model.Snapshot().Diagnostics.size() == 512);
-    CHECK(View.Diagnostics == "Desync: ABWEICHUNG Inventar");
+    CHECK(View.Diagnostics == "Desync: MISMATCH Inventory");
 }
 
 TEST_CASE("Notice is independent of lobby status and diagnostics, bounded and removable")
@@ -287,10 +287,10 @@ TEST_CASE("Notice is independent of lobby status and diagnostics, bounded and re
     Core::Dispatcher Dispatcher;
     UI::OverlayModel Model(Dispatcher);
     CHECK(Model.Snapshot().Notice.empty());
-    Model.PublishNotice("Der Host hat das Spiel angehalten");
+    Model.PublishNotice("A player paused the game");
     Model.Publish(Offline());
     Model.PublishDiagnostics("Desync: ok");
-    CHECK(Model.Snapshot().Notice == "Der Host hat das Spiel angehalten");
+    CHECK(Model.Snapshot().Notice == "A player paused the game");
     CHECK(Model.Snapshot().Diagnostics == "Desync: ok");
     Model.PublishNotice(std::string(400, 'x'));
     CHECK(Model.Snapshot().Notice.size() == 256);
@@ -371,4 +371,36 @@ TEST_CASE("Coop mode is chosen only without a session and outside a run, never w
     View.Status.ModeLocked = false;
     View.Pending = true;
     CHECK_FALSE(UI::OverlayModel::CanSubmit(View, Shared));
+}
+
+TEST_CASE("Dev threat buttons work for host and solo, not for the client")
+{
+    Core::Dispatcher Dispatcher;
+    UI::OverlayModel Model(Dispatcher);
+    CHECK(Model.RequestDev(UI::DevButton::ThreatUp));
+    auto Status = Offline();
+    Status.State = UI::SessionState::Playing;
+    Status.Role = UI::SessionRole::Host;
+    Model.Publish(Status);
+    CHECK(Model.RequestDev(UI::DevButton::ThreatDown));
+    CHECK(Model.TakeDevRequests() == ((1u << 6) | (1u << 7)));
+    Status.Role = UI::SessionRole::Client;
+    Model.Publish(Status);
+    CHECK_FALSE(UI::OverlayModel::CanDevButton(Model.Snapshot(), UI::DevButton::ThreatUp));
+    CHECK_FALSE(Model.RequestDev(UI::DevButton::ThreatUp));
+    CHECK(Model.RequestDev(UI::DevButton::ToggleGodmode));
+    CHECK(Model.TakeDevRequests() == (1u << 3));
+}
+
+TEST_CASE("Dev status is published for the window and the last action is bounded")
+{
+    Core::Dispatcher Dispatcher;
+    UI::OverlayModel Model(Dispatcher);
+    CHECK_FALSE(Model.Snapshot().Dev.Godmode);
+    CHECK(Model.Snapshot().Dev.Threat == -1);
+    Model.PublishDev({true, 35, std::string(300, 'x')});
+    const auto View = Model.Snapshot();
+    CHECK(View.Dev.Godmode);
+    CHECK(View.Dev.Threat == 35);
+    CHECK(View.Dev.Last.size() == 128);
 }

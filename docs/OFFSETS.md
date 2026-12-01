@@ -186,8 +186,9 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `InventoryComponent::SetRewardItems` | `0x5979B30` | `(this, TArray*, Level)`, öffnet das Panel |
 | `InventoryPanel.HandleConfirmButton` | `0x5A6CB20` | liest `+0x7A0`, dann `+0x3E0`; bricht bei `IsDragging` (`+0x790`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
-| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest `InventoryComponent` bei `+0x370` ohne Prüfung; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus (`airdrop-dodge-absturz`) |
-| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | `void(this)`; ruft `SetupInventory`, lädt danach `[this+0x370]` und gibt es an `0x59660C0` weiter (addiert `0x100`, liest `[+8]`): ohne Inventar Lesen bei `0x108`. Sechs direkte Aufrufer. Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus (`airdrop-auswahl-absturz`) |
+| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest das Inventar bei `+0x370` ungeprüft; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook in `RewardPatches.cpp` lässt ihn ohne Inventar aus |
+| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | `void(this)`; ruft `SetupInventory`, liest danach `[this+0x370]+0x108` ungeprüft; sechs direkte Aufrufer. Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus |
+| `InventoryPanel`, Init | `0x5A92AD0`, Flag `+0x35D` | läuft bei `+0x35D` null, setzt es auch ohne PlayerState (`+0x370` leer). Hook in `RewardPatches.cpp` |
 | `DefaultFocusableButton.ParentPanel` | `+0x3A8` | Panel des Knopfs (UUserWidget); der Bestätigen-Knopf des Inventar-Panels heißt `MainButton`, gefärbt über `UserWidget.SetColorAndOpacity` (`bestaetigen-alle`) |
 | `InventoryPanel.SnapRepresentationToTile` | `0x5A92030` | richtet UI und Pixelpositions-Cache an einem Feld aus (Feld mal 66 px, Ausgleich nur bei Drehung 1 und 3); der native Ablage-Weg übergibt nicht den Pivot, vermutlich die obere linke Ecke der belegten Fläche; reflektierte Parameter: ItemRepresentation `+0`, FIntVector2 `+8`, CanvasPanel `+0x10`, Größe `0x18` |
 | `UItemRepresentation`, Größe aus der Itemform | `0x5AB5120` | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
@@ -655,16 +656,15 @@ aus der Reflection (`ActiveGameplayEffect`, `PropertiesSize`) im laufenden Spiel
 
 ## Schadenszahlen (`opt-schadenszahlen`)
 
-Build `26495302`, Disassembly und Live-Speicher, Befund in [Schadenszahlen beim Client](archive/GAME_ANALYSIS.md#schadenszahlen-beim-client-opt-schadenszahlen).
+Build `26786272`, Befund in [Schadenszahlen beim Client](archive/GAME_ANALYSIS.md#schadenszahlen-beim-client-opt-schadenszahlen), Treffer-Blut in der [Fallakte](faelle/client-treffer-blut.md).
 
 | Stelle | Wert |
 |---|---|
-| Schadenszahl-Handler des `ADDPlayerController` | `0x5A22DB0(Controller, FDamageInformation*)`, Prolog `48 8B C4 48 89 58 18 55 56 57`; Aufrufer im Schadenspfad `0x5816538`, `0x5816C42` |
-| `FDamageInformation`, Konstruktor | `0x56591B0`, Prolog `48 89 5C 24 10 48 89 4C 24 08` |
-| `TagMagnitudes` freigeben | `0x12BC260`, Prolog `48 89 5C 24 08 57 48 83 EC 30`; `FMemory::Free` `0x12F85E0`, Prolog `48 85 C9 74 2E 53 48 83 EC 20` |
-| `FDamageInformation` (0xA0) | `Damage` `0x0`, schwache Zeiger `DamagedActor` `0x4`, `DamagedAvatarActor` `0xC`, `InstigatedBy` `0x14`, `DamageCauser` `0x1C`, `SourceObject` `0x24`, `HitDirection` `0x30`, `DamageFlags` `0x48`, `TagMagnitudes` `0x50` |
-| `ADDPlayerController` | `DamageNumberClass` `0x940` (`BP_FloatingText_C`), `EnableDamageNumbersSettingInstance` `0x950`, letzter Ort `0x8C0` |
-| `ShowDamageText` | Exec-Thunk `0x569BCD0`, Implementierung `0x5A94C80`, Pool-Rückruf `0x5A093F0` |
+| Schadenszahl-Handler des `ADDPlayerController` | `0x5A25B30(Controller, FDamageInformation*)`, Aufrufer `0x5817D72` im Treffer-Override von `AEnemyBase` (`0x5817C50`, VTable `+0xA08`) |
+| `FDamageInformation` | Konstruktor `0x5659A70`, `TagMagnitudes` freigeben `0x12BC260`, `FMemory::Free` `0x12F85E0` |
+| `FDamageInformation` (0xA0) | `Damage` `0x0`, schwache Zeiger `DamagedActor` `0x4`, `DamagedAvatarActor` `0xC`, `InstigatedBy` `0x14`, `DamageCauser` `0x1C`, `SourceObject` `0x24`, `DamageFlags` `0x48`, `TagMagnitudes` `0x50` |
+| `ADDPlayerController` | `DamageNumberClass` `0x940` (`BP_FloatingText_C`), `EnableDamageNumbersSettingInstance` `0x950` |
+| VFX-Spawner der Gegner | `0x581ED50(Gegner, System, FVfxSettings*, float Skala)`; `AEnemyBase.HitVfx` `0x7F8`, `HitVfxSettings` `0x800`, Effekt-Skala `0x9E4` (float, belegt bei `0x57FEA24`) |
 
 ## Dev-Tab (`opt-dev-tab`, Entwicklerwerkzeug)
 
@@ -735,17 +735,18 @@ Das SDK stammt vom Vorgänger-Build; die Werte unten lieferten im Spiel plausibl
 | `InventoryPanel.UpgradeDroppedItem` | `0x5A9D370`, Exec-Thunk `0x571E400`; ruft `UpgradeItems` (`0x5984CD0`) bei `0x5A9D71E` |
 | Exec-Thunks | `RemoveFromBackpack` `0x5718980`, `UnoccupyBackpackSlots` `0x56627D0`, `RemoveEquippedWeapon` `0x56C6F80` (Implementierung `0x581C860`), `AddEquippedWeapon` `0x56B9050` (`0x57FE920`) |
 
-## Charakterwahl (`charakter-wahl`)
+## Charakterwahl (`charakter-wahl`, `client-raumanzug`)
 
-Build `26495302`, Disassembly und SDK, im Spieltest vom 10.11.2026 belegt.
+Build `26786272`, Disassembly, SDK und Spieltest 01.12.2026.
 
 | Stelle | Wert |
 |---|---|
-| `UCharacterDefinitionApplier::ApplyInitialCharacterDefinition` | `0x5837220`, Prolog `40 57 48 83 EC 20 80 B9 10 01` |
-| Definition anwenden (intern, aus `CharacterSelectionChanged`) | `0x5840DF0(Applier, Definition)`, Prolog `48 89 5C 24 10 48 89 74 24 18` |
-| `UCharacterDefinitionApplier` | `AppliedCharacterDefinition` (`TSoftObjectPtr`, Assetname bei `+0x10`) `0xE8` |
-| `UCharacterSelectionManager` | `CharacterDefinitions` `0x58`, `SelectedCharacters` (`TMap<int32, Def*>`) `0x68`, `SelectedCharacterID` `0xB8` |
-| Spielerindex des Appliers | vfunc `+0x330` von `Pawn.Controller.Player`, ohne LocalPlayer Index 0 |
+| `ApplyInitialCharacterDefinition` | `0x5838370` |
+| Definition anwenden (intern) | `0x5841F40(Applier, Definition)`, asynchron |
+| Ausrüstungsschritt (intern) | `0x5838450(Applier, Definition)`: Vorgaben ins Inventar, dann `CreateDefaultBackpack` |
+| `CreateDefaultBackpack` | Server-RPC, Rumpf `0x595FA80`; Vorgaben `0xD0`/`0xE0`/`0xF0`, Flag `0x148` (gesetzt: nur Wirkungen neu, `0x5976840`) |
+| `UCharacterSelectionManager` | `CharacterDefinitions` `0x58`, `SelectedCharacters` `0x68` |
+| Spielerindex des Appliers | vfunc `+0x330` von `Pawn.Controller.Player`, ohne LocalPlayer 0 |
 
 ## Warnanzeigen der Gegner (`opt-gegner-indikatoren`, `gegner-warnkreise-client`)
 

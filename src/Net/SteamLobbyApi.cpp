@@ -228,7 +228,7 @@ std::shared_ptr<SteamLobbyApi> LoadSteamLobbyApi(std::string* Reason)
     };
     const HMODULE Module = GetModuleHandleW(L"steam_api64.dll");
     if (!Module)
-        return Fail("steam_api64.dll ist nicht geladen");
+        return Fail("steam_api64.dll is not loaded");
     FlatApi Api{};
     std::string Missing;
     Resolve(Module, "SteamAPI_SteamMatchmaking_v009", Api.Matchmaking, Missing);
@@ -252,10 +252,10 @@ std::shared_ptr<SteamLobbyApi> LoadSteamLobbyApi(std::string* Reason)
     Resolve(Module, "SteamAPI_RegisterCallback", Api.RegisterCallback, Missing);
     Resolve(Module, "SteamAPI_UnregisterCallback", Api.UnregisterCallback, Missing);
     if (!Missing.empty())
-        return Fail("Steam-Export fehlt: " + Missing);
+        return Fail("Steam export missing: " + Missing);
     auto Loaded = std::make_shared<RealLobbyApi>(Api);
     if (!Loaded->Ready())
-        return Fail("Steam-Schnittstellen fehlen, Steam ist im Spiel noch nicht initialisiert");
+        return Fail("Steam interfaces missing, Steam is not initialized in the game yet");
     return Loaded;
 }
 

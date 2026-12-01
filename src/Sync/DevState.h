@@ -33,7 +33,7 @@ inline std::vector<uint8_t> Encode(const Message& In)
 
 inline std::optional<Message> Decode(std::span<const uint8_t> In)
 {
-    if (In.empty() || In[0] < 1 || In[0] > Game::LastDevAction)
+    if (In.empty() || In[0] < 1 || In[0] > Game::LastRequestAction)
         return std::nullopt;
     Message Out{static_cast<Game::DevAction>(In[0]), std::nullopt};
     const bool NeedsTarget = Out.Action == Game::DevAction::SpawnZombies;

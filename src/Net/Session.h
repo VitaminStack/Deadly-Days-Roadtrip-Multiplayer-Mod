@@ -44,7 +44,7 @@ struct SessionStatus
     int32_t PingMs = -1;
     std::string Route;
     // Für Spieler lesbar, ohne IDs und Adressen.
-    std::string Message = "Keine Sitzung";
+    std::string Message = "No session";
     bool CanCreate = true;
     bool CanJoin = true;
     bool CanInvite = false;

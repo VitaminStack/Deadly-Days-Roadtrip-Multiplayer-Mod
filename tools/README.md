@@ -328,6 +328,7 @@ Bauen und Testen des Spikes, die Anleitung steht in [docs/TESTING.md](../docs/TE
 | `netstate.py` | Welt, GameMode, GameState, Rolle, Spielerzahl |
 | `objects.py` | Objektzählung, Rollen und Positionen der Figuren, ohne zerstörte Objekte; `--list Crate,LootSpot` listet jeden Actor dieser Klassenfamilien mit Klasse, Rolle, Replikation, Position, Child Actor, versteckt und geöffnet (`client-truhe-fehlt`) |
 | `enemy_sync.py` | Spawn und Tod der Gegner beider Seiten: Tode je Seite, Zuordnung über die Position, Verzögerung beim Client, `py tools/spike/enemy_sync.py <s> <host> <client>` |
+| `blood_timing.py` | Verzögerung von Tod-Effekten und Treffer-Blut beim Client gegenüber dem Host aus den Zeilen „Blutzeit:“ beider Mod-Logs (Testschalter `DDCOOP_TEST_BLOOD_TIMING=1`, ein PC), `py tools/spike/blood_timing.py <host-log> <client-log>` (`client-treffer-blut`) |
 | `players.py` | `SpawnedPlayers` und `PlayerArray` beim Host |
 | `inventory.py` | Vergleicht die Inventare von Host und Client |
 | `powerups.py` | Power-ups je Figur: Leben, Ausdauer, Regeneration, Loot-Radius, Slots, Fähigkeitsinstanzen und Power-ups in der Welt; `--defs` listet die geladenen Definitionen mit Fähigkeit, Effekt und Ausführungsrichtlinie (`opt-powerups-client`) |

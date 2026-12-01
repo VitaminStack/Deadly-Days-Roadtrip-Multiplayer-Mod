@@ -87,8 +87,8 @@ bool IsEnd(SteamConnectionState State)
 
 std::string ControlQueueFullMessage(size_t Limit)
 {
-    return "Kontrollnachrichten stauen sich (" + std::to_string(Limit) +
-           " warten), das Spiel holt sie nicht ab. Vermutlich steht der Spielthread, siehe Zeilen \"Spielthread\" im Log";
+    return "Control messages are piling up (" + std::to_string(Limit) +
+           " waiting), the game does not pick them up. The game thread is probably stuck, see lines \"Spielthread\" in the log";
 }
 
 std::string EndMessage(bool Host, SteamConnectionState State, int32_t Reason, bool WasConnected)
@@ -98,25 +98,25 @@ std::string EndMessage(bool Host, SteamConnectionState State, int32_t Reason, bo
         switch (Reason)
         {
         case EndReason::HostLeft:
-            return "Der Host hat die Sitzung verlassen";
+            return "The host left the session";
         case EndReason::ClientLeft:
-            return "Der Mitspieler hat die Sitzung verlassen";
+            return "Your teammate left the session";
         case EndReason::Rejected:
-            return Host ? "Der Mitspieler hat die Verbindung abgelehnt"
-                        : "Der Host hat die Verbindung abgelehnt (andere Mod-Version oder anderer Spiel-Build)";
+            return Host ? "Your teammate refused the connection"
+                        : "The host refused the connection (different mod version or game build)";
         case EndReason::Busy:
-            return "Die Sitzung des Hosts ist voll";
+            return "The host's session is full";
         case EndReason::NotAuthorized:
-            return Host ? "Der Mitspieler ist nicht mehr in der Lobby"
-                        : "Der Host hat die Verbindung abgelehnt: nicht Mitglied seiner Lobby";
+            return Host ? "Your teammate is no longer in the lobby"
+                        : "The host refused the connection: not a member of its lobby";
         default:
-            return Host ? "Der Mitspieler hat die Verbindung beendet" : "Der Host hat die Verbindung beendet";
+            return Host ? "Your teammate ended the connection" : "The host ended the connection";
         }
     }
     // Steam hat selbst aufgegeben, meist nach seinem Zeitlimit ohne Antwort der Gegenseite.
     if (Host)
-        return "Verbindung zum Mitspieler verloren";
-    return WasConnected ? "Verbindung zum Host verloren" : "Host nicht erreichbar";
+        return "Connection to your teammate lost";
+    return WasConnected ? "Connection to the host lost" : "Host not reachable";
 }
 
 std::string_view ToString(TransportState State)
@@ -156,7 +156,7 @@ bool Transport::StartClient(uint64_t HostSteamId)
 {
     if (!HostSteamId)
     {
-        Publish(TransportState::Failed, "Keine SteamID für den Host");
+        Publish(TransportState::Failed, "No SteamID for the host");
         return false;
     }
     return Begin(Mode::ClientP2P, HostSteamId);
@@ -222,7 +222,7 @@ bool Transport::Open(Mode RoleIn, uint64_t Remote)
         ListenLoopback = Options.AllowLoopback ? Sockets->ListenLoopback(Options.LoopbackPort) : 0;
         if (!ListenP2P && !ListenLoopback)
         {
-            Publish(TransportState::Failed, "Steam nimmt keine Verbindungen an");
+            Publish(TransportState::Failed, "Steam does not accept connections");
             return false;
         }
         Core::Log::Info("Transport: Host wartet auf Clients (P2P {}, nur {}, 127.0.0.1:{} {}), leitet an UDP {}",
@@ -231,14 +231,14 @@ bool Transport::Open(Mode RoleIn, uint64_t Remote)
                         Options.LoopbackPort,
                         !Options.AllowLoopback ? "aus" : ListenLoopback ? "bereit (Testmodus)" : "abgelehnt",
                         Options.GamePort);
-        Publish(TransportState::Listening, "Wartet auf Clients");
+        Publish(TransportState::Listening, "Waiting for clients");
         return true;
     }
 
     const SOCKET Udp = OpenUdp(Options.ClientPort);
     if (Udp == INVALID_SOCKET)
     {
-        Publish(TransportState::Failed, "UDP-Port " + std::to_string(Options.ClientPort) + " ist belegt");
+        Publish(TransportState::Failed, "UDP-Port " + std::to_string(Options.ClientPort) + " is in use");
         return false;
     }
     const SteamConnection Connection = RoleIn == Mode::ClientP2P ? Sockets->ConnectP2P(Remote, Options.VirtualPort)
@@ -247,7 +247,7 @@ bool Transport::Open(Mode RoleIn, uint64_t Remote)
     if (!Connection)
     {
         closesocket(Udp);
-        Publish(TransportState::Failed, "Steam hat die Verbindung abgelehnt");
+        Publish(TransportState::Failed, "Steam refused the connection");
         return false;
     }
     Link Entry;
@@ -257,7 +257,7 @@ bool Transport::Open(Mode RoleIn, uint64_t Remote)
     Links->push_back(Entry);
     Core::Log::Info("Transport: Client verbindet über {}, Spiel auf UDP {}", RoleIn == Mode::ClientP2P ? "P2P" : "127.0.0.1",
                     Options.ClientPort);
-    Publish(TransportState::Connecting, "Verbindet mit dem Host");
+    Publish(TransportState::Connecting, "Connecting to the host");
     return true;
 }
 
@@ -293,7 +293,7 @@ void Transport::Stop()
         Sockets->CloseListen(ListenLoopback);
     ListenP2P = ListenLoopback = 0;
     WSACleanup();
-    Publish(TransportState::Stopped, "Beendet");
+    Publish(TransportState::Stopped, "Stopped");
     Core::Log::Info("Transport: beendet");
 }
 
@@ -567,7 +567,7 @@ void Transport::CheckMembership()
         for (const Link& Other : *Links)
             AnyConnected |= Other.Ready;
         Publish(AnyConnected ? TransportState::Connected : TransportState::Listening,
-                AnyConnected ? "Verbunden"
+                AnyConnected ? "Connected"
                              : EndMessage(true, SteamConnectionState::ClosedByPeer, EndReason::NotAuthorized, true));
     }
 }
@@ -652,7 +652,7 @@ void Transport::HandleChanges()
             Entry->HandshakeStarted = GetTickCount64();
             Entry->Peer = NextPeer.fetch_add(1);
             if (!Sockets->SendReliable(Entry->Connection, Protocol::Hello(Options.Identity)))
-                Reject(*Entry, "Handshake konnte nicht gesendet werden");
+                Reject(*Entry, "Handshake could not be sent");
             const std::string Detail = Sockets->DetailedStatus(Change.Connection);
             const std::string Route = RouteSummary(Detail);
             {
@@ -676,7 +676,7 @@ void Transport::HandleChanges()
                 for (const Link& Other : *Links)
                     AnyConnected |= Other.Ready;
                 Publish(AnyConnected ? TransportState::Connected : TransportState::Listening,
-                        AnyConnected ? "Verbunden" : Message);
+                        AnyConnected ? "Connected" : Message);
             }
         }
     }
@@ -751,7 +751,7 @@ void Transport::FlushSim(Link& Entry, uint64_t NowMs)
         if (!Reliable)
             SendGame(Entry, Bytes);
         else if (!Sockets->SendReliable(Entry.Connection, Bytes))
-            Reject(Entry, "Kontrollnachricht konnte nicht gesendet werden");
+            Reject(Entry, "Control message could not be sent");
     });
 }
 
@@ -766,7 +766,7 @@ void Transport::Reject(Link& Entry, const std::string& Reason)
     }
     // Andere verbundene Clients bleiben verbunden, der Host meldet nur ohne sie wieder Listening.
     const bool AnyConnected = std::any_of(Links->begin(), Links->end(), [](const Link& Other) { return Other.Ready && !Other.Rejected; });
-    Publish(AnyConnected ? TransportState::Connected : TransportState::Listening, AnyConnected ? "Verbunden" : Reason);
+    Publish(AnyConnected ? TransportState::Connected : TransportState::Listening, AnyConnected ? "Connected" : Reason);
 }
 
 bool Transport::ReceiveFrame(Link& Entry, std::span<const uint8_t> Bytes)
@@ -792,7 +792,7 @@ bool Transport::ReceiveFrame(Link& Entry, std::span<const uint8_t> Bytes)
             PeerAccounts.push_back({Entry.Peer, Account, LocalPort(Entry.Udp), Entry.SteamId == 0});
         }
         Core::Log::Info("Protokoll: Build, Mod-Version und Gegenrolle bestaetigt");
-        Publish(TransportState::Connected, "Verbunden");
+        Publish(TransportState::Connected, "Connected");
         return true;
     }
     if (!Entry.Ready)
@@ -860,6 +860,7 @@ void Transport::UpdateTotals()
     Current.Connections = Connected;
     Current.PingMs = Best.PingMs;
     Current.Quality = Best.Quality;
+    Current.SendRate = Best.SendRate;
     Current.PacketsToSteam = Totals.PacketsToSteam;
     Current.PacketsFromSteam = Totals.PacketsFromSteam;
     Current.BytesToSteam = Totals.BytesToSteam;
@@ -900,7 +901,7 @@ void Transport::Run()
                 Pump(Entry);
                 if (Entry.Connected && !Entry.Ready && !Entry.Rejected &&
                     GetTickCount64() - Entry.HandshakeStarted >= Options.HandshakeTimeoutMs)
-                    Reject(Entry, "Zeitlimit beim Versions-Handshake");
+                    Reject(Entry, "Timeout during the version handshake");
             }
 
         std::vector<PendingControl> Pending;
@@ -917,7 +918,7 @@ void Transport::Run()
                 if (Entry.Sim)
                     Entry.Sim->Push(SimNow, Item.Bytes, true);
                 else if (!Sockets->SendReliable(Entry.Connection, Item.Bytes))
-                    Reject(Entry, "Kontrollnachricht konnte nicht gesendet werden");
+                    Reject(Entry, "Control message could not be sent");
             }
         for (Link& Entry : *Links)
             FlushSim(Entry, SimNow);
@@ -941,10 +942,10 @@ void Transport::Run()
             if (Snapshot.Connections)
                 Core::Log::Info("Transport: {} Client(s), Ping {} ms, Qualität {:.2f}, zu Steam {} Pakete/{} B, von Steam {} "
                                 "Pakete/{} B, verworfen {}, Kontrollkanal höchstens {} wartend zum Senden, {} zum Abholen, "
-                                "{} abgelehnt",
+                                "{} abgelehnt, Steam-Senderate {} B/s",
                                 Snapshot.Connections, Snapshot.PingMs, Snapshot.Quality, Snapshot.PacketsToSteam,
                                 Snapshot.BytesToSteam, Snapshot.PacketsFromSteam, Snapshot.BytesFromSteam, Snapshot.Dropped,
-                                Snapshot.ControlOutPeak, Snapshot.ControlInPeak, Snapshot.ControlRefused);
+                                Snapshot.ControlOutPeak, Snapshot.ControlInPeak, Snapshot.ControlRefused, Snapshot.SendRate);
             // Gemessene Werte der Simulation seit der letzten Zeile, ausgehende Richtung dieser Instanz.
             for (Link& Entry : *Links)
                 if (Entry.Sim && Entry.Ready)

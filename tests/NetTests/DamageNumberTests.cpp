@@ -1,4 +1,5 @@
 #include <doctest.h>
+#include <cstring>
 #include <limits>
 #include <vector>
 #include "Sync/Enemies/DamageNumberState.h"
@@ -6,11 +7,11 @@
 using namespace Sync::DamageNumbers;
 using Game::DamageNumberHit;
 
-TEST_CASE("Schadenszahlen: Anzahl plus 26 Byte je Treffer, verlustfrei")
+TEST_CASE("Schadenszahlen: Anzahl plus 30 Byte je Treffer, verlustfrei")
 {
     const std::vector<DamageNumberHit> Hits = {{0x1234567890ABull, 12.5f, 3, -100.f, 2500.25f, 90.f, Game::DamageHitImpactSound},
                                                {2, 0.f, 0, 0.f, 0.f, 0.f}};
-    CHECK(HitBytes == 26);
+    CHECK(HitBytes == 30);
     const auto Bytes = Encode(Hits);
     REQUIRE(Bytes.size() == 1 + HitBytes * Hits.size());
     CHECK(Bytes[0] == 2);
@@ -18,9 +19,41 @@ TEST_CASE("Schadenszahlen: Anzahl plus 26 Byte je Treffer, verlustfrei")
     REQUIRE(Back);
     CHECK(*Back == Hits);
     // opt-gegner-sound: Die Marke „Einschlagsound“ steht im letzten Byte des Treffers.
-    CHECK(Bytes[HitBytes] == Game::DamageHitImpactSound);
-    CHECK(Bytes[2 * HitBytes] == 0);
+    CHECK(Bytes[HitBytes - 4] == Game::DamageHitImpactSound);
+    CHECK(Bytes[2 * HitBytes - 4] == 0);
     CHECK((*Back)[0].Extra == Game::DamageHitImpactSound);
+}
+
+TEST_CASE("client-treffer-blut: Marke und Skala des Treffer-Bluts kommen unverändert an")
+{
+    const std::vector<DamageNumberHit> Hits = {
+        {9, 30.f, 0, 1.f, 2.f, 3.f, static_cast<uint8_t>(Game::DamageHitImpactSound | Game::DamageHitBlood), 1.75f},
+        {10, 5.f, 0, 1.f, 2.f, 3.f, Game::DamageHitBlood, 0.f}};
+    const auto Bytes = Encode(Hits);
+    REQUIRE(Bytes.size() == 1 + HitBytes * Hits.size());
+    const auto Back = Decode(Bytes);
+    REQUIRE(Back);
+    CHECK(*Back == Hits);
+    CHECK(((*Back)[0].Extra & Game::DamageHitBlood) != 0);
+    CHECK((*Back)[0].BloodScale == 1.75f);
+    CHECK((*Back)[1].BloodScale == 0.f);
+    // Ohne Marke bleibt die Skala beim Standard.
+    CHECK(DamageNumberHit{}.BloodScale == 1.f);
+}
+
+TEST_CASE("client-treffer-blut: ungültige Skala wird abgelehnt")
+{
+    const auto One = [](float Scale) { return std::vector<DamageNumberHit>{{5, 10.f, 0, 1.f, 1.f, 1.f, Game::DamageHitBlood, Scale}}; };
+    CHECK_FALSE(Encode(One(MaxBloodScale)).empty());
+    CHECK(Encode(One(-0.5f)).empty());
+    CHECK(Encode(One(MaxBloodScale * 2)).empty());
+    CHECK(Encode(One(std::numeric_limits<float>::quiet_NaN())).empty());
+    CHECK(Encode(One(std::numeric_limits<float>::infinity())).empty());
+    auto Bytes = Encode(One(1.f));
+    REQUIRE(Bytes.size() == 1 + HitBytes);
+    const float Nan = std::numeric_limits<float>::quiet_NaN();
+    std::memcpy(Bytes.data() + 1 + 26, &Nan, sizeof(Nan));
+    CHECK_FALSE(Decode(Bytes));
 }
 
 TEST_CASE("Schadenszahlen: Grenzen der Liste")

@@ -58,6 +58,10 @@ std::span<const Patch> BodyPartPatches();
 std::span<const Patch> EnemyTelegraphPatches();
 // opt-schadenszahlen: Host merkt Treffer am Schadenszahl-Handler, Client ruft ihn selbst auf (DamageNumberAdapter.h).
 std::span<const Patch> DamageNumberPatches();
+// client-treffer-blut, in der Liste DamageNumber: Hook am VFX-Spawner der Gegner, Host markiert Treffer-Blut (BloodAdapter.h).
+Patch HitBloodPatch();
+// Stellen von HitBloodPatch: Der Tick der Liste DamageNumber (Gegnersounds) braucht sie nicht, siehe PatchList::TickOptional.
+std::span<const uintptr_t> HitBloodTickOptionalSites();
 // opt-waffen-sound: Host meldet seine Nachladesounds, Client startet Schuss- und Nachladesound lokal (WeaponSoundAdapter.h).
 std::span<const Patch> WeaponSoundPatches();
 // opt-routenkarte: Routenkarte des Hosts beim Client (RouteMapAdapter.h).
@@ -115,6 +119,8 @@ void PrepareItemAbilities(uintptr_t Function, void* Params);
 // Aus ProcessEvent, vor dem Original: holt beim Host SetupAbility für Fähigkeiten mit Zustand der Client-Figur nach.
 void PrepareRemoteAbilityState(uintptr_t Object, uintptr_t Function);
 void TickMovement(NetRole Role, bool Second);
+// opt-gegner-spawnverzug, Host: Netzrate je Client über den Unreal-Standard anheben (NetRatePatches.cpp).
+void TickNetRate(NetRole Role, bool Second);
 // opt-laufanimation-client, Host: Tempo der Client-Figur fuer ihre Laufanimation aus ihrem Ort messen lassen.
 void TickWalkAnimation(NetRole Role, bool Second);
 void TickRemoteP2(NetRole Role);
@@ -122,12 +128,16 @@ void TickMap(NetRole Role, bool Second);
 // spawn-nach-kartenaufbau, Client, aus der Freiräumung am Busplatz: Ort der eigenen Figur ins Log. Der Generator hat sie
 // da schon an den Bus gesetzt, wenn es sie gab.
 void NoteBusPlacement();
-// busplatz-ohne-boden, Client, aus der Freiräumung am Busplatz, vor (false) und nach (true) dem Original: Boden am Busort
-// prüfen, ins Log schreiben und die eigene Figur halten, solange dort kein Boden ist (BusFloorPatches.cpp).
+// busplatz-ohne-boden, Host und Client, aus der Freiräumung am Busplatz, vor (false) und nach (true) dem Original: Boden am
+// Busort prüfen, ins Log schreiben und die eigene Figur halten, solange die Weltzeit steht oder dort kein Boden ist (BusFloorPatches.cpp).
 void NoteBusFloor(bool AfterClear);
+// busplatz-ohne-boden: Actor des Bodens am Bus aus der Prüfung vor der Freiräumung, 0 ohne. Die Freiräumung schont ihn; beim Host
+// nahm sie im Labyrinth sonst die Kachel unter dem Bus weg (BP_Labyrinth_Entrance_C).
+uintptr_t BusFloorActor();
 // busplatz-vor-figur, Client, aus der Freiräumung am Busplatz vor jeder Prüfung: Schonliste und Bus ins Log. Num -1 ohne Liste.
 void NoteBusKeep(const uintptr_t* Keep, int32_t Num, bool GameState);
-// busplatz-ohne-boden, Client, jeden Frame: Messung, Halten und Loslassen nach dem Busplatz, Testschalter für späten Boden.
+// busplatz-ohne-boden, Host und Client, jeden Frame: Messung, Halten, Loslassen und Auffangen nach dem Busplatz; beim Client
+// auch die Testschalter für späten Boden.
 void TickBusFloor(NetRole Role);
 void TickCharacters(NetRole Role, bool Second);
 // opt-gegner-indikatoren, Client: Striche ohne Nachricht und abgelaufene Kreise ausblenden.

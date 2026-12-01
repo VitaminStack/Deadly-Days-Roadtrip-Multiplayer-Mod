@@ -363,7 +363,7 @@ void AcceptClientPositions()
 }
 
 // Busplatz: Die Freiräumung schont nur die übergebene Liste. Die Remote-Figur steht auf der Host-Figur und wurde
-// zerstört, also kommen alle Spielerfiguren dazu.
+// zerstört, also kommen alle Spielerfiguren dazu, dazu der Actor des Bodens am Bus (busplatz-ohne-boden).
 void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
 {
     const uintptr_t World = CurrentWorld();
@@ -374,22 +374,26 @@ void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
         OriginalClearSpawnArea(Keep, Context);
         return;
     }
-    std::array<uintptr_t, 16> Pawns{};
+    // Boden am Bus vor der Freiräumung prüfen; sein Actor kommt mit auf die Schonliste.
+    NoteBusPlacement();
+    NoteBusFloor(false);
+    std::array<uintptr_t, 17> Pawns{};
     size_t PawnCount = 0;
     const uintptr_t States = Memory::ReadPointer(GameState + Offsets::AGameStateBase::PlayerArray).value_or(0);
     const int32_t Count = Memory::Read<int32_t>(GameState + Offsets::AGameStateBase::PlayerArray + 8).value_or(0);
-    for (int32_t i = 0; States && i < Count && PawnCount < Pawns.size(); ++i)
+    for (int32_t i = 0; States && i < Count && PawnCount < Pawns.size() - 1; ++i)
         if (const auto State = Memory::ReadPointer(States + 8 * i))
             Pawns[PawnCount++] = Memory::ReadPointer(*State + PlayerStatePawn).value_or(0);
+    const uintptr_t Floor = BusFloorActor();
+    if (Floor)
+        Pawns[PawnCount++] = Floor;
     // Nur lesend benutzt, ein eigener Puffer für die Dauer des Aufrufs reicht.
     std::array<uintptr_t, 64> Buffer{};
     size_t Added = 0;
     const size_t Merged = MergeKeepList(Keep->Data, static_cast<size_t>(Keep->Num), Pawns.data(), PawnCount, Buffer.data(), Buffer.size(), Added);
     const ActorArray Extended{Buffer.data(), static_cast<int32_t>(Merged), static_cast<int32_t>(Buffer.size())};
-    Core::Log::Info("Busplatz: {} geschont, {} Spielerfiguren ergänzt ({})", Keep->Num, Added,
+    Core::Log::Info("Busplatz: {} geschont, {} ergänzt, davon Boden {} ({})", Keep->Num, Added, Floor ? Memory::NameOf(Floor) : std::string("-"),
                     CurrentRole() == NetRole::Client ? "Client" : "Host");
-    NoteBusPlacement();
-    NoteBusFloor(false);
     OriginalClearSpawnArea(&Extended, Context);
     NoteBusFloor(true);
 }

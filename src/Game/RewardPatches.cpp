@@ -26,6 +26,8 @@
 #include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Core/Version.h"
+#include "Game/ArmorAdapter.h"
+#include "Game/ArmorPolicy.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/InventoryEditRuntime.h"
@@ -48,6 +50,11 @@ constexpr uintptr_t PanelSetupInventory = 0x5A941D0;
 // InventoryPanel::ForceUpdateFromComponent, nativ (Exec-Thunk 0x570E5B0, sechs direkte Aufrufer). Ruft SetupInventory und liest
 // danach selbst das Inventar des Panels (airdrop-auswahl-absturz).
 constexpr uintptr_t PanelForceUpdate = 0x5A70050;
+// Init des Inventar-Panels, nativ, ohne UFunction (Aufrufer: SetupInventory und der Aufbau des Widgets). Holt das Inventar über
+// den PlayerState des lokalen Controllers, setzt am Ende das Flag PanelInitialized, auch ohne Inventar; der Abbau des Widgets
+// löscht es wieder (airdrop-auswahl-absturz).
+constexpr uintptr_t PanelInit = 0x5A92AD0;
+constexpr uintptr_t PanelInitialized = 0x35D;
 // UInventoryComponent::CreateItemInstance, nativ. Die UFunction ist BlueprintAuthorityOnly, ProcessEvent überspringt
 // sie beim Client.
 constexpr uintptr_t CreateItemInstance = 0x595FB80;
@@ -114,6 +121,7 @@ SetRewardsFn OriginalSetRewards = nullptr;
 ConfirmFn OriginalConfirm = nullptr;
 ConfirmFn OriginalSetupInventory = nullptr;
 ConfirmFn OriginalForceUpdate = nullptr;
+ConfirmFn OriginalPanelInit = nullptr;
 UpgradeFn OriginalUpgrade = nullptr;
 SoldFn OriginalSold = nullptr;
 ConfirmFn OriginalTryBuy = nullptr; // UShopPanelItem::TryBuyItem(this)
@@ -1199,6 +1207,70 @@ void __fastcall ForceUpdateHook(uintptr_t Panel)
     OriginalForceUpdate(Panel);
 }
 
+// airdrop-auswahl-absturz, Ursache: Beim Client lief die Init des Inventar-Panels nach der Reise, bevor PlayerState und Inventar
+// repliziert waren (Live-Test 30.11.: PlayerState des Controllers null, danach Inventar, Panel-Felder dauerhaft leer). Die Init
+// läuft je Widget nur einmal, das Panel blieb ohne Inventar, und SetRewardItems las es beim Öffnen der Auswahl ungeprüft. Darum
+// wartet die Init beim Client, bis das Inventar auflösbar ist; TickHeldPanelInits holt sie dann einmal nach.
+std::vector<Objects::Ref> HeldInits;
+ULONGLONG NextInitCheck = 0;
+
+bool LocalInventoryResolvable()
+{
+    const uintptr_t Controller = LocalController();
+    const uintptr_t State = Controller ? Pointer(Controller + ControllerPlayerState) : 0;
+    return State && InventoryOf(State);
+}
+
+void __fastcall PanelInitHook(uintptr_t Panel)
+{
+    const NetRole Role = CurrentRole();
+    const bool Done = !Panel || Memory::Read<uint8_t>(Panel + PanelInitialized).value_or(1) != 0;
+    if (Done || !Game::Patches::PanelInitWaits(Role, Role != NetRole::Client || LocalInventoryResolvable()))
+    {
+        OriginalPanelInit(Panel);
+        return;
+    }
+    if (std::none_of(HeldInits.begin(), HeldInits.end(), [Panel](const Objects::Ref& Held) { return Held.Object == Panel; }))
+    {
+        HeldInits.push_back(Objects::RefTo(Panel));
+        const uintptr_t Controller = LocalController();
+        Core::Log::Info("Inventar-Panel: Init von {:#x} wartet auf das Inventar des Clients (PlayerState {})", Panel,
+                        Controller && Pointer(Controller + ControllerPlayerState) ? "da" : "fehlt");
+    }
+}
+
+void TickHeldPanelInits()
+{
+    if (HeldInits.empty())
+        return;
+    if (CurrentRole() != NetRole::Client)
+    {
+        HeldInits.clear();
+        return;
+    }
+    const ULONGLONG Now = GetTickCount64();
+    if (Now < NextInitCheck)
+        return;
+    NextInitCheck = Now + 250;
+    std::erase_if(HeldInits, [](const Objects::Ref& Held) { return !Objects::IsLive(Held); });
+    if (HeldInits.empty() || !LocalInventoryResolvable())
+        return;
+    for (const Objects::Ref& Held : std::exchange(HeldInits, {}))
+    {
+        if (!Objects::IsLive(Held))
+            continue;
+        // Wie der Aufbau des Widgets: Init, dann SetupInventory (das der Client-Refresh ohne Inventar ausgelassen hat).
+        OriginalPanelInit(Held.Object);
+        if (const uintptr_t Inventory = PanelInventoryOf(Held.Object))
+        {
+            SetupInventoryHook(Held.Object);
+            Core::Log::Info("Inventar-Panel: Init von {:#x} nachgeholt, Inventar {:#x}", Held.Object, Inventory);
+        }
+        else
+            Core::Log::Warn("Inventar-Panel: Init von {:#x} nachgeholt, Inventar fehlt weiter", Held.Object);
+    }
+}
+
 bool CheckSetRewards()
 {
     return Code::Expect(At(SetRewardItems), {0x48, 0x89, 0x5C, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24, 0x10}, "InventoryComponent.SetRewardItems");
@@ -1242,6 +1314,19 @@ bool CheckForceUpdate()
            Code::Expect(At(PanelForceUpdate, 0x24), {0x48, 0x8B, 0xF9, 0xE8}, "InventoryPanel::ForceUpdateFromComponent, Aufruf") &&
            Code::Expect(At(PanelForceUpdate, 0x2C), {0x48, 0x8B, 0x97, 0x70, 0x03, 0x00, 0x00},
                         "InventoryPanel::ForceUpdateFromComponent, Inventar");
+}
+bool CheckPanelInit()
+{
+    // Prolog bis zum Test des Flags: belegt zugleich PanelInitialized.
+    static_assert(PanelInitialized == 0x35D, "Flag-Test unten anpassen");
+    return Code::Expect(At(PanelInit), {0x40, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57, 0x48, 0x8B, 0xEC},
+                        "InventoryPanel Init") &&
+           Code::Expect(At(PanelInit, 0x1E), {0x44, 0x38, 0xB9, 0x5D, 0x03, 0x00, 0x00}, "InventoryPanel Init, Flag");
+}
+bool ApplyPanelInit(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(PanelInit)), reinterpret_cast<void*>(&PanelInitHook),
+                                reinterpret_cast<void**>(&OriginalPanelInit));
 }
 bool ApplyForceUpdate(Code::Writer&)
 {
@@ -1306,6 +1391,7 @@ constexpr uintptr_t FinalizeCopySites[] = {FinalizeCopyItem};
 constexpr uintptr_t ConfirmSites[] = {MemoryFree, CreateItemInstance, PanelConfirm};
 constexpr uintptr_t SetupInventorySites[] = {PanelSetupInventory};
 constexpr uintptr_t ForceUpdateSites[] = {PanelForceUpdate};
+constexpr uintptr_t PanelInitSites[] = {PanelInit};
 const Patch List[] = {
     {"Airdrop-Auswahl: Choices des Hosts mitlesen", CheckSetRewards, ApplySetRewards, SetRewardsSites},
     {"Aufwerten beim Client nur in lokaler Bearbeitung, Host übernimmt", CheckUpgrade, ApplyUpgrade, UpgradeSites},
@@ -1315,6 +1401,7 @@ const Patch List[] = {
     {"Airdrop-Auswahl: Bestätigen bis zur Wahl des Partners halten", CheckConfirm, ApplyConfirm, ConfirmSites},
     {"Airdrop-Auswahl: Rucksack-Anzeige aus replizierten Feldern aufbauen", CheckSetupInventory, ApplySetupInventory, SetupInventorySites},
     {"Inventar-Panel: Aktualisieren ohne Inventar auslassen", CheckForceUpdate, ApplyForceUpdate, ForceUpdateSites},
+    {"Inventar-Panel: Init beim Client erst mit Inventar", CheckPanelInit, ApplyPanelInit, PanelInitSites},
 };
 }
 
@@ -2371,6 +2458,7 @@ void AdvanceQueues()
 
 void Tick()
 {
+    TickHeldPanelInits();
     if (CurrentRole() == NetRole::Client)
         TickStation();
     else if (Station.Active)
@@ -2430,6 +2518,9 @@ bool ShowForClient(uint64_t SessionId, uint64_t Expected, int32_t Level, const s
     FinishStation("Auswahl des Hosts");
     // opt-haendler-client: auch nicht, solange nach einem übernommenen Edit noch lokale Instanzen im Inventar liegen.
     if (ClientPending || Game::InventoryEdit::ClientSettling())
+        return false;
+    // airdrop-auswahl-absturz: SetRewardItems öffnet das Panel und liest dessen Inventar ungeprüft. Wartet die Init noch, später.
+    if (!HeldInits.empty())
         return false;
     CloseForClient();
     static uintptr_t SetRewards = 0;
@@ -2764,6 +2855,8 @@ uint64_t InventoryIdentity(uintptr_t Inventory)
     return ((static_cast<uint64_t>(static_cast<uint32_t>(Held.Index)) << 32) ^ Held.Object) | 1;
 }
 
+// UActorComponent.OwnerPrivate: der PlayerState, dem das Inventar gehört.
+constexpr uintptr_t InventoryOwnerOffset = 0xA8;
 std::optional<Game::Rejoin::Snapshot> ReadSnapshot(uintptr_t Inventory)
 {
     if (!Alive(Inventory))
@@ -2793,6 +2886,8 @@ std::optional<Game::Rejoin::Snapshot> ReadSnapshot(uintptr_t Inventory)
         Saved.Tiles = State.Tiles;
         Result.Items.push_back(std::move(Saved));
     }
+    if (const auto Armor = Game::PlayerArmor::Read(Pointer(Inventory + InventoryOwnerOffset)))
+        Result.Armor = Armor->Armor;
     return Result;
 }
 
@@ -3039,6 +3134,9 @@ void SeedForTest(uintptr_t Inventory)
 }
 }
 
+// Konto -> (Rüstung beim Trennen, Zeit der Rückgabe des Inventars), bis das Maximum wieder da ist.
+std::map<uint64_t, std::pair<float, uint64_t>> PendingArmor;
+
 void TickRejoin(std::span<const RemoteAccount> Clients)
 {
     using namespace Game::Patches;
@@ -3094,10 +3192,34 @@ void TickRejoin(std::span<const RemoteAccount> Clients)
         if (HadLeft && !RejoinLedger.HasLeft(Account) && !Restore)
             Core::Log::Info("Wiedereintritt: Client wieder verbunden, Inventar unverändert da");
         if (Restore)
-            RejoinLedger.Done(Account, Alive(Inventory) && Identity == Restore->Inventory && RestoreSnapshot(Inventory, Restore->Saved));
+        {
+            const bool Ok = Alive(Inventory) && Identity == Restore->Inventory && RestoreSnapshot(Inventory, Restore->Saved);
+            RejoinLedger.Done(Account, Ok);
+            if (Ok && Restore->Saved.Armor > 0)
+                PendingArmor[Account] = {Restore->Saved.Armor, Now};
+        }
         else if (Identity)
             SeedForTest(Inventory);
+        // Rüstung wie beim Trennen: erst wenn das Maximum aus dem zurückgegebenen Inventar da ist, sonst begrenzt das Spiel auf 0.
+        if (const auto Pending = PendingArmor.find(Account); Pending != PendingArmor.end() && Inventory)
+        {
+            const uintptr_t PlayerState = Pointer(Inventory + InventoryOwnerOffset);
+            const auto Values = Game::PlayerArmor::Read(PlayerState);
+            const bool Late = Now - Pending->second.second > 3000;
+            if (Values && (Values->Maximum >= Pending->second.first || Late))
+            {
+                const int Missing = Game::ArmorToGive(Pending->second.first, Values->Armor, Values->Maximum);
+                const bool Given = Missing > 0 && Game::PlayerArmor::Set(PlayerState, Values->Armor + static_cast<float>(Missing));
+                if (Missing > 0)
+                    Core::Log::Info("Wiedereintritt: Rüstung des Clients war {} beim Trennen, jetzt {} von {}, {} Punkte {}", Pending->second.first,
+                                    Values->Armor, Values->Maximum, Missing, Given ? "zurückgegeben" : "nicht zurückgegeben (Schreibweg fehlt)");
+                PendingArmor.erase(Pending);
+            }
+            else if (!Values || Late)
+                PendingArmor.erase(Pending);
+        }
     }
+    std::erase_if(PendingArmor, [&Absent](const auto& Entry) { return Absent(Entry.first); });
 }
 
 void ForgetRejoin(const char* Why)

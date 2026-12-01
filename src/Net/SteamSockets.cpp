@@ -86,9 +86,18 @@ struct SteamNetworkingMessage
 constexpr int32_t kIdentitySteamId = 16;
 constexpr int32_t kConfigInt32 = 1;
 constexpr int32_t kConfigPtr = 5;
+constexpr int32_t kConfigSendRateMin = 10;
+constexpr int32_t kConfigSendRateMax = 11;
 constexpr int32_t kConfigIpAllowWithoutAuth = 23;
 constexpr int32_t kConfigStatusChangedCallback = 201;
 constexpr int kSendUnreliableNoNagle = 1;
+// opt-gegner-spawnverzug: Steam begrenzt jede Verbindung ohne Vorgabe auf 256 KB/s (SendRateMin und SendRateMax). Der Tunnel
+// trägt den ganzen Spielverkehr; der Host sendet bis zu Game::NetRate::CoopBytesPerSecond je Client. Steam schätzt die Bandbreite
+// nicht: Die Rate ist der Startwert aus dem Ping (rund 4,8 KB je Ping), begrenzt auf Min bis Max. Ab etwa 20 ms Ping bliebe sie so
+// beim Minimum. Darum beide gleich, wie es der Header von SendRateMin verlangt.
+constexpr int32_t kTunnelSendRate = 1000000;
+constexpr int kP2POptions = 3;      // Callback, Senderate min und max
+constexpr int kLoopbackOptions = 4; // dazu IpAllowWithoutAuth
 
 struct FlatApi
 {
@@ -161,10 +170,17 @@ public:
         Options[0].Value = kConfigStatusChangedCallback;
         Options[0].DataType = kConfigPtr;
         Options[0].Ptr = reinterpret_cast<void*>(&OnStatusChanged);
-        // Nur für die Verbindung über 127.0.0.1 auf einem PC, P2P authentifiziert Steam selbst.
-        Options[1].Value = kConfigIpAllowWithoutAuth;
+        Options[1].Value = kConfigSendRateMin;
         Options[1].DataType = kConfigInt32;
-        Options[1].Int32 = 1;
+        Options[1].Int32 = kTunnelSendRate;
+        Options[2].Value = kConfigSendRateMax;
+        Options[2].DataType = kConfigInt32;
+        Options[2].Int32 = kTunnelSendRate;
+        // Nur für die Verbindung über 127.0.0.1 auf einem PC, P2P authentifiziert Steam selbst. Darum zuletzt: P2P übergibt
+        // nur die ersten kP2POptions Einträge.
+        Options[3].Value = kConfigIpAllowWithoutAuth;
+        Options[3].DataType = kConfigInt32;
+        Options[3].Int32 = 1;
     }
 
     ~RealSockets() override { Loaded = false; }
@@ -181,9 +197,9 @@ public:
             Api.InitRelay(Utils);
     }
 
-    SteamListenSocket ListenP2P(int VirtualPort) override { return Api.ListenP2P(Self, VirtualPort, 1, Options); }
+    SteamListenSocket ListenP2P(int VirtualPort) override { return Api.ListenP2P(Self, VirtualPort, kP2POptions, Options); }
 
-    SteamListenSocket ListenLoopback(uint16_t Port) override { return Api.ListenIp(Self, Loopback(Port), 2, Options); }
+    SteamListenSocket ListenLoopback(uint16_t Port) override { return Api.ListenIp(Self, Loopback(Port), kLoopbackOptions, Options); }
 
     SteamConnection ConnectP2P(uint64_t SteamId, int VirtualPort) override
     {
@@ -191,10 +207,10 @@ public:
         Identity.Type = kIdentitySteamId;
         Identity.Size = 8;
         Identity.SteamId64 = SteamId;
-        return Api.ConnectP2P(Self, Identity, VirtualPort, 1, Options);
+        return Api.ConnectP2P(Self, Identity, VirtualPort, kP2POptions, Options);
     }
 
-    SteamConnection ConnectLoopback(uint16_t Port) override { return Api.ConnectIp(Self, Loopback(Port), 2, Options); }
+    SteamConnection ConnectLoopback(uint16_t Port) override { return Api.ConnectIp(Self, Loopback(Port), kLoopbackOptions, Options); }
 
     bool Accept(SteamConnection Connection) override { return Api.Accept(Self, Connection) == 1; }
 
@@ -237,13 +253,14 @@ public:
 
     SteamQuality Quality(SteamConnection Connection) override
     {
-        // SteamNetConnectionRealTimeStatus_t: Zustand, Ping, lokale Qualität, ...
+        // SteamNetConnectionRealTimeStatus_t: Zustand, Ping, lokale Qualität, ..., +32 m_nSendRateBytesPerSecond.
         uint8_t Status[256]{};
         SteamQuality Result;
         if (Api.RealTimeStatus(Self, Connection, Status, 0, nullptr) == 1)
         {
             memcpy(&Result.PingMs, Status + 4, 4);
             memcpy(&Result.Quality, Status + 8, 4);
+            memcpy(&Result.SendRate, Status + 32, 4);
         }
         return Result;
     }
@@ -260,7 +277,7 @@ public:
 private:
     FlatApi Api;
     void* Self;
-    SteamNetworkingConfigValue Options[2]{};
+    SteamNetworkingConfigValue Options[kLoopbackOptions]{};
 };
 }
 
@@ -273,7 +290,7 @@ std::shared_ptr<SteamSockets> LoadSteamSockets(std::string* Reason)
     };
     const HMODULE Module = GetModuleHandleW(L"steam_api64.dll");
     if (!Module)
-        return Fail("steam_api64.dll ist nicht geladen");
+        return Fail("steam_api64.dll is not loaded");
     FlatApi Api{};
     std::string Missing;
     Resolve(Module, "SteamAPI_SteamNetworkingSockets_SteamAPI_v012", Api.Sockets, Missing);
@@ -295,12 +312,12 @@ std::shared_ptr<SteamSockets> LoadSteamSockets(std::string* Reason)
     Resolve(Module, "SteamAPI_ISteamNetworkingSockets_GetDetailedConnectionStatus", Api.DetailedStatus, Missing);
     Resolve(Module, "SteamAPI_SteamNetworkingMessage_t_Release", Api.Release, Missing);
     if (!Missing.empty())
-        return Fail("Steam-Export fehlt: " + Missing);
+        return Fail("Steam export missing: " + Missing);
     void* Interface = Api.Sockets();
     if (!Interface)
-        return Fail("ISteamNetworkingSockets fehlt, Steam ist im Spiel noch nicht initialisiert");
+        return Fail("ISteamNetworkingSockets missing, Steam is not initialized in the game yet");
     if (Loaded.exchange(true))
-        return Fail("Steam Networking ist schon in Benutzung");
+        return Fail("Steam Networking is already in use");
     return std::make_shared<RealSockets>(Api, Interface);
 }
 
@@ -332,7 +349,7 @@ std::string RouteSummary(const std::string& DetailedStatus)
     if (std::regex_search(DetailedStatus, Match, Router))
         return "Relay " + Match[1].str();
     if (DetailedStatus.empty())
-        return "unbekannt";
-    return "ohne Relay";
+        return "unknown";
+    return "no relay";
 }
 }

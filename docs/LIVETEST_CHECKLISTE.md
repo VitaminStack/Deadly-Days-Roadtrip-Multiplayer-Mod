@@ -52,6 +52,7 @@ Lager, Station). Während einer Bearbeitung zeigt der Client seine lokale Vorsch
 | Client plündert ein Auto, nimmt Power-ups und Itemsäcke | Schrott und Benzin wie beim Host | beide F9: `Tank=` und `Schrott=` gleich; Zähler `wieder gezeigt` | `opt-loot-aufnahme-client` |
 | Level-up, danach Level-up-Kiste im Endbildschirm | Kein Schrott-Dauersound beim Client, Kiste ohne Soundfehler | – | `opt-levelup-sound` |
 | Ein abgeschaltetes Item (graues Symbol) | Beim Client gleich abgeschaltet wie beim Host | – | `update-26786272-run` |
+| Client öffnet sein Pausemenü, danach der Host seines | Der jeweils andere sieht nach 1 s „A player paused the game“, nach dem Schließen weg | `Pause: Hinweis an, ein anderer Spieler hält die Weltzeit an` im Log des anderen | `livetest-0112` |
 
 ## Airdrop
 
@@ -86,7 +87,7 @@ wieder selbst. Den Ablauf also einmal und ohne vorherigen Fehlversuch spielen.
 
 | Tester tut | Muss sehen oder hören | Log belegt | Aufgabe |
 |---|---|---|---|
-| Beide betreten das Labyrinth | Client fällt nicht durch den Boden, Runde endet normal | Fällt er: F9, Host-Log und Client-Log sichern | `labyrinth-event-client` (zwei Läufe nötig) |
+| Beide betreten das Labyrinth | Keine Figur fällt durch den Boden, beide stehen am Bus, Runde endet normal | Host-Log: `Busplatz: … davon Boden BP_Labyrinth_Entrance_C (Host)`, `Boden am Bus nach … da, eigene Figur bei Z 90 losgelassen`. Fällt eine: F9, Host-Log und Client-Log sichern | [busplatz-ohne-boden](faelle/busplatz-ohne-boden.md) |
 
 ## Boss
 
@@ -133,6 +134,7 @@ Boss über die Routenkarte erreichen, nicht per Befehl.
 | `Zustand (Weltwechsel\|Takt): Rolle=… Karte=… Spieler=… Zeitfaktor=… Pause=… Zeitanfragen=… Schrott=… Tank=… Ping=… Verbindungen=… Kontrolle-abgelehnt=…` | beide | Zustand bei jedem Kartenwechsel und alle 60 s; beide Logs nebeneinander zeigen, wo Tank, Schrott oder Zeitanfragen auseinanderlaufen. `-` heißt unbekannt, etwa vor dem Laden der Mission |
 | `MARKE n: Tester hat F9 gedrückt, …` | je Seite | Zeitpunkt eines Fundes mit dem Zustand dieser Seite |
 | `XP-Anzeige: Host-Level N` | Client | Level des Hosts, auch zu Beginn eines neuen Runs |
+| `XP-Anzeige: Levelzahl im HUD zeigte 'X' statt N, neu gesetzt` | Client | Das Spiel hatte die Levelzahl aus dem lokalen Levelsystem gesetzt, die Mod hat den Host-Level zurückgeschrieben ([client-levelzahl](faelle/client-levelzahl.md)) |
 | `Busbalken: Abfahrt beim Client abgeleitet` | Client | Busbalken gestartet |
 | `Boss-Leiste: lokal angelegt` | Client | Boss-Leiste je Eintritt |
 | `Inventar lokal: Host hat Edit … abgelehnt: <Grund>` | Client | Ablehnung mit Grund |

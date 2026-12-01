@@ -48,7 +48,10 @@
 {0x057DE1C0, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 60 48 8B F2 48 8B F9 44 8B 05 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 B9 FC 1A 00 00 4A 8B 04 C0 8B 04 01 39 05 ?? ?? ?? ?? 7F ?? 48 8B CF E8 ?? ?? ?? ?? 48 8B D8 48 8B 15 ?? ?? ?? ?? 48 8D 4C 24 20 E8 ?? ?? ?? ?? 90 4C 8D 47 30 48 8D 8B D8 08 00 00 4C 8B CE 48 8B D0 E8 ?? ?? ?? ?? 90 48 8B 4C 24 40 48 85 C9 74 ?? E8 ?? ?? ?? ?? 90 48 8B 4C 24 20 48 85 C9 74 ?? E8 ?? ?? ?? ?? 90 48 8B 5C 24 78 48 8B B4 24 80 00 00 00 48 83 C4 60 5F C3 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 3D ?? ?? ?? ?? FF 75 ?? 41 B9 01 00 00 00 4C 8D 05 ?? ?? ?? ?? BA 0A 00 00 00", 0, "OnRepMaxStamina"}, // HealthBarPatches.cpp
 {0x057DEF80, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 60 48 8B F2 48 8B F9 44 8B 05 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 B9 FC 1A 00 00 4A 8B 04 C0 8B 04 01 39 05 ?? ?? ?? ?? 7F ?? 48 8B CF E8 ?? ?? ?? ?? 48 8B D8 48 8B 15 ?? ?? ?? ?? 48 8D 4C 24 20 E8 ?? ?? ?? ?? 90 4C 8D 47 50 48 8D 8B D8 08 00 00 4C 8B CE 48 8B D0", 0, "OnRepStamina"}, // HealthBarPatches.cpp
 {0x057E09DB, 0, "E8 ?? ?? ?? ?? EB ?? E8 ?? ?? ?? ?? 48 8B D0 49 8B CF E8 ?? ?? ?? ?? 84 C0 74 ?? F3 0F 11 7C 24 30 48 8D 8D C0 01 00 00 EB ?? E8 ?? ?? ?? ??", 0, "ClampToMaxCall"}, // HealthBarPatches.cpp
+{0x057FEA24, 0, "48 8D BB E4 09 00 00 48 85 D2 74 ??", 0, "DeathVfxScaleSite"}, // BloodPatches.cpp
+{0x0581ED50, 0, "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 48 81 EC F0 00 00 00 0F 29 70 E8 0F 29 78 D8 44 0F 29 40 C8 44 0F 29 48 B8 44 0F 29 50 A8 44 0F 29 58 98", 0, "VfxSpawn"}, // BloodPatches.cpp
 {0x05838370, 0, "40 57 48 83 EC 20 80 B9 10 01 00 00 00", 0, "ApplyInitial"}, // CharacterPatches.cpp
+{0x05838450, 0, "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC F0 00 00 00 48 8B F2 4C 8B F1", 0, "StartEquipment"}, // CharacterPatches.cpp
 {0x0583C03C, 0, "48 8B 07 48 8D 54 24 60 48 8B CF FF 90 D8 06 00 00", 0, "ComponentControllerRead"}, // ClientPatches.cpp
 {0x0583C1B0, 0, "48 8B 9C 24 B8 00 00 00 48 81 C4 90 00 00 00 5F 5E 5D C3 CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1", 0, "ComponentControllerExit"}, // ClientPatches.cpp
 {0x05841F40, 0, "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 4C 8B FA 48 8B D9 45 33 E4 4C 39 A1 18 01 00 00", 0, "ApplyDefinition"}, // CharacterPatches.cpp
@@ -113,6 +116,7 @@
 {0x05938CF0, 0, "40 57 48 83 EC 20 48 8B F9 80 FA 01", 0, "RunSaveRoundChanged"}, // ClientPatches.cpp
 {0x05940CB0, 0, "40 53 48 83 EC 20 48 83 3A 00 48 8B D9 74 ?? 48 8B 4A 08", 0, "RunSaveResave"}, // ClientPatches.cpp
 {0x05943B53, 0, "74 ?? 8B 41 64 44 8B D7 39 41 38", 0, "ThreatFreezeBranch"}, // ClientPatches.cpp
+{0x0595FA80, 0, "40 53 48 83 EC 30 80 B9 C8 00 00 00 00", 0, "CreateBackpack"}, // CharacterPatches.cpp
 {0x0595FB80, 0, "48 89 5C 24 08 55 56 57 48 81 EC C0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 84 24 B0 00 00 00 49 8B F9 41 0F B6 E8 48 8B F2 33 C9", 0, "CreateItemInstance"}, // RewardPatches.cpp
 {0x0596E480, 0, "48 89 5C 24 08 57 48 83 EC 20 45 33 C0 48 8B DA 48 8B F9", 0, "HandleItemSold"}, // RewardPatches.cpp
 {0x059702D0, 0, "E9 ?? ?? ?? ?? CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 56 48 83 EC 20 8B 41 08 4C 8B F2 48 8B F9 3B 41 0C 49 63 F0 4C 8D 41 0C 75 ??", 0, "InventoryReadyForReplication"}, // InventoryPatches.cpp
@@ -150,6 +154,7 @@
 {0x05A79750, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40 48 8B F1 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ??", 0, "CurrencyDisplayConstruct"}, // WidgetPatches.cpp
 {0x05A7B75B, 0, "E8 ?? ?? ?? ?? 48 8B 4D 10 48 33 CC E8 ?? ?? ?? ?? 4C 8D 9C 24 30 01 00 00 49 8B 5B 38", 0, "ClientRefreshCallSite"}, // ClientPatches.cpp
 {0x05A7C250, 0, "40 56 41 56 48 83 EC 28 48 8B F1 E8 ?? ?? ?? ?? 48 8D 96 E8 03 00 00", 0, "CurrencyDisplayDestruct"}, // WidgetPatches.cpp
+{0x05A92AD0, 0, "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 58 48 8B F9 45 33 FF", 0, "PanelInit"}, // RewardPatches.cpp
 {0x05A941D0, 0, "48 89 5C 24 10 48 89 74 24 18 48 89 7C 24 20 55 41 54 41 55 41 56 41 57 48 8D 6C 24 B0 48 81 EC 50 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 40 48 8B F9 C6 81 00 09 00 00 01 E8 ?? ?? ?? ??", 0, "ClientRefreshFunction"}, // ClientPatches.cpp
 {0x05ABA540, 0, "48 89 5C 24 10 48 89 6C 24 18 56 57 41 56 48 81 EC 80 00 00 00 48 8B F9 83 B9 5C 03 00 00 FF", 0, "OpenPanel"}, // RouteMapPatches.cpp
 {0x05ABA627, 0, "48 8B 07 48 8B CF FF 90 C8 02 00 00 80 B8 68 01 00 00 03", 0, "OpenPanelRoleCheck"}, // RouteMapPatches.cpp

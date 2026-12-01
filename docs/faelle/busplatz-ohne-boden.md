@@ -1,9 +1,10 @@
-# busplatz-ohne-boden: Client fällt am Bus durch die Karte, weil der Boden dort noch keine Kollision hat
+# busplatz-ohne-boden: Figur fällt am Bus durch die Karte, weil dort kein Boden ist
 
-Stand 27.11.2026, ein PC mit zwei Instanzen, Build `26786272`. Die Ursache des Live-Falls bleibt eine Vermutung: Auf einem PC hatte
-der Boden am Bus beim Busplatz des Clients in jeder Zone schon Kollision. Belegt ist der Mechanismus. Kommt der Boden spät, fällt die
-Figur durch und bleibt unter der Karte, auch wenn die Kollision danach kommt. Dagegen hält die Mod die eigene Figur des Clients am
-Busort, bis dort Boden ist, höchstens 5 s. Lokal, ohne Nachricht.
+Stand 01.12.2026, Build `26786272`. Belegt für das Labyrinth: Seit dem nativen Ladeablauf beim Host (`coop-nacht-fehlt`, #337) liegt
+der Busplatz des Hosts in der Ladepause, und seine Freiräumung (`ClearSpawnArea`) nimmt dabei die Kachel unter dem Bus weg
+(`BP_Labyrinth_Entrance_C`). Die Host-Figur fällt nach dem Ende der Pause durch das Loch. Die Freiräumung schont jetzt den Actor des
+Bodens am Bus. Zusätzlich halten Host und Client ihre eigene Figur am Busort, solange die Weltzeit steht oder dort kein Boden ist,
+setzen sie dann über den Boden und fangen sie auf, falls sie trotzdem fällt. Lokal, ohne Nachricht.
 Herkunft: [spawn-nach-kartenaufbau](spawn-nach-kartenaufbau.md). Dort wurde die Vermutung „Host setzt die Figuren zu früh an den Bus“ widerlegt.
 
 ## Reproduktion
@@ -58,22 +59,33 @@ hält die Mod die Figur nicht, dann fällt sie durch.
   keinen Busplatz. Ein Wiederbeitritt mit main nach zwei Rundenenden lief einmal durch; 30 min Wartezeit wurden auf main nicht
   nachgestellt. Ursache offen.
 
-## Hypothesen
+### Live-Test 01.12.2026, zwei PCs, Mod-Version 29 (Host-Log und Flugschreiber des Hosts)
 
-- [Vermutung, offen] Live hat der Boden unter dem Bus beim Busplatz des Clients noch keine Kollision, etwa weil Kacheln langsamer
-  laden. Auf einem PC nie gesehen. Entscheidbar im Live-Log: `Busboden: Busplatz, … kein Boden` oder `… wird gehalten`.
-- [Vermutung, offen] Die Figur startet beim Busplatz 38 tief im Boden (Z 50 bei halber Höhe 88). Die Bewegung schiebt sie heraus,
-  solange der Boden fest ist. Ob das live je scheitert, ist nicht gemessen.
+- [Belegt] Im Labyrinth-Event fielen beide Figuren. Weltzeit angehalten 13:42:35.813 (Ladeablauf mit `PCG in der Pause 1`),
+  `Busplatz: … (Host)` 36.281 in der Pause, Weltzeit läuft wieder 38.075. Die Client-Figur fiel ab etwa 38.22 aus der Ruhe bei Z ≈ 50
+  (Z −6, −921, −2832 bei 38.61, 39.63, 40.64, passt zu g ≈ 980), die Host-Figur laut Kamera-Höhe im Flugschreiber ebenso, nach dem
+  Abgang des Clients weiter bis Z −341620. Nichts fing sie auf; ein Kill-Z der Welt ist nicht gelesen.
+- [Belegt] Vergleich: Labyrinth am 28.11. ohne Pause im Ladeablauf, Client-Figur nach 1235 ms in Modus 1 bei Z 90.
+
+### Nachgestellt auf einem PC, 01.12.2026 (`Run-Route.ps1 -Start -Days 3`, Profil Labyrinth, echte Route mit nativem Ladeablauf)
+
+- [Belegt] Ohne Schonen des Bodens, mit Halten: In 3 von 3 Zonen zählte `check_round.py` beim Host 49 Kacheln (`MapTile`), beim Client
+  50. Host-Log: vor der Freiräumung `Boden bei Z 0 (Road_tile_24x24_base27 von BP_Labyrinth_Entrance_C)`, direkt danach `kein Boden`
+  und so jeden Frame. Das Halten hielt die Host-Figur durch die Pause, gab nach 5 s laufender Weltzeit auf, dann fiel sie (nach 3 s
+  Z −4405). Der Busplatz des Clients kam erst nach der Pause, sein Boden blieb, seine Figur stand bei Z 90.
+- [Belegt] Mit Schonen des Bodens: 3 von 3 Zonen `sauber`, `Tiles 50/50`. Host: `Busplatz: 1 geschont, 2 ergänzt, davon Boden
+  BP_Labyrinth_Entrance_C (Host)`, Boden auch nach der Freiräumung, Figur in der Pause gehalten und nach 15 bis 47 ms laufender
+  Weltzeit bei Z 90 losgelassen. Client stand wie vorher.
+- [Vermutung, offen] Warum die Freiräumung die Kachel nur beim Host und erst seit der Pause wegnimmt, ist nicht geklärt; vermutlich
+  steht der Eingang des Labyrinths beim Busplatz in der Pause schon, ohne Pause erst danach.
+- [Vermutung, offen] Warum live auch die Client-Figur fiel: Ihr Client-Log vom 01.12. liegt nicht vor.
 
 ## Nächster Schritt
 
-Bestätigungstest auf zwei PCs: im Labyrinth-Event die Zeilen `Busboden: …` im Client-Log lesen. Steht dort `kein Boden am Bus` und
-danach `Boden am Bus nach … ms da`, ist die Vermutung live belegt und das Halten hat gegriffen. Steht dort Boden und die Figur fällt
-trotzdem, ist sie widerlegt.
+Bestätigungstest auf zwei PCs: im Labyrinth-Event mit nativem Ladeablauf beide Figuren am Bus stehen sehen; im Host-Log
+`Busplatz: … davon Boden BP_Labyrinth_Entrance_C (Host)` und `Boden am Bus nach … da, eigene Figur bei Z 90 losgelassen`.
 
 ## Abnahme
 
-Erfüllt auf einem PC mit Testschalter: Die Client-Figur steht nach jedem Zonenstart auf dem Boden, auch wenn der Boden am Bus beim
-Busplatz des Clients 1,5 s spät kommt. Join, Reconnect und Travel liefen. Beim Reconnect fiel die Figur in 2 von 4 Läufen am
-Startpunkt, ohne Busplatz des Clients; das ist der Fall von [busplatz-vor-figur](busplatz-vor-figur.md), nicht dieser. Offen ist der
-Bestätigungstest auf zwei PCs.
+Erfüllt auf einem PC: Im Labyrinth mit nativem Ladeablauf stehen Host- und Client-Figur nach jedem Zonenstart am Bus (3 von 3), auch
+der Client mit 1,5 s spätem Boden (Testschalter, Stand 27.11.). Offen ist der Bestätigungstest auf zwei PCs.

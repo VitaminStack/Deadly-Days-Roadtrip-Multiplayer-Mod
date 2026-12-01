@@ -7,10 +7,15 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod spielt diese Darstellung beim Client lokal nach, ohne zweite Autorität:
 
 - Lebens-, Ausdauer-, Rüstungs-, Bus- und Lootbalken aus replizierten Werten.
+- Schilde über der Client-Figur beim Host: Die Schildleiste der Figur merkt sich die Zahl ihrer Schilde, erzeugt die Symbole während des
+  Ladens aber nicht, und genau dann entsteht die Rüstung der Client-Figur. Der Host prüft jede Sekunde die Leisten an
+  `OnMaxArmorChanged` und ruft bei einer Zahl ohne Symbole `SetNumberOfShields` (erst 0, dann die Zahl) und `SetNumberActiveShields` noch einmal
+  (`HealthBarPatches.cpp`, `ArmorPolicy.h`), im Log `Rüstung: Leiste über der Figur hatte … Schilde ohne Symbole`.
 - MaxHP der fremden Figur: Der Client kennt ihre GameplayEffects nicht. Das native `OnRep_MaxHealth` setzt den replizierten Wert darum ohne Items wie Faules Herz oder Pizzastück zurück (gemessen: repliziert 200, danach 100). Der Client setzt den replizierten Wert wieder ein und klemmt ihre HP in diesem OnRep nicht selbst.
 - In der Pause (Lager, Routenkarte) schickt der Host einen PlayerState erst, wenn etwas ihn anstößt (gemessen: ein neuer Effekt ja, eine reine Änderung des Attributs nein). Ändern sich HP oder MaxHP eines Spielers in der Pause, ruft der Host `ForceNetUpdate`; sonst sah der Client geklemmte HP erst nach der Reise.
 - Gegentest für beides: `DDCOOP_FOREIGN_HEALTH_NATIVE=1`, im Spiel noch nicht mit sichtbarem Unterschied gefahren (nach einem Neustart nur des Clients überschreibt auch das native OnRep nichts).
 - Blut, Fleisch und Körperteile beim Tod eines Gegners, XP-Bälle, Schuss- und Nachladesound, Aufsammelsound.
+- Blut bei Treffern: Der Host markiert in der Schadenszahl-Nachricht `0xA00` jeden Treffer, für den sein Treffer-Override das Blut des Gegners (`HitVfx`) spawnt, samt Skala; der Client spawnt es mit demselben nativen Spawner. Die Skala setzt er wie der Host auch für die Todeseffekte, außer nach dem Tod (der tödliche Treffer kommt nach `Multi_OnDie` an). Todeseffekte kommen eine Netzlaufzeit nach dem Host (`Multi_OnDie`). Gegentest `DDCOOP_HIT_BLOOD_NATIVE=1`, Messung mit `DDCOOP_TEST_BLOOD_TIMING=1` und `py tools/spike/blood_timing.py` ([Fallakte](../faelle/client-treffer-blut.md)).
 - Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
 - Pfeil zum Bus (gelbe Bus-Markierung je Figur) bei vollem Tank: Der Client führt die native Abfahrtsprüfung aus und verwirft nur ihre Antwort, dabei setzt das Spiel die Freigabe, an der die Markierung hängt. Nach einem Wiederbeitritt behält er den replizierten Tank, den `UFuelMeter::BeginPlay` sonst auf 0 setzte, und meldet ihn nativ an die Tankanzeige nach, sobald die HUD gebunden ist ([Fallakte](../faelle/client-buspfeil.md), `py tools/spike/bus_indicator.py`).
@@ -25,7 +30,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 | `src/Game/BusBarPatches.cpp`, `src/Game/LootBarPatches.cpp` | Bus- und Lootbalken | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/ClientPatches.cpp` (`CanBusTakeOffHook`, `FuelMeterBeginPlayHook`), `src/Game/PatchPolicy.h` | Buspfeil, Tank nach Wiederbeitritt | `tests/GameTests/PatchTests.cpp` |
 | `src/Game/WidgetPatches.cpp` (`CurrencyConstructHook`), `src/Game/LoadingEndAdapter.cpp`, `src/Game/PatchPolicy.h` | Währungsanzeigen, Ladeende beim Client (Musik) | `tests/GameTests/PatchTests.cpp` |
-| `src/Game/BloodPatches.cpp`, `src/Game/BloodPolicy.h`, `src/Game/BodyPartPatches.cpp` | Blut und Körperteile | `tests/GameTests/BloodPolicyTests.cpp` |
+| `src/Game/BloodPatches.cpp`, `src/Game/BloodAdapter.h`, `src/Game/BloodPolicy.h`, `src/Game/BodyPartPatches.cpp` | Blut bei Treffern und beim Tod, Körperteile | `tests/GameTests/BloodPolicyTests.cpp`, `tests/NetTests/DamageNumberTests.cpp`, `tests/test_blood_timing.py` |
 | `src/Game/ExpPatches.cpp`, `src/Game/ExpBounds.h` | XP-Bälle | `tests/GameTests/ExpBoundsTests.cpp` |
 | `src/Game/WeaponSoundPatches.cpp`, `src/Game/FmodSound.cpp` | Waffensounds | `tests/NetTests/WeaponSoundTests.cpp` |
 | `src/Game/CrateSoundPatches.cpp` | Bruchton der Power-up-Kiste | `tests/GameTests/PatchTests.cpp` |

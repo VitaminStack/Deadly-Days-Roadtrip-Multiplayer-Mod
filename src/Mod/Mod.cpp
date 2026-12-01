@@ -70,6 +70,10 @@ void Start()
     Mod::Lobby::Install();
     Mod::Control::Install();
     Sync::BindDevSource([] { return UI::Overlay().TakeDevRequests(); });
+    Sync::BindDevStatusSink([](Sync::DevStatus Status)
+    {
+        UI::Overlay().PublishDev({Status.Godmode, Status.Threat, std::move(Status.Last)});
+    });
     Sync::BindMarkSource([] { return UI::TakeMarks(); });
     Sync::BindNoticeSink([](std::string Text) { UI::Overlay().PublishNotice(std::move(Text)); });
     Sync::Start(Config, [](std::string Text) { UI::Overlay().PublishDiagnostics(std::move(Text)); });

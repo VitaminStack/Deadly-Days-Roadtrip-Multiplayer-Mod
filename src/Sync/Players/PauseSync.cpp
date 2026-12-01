@@ -24,7 +24,6 @@ uint64_t NowMs()
 }
 
 std::function<void(std::string)> NoticeSink;
-constexpr const char* RemotePauseText = "Der Host hat das Spiel angehalten";
 
 uint64_t RandomId()
 {
@@ -56,6 +55,7 @@ struct
     std::optional<Pause::ClientReporter> Reporter;
     std::optional<bool> LastOpen;
     Pause::TravelCleanup Cleanup;
+    // Beide: Hinweis, wenn ein anderer Spieler die Welt anhält.
     Pause::RemotePauseNotice Notice;
     bool NoticeShown = false;
     // Beide: zuletzt geloggter Zustand der Weltzeit, für den Nachweis gleicher Weltzeit im Log.
@@ -82,15 +82,15 @@ void LogTime(const char* What)
         Core::Log::Info("Pause: {}", What);
 }
 
-// Hinweis beim Client an- oder abschalten, nur bei Wechsel.
+// Hinweis an- oder abschalten, nur bei Wechsel.
 void ShowNotice(bool Show)
 {
     if (Show == P.NoticeShown)
         return;
     P.NoticeShown = Show;
     if (NoticeSink)
-        NoticeSink(Show ? RemotePauseText : "");
-    LogTime(Show ? "Hinweis beim Client, der Host hält die Weltzeit an" : "Hinweis beim Client weg");
+        NoticeSink(Show ? Pause::PauseNoticeText : "");
+    LogTime(Show ? "Hinweis an, ein anderer Spieler hält die Weltzeit an" : "Hinweis weg");
 }
 
 void TickHost(std::span<const Net::ControlMessage> Messages, std::span<const uint64_t> Peers, uint64_t Now)
@@ -196,8 +196,14 @@ void TickPause(std::span<const Net::ControlMessage> Messages)
         TickHost(Host ? Messages : std::span<const Net::ControlMessage>{}, Host ? std::span<const uint64_t>(Peers) : std::span<const uint64_t>{}, Now);
     else if (Transport && Peer)
         TickClient(*Transport, Now);
-    // Kein Client mit Verbindung mehr: Der Hinweis darf nicht stehen bleiben.
-    if (Host || !Transport || !Peer)
+    // Host: Hinweis, solange er die Pause eines Clients hält und sein eigenes Menü zu ist; unlesbar zählt wie offen.
+    if (Host)
+    {
+        const auto Open = Game::Pause::LocalMenuOpen();
+        ShowNotice(P.Notice.Update(true, P.Applied, !Open || *Open, Game::Pause::WorldKey(), Now));
+    }
+    // Keine Verbindung mehr: Der Hinweis darf nicht stehen bleiben.
+    else if (!Transport || !Peer)
         ShowNotice(P.Notice.Update(false, false, false, 0, Now));
 }
 

@@ -4,9 +4,9 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 
 ## Überblick
 
-- Koop-Modus (`coop-modus-wahl`): Der Host wählt im Overlay (F8) über „Lobby erstellen“ zwischen „Eigene Inventare“ (Standard) und
-  „Geteiltes Inventar“. Der Modus steht in den Lobby-Daten (`ddcoop_mode`), jeder Client liest ihn beim Beitritt; Host und Client
-  zeigen ihn im Overlay und schreiben ihn ins Log. Fest ist er ab „Lobby erstellen“ bis zum Ende der Sitzung und während eines Runs
+- Koop-Modus (`coop-modus-wahl`): Der Host wählt im Overlay (F8) über „Create lobby“ zwischen „Own inventories“ (Standard) und
+  „Shared inventory“. Der Modus steht in den Lobby-Daten (`ddcoop_mode`), jeder Client liest ihn beim Beitritt; Host und Client
+  zeigen ihn im Overlay und schreiben ihn ins Log. Fest ist er ab „Create lobby“ bis zum Ende der Sitzung und während eines Runs
   (außerhalb von Hauptmenü und MetaBase). **Ist-Zustand:** Ein geteiltes Inventar gibt es noch nicht, im Modus „Geteiltes Inventar“
   hat weiter jeder Spieler sein eigenes Inventar wie unten beschrieben. Der Modus steht nicht im Spielstand: Nach einem Neustart des
   Spiels steht er auf „Eigene Inventare“, im Hauptmenü ist er wieder wählbar. **Vermutung, nicht geprüft:** Setzt der Host einen
@@ -28,6 +28,11 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der Seltenheit,
   die der Host im Bild mitschickt.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
+- Inventar-Panel beim Client (`airdrop-auswahl-absturz`): Nach jedem Laden baut der Client das Inventar-Panel des HUD auf, bevor PlayerState
+  und Inventar repliziert sind. Die native Init holt das Inventar nur einmal je Widget. Darum hält die Mod sie beim Client zurück, bis das
+  Inventar auflösbar ist, und holt dann Init und `SetupInventory` nach (Log „Init von … nachgeholt“, auf einem PC nach 0,04 bis 0,15 s).
+  Solange eine Init wartet, öffnet der Client keine Airdrop-Auswahl. `SetupInventory` und `ForceUpdateFromComponent` lassen den Aufbau
+  ohne Inventar weiter aus.
 - Item-Fähigkeiten der Client-Figur (Heil-Kit, Granate, Roboterarm) laufen beim Host, weil das Spiel sie nur für lokal gesteuerte Figuren ausführt.
 - Hände-Wirkungen der Items (`opt-haende-vorschau-items`): Hantel und Hand des Blutes (`ItemEffectReduceRequiredHands`) senken die Hände
   einer Waffe über einen Abzug je Rucksackfeld im Welt-Subsystem `HandReductionTileSubsystem`, auf ihren Selektorfeldern
@@ -43,7 +48,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Ein Desync-Melder vergleicht offene Bearbeitungen mit dem Stand des Hosts.
 - Wiederbeitritt und Hot Join (`wiedereintritt-inventar`): Der Host merkt sich das Inventar des Clients je Steam-Identität und ersetzt nach
   einer Trennung das Startinventar des neuen PlayerState damit, mit denselben nativen Funktionen wie bei einem Edit. Keine Nachricht. Der
-  Schrott ist ein gemeinsames Konto der Mission und bleibt beim Host; die Rüstung des Astronauten kommt mit dem Anzug-Item zurück. Schlüssel
+  Schrott ist ein gemeinsames Konto der Mission und bleibt beim Host; die neue Figur beginnt mit der Rüstung ihrer Startausrüstung, und nach der Rückgabe setzt der Host die Punkte wieder so hoch, wie sie beim Trennen waren (höchstens das Maximum, er nimmt nichts weg; `ArmorPolicy.h`). Auf der Routenkarte steht die neue Figur bis zum Missionsbeginn bei 0 Rüstung, ohne Anzeige; dann füllt das Spiel auf. Schlüssel
   ist das Steam-Konto hinter dem Peer (`Net::Transport::PeerAccount`). Powerups und Item-Modifikatoren sind nicht enthalten
   ([Fallakte](../faelle/wiedereintritt-inventar.md)).
 
@@ -68,7 +73,6 @@ Mehr: [src/Game/README.md](../../src/Game/README.md).
 
 ## Offene Fehler
 
-- [airdrop-auswahl-absturz](../faelle/airdrop-auswahl-absturz.md): Client stürzte bei einer Airdrop-Auswahl ohne Inventar am Panel ab. Inventar-Panels bauen sich ohne Inventar nicht mehr auf (`SetupInventory` und `ForceUpdateFromComponent`); warum das Panel ohne Inventar kam, ist offen.
 - Was im Spiel noch zu prüfen ist: [Spicker](../ERLEDIGT.md#bestätigungstests-ausstehend), etwa `lager-edit-ablehnung` und `opt-metabase-inventar`.
 
 ## Historie

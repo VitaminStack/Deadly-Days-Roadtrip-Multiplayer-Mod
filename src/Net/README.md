@@ -154,7 +154,7 @@ Mod-Log; die Host-Seite wertet VitaminStack getrennt aus.
 | Beitritt, Host in der MetaBase | Nach 0,4 bis 1,4 s verbunden, MetaBase mit 2 Spielern, gemeinsame Kamera, XP-Anzeige |
 | Reise in die Mission | Ohne Absturz, XP-Bälle und XP-Anzeige kommen an. Ping 32 bis 36 ms, Qualität 1,00, verworfen 0. **Die Karten sind verschieden**, die Figuren stehen nicht zusammen: Ohne Spike überträgt noch niemand Karte und PCG des Hosts, das ist `missionsstart` (im Spike `karte-tunnel`). Seit `missionsstart` bringt die Mod Karte und PCG des Hosts über den Kontrollkanal, auf einem PC geprüft, siehe [Gleiche Karte in der Mod](../../docs/archive/GAME_ANALYSIS.md#gleiche-karte-in-der-mod-missionsstart) |
 | Host geht über das Spielmenü ins Hauptmenü | Client fällt sofort ins Hauptmenü, die Mod wartet 30 s und meldet dann „Verbindung zum Host verloren“ statt „Der Host hat die Sitzung verlassen“. Seit `lobby-bereit` nach rund 2 s mit Grund |
-| Host „Verlassen“ im Overlay | Client meldet sofort „Der Host hat die Sitzung verlassen“ (Grund 1001) |
+| Host „Leave“ im Overlay | Client meldet sofort „The host left the session“ (Grund 1001) |
 
 Kein Absturz auf beiden Seiten. Nicht geprüft: Einladung über das Steam-Overlay und `+connect_lobby` (bleibt `lobby-live`), eine gemeinsame
 Mission mit gleicher Karte.

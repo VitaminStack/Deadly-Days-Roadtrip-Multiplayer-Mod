@@ -15,7 +15,7 @@ function Read-Diagnostics {
     @($H, $C)
 }
 function Test-BothOk($Texts) {
-    $Texts.Count -eq 2 -and @($Texts | Where-Object { $_ -notmatch '^Desync: OK Tag, Phase, Spieler, HP, Gegner, Inventar\r?\nAusgenommen: -$' }).Count -eq 0
+    $Texts.Count -eq 2 -and @($Texts | Where-Object { $_ -notmatch '^Desync: OK Day, Phase, Players, HP, Enemies, Inventory\r?\nExcluded: -$' }).Count -eq 0
 }
 Wait-Condition { Test-BothOk (Read-Diagnostics) } 'alle sechs Diagnosefelder auf beiden Seiten gleich' 60 @($HostId, $ClientId) 1000
 Write-Output "Desync: Gleichheitsmessung fuer $Seconds s gestartet"
@@ -28,7 +28,7 @@ $LongestOpen = 0.0
 do {
     if (-not (Test-GameProcess $HostId) -or -not (Test-GameProcess $ClientId)) { throw 'Testinstanz beendet' }
     $Texts = Read-Diagnostics
-    if (@($Texts | Where-Object { $_ -match '^Desync: ABWEICHUNG' }).Count) { throw "Unerwarteter Alarm in der Gleichheitsmessung: $($Texts -join ' | ')" }
+    if (@($Texts | Where-Object { $_ -match '^Desync: MISMATCH' }).Count) { throw "Unerwarteter Alarm in der Gleichheitsmessung: $($Texts -join ' | ')" }
     if (Test-BothOk $Texts) {
         ++$Comparable
         $LastComparable = Get-Date
@@ -57,8 +57,8 @@ try {
     $Deadline = (Get-Date).AddSeconds(22)
     do {
         $Texts = Read-Diagnostics
-        $HostAlert = $HostAlert -or $Texts[0] -match '^Desync: ABWEICHUNG Inventar\r?\n'
-        $ClientAlert = $ClientAlert -or $Texts[1] -match '^Desync: ABWEICHUNG Inventar\r?\n'
+        $HostAlert = $HostAlert -or $Texts[0] -match '^Desync: MISMATCH Inventory\r?\n'
+        $ClientAlert = $ClientAlert -or $Texts[1] -match '^Desync: MISMATCH Inventory\r?\n'
         Start-Sleep -Milliseconds 500
     } while (-not $Process.HasExited -and (Get-Date) -lt $Deadline)
 } finally {

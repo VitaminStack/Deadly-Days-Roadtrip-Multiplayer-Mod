@@ -6,7 +6,7 @@
 # Schrittdatei, eine Zeile je Schritt, # fuer Kommentare:
 #   Aktion | Erwartung                     Mensch handelt im Spiel, Skript wartet auf Guided-Answer.ps1
 #   > Overlay.ps1 Host leave               fuehrt ein Skript aus tools\spike aus, ohne Rueckfrage
-#   > Overlay.ps1 Client status | Im Spiel  wie oben, wiederholt bis zu -CheckSeconds, bis die Ausgabe zum Muster passt
+#   > Overlay.ps1 Client status | In game  wie oben, wiederholt bis zu -CheckSeconds, bis die Ausgabe zum Muster passt
 # Spielschritt: Ausgabe "WARTET [n/m] ...", dann Guided-Answer.ps1 ok | skip | quit | "<Abweichung>" (zaehlt als Fehlschlag).
 # Endet eine Instanz oder kommt nach -AnswerMinutes keine Antwort, bricht der Test ab.
 # Notiert werden Dauer, neue Zeilen der Mod-Logs (Sitzung, Transport, Lobby, Welt, Warnungen, Fehler), Overlay-Zustand,

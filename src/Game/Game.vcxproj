@@ -73,6 +73,7 @@
     <ClCompile Include="PatchSignatures.cpp" />
     <ClCompile Include="LocalDevicePatches.cpp" />
     <ClCompile Include="MovementPatches.cpp" />
+    <ClCompile Include="NetRatePatches.cpp" />
     <ClCompile Include="PlayerPatches.cpp" />
     <ClCompile Include="RemoteP2Patches.cpp" />
     <ClCompile Include="MapPatches.cpp" />
@@ -153,6 +154,8 @@
     <ClInclude Include="GameThread.h" />
     <ClInclude Include="StallCapture.h" />
     <ClInclude Include="StallPolicy.h" />
+    <ClInclude Include="DevPolicy.h" />
+    <ClInclude Include="NetRatePolicy.h" />
     <ClInclude Include="WalkVelocityPolicy.h" />
     <ClInclude Include="ProjectileVelocityPolicy.h" />
     <ClInclude Include="Memory.h" />
@@ -170,6 +173,7 @@
     <ClInclude Include="NightPolicy.h" />
     <ClInclude Include="ThreatAdapter.h" />
     <ClInclude Include="ThreatPolicy.h" />
+    <ClInclude Include="ProgressPolicy.h" />
     <ClInclude Include="BossBarAdapter.h" />
     <ClInclude Include="BossBarPolicy.h" />
     <ClInclude Include="ZoneGoalAdapter.h" />
@@ -178,7 +182,11 @@
     <ClInclude Include="ZoneGoalPolicy.h" />
     <ClInclude Include="ReaperAnnouncementAdapter.h" />
     <ClInclude Include="ReaperAnnouncementPolicy.h" />
+    <ClInclude Include="BloodAdapter.h" />
+    <ClInclude Include="ArmorAdapter.h" />
+    <ClInclude Include="ArmorPolicy.h" />
     <ClInclude Include="BloodPolicy.h" />
+    <ClInclude Include="CharacterPolicy.h" />
     <ClInclude Include="EnemySoundAdapter.h" />
     <ClInclude Include="EnemySoundPolicy.h" />
     <ClInclude Include="TutorialAdapter.h" />

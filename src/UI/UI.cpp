@@ -25,7 +25,7 @@ namespace
 constexpr wchar_t WindowClass[] = L"DDCoop.Overlay";
 // Hinweis über dem Spielbild (opt-boss-tafel-client): eigenes kleines Fenster ohne Rahmen, nie aktivierbar, Klicks gehen durch.
 constexpr wchar_t NoticeClass[] = L"DDCoop.Notice";
-constexpr int CreateId = 101, JoinId = 102, InviteId = 103, LeaveId = 104, LobbyId = 105, CopyId = 106, TabId = 107, ModeId = 108, DevXpId = 110, DevTankId = 111, DevGodId = 112, DevZombiesId = 113, DevItemId = 114;
+constexpr int CreateId = 101, JoinId = 102, InviteId = 103, LeaveId = 104, LobbyId = 105, CopyId = 106, TabId = 107, ModeId = 108, DevXpId = 110, DevTankId = 111, DevGodId = 112, DevZombiesId = 113, DevItemId = 114, DevThreatUpId = 115, DevThreatDownId = 116, DevStatusId = 117;
 constexpr int TabHeight = 34;
 std::mutex Lifecycle;
 HANDLE Thread = nullptr;
@@ -39,6 +39,7 @@ struct WindowState
     HWND Status = nullptr, Message = nullptr, Debug = nullptr, Hint = nullptr, Diagnostics = nullptr;
     HWND Create = nullptr, Join = nullptr, Invite = nullptr, Leave = nullptr, Lobby = nullptr, Copy = nullptr, Mode = nullptr;
     HWND Tab = nullptr, DevXp = nullptr, DevTank = nullptr, DevGod = nullptr, DevZombies = nullptr, DevItem = nullptr, DevInfo = nullptr;
+    HWND DevThreatUp = nullptr, DevThreatDown = nullptr, DevStatus = nullptr;
     bool KeyDown = false;
     bool MarkDown = false;
     uint32_t HotkeysDown = 0;
@@ -58,7 +59,7 @@ std::wstring Widen(const std::string& Text)
     const int Size = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, Limited.data(),
         static_cast<int>(Limited.size()), nullptr, 0);
     if (!Size)
-        return Limited.empty() ? L"" : L"Ungueltiger Status-Text";
+        return Limited.empty() ? L"" : L"Invalid status text";
     std::wstring Result(static_cast<size_t>(Size), L'\0');
     MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, Limited.data(), static_cast<int>(Limited.size()), Result.data(), Size);
     return Result;
@@ -84,11 +85,11 @@ const wchar_t* StateName(UI::SessionState State)
     switch (State)
     {
     case UI::SessionState::Offline: return L"Offline";
-    case UI::SessionState::Connecting: return L"Verbindung wird aufgebaut";
+    case UI::SessionState::Connecting: return L"Connecting";
     case UI::SessionState::Lobby: return L"In Lobby";
-    case UI::SessionState::Playing: return L"Im Spiel";
-    case UI::SessionState::Failed: return L"Verbindungsfehler";
-    default: return L"Netzwerk noch nicht angebunden";
+    case UI::SessionState::Playing: return L"In game";
+    case UI::SessionState::Failed: return L"Connection error";
+    default: return L"Network not connected yet";
     }
 }
 
@@ -142,7 +143,10 @@ void Layout(WindowState& State, HWND Window, int Dpi)
     Place(State.DevGod, 12, 94, 200, 34);
     Place(State.DevZombies, 12, 136, 200, 34);
     Place(State.DevItem, 12, 178, 200, 34);
-    Place(State.DevInfo, 12, 222, 416, 64);
+    Place(State.DevThreatDown, 12, 220, 200, 34);
+    Place(State.DevThreatUp, 228, 220, 200, 34);
+    Place(State.DevStatus, 12, 264, 416, 48);
+    Place(State.DevInfo, 12, 318, 416, 64);
     Place(State.Status, 12, 10, 416, 24);
     Place(State.Message, 12, 36, 416, 46);
     // Höhe einer Dropdown-Liste schließt die aufgeklappte Liste ein.
@@ -203,7 +207,8 @@ void ShowTab(WindowState& State)
     for (HWND Item : { State.Status, State.Message, State.Debug, State.Hint, State.Diagnostics, State.Create, State.Invite,
                        State.Leave, State.Lobby, State.Join, State.Copy, State.Mode })
         ShowWindow(Item, Dev ? SW_HIDE : SW_SHOW);
-    for (HWND Item : { State.DevXp, State.DevTank, State.DevGod, State.DevZombies, State.DevItem, State.DevInfo })
+    for (HWND Item : { State.DevXp, State.DevTank, State.DevGod, State.DevZombies, State.DevItem, State.DevInfo,
+                       State.DevThreatUp, State.DevThreatDown, State.DevStatus })
         ShowWindow(Item, Dev ? SW_SHOW : SW_HIDE);
 }
 
@@ -216,14 +221,14 @@ void UpdateControls(WindowState& State)
     Text(State.Message, Widen(Status.Message));
     Text(State.Diagnostics, Widen(View.Diagnostics));
     const wchar_t* Role = Status.Role == UI::SessionRole::Host ? L"Host" :
-        Status.Role == UI::SessionRole::Client ? L"Client" : L"Keine";
-    Text(State.Debug, std::wstring(L"Rolle: ") + Role + L" | Spieler: " + std::to_wstring(Status.Players) +
+        Status.Role == UI::SessionRole::Client ? L"Client" : L"None";
+    Text(State.Debug, std::wstring(L"Role: ") + Role + L" | Players: " + std::to_wstring(Status.Players) +
         L"\r\nLobby: " + (Status.LobbyId ? std::to_wstring(Status.LobbyId) : L"-" ) +
         L" | Ping: " + (Status.HasPing ? std::to_wstring(Status.PingMs) + L" ms" : L"-" ) +
-        L"\r\nProzess: " + std::to_wstring(GetCurrentProcessId()));
-    Text(State.Hint, View.Pending ? L"Aktion wartet auf den Game-Thread-Dispatcher." :
-        !View.HasBackend ? L"F8: anzeigen/verbergen. Lobby-Knoepfe warten auf Phase 3." :
-        L"F8: anzeigen/verbergen. Aktionen werden im Game Thread ausgefuehrt.");
+        L"\r\nProcess: " + std::to_wstring(GetCurrentProcessId()));
+    Text(State.Hint, View.Pending ? L"Action is waiting for the game thread." :
+        !View.HasBackend ? L"F8: show/hide. Lobby buttons are not available yet." :
+        L"F8: show/hide. Actions run on the game thread.");
     EnableWindow(State.Create, UI::OverlayModel::CanSubmit(View, { UI::LobbyAction::Create }));
     EnableWindow(State.Join, UI::OverlayModel::CanSubmit(View, { UI::LobbyAction::Join, JoinTarget(State.Lobby) }));
     EnableWindow(State.Invite, UI::OverlayModel::CanSubmit(View, { UI::LobbyAction::Invite }));
@@ -235,15 +240,25 @@ void UpdateControls(WindowState& State)
     if (!SendMessageW(State.Mode, CB_GETDROPPEDSTATE, 0, 0) && SendMessageW(State.Mode, CB_GETCURSEL, 0, 0) != Selected)
         SendMessageW(State.Mode, CB_SETCURSEL, static_cast<WPARAM>(Selected), 0);
     EnableWindow(State.Mode, UI::OverlayModel::CanSubmit(View, { UI::LobbyAction::SetMode, 0, Status.Mode }));
-    const bool Dev = UI::OverlayModel::CanDev(View);
-    EnableWindow(State.DevXp, Dev);
-    EnableWindow(State.DevTank, Dev);
-    EnableWindow(State.DevGod, Dev);
-    EnableWindow(State.DevZombies, Dev);
-    EnableWindow(State.DevItem, Dev);
-    Text(State.DevInfo, L"Solo lokal; Koop ueber Host. Nur in Mission wirksam. Zombies am letzten Cursorpunkt im Spielbild. Hotkeys: Numpad 1 bis 5.");
+    const auto CanDev = [&View](UI::DevButton Button) { return UI::OverlayModel::CanDevButton(View, Button); };
+    EnableWindow(State.DevXp, CanDev(UI::DevButton::SpawnXp));
+    EnableWindow(State.DevTank, CanDev(UI::DevButton::FullTank));
+    EnableWindow(State.DevGod, CanDev(UI::DevButton::ToggleGodmode));
+    EnableWindow(State.DevZombies, CanDev(UI::DevButton::SpawnZombies));
+    EnableWindow(State.DevItem, CanDev(UI::DevButton::SpawnRandomItem));
+    EnableWindow(State.DevThreatUp, CanDev(UI::DevButton::ThreatUp));
+    EnableWindow(State.DevThreatDown, CanDev(UI::DevButton::ThreatDown));
+    // Schalter sichtbar machen: Godmode als eingedrückter Knopf mit Zustand im Text, darunter Stufe und letzte Aktion.
+    const auto& Dev = View.Dev;
+    SendMessageW(State.DevGod, BM_SETCHECK, Dev.Godmode ? BST_CHECKED : BST_UNCHECKED, 0);
+    Text(State.DevGod, Dev.Godmode ? L"Godmode: ON [Num3]" : L"Godmode: off [Num3]");
+    Text(State.DevStatus, std::wstring(L"Godmode: ") + (Dev.Godmode ? L"ON" : L"off") + L"  |  Threat: " +
+        (Dev.Threat >= 0 ? std::to_wstring(Dev.Threat) : Status.Role == UI::SessionRole::Client ? L"host only" : L"-") +
+        L"\r\nLast: " + (Dev.Last.empty() ? L"-" : Widen(Dev.Last)));
+    Text(State.DevInfo, L"Solo: local; co-op: through the host. Only works in a mission. Zombies spawn at the last cursor point in the game view. "
+        L"Godmode shows the requested state. Threat buttons: host only. Hotkeys: Numpad 1 to 7.");
     const bool Copied = State.CopiedAt && GetTickCount64() - State.CopiedAt < 1500;
-    Text(State.Copy, Copied ? L"Kopiert" : L"Lobby-ID kopieren");
+    Text(State.Copy, Copied ? L"Copied" : L"Copy lobby ID");
 }
 
 LRESULT CALLBACK NoticeProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LParam)
@@ -365,14 +380,14 @@ void Refresh(WindowState& State, HWND Window)
         MessageBeep(MB_OK);
     }
     State.MarkDown = MarkNow;
-    // Dev-Hotkeys Numpad 1 bis 5 (Wert wie UI::DevButton), nur mit Fokus auf Spiel oder Overlay, auch bei verstecktem Overlay.
+    // Dev-Hotkeys Numpad 1 bis 7 (Wert wie UI::DevButton), nur mit Fokus auf Spiel oder Overlay, auch bei verstecktem Overlay.
     // Der Zeiger liegt dann ueber dem Spielbild, so trifft Spawn Zombies den Cursorpunkt. Bei ausgeschaltetem NumLock
     // meldet Windows andere Tasten, dann wirken sie nicht.
     uint32_t HotkeysNow = 0;
-    for (uint8_t Button = 1; Button <= 5; ++Button)
+    for (uint8_t Button = 1; Button <= UI::LastDevButton; ++Button)
         if (Focused && (GetAsyncKeyState(VK_NUMPAD0 + Button) & 0x8000))
             HotkeysNow |= 1u << Button;
-    for (uint8_t Button = 1; Button <= 5; ++Button)
+    for (uint8_t Button = 1; Button <= UI::LastDevButton; ++Button)
         if ((HotkeysNow & ~State.HotkeysDown) & (1u << Button))
             UI::Overlay().RequestDev(static_cast<UI::DevButton>(Button));
     State.HotkeysDown = HotkeysNow;
@@ -418,33 +433,39 @@ LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LPa
             State->Debug = Control(Window, L"STATIC", L"", SS_LEFT);
             State->Hint = Control(Window, L"STATIC", L"", SS_LEFT);
             // Bestehende STATIC-Reihenfolge fuer tools/spike/Common.ps1 erhalten.
-            State->Diagnostics = Control(Window, L"STATIC", L"Desync: wartet", SS_LEFT);
-            State->Create = Control(Window, L"BUTTON", L"Lobby erstellen", WS_TABSTOP, CreateId);
-            State->Invite = Control(Window, L"BUTTON", L"Freunde einladen", WS_TABSTOP, InviteId);
-            State->Leave = Control(Window, L"BUTTON", L"Verlassen", WS_TABSTOP, LeaveId);
+            State->Diagnostics = Control(Window, L"STATIC", L"Desync: waiting", SS_LEFT);
+            State->Create = Control(Window, L"BUTTON", L"Create lobby", WS_TABSTOP, CreateId);
+            State->Invite = Control(Window, L"BUTTON", L"Invite friends", WS_TABSTOP, InviteId);
+            State->Leave = Control(Window, L"BUTTON", L"Leave", WS_TABSTOP, LeaveId);
             State->Lobby = Control(Window, L"EDIT", L"", WS_BORDER | WS_TABSTOP | ES_NUMBER | ES_AUTOHSCROLL, LobbyId);
             // Keep one excess digit so an overlong paste stays invalid, not a different valid ID.
             SendMessageW(State->Lobby, EM_SETLIMITTEXT, 21, 0);
-            SendMessageW(State->Lobby, EM_SETCUEBANNER, FALSE, reinterpret_cast<LPARAM>(L"Steam-Lobby-ID"));
-            State->Join = Control(Window, L"BUTTON", L"Beitreten", WS_TABSTOP, JoinId);
-            State->Copy = Control(Window, L"BUTTON", L"Lobby-ID kopieren", WS_TABSTOP, CopyId);
+            SendMessageW(State->Lobby, EM_SETCUEBANNER, FALSE, reinterpret_cast<LPARAM>(L"Steam lobby ID"));
+            State->Join = Control(Window, L"BUTTON", L"Join", WS_TABSTOP, JoinId);
+            State->Copy = Control(Window, L"BUTTON", L"Copy lobby ID", WS_TABSTOP, CopyId);
             for (HWND Button : { State->Create, State->Join, State->Invite, State->Leave, State->Copy })
                 EnableWindow(Button, FALSE);
             State->DevXp = Control(Window, L"BUTTON", L"Spawn XP [Num1]", WS_TABSTOP, DevXpId);
             State->DevTank = Control(Window, L"BUTTON", L"Full Tank [Num2]", WS_TABSTOP, DevTankId);
             // Gruppenrahmen statt STATIC: Tests und Spike-Skripte lesen die STATIC-Reihenfolge des Status-Tabs.
-            State->DevGod = Control(Window, L"BUTTON", L"Godmode an/aus [Num3]", WS_TABSTOP, DevGodId);
+            // Eingedrückt, solange Godmode an ist; der Stand kommt aus dem Modell, nicht vom Klick (kein BS_AUTOCHECKBOX).
+            State->DevGod = Control(Window, L"BUTTON", L"Godmode: off [Num3]", WS_TABSTOP | BS_CHECKBOX | BS_PUSHLIKE, DevGodId);
             State->DevZombies = Control(Window, L"BUTTON", L"Spawn Zombies (Cursor) [Num4]", WS_TABSTOP, DevZombiesId);
             State->DevItem = Control(Window, L"BUTTON", L"Spawn Random Item [Num5]", WS_TABSTOP, DevItemId);
+            State->DevThreatUp = Control(Window, L"BUTTON", L"Threat +5 [Num6]", WS_TABSTOP, DevThreatUpId);
+            State->DevThreatDown = Control(Window, L"BUTTON", L"Threat -5 [Num7]", WS_TABSTOP, DevThreatDownId);
             State->DevInfo = Control(Window, L"BUTTON", L"", BS_GROUPBOX);
-            for (HWND Button : { State->DevXp, State->DevTank, State->DevGod, State->DevZombies, State->DevItem })
+            for (HWND Button : { State->DevXp, State->DevTank, State->DevGod, State->DevZombies, State->DevItem,
+                                 State->DevThreatUp, State->DevThreatDown })
                 EnableWindow(Button, FALSE);
             // Zuletzt angelegt: tools/spike/Common.ps1 liest die Texte der Steuerelemente in Anlagereihenfolge.
             State->Mode = Control(Window, L"COMBOBOX", L"", CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL, ModeId);
-            SendMessageW(State->Mode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Inventar: Eigene Inventare (Standard)"));
-            SendMessageW(State->Mode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Inventar: Geteiltes Inventar"));
+            SendMessageW(State->Mode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Inventory: Own inventories (default)"));
+            SendMessageW(State->Mode, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(L"Inventory: Shared inventory"));
             SendMessageW(State->Mode, CB_SETCURSEL, 0, 0);
             EnableWindow(State->Mode, FALSE);
+            // Nach der Auswahl angelegt: die STATIC-Reihenfolge davor bleibt für tools/spike/Common.ps1 unverändert.
+            State->DevStatus = Control(Window, L"STATIC", L"", SS_LEFT, DevStatusId);
             {
                 INITCOMMONCONTROLSEX Common{ sizeof(Common), ICC_TAB_CLASSES };
                 InitCommonControlsEx(&Common);
@@ -490,6 +511,8 @@ LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LPa
                 case DevTankId: UI::Overlay().RequestDev(UI::DevButton::FullTank); break;
                 case DevZombiesId: UI::Overlay().RequestDev(UI::DevButton::SpawnZombies); break;
                 case DevItemId: UI::Overlay().RequestDev(UI::DevButton::SpawnRandomItem); break;
+                case DevThreatUpId: UI::Overlay().RequestDev(UI::DevButton::ThreatUp); break;
+                case DevThreatDownId: UI::Overlay().RequestDev(UI::DevButton::ThreatDown); break;
                 case CopyId:
                     // Clipboard only, no backend action: stays on the window thread.
                     if (CopyLobbyId(Window, UI::Overlay().Snapshot().Status.LobbyId))

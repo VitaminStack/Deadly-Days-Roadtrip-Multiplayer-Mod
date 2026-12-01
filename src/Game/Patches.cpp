@@ -197,7 +197,7 @@ bool Install()
         {"Player", PlayerPatches()}, {"Client", ClientPatches()}, {"Camera", CameraPatches()}, {"Inventory", InventoryPatches()},
         {"Travel", TravelPatches()}, {"Widget", WidgetPatches()}, {"HealthBar", HealthBarPatches()}, {"Airdrop", AirdropPatches()},
         {"Exp", ExpPatches()}, {"RemoteP2", RemoteP2Patches()}, {"Reward", RewardPatches(), RewardTickOptionalSites()}, {"Map", MapPatches(), RoundStatsTickOptionalSites()},
-        {"LocalDevice", LocalDevicePatches()}, {"Character", CharacterPatches()}, {"BodyPart", BodyPartPatches()}, {"EnemyTelegraph", EnemyTelegraphPatches()}, {"DamageNumber", DamageNumberPatches()}, {"WeaponSound", WeaponSoundPatches()},
+        {"LocalDevice", LocalDevicePatches()}, {"Character", CharacterPatches()}, {"BodyPart", BodyPartPatches()}, {"EnemyTelegraph", EnemyTelegraphPatches()}, {"DamageNumber", DamageNumberPatches(), HitBloodTickOptionalSites()}, {"WeaponSound", WeaponSoundPatches()},
         {"RouteMap", RouteMapPatches()}, {"WalkAnimation", WalkAnimationPatches()}, {"Projectile", ProjectilePatches()},
     }};
     std::vector<Patch> All;
@@ -306,6 +306,7 @@ void Tick()
     { const GameThread::SlowScope Watch("Projektile"); TickProjectiles(Role, Second); }
     TickItemAbilities(Role, Second);
     { const GameThread::SlowScope Watch("Bewegung"); TickMovement(Role, Second); }
+    TickNetRate(Role, Second);
     if (ListOn(Player))
         { const GameThread::SlowScope Watch("Blickrichtung"); TickFacing(Role, Second); }
     { const GameThread::SlowScope Watch("Laufanimation"); TickWalkAnimation(Role, Second); }

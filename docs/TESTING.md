@@ -212,9 +212,10 @@ dieselbe Uhr.
 
 Mit `DDCOOP_TEST_CLIENT_FLOOR_DELAY_MS=<ms>` schaltet der Client bei seinem Busplatz die Kollision der Komponenten unter dem Busort
 ab und nach so vielen Millisekunden wieder ein, wie bei einem Boden, der spät kommt (`busplatz-ohne-boden`). Log: `Busboden:
-Testschalter …`. Die Mod hält die eigene Figur dann am Busort, bis Boden da ist, höchstens 5 s. `DDCOOP_TEST_CLIENT_BUS_HOLD_OFF=1`
+Testschalter …`. Die Mod hält die eigene Figur dann am Busort, bis Boden da ist, höchstens 5 s laufende Weltzeit. `DDCOOP_TEST_CLIENT_BUS_HOLD_OFF=1`
 schaltet das Halten für den Gegentest ab; mit 1500 ms fällt die Figur dann durch die Karte. Der Host ignoriert beide Schalter. Die
-Zeilen `Busboden: …` zeigen beim Client in jeder Zone Boden, Ort, Modus und Fallgeschwindigkeit am Busplatz und in den Frames danach.
+Zeilen `Busboden: …` zeigen bei Host und Client in jeder Zone Boden, Ort, Modus, Fallgeschwindigkeit und Weltzeit am Busplatz und in
+den Frames danach.
 
 Der Client beginnt seine Kartenerzeugung erst, wenn seine eigene Figur in der PlayerArray steht, höchstens 10 s nach dem Aufruf des
 Spiels (`busplatz-vor-figur`). Log: `Karte: Client wartet auf seine eigene Figur …`, dann `Karte: eigene Figur nach … ms da`. Beim
@@ -229,6 +230,8 @@ Busplatz des Clients Schonliste und Ort des Busses. Der Host ignoriert den Schal
 `-Godmode` sterben sie ohne Eingaben in rund 80 s, dann schließt der Host das Ziel ab; für den nächsten Durchlauf neu in die Karte
 reisen. `…/MapEvents/HighwayBlockage/MGP_HighwayBlockage.MGP_HighwayBlockage` zeigt das Ziel der Autobahn-Blockade, Fortschritt braucht
 dort Eingaben. Ziele beider Seiten nennt die Anfrage `day` (`day_state.py`).
+
+**Bedrohungsstufe vorspulen** (Lasttests, nur Host): `Send-GameConsole <host-pid> '!cheats'`, danach `Send-GameConsole <host-pid> 'DD_SetThreatLevel 60'`. Mit der Stufe steigt die Gegnergrenze, bei 60 waren es rund 500 Gegner (`opt-gegner-spawnverzug`). In der Mission geht es auch über „Threat +5/-5“ im Dev-Tab des Hosts.
 
 **Sensenmann gezielt auslösen** (mit Spike, nur Host): `Send-SpikeCommand <host-pid> '!shop reaper 3'` stellt den nativen
 Zeitgeber des `AReaperSpawner` auf 3 s. Die Konsolenbefehle des Spiels dafür (`SpawnReaper`, `SetSpawnReaperAfterMinutes`,
