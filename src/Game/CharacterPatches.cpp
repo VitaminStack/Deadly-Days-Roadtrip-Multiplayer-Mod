@@ -73,6 +73,23 @@ ApplyInitialFn OriginalApplyInitial = nullptr;
 ApplyDefinitionFn OriginalStartEquipment = nullptr;
 ApplyDefinitionFn OriginalCreateBackpack = nullptr; // (Inventar, FFrame aus dem Thunk), der Rumpf nutzt nur das Inventar
 
+// Benannte Typen außerhalb der Zustandsstruktur: Als Typen in einer unbenannten Struktur scheitert std::map im Debug-Build
+// (MSVC C2084, _Verify_range der Iterator-Prüfung doppelt definiert).
+// Eigener Auftrag: welche Wahl, was damals angewendet war, wann.
+struct ChoiceRequest
+{
+    std::string Name, AppliedThen;
+    uint64_t Since = 0;
+};
+
+// Given: Definition des aufgeschobenen Schritts, 0 wenn nur die Anfrage des Clients (CreateDefaultBackpack) kam.
+struct WaitingStep
+{
+    Objects::Ref Applier;
+    uintptr_t Given = 0;
+    uint64_t Since = 0;
+};
+
 struct
 {
     std::map<int32_t, std::string> Choices; // PlayerId der anderen Spieler, gewählter Name
@@ -81,22 +98,10 @@ struct
     uint64_t Applied = 0;
     bool InEquipmentStep = false; // ein Ausrüstungsschritt dieser Instanz läuft gerade
     uint64_t Redirected = 0;
-    // Eigene Aufträge je Applier: welche Wahl, was damals angewendet war, wann. Gegen erneutes Anwenden in der Pause.
-    struct Request
-    {
-        std::string Name, AppliedThen;
-        uint64_t Since = 0;
-    };
-    std::map<uintptr_t, Request> Requests;
-    // Ausrüstungsschritte, die auf die Wahl ihres Spielers warten. Given: Definition des aufgeschobenen Schritts, 0 wenn nur die
-    // Anfrage des Clients (CreateDefaultBackpack) kam.
-    struct Waiting
-    {
-        Objects::Ref Applier;
-        uintptr_t Given = 0;
-        uint64_t Since = 0;
-    };
-    std::vector<Waiting> Waits;
+    // Eigene Aufträge je Applier, gegen erneutes Anwenden in der Pause.
+    std::map<uintptr_t, ChoiceRequest> Requests;
+    // Ausrüstungsschritte, die auf die Wahl ihres Spielers warten.
+    std::vector<WaitingStep> Waits;
     // Applier, deren nächster Ausrüstungsschritt ohne Wahl nativ laufen darf (Wartezeit abgelaufen).
     std::vector<uintptr_t> Native;
     // Host: Applier von Client-Figuren, deren Rucksack der eigene Ausrüstungsschritt schon angelegt hat.
