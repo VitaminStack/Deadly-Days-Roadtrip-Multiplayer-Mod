@@ -277,10 +277,25 @@ ItemState FinalState(uintptr_t Item, const std::vector<uintptr_t>& Now, const st
     return State;
 }
 
-void LogOp(const std::string& Text)
+// Höchstens 200 Zeilen je Bearbeitung. lager-rezepte-client: Wichtige Zeilen (Always, etwa eine Reparatur) zählen nicht mit und stehen
+// immer im Log, und eine Zeile, die die vorige wiederholt, zählt nicht. Beim Ziehen eines Items schreibt das Panel den Pivot viele Male;
+// im Live-Test am 01.12.2026 war die Grenze in jeder langen Lager-Bearbeitung nach 17 bis 60 s erreicht, spätere Reparaturen fehlten im
+// Log, und der Host schien mehr Reparaturen zu buchen, als der Client ausgelöst hatte.
+void LogOp(const std::string& Text, bool Always = false)
 {
+    static std::string Last;
+    if (Always)
+    {
+        Core::Log::Info("Inventar lokal: {}", Text);
+        return;
+    }
+    if (Text == Last && Session.Logged != 0)
+        return;
+    Last = Text;
     if (++Session.Logged <= 200)
         Core::Log::Info("Inventar lokal: {}", Text);
+    else if (Session.Logged == 201)
+        Core::Log::Info("Inventar lokal: weitere Züge dieser Bearbeitung stehen nicht mehr einzeln im Log, Reparaturen und Aufwertungen weiterhin");
 }
 
 Loose ReadLoose(uintptr_t Item, const std::vector<uintptr_t>& Now)
@@ -323,6 +338,27 @@ void RestoreLoose(const char* When)
     }
     if (Restored)
         Core::Log::Info("Inventar lokal: Pivot und Drehung von {} Item(s) außerhalb des Rucksacks auf den Ausgangsstand ({})", Restored, When);
+}
+}
+
+namespace
+{
+// lager-rezepte-client: MyItems nach dem Zurückrollen wieder in die Reihenfolge vom Beginn der Bearbeitung bringen (RestoredOrder). Das
+// Zurückrollen legt entfernte Items mit AddToInventory vorn an, der Host behält seine Reihenfolge und repliziert das Array nicht neu;
+// die Quellen des nächsten Edits und die Seltenheiten des Hosts (0x308) nennen aber Plätze. Schreibt nur die Zeiger des lokalen Arrays um,
+// ohne Zahl und Inhalt zu ändern.
+void RestoreOrder(const char* When)
+{
+    const uintptr_t Data = Alive(Session.Inventory) ? Pointer(Session.Inventory + InventoryItems) : 0;
+    const int32_t Count = Data ? Memory::Read<int32_t>(Session.Inventory + InventoryItems + 8).value_or(0) : 0;
+    const std::vector<uintptr_t> Now = ItemsOf(Session.Inventory);
+    if (!Data || Count <= 0 || static_cast<size_t>(Count) != Now.size())
+        return;
+    const std::vector<uintptr_t> Want = RestoredOrder(Session.Items, Now);
+    if (Want == Now || Want.size() != Now.size())
+        return;
+    const bool Written = Memory::WriteBytes(Data, Want.data(), Want.size() * sizeof(uintptr_t));
+    Core::Log::Info("Inventar lokal: Reihenfolge von {} Items auf den Ausgangsstand ({}), geschrieben={}", Want.size(), When, Written);
 }
 }
 
@@ -929,6 +965,9 @@ void BeginClient(uintptr_t Inventory, const std::vector<uintptr_t>& Choices, uin
         Session.States.push_back(ReadItem(Session.Items[i], Slots, static_cast<uint16_t>(i)));
         Session.Raw.push_back(ReadLoose(Session.Items[i], Session.Items));
         const uintptr_t Rarity = Pointer(Session.Items[i] + ItemRarity);
+        // lager-rezepte-client: Zustand zu Beginn, damit der Host unter Instanzen gleicher Daten die gemeinte findet (ResolveSources).
+        Session.States.back().BaseRarity = Rarity ? NameHash(Memory::NameOf(Rarity)) : 0u;
+        Session.States.back().BaseBroken = Session.States.back().Broken;
         Session.Labels.push_back(std::format("{} {}, {}", ItemLabel(Session.Items[i]), Rarity ? Memory::NameOf(Rarity) : std::string("ohne Seltenheit"),
                                              Session.States.back().Broken ? "kaputt" : "heil"));
     }
@@ -1067,6 +1106,8 @@ std::optional<Edit> FinishClient(uint64_t SessionId, uint64_t Revision, std::opt
         {
             Final.push_back(ReadItem(Session.Items[i], Slots, static_cast<uint16_t>(i)));
             Final.back().AddEffect = Final.back().InBackpack && Contains(Session.Effects, Session.Items[i]);
+            Final.back().BaseRarity = Session.States[i].BaseRarity;
+            Final.back().BaseBroken = Session.States[i].BaseBroken;
             continue;
         }
         ItemState Gone = Session.States[i];
@@ -1267,6 +1308,7 @@ void RevertClient(const char* Why)
         Ok = Apply(Session.Inventory, Items, Current, Target, {}, Destroy, true);
     }
     RestoreLoose(Why);
+    RestoreOrder(Why);
     Session.State = Phase::Idle;
     Core::Log::Info("Inventar lokal: Ausgangsstand wiederhergestellt ({}), vollständig={}", Why, Ok);
 }
@@ -1395,8 +1437,9 @@ bool RouteClientRpc(uintptr_t Object, uintptr_t Fn, void* Params)
     }
     const bool Slots = Info.Name.ends_with("CreateSlotsFromBagItem");
     LogOp(Info.Name + " lokal, " +
-          (Slots ? std::to_string(Params ? Memory::Read<int32_t>(reinterpret_cast<uintptr_t>(Params) + 8).value_or(0) : 0) + " Felder"
-                 : ItemLabel(Info.Type == Kind::ItemRpc ? Object : Item)));
+              (Slots ? std::to_string(Params ? Memory::Read<int32_t>(reinterpret_cast<uintptr_t>(Params) + 8).value_or(0) : 0) + " Felder"
+                     : ItemLabel(Info.Type == Kind::ItemRpc ? Object : Item)),
+          Info.Type == Kind::Repair);
     const std::vector<uintptr_t> OldSlots = Slots ? SlotPointers(Object) : std::vector<uintptr_t>{};
     Patches::ProcessEventLocal(Object, Fn, Params);
     if (Slots)

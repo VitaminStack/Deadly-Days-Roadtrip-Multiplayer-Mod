@@ -1838,11 +1838,20 @@ uintptr_t CopyForClient(uintptr_t Controller, uintptr_t Inventory, uintptr_t Ori
     return std::find(Items.begin(), Items.end(), Made.Result) != Items.end() ? Made.Result : 0;
 }
 
+// lager-rezepte-client: Rang einer Seltenheit (URarity.RarityValue), mit dem die Werkbank des Spiels Zutat und Vorgabe vergleicht.
+// 0, wenn die Seltenheit fehlt oder das Feld nicht auflösbar ist; IsIngredient verlangt dann genau die Seltenheit des Rezepts.
+float RarityLevelOf(uintptr_t Rarity)
+{
+    static const Reflection::FieldSpec Spec{"/Script/DDSurvivors", "Rarity", "RarityValue", "FloatProperty", 4};
+    const auto Field = Alive(Rarity) ? Reflection::Property(Spec) : std::nullopt;
+    return Field ? Memory::Read<float>(Rarity + Field->Offset).value_or(0.0f) : 0.0f;
+}
+
 // werkbank-client, Host: Art eines Items aus seinen Datenobjekten.
 Game::InventoryEdit::ItemKind KindOf(uintptr_t Data, uintptr_t Rarity)
 {
     using Game::InventoryEdit::NameHash;
-    return {Data ? NameHash(Memory::NameOf(Data)) : 0u, Rarity ? NameHash(Memory::NameOf(Rarity)) : 0u};
+    return {Data ? NameHash(Memory::NameOf(Data)) : 0u, Rarity ? NameHash(Memory::NameOf(Rarity)) : 0u, RarityLevelOf(Rarity), false};
 }
 
 uint32_t NextRarityOf(uintptr_t Rarity)
@@ -2064,10 +2073,16 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
         Core::Log::Warn("Inventar lokal: Edit {} mit Wahl {} passt nicht zur Sitzung {}, abgelehnt", Value.Id, *Value.Choice, Host.Session);
         return Rejected(EditReason::Session);
     }
-    // Items über Index und Datenname zuordnen; weicht der Index ab, das erste unbenutzte Item mit demselben Namen.
+    // Items des Edits den Instanzen des Hosts zuordnen: über Platz, Daten, Seltenheit und Kaputt-Zustand zu Beginn (ResolveSources).
     const std::vector<uintptr_t> Items = ItemsOf(Inventory);
+    std::vector<HostItem> Seen;
+    for (const uintptr_t Item : Items)
+    {
+        const uintptr_t Rarity = Pointer(Item + ItemRarity);
+        Seen.push_back({DataHashOf(Item), Rarity ? NameHash(Memory::NameOf(Rarity)) : 0u, IsBroken(Item)});
+    }
+    const std::vector<ResolvedSource> Sources = ResolveSources(Value.Items, Seen);
     std::vector<uintptr_t> Resolved(Value.Items.size());
-    const auto Free = [&](uintptr_t Candidate) { return std::find(Resolved.begin(), Resolved.end(), Candidate) == Resolved.end(); };
     size_t ChoiceAt = Value.Items.size();
     for (size_t i = 0; i < Value.Items.size(); ++i)
     {
@@ -2077,27 +2092,22 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
             ChoiceAt = i;
             continue;
         }
-        if (Item.Source < Items.size() && DataHashOf(Items[Item.Source]) == Item.DataHash && Free(Items[Item.Source]))
-            Resolved[i] = Items[Item.Source];
-        else
-            for (const uintptr_t Candidate : Items)
-                if (!Resolved[i] && DataHashOf(Candidate) == Item.DataHash && Free(Candidate))
-                    Resolved[i] = Candidate;
-        if (!Resolved[i])
+        if (Sources[i].At == NoItem)
         {
             Core::Log::Warn("Inventar lokal: Item {} des Edits {} nicht im Inventar des Clients, abgelehnt", Item.Source, Value.Id);
             return Rejected(EditReason::ItemMissing);
         }
+        Resolved[i] = Items[Sources[i].At];
+        // lager-rezepte-client: je Quelle die Instanz, auf die der Host sie auflöst, mit Platz, Daten, Seltenheit und Zustand. Im Live-Test
+        // am 01.12.2026 fehlte genau das, um zwei Ablehnungen zu erklären. Eine Zuordnung, die vom Bild des Clients abweicht, ist eine Warnung.
+        const char* Note = Sources[i].At == Item.Source ? "" : " (anderer Platz als beim Client)";
+        if (Sources[i].Exact)
+            Core::Log::Info("Inventar lokal:   Quelle {} -> Platz {}{}: {}", Item.Source, Sources[i].At, Note, DescribeItem(Resolved[i]));
+        else
+            Core::Log::Warn("Inventar lokal:   Quelle {} -> Platz {}{}: {}; der Client meldet zu Beginn {} und {}, nur die Daten stimmen", Item.Source,
+                            Sources[i].At, Note, DescribeItem(Resolved[i]), Item.BaseRarity ? "eine andere Seltenheit oder" : "Seltenheit unbekannt,",
+                            Item.BaseBroken ? "kaputt" : "heil");
     }
-    // lager-rezepte-client: je Quelle die Instanz, auf die der Host sie auflöst, mit Platz, Daten, Seltenheit und Zustand. Im Live-Test am
-    // 01.12.2026 fehlte genau das, um zwei Ablehnungen zu erklären.
-    for (size_t i = 0; i < Value.Items.size(); ++i)
-        if (i != ChoiceAt)
-        {
-            const size_t At = static_cast<size_t>(std::find(Items.begin(), Items.end(), Resolved[i]) - Items.begin());
-            Core::Log::Info("Inventar lokal:   Quelle {} -> Platz {}{}: {}", Value.Items[i].Source, At,
-                            At == Value.Items[i].Source ? "" : " (Ersatz, am Platz der Quelle liegt etwas anderes)", DescribeItem(Resolved[i]));
-        }
     const std::vector<SlotInfo> Slots = SlotsOf(Inventory);
     std::vector<Tile> Existing, Others;
     for (const SlotInfo& Slot : Slots)
@@ -2113,6 +2123,8 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
     }
     // lager-handel-client: Verkäufe und Reparaturen prüfen, bevor sich etwas ändert. Preise rechnet der Host selbst.
     std::vector<Trade> Sells, Repairs;
+    std::set<uint16_t> Unrepaired; // beim Host kaputt, vom Client nicht als repariert gemeldet
+    std::set<uint16_t> Mended;     // vom Client als repariert gemeldet und beim Host kaputt
     const std::set<uint16_t> Consumed = ConsumedSources(Value);
     for (size_t i = 0; i < Value.Items.size(); ++i)
     {
@@ -2133,12 +2145,25 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
             return Rejected(EditReason::Breaks);
         }
         // inventar-client-abweichung: Auch eine im selben Edit reparierte und dann aufgewertete Eingabe ist eine Reparatur.
+        // lager-rezepte-client: nur, wenn der Client sie meldet (ClaimsRepair). Ist das Item beim Host kaputt und meldet der Client es
+        // als von Anfang an heil, bleibt es kaputt und kostet nichts (Unrepaired); vorher reparierte der Host es auf eigene Rechnung.
         const bool Input = Consumed.contains(Want.Source);
-        if ((Want.Present || Input) && !Want.Broken && Broken)
+        if (ClaimsRepair(Want, Input) && Broken)
         {
             Repairs.push_back({Resolved[i], RepairPrice(Resolved[i]), Input});
+            Mended.insert(Want.Source);
             Core::Log::Info("Handel: Reparatur für Quelle {} ({}), Preis {}", Want.Source, DescribeItem(Resolved[i]), Repairs.back().Price);
         }
+        else if ((Want.Present || Input) && !Want.Broken && Broken)
+        {
+            Unrepaired.insert(Want.Source);
+            Core::Log::Warn("Handel: Quelle {} ({}) ist beim Host kaputt, der Client meldet sie als von Anfang an heil; sie bleibt kaputt, "
+                            "keine Reparatur gebucht",
+                            Want.Source, DescribeItem(Resolved[i]));
+        }
+        else if (ClaimsRepair(Want, Input))
+            Core::Log::Info("Handel: Quelle {} ({}) meldet der Client als repariert, beim Host war sie schon heil; nichts gebucht", Want.Source,
+                            DescribeItem(Resolved[i]));
         if (IsSold(Want))
         {
             if (IsReward(Resolved[i]))
@@ -2232,7 +2257,10 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
         {
             const uintptr_t Rarity = Pointer(Resolved[i] + ItemRarity);
             Live[Value.Items[i].Source] = Resolved[i];
-            Kinds[Value.Items[i].Source] = {KindOf(Pointer(Resolved[i] + ItemData), Rarity), NextRarityOf(Rarity)};
+            ItemKind Kind = KindOf(Pointer(Resolved[i] + ItemData), Rarity);
+            // Als Zutat eines Rezepts zählt kaputt nur, wenn der Client das Item nicht in diesem Edit repariert hat.
+            Kind.Broken = IsBroken(Resolved[i]) && !Mended.contains(Value.Items[i].Source);
+            Kinds[Value.Items[i].Source] = {Kind, NextRarityOf(Rarity)};
         }
     std::unordered_map<uint16_t, std::string> Texts; // Quellen ohne Instanz, fürs Log einer abgelehnten Aufwertung
     const auto NameOrNone = [](uintptr_t Object) { return Object ? Memory::NameOf(Object) : std::string("ohne Seltenheit"); };
@@ -2387,6 +2415,9 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
         {
             Targets.push_back(Resolved[i]);
             Goal.push_back(Value.Items[i]);
+            // lager-rezepte-client: ohne gemeldete Reparatur bleibt ein beim Host kaputtes Item kaputt, sonst reparierte der Plan es doch.
+            if (Unrepaired.contains(Value.Items[i].Source))
+                Goal.back().Broken = true;
         }
     for (size_t K = 0; K < Made.size(); ++K)
         if (!Consumed.contains(UpgradeSource(K)))

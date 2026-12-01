@@ -202,7 +202,7 @@ inline std::optional<std::string> GetName(std::span<const uint8_t> In, size_t& A
 }
 
 // Edit, Client an Host: Kopf 26 Byte (Id 8, Sitzung 8, Revision 8, Wahl 1 mit 0xFF = keine, Anzahl neuer Felder 1), je neues
-// Feld 8 Byte, dann Anzahl Items (1) und je Item 21 Byte plus 8 je belegtem Feld. Seit Mod-Version 7 (werkbank-client) danach
+// Feld 8 Byte, dann Anzahl Items (1) und je Item 25 Byte plus 8 je belegtem Feld (PutItem). Seit Mod-Version 7 (werkbank-client) danach
 // Anzahl Aufwertungen (1), je Aufwertung Anzahl Eingaben (1), je Eingabe 2 Byte, Name der Ausgabedaten und der Seltenheit
 // (Länge 1, UTF-8) und die Ausgabe als Item. Seit Mod-Version 13 (opt-haendler-client) danach Anzahl Käufe (1), je Kauf Name der
 // Daten und der Seltenheit, Preis (4) und das gekaufte Item. Seit Mod-Version 18 (opt-kopierladen) danach Anzahl Kopien (1), je Kopie
