@@ -13,16 +13,50 @@ TEST_CASE("Boden am Bus zählt nur nahe unter dem Busort")
     CHECK_FALSE(FloorAtBus(true, 50, 51 + BusFloorProbeAbove));
 }
 
-TEST_CASE("Halten am Bus nur ohne Boden und höchstens bis zur Grenze")
+TEST_CASE("Halten am Bus nur ohne Boden und höchstens bis zur Grenze laufender Weltzeit")
 {
-    // Boden schon beim Busplatz: nie halten, Verhalten wie ohne Mod.
-    CHECK(NextBusHold(false, true, 0) == BusHold::Done);
-    CHECK(NextBusHold(false, false, 0) == BusHold::Hold);
-    CHECK(NextBusHold(true, false, BusFloorHoldLimitMs - 1) == BusHold::Hold);
-    CHECK(NextBusHold(true, true, 120) == BusHold::Release);
-    // Ohne Boden nie länger als die Grenze.
-    CHECK(NextBusHold(true, false, BusFloorHoldLimitMs) == BusHold::GiveUp);
-    CHECK(NextBusHold(false, false, BusFloorHoldLimitMs) == BusHold::Done);
+    // Boden schon beim Busplatz und Welt läuft: nie halten, Verhalten wie ohne Mod.
+    CHECK(NextBusHold(false, true, true, 0) == BusHold::Done);
+    CHECK(NextBusHold(false, false, true, 0) == BusHold::Hold);
+    CHECK(NextBusHold(true, false, true, BusFloorHoldLimitMs - 1) == BusHold::Hold);
+    CHECK(NextBusHold(true, true, true, 120) == BusHold::Release);
+    // Ohne Boden nie länger als die Grenze laufender Weltzeit.
+    CHECK(NextBusHold(true, false, true, BusFloorHoldLimitMs) == BusHold::GiveUp);
+    CHECK(NextBusHold(false, false, true, BusFloorHoldLimitMs) == BusHold::Done);
+}
+
+TEST_CASE("In der Ladepause hält die Figur am Bus, auch mit Boden")
+{
+    // Live 01.12.: Busplatz in der Ladepause, beide Figuren fielen kurz nach ihrem Ende.
+    CHECK(NextBusHold(false, true, false, 0) == BusHold::Hold);
+    CHECK(NextBusHold(true, true, false, 0) == BusHold::Hold);
+    CHECK(NextBusHold(true, false, false, BusFloorHoldLimitMs * 10) == BusHold::Hold);
+    // Erst wenn die Welt wieder läuft und Boden da ist, loslassen.
+    CHECK(NextBusHold(true, true, true, 0) == BusHold::Release);
+}
+
+TEST_CASE("Losgelassen wird über dem Boden, nicht im Boden")
+{
+    // Busort Z 50, Boden Z 0, halbe Höhe 88: die Kapsel stünde 38 im Boden.
+    CHECK(BusStandZ(0, 88) == doctest::Approx(88 + BusFloorStandGap));
+    CHECK(BusStandZ(10, 88) > 10 + 88);
+}
+
+TEST_CASE("Durchgefallen erst deutlich unter dem Stand")
+{
+    CHECK_FALSE(BusFellThrough(90, 90));
+    CHECK_FALSE(BusFellThrough(90 - BusFloorMaxDrop, 90));
+    CHECK(BusFellThrough(89 - BusFloorMaxDrop, 90));
+    CHECK(BusFellThrough(-6, 90 + BusFloorMaxDrop));
+}
+
+TEST_CASE("Auffangen nach dem Loslassen nur in der Messung und begrenzt oft")
+{
+    CHECK(CatchAtBus(true, 0, 0));
+    CHECK(CatchAtBus(true, BusFloorMaxCatches - 1, BusFloorTraceMs - 1));
+    CHECK_FALSE(CatchAtBus(false, 0, 0));
+    CHECK_FALSE(CatchAtBus(true, BusFloorMaxCatches, 0));
+    CHECK_FALSE(CatchAtBus(true, 0, BusFloorTraceMs));
 }
 
 TEST_CASE("Messung am Bus endet nach stetem Gehen oder an der Zeitgrenze")

@@ -86,7 +86,7 @@ wieder selbst. Den Ablauf also einmal und ohne vorherigen Fehlversuch spielen.
 
 | Tester tut | Muss sehen oder hören | Log belegt | Aufgabe |
 |---|---|---|---|
-| Beide betreten das Labyrinth | Client fällt nicht durch den Boden, Runde endet normal | Fällt er: F9, Host-Log und Client-Log sichern | `labyrinth-event-client` (zwei Läufe nötig) |
+| Beide betreten das Labyrinth | Keine Figur fällt durch den Boden, beide stehen am Bus, Runde endet normal | Host-Log: `Busplatz: … davon Boden BP_Labyrinth_Entrance_C (Host)`, `Boden am Bus nach … da, eigene Figur bei Z 90 losgelassen`. Fällt eine: F9, Host-Log und Client-Log sichern | [busplatz-ohne-boden](faelle/busplatz-ohne-boden.md) |
 
 ## Boss
 
