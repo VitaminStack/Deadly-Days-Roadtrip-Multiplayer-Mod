@@ -86,11 +86,7 @@ doppelt. Die Rucksack-Anfrage des Clients kam nach dem Ausrüstungsschritt des H
 der Host lässt sie jetzt aus (siehe [Spieler und Kamera](../themen/SPIELER_UND_KAMERA.md)). Danach 20 von 20 Runden ohne Abweichung.
 Auf der Routenkarte beginnt die neue Figur mit 0 von 3; Routenkarte und Rundenübersicht zeigen keine Rüstung, zum Missionsbeginn füllt das
 Spiel auf (gemessen: Client 5 von 5 mit Zusatzrüstung, wie beim Host). Ohne Wiedereinstieg behält eine Figur dort ihre Rüstung aus der Mission.
-Offen: Wiedereinstieg, während der Host in einer Airdrop-Auswahl steht (Zeitfaktor 0,0001, Pauser gesetzt). Erster Wiedereinstieg nach
-dem Einfrieren: auf `main` 1 von 1 hängend, mit diesem Stand 0 von 1; der zweite und dritte unter derselben Sperre hingen beide (0 Spieler,
-`HUD: zurückgehalten`). Der Host hatte dabei eine Figur für den Client, dessen Rucksack-Anfrage kam aber nie an; Ursache offen. Bestätigt
-der Host dann, wartet er auf den Client, der nie wählen kann (`Bestätigen: Host bereit, wartet auf 1 Client(s)`), die Pause endet nicht.
-Schon früher gesehen: Nebenbefund in [client-buspfeil](client-buspfeil.md#nebenbefund).
+Offen: Wiedereinstieg, während der Host in einer Airdrop-Auswahl steht, eigene Aufgabe [wiedereintritt-airdrop-pause](wiedereintritt-airdrop-pause.md).
 
 Nicht enthalten: Powerups (`PowerUpInventory_Player1`), Glücksschutz und die Kistenstufen des Inventars (`levelUpCrateLevels`), Modifikatoren
 und Community-Namen einzelner Items. Vermutung: Powerups gehen beim Wiederbeitritt ebenso verloren, nicht geprüft.
