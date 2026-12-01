@@ -744,7 +744,7 @@ Build `26786272`, Disassembly, SDK und Spieltest 01.12.2026.
 | `ApplyInitialCharacterDefinition` | `0x5838370` |
 | Definition anwenden (intern) | `0x5841F40(Applier, Definition)`, asynchron |
 | Ausrüstungsschritt (intern) | `0x5838450(Applier, Definition)`: Vorgaben ins Inventar, dann `CreateDefaultBackpack` |
-| `CreateDefaultBackpack` | Server-RPC, Rumpf `0x595FA80`; Vorgaben `0xD0`/`0xE0`/`0xF0`, Flag `0x148` |
+| `CreateDefaultBackpack` | Server-RPC, Rumpf `0x595FA80`; Vorgaben `0xD0`/`0xE0`/`0xF0`, Flag `0x148` (gesetzt: nur Wirkungen neu, `0x5976840`) |
 | `UCharacterSelectionManager` | `CharacterDefinitions` `0x58`, `SelectedCharacters` `0x68` |
 | Spielerindex des Appliers | vfunc `+0x330` von `Pawn.Controller.Player`, ohne LocalPlayer 0 |
 

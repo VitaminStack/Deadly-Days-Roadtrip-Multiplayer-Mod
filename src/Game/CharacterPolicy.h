@@ -31,17 +31,25 @@ constexpr EquipmentStep ChooseEquipmentStep(bool Host, bool RemoteFigure, std::s
 
 // CreateDefaultBackpack außerhalb eines Ausrüstungsschritts ist beim Host die Anfrage des Clients: Sein eigener Schritt schickt
 // das RPC ohne Vorgaben. Nativ entstünde der Rucksack dann aus den Klassen-Vorgaben (4 Felder, Pistole).
+// Ist der Rucksack schon angelegt, baut der native Rumpf nur alle Rucksack-Wirkungen neu auf (neue GameplayEffects, die alten fallen
+// weg). Kommt die Anfrage nach dem Schritt des Hosts, fällt dieser zweite Satz in die erste Replikation der Figur; beim Client blieb
+// dann der erste, schon entfernte Satz einmal in zwei bis fünf Wiedereinstiegen zusätzlich stehen (Maximum 8 statt 5).
 enum class BackpackRequest
 {
     Native,     // unverändert ausführen
     WithChoice, // stattdessen den Ausrüstungsschritt mit der Wahl des Spielers
     Wait,       // Wahl fehlt noch: nichts anlegen, der Schritt folgt mit ihr
+    Skip,       // nichts tun: Der Host hat diese Figur schon selbst ausgerüstet, ihre Wirkungen stehen
 };
 
-constexpr BackpackRequest ClientBackpackRequest(bool Host, bool InEquipmentStep, bool Created, bool RemoteFigure, bool ChoiceKnown)
+// HostStepDone: Der Ausrüstungsschritt des Hosts lief für diese Figur schon und hat ihren Rucksack angelegt.
+constexpr BackpackRequest ClientBackpackRequest(bool Host, bool InEquipmentStep, bool Created, bool RemoteFigure, bool ChoiceKnown,
+                                                bool HostStepDone)
 {
-    if (!Host || InEquipmentStep || Created || !RemoteFigure)
+    if (!Host || InEquipmentStep || !RemoteFigure)
         return BackpackRequest::Native;
+    if (Created)
+        return HostStepDone ? BackpackRequest::Skip : BackpackRequest::Native;
     return ChoiceKnown ? BackpackRequest::WithChoice : BackpackRequest::Wait;
 }
 

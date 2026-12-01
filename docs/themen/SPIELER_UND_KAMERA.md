@@ -17,7 +17,11 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Vorgaben der Definition ins Inventar und ruft das Server-RPC `CreateDefaultBackpack`, danach gilt `HasCreatedDefaultBackpack`. Der eigene
   Schritt des Clients schickt dieses RPC ohne Vorgaben an den Host; kam es dort vor dem Schritt des Hosts an, entstand der Rucksack aus den
   Klassen-Vorgaben (4 Felder, Pistole) und der Anzug fehlte (`client-raumanzug`, Live-Test 01.12.2026). Der Host führt in diesem Fall den
-  Ausrüstungsschritt mit der Wahl des Spielers aus, im Log `Charakterwahl: Rucksack des Clients aus … angelegt`.
+  Ausrüstungsschritt mit der Wahl des Spielers aus, im Log `Charakterwahl: Rucksack des Clients aus … angelegt`. Kommt die Anfrage erst
+  danach, lässt der Host sie aus (`… ausgelassen, Wirkungen bleiben`): Mit angelegtem Rucksack baut der native Rumpf nur alle
+  Rucksack-Wirkungen neu auf. Dieser zweite Effektsatz fiel beim Wiedereinstieg in die erste Replikation der Figur, und beim Client blieb in
+  2 von 10 Runden der erste, beim Host schon entfernte Satz zusätzlich stehen (Anzug doppelt, Maximum 8 statt 5). Warum der alte Satz
+  verspätet ankommt, ist Vermutung (ein verlorenes zuverlässiges Paket, das Unreal unverändert neu schickt).
 - Die Figur eines Clients bekommt beim Host im Ausrüstungsschritt immer die Wahl ihres Spielers. Fehlt die noch (Hot Join und
   Wiedereinstieg: neue PlayerId, die Wahl kommt 30 bis 300 ms nach dem Spawn), wartet der Schritt auf sie, höchstens 5 s. Dann wendet der
   Host die Wahl (oder nach der Wartezeit die native Definition) ganz neu an, nicht nur den Schritt: Die Rüstung der Startausrüstung füllt

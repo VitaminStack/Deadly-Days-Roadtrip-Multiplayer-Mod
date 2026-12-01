@@ -7,17 +7,27 @@ using namespace Game;
 TEST_CASE("client-raumanzug: Anfrage des Clients vor dem Schritt des Hosts legt den Rucksack aus seiner Wahl an")
 {
     // Gemessen 01.12.2026: CreateDefaultBackpack des Clients kam beim Host mit Flag 0 vor dessen Schritt mit CD_Astronaut an.
-    CHECK(ClientBackpackRequest(true, false, false, true, true) == BackpackRequest::WithChoice);
+    CHECK(ClientBackpackRequest(true, false, false, true, true, false) == BackpackRequest::WithChoice);
     // Hot Join: neue PlayerId, die Wahl kommt rund 0,3 s nach dem Spawn. Nichts aus den Klassen-Vorgaben anlegen.
-    CHECK(ClientBackpackRequest(true, false, false, true, false) == BackpackRequest::Wait);
+    CHECK(ClientBackpackRequest(true, false, false, true, false, false) == BackpackRequest::Wait);
+}
+
+TEST_CASE("client-raumanzug: Anfrage des Clients nach dem Schritt des Hosts baut die Wirkungen nicht noch einmal auf")
+{
+    // Gemessen 01.12.2026, Wiedereinstieg mit -NetProfile Internet: Die Anfrage kam rund 0,5 s nach dem Schritt des Hosts, der native
+    // Rumpf legte die Anzug-Wirkungen neu an. In 2 von 10 Runden behielt der Client danach den alten Satz zusätzlich (Maximum 8 statt 5).
+    CHECK(ClientBackpackRequest(true, false, true, true, true, true) == BackpackRequest::Skip);
+    CHECK(ClientBackpackRequest(true, false, true, true, false, true) == BackpackRequest::Skip);
+    // Schritt des Hosts für diese Figur noch nicht gelaufen (etwa neue Figur nach der Reise, alter Rucksack): wie bisher nativ.
+    CHECK(ClientBackpackRequest(true, false, true, true, true, false) == BackpackRequest::Native);
 }
 
 TEST_CASE("client-raumanzug: jede andere Anfrage bleibt nativ")
 {
-    CHECK(ClientBackpackRequest(false, false, false, true, true) == BackpackRequest::Native); // beim Client geht das RPC nur an den Host
-    CHECK(ClientBackpackRequest(true, true, false, true, true) == BackpackRequest::Native);   // innerhalb des Schritts, Vorgaben gesetzt
-    CHECK(ClientBackpackRequest(true, false, true, true, true) == BackpackRequest::Native);   // Rucksack schon da, nichts doppelt
-    CHECK(ClientBackpackRequest(true, false, false, false, true) == BackpackRequest::Native); // eigene Figur des Hosts
+    CHECK(ClientBackpackRequest(false, false, false, true, true, true) == BackpackRequest::Native); // beim Client geht das RPC nur an den Host
+    CHECK(ClientBackpackRequest(true, true, false, true, true, true) == BackpackRequest::Native);   // innerhalb des Schritts, Vorgaben gesetzt
+    CHECK(ClientBackpackRequest(true, true, true, true, true, true) == BackpackRequest::Native);    // eigener Schritt des Hosts, Rucksack schon da
+    CHECK(ClientBackpackRequest(true, false, false, false, true, true) == BackpackRequest::Native); // eigene Figur des Hosts
 }
 
 TEST_CASE("client-raumanzug: Ausrüstungsschritt der Client-Figur beim Host nimmt die Wahl des Clients")

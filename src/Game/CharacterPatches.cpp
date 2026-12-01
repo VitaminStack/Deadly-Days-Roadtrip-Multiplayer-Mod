@@ -15,9 +15,11 @@
 // den Host, der es mit den Vorgaben ausführt, die das Inventar dort gerade hat. Kommt es vor dem Schritt des Hosts an, sind das
 // die Klassen-Vorgaben (4 Felder, Pistole), und der Astronaut verliert seinen Anzug. Der Host führt dann stattdessen den
 // Ausrüstungsschritt mit der Wahl dieses Spielers aus. Fehlt die Wahl noch (Hot Join, neue PlayerId), wartet der Schritt auf
-// sie, höchstens ChoiceWaitMs; sonst bekäme die Figur die Ausrüstung des Hosts. Regeln in CharacterPolicy.h.
+// sie, höchstens ChoiceWaitMs; sonst bekäme die Figur die Ausrüstung des Hosts. Kommt die Anfrage erst nach dem Schritt des Hosts,
+// lässt der Host sie aus: Der native Rumpf baute nur die Wirkungen neu auf. Regeln in CharacterPolicy.h.
 #include <windows.h>
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <string>
@@ -97,6 +99,9 @@ struct
     std::vector<Waiting> Waits;
     // Applier, deren nächster Ausrüstungsschritt ohne Wahl nativ laufen darf (Wartezeit abgelaufen).
     std::vector<uintptr_t> Native;
+    // Host: Applier von Client-Figuren, deren Rucksack der eigene Ausrüstungsschritt schon angelegt hat.
+    std::vector<Objects::Ref> Equipped;
+    uint64_t Skipped = 0;
 } C;
 
 uintptr_t Pointer(uintptr_t Address)
@@ -193,11 +198,21 @@ void __fastcall ApplyInitialHook(uintptr_t Applier)
 
 uintptr_t ApplierOf(uintptr_t Pawn);
 
+bool HostEquipped(uintptr_t Applier)
+{
+    std::erase_if(C.Equipped, [](const Objects::Ref& Held) { return !Objects::IsLive(Held); });
+    return std::any_of(C.Equipped.begin(), C.Equipped.end(), [Applier](const Objects::Ref& Held) { return Held.Object == Applier; });
+}
+
 void RunEquipmentStep(uintptr_t Applier, uintptr_t Definition)
 {
     const bool Outer = std::exchange(C.InEquipmentStep, true);
     OriginalStartEquipment(Applier, Definition);
     C.InEquipmentStep = Outer;
+    // Der Schritt ruft CreateDefaultBackpack selbst; danach steht der Rucksack der Client-Figur mit ihren Wirkungen.
+    if (CurrentRole() == NetRole::Host && RemoteFigure(Pointer(Applier + ComponentOwner)) && !HostEquipped(Applier) && C.Equipped.size() < 32)
+        if (const Objects::Ref Held = Objects::RefTo(Applier); Held.Object)
+            C.Equipped.push_back(Held);
 }
 
 // Merkt einen Ausrüstungsschritt, der auf die Wahl wartet. Je Applier ein Eintrag, eine bekannte Definition bleibt erhalten.
@@ -267,8 +282,13 @@ void __fastcall CreateBackpackHook(uintptr_t Inventory, uintptr_t Frame)
     const uintptr_t Applier = Remote ? ApplierOf(Pawn) : 0;
     if (Created && Applier)
         switch (ClientBackpackRequest(CurrentRole() == NetRole::Host, C.InEquipmentStep,
-                                      Memory::Read<uint8_t>(Inventory + Created->Offset).value_or(1) != 0, Remote, Name != nullptr))
+                                      Memory::Read<uint8_t>(Inventory + Created->Offset).value_or(1) != 0, Remote, Name != nullptr,
+                                      HostEquipped(Applier)))
         {
+        case BackpackRequest::Skip:
+            if (++C.Skipped <= 20)
+                Core::Log::Info("Charakterwahl: Rucksack-Anfrage des Clients nach dem Schritt des Hosts ausgelassen, Wirkungen bleiben");
+            return;
         case BackpackRequest::WithChoice:
             if (const uintptr_t Wanted = Definition(*Name))
             {
