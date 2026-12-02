@@ -13,6 +13,8 @@ namespace Game
 // Host in einer Mission: aktuelle Stufe aus ThreatLevel.GetCurrentThreatLevel, höchstens viermal je Sekunde neu gelesen.
 // Leer ohne Mission, als Client oder wenn die Komponente fehlt.
 std::optional<int32_t> ReadHostThreatLevel();
+// coop-schwierigkeit: die Komponente ThreatLevel, die ReadHostThreatLevel zuletzt gefunden hat, 0 ohne.
+uintptr_t HostThreatComponent();
 // Client: gemeldete Stufe an der eigenen Stoppuhr zeigen. Ohne Stoppuhr passiert nichts, der Host wiederholt den Stand.
 void ShowThreatLevel(int32_t Level);
 }

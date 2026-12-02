@@ -50,12 +50,16 @@
 {0x057E09DB, 0, "E8 ?? ?? ?? ?? EB ?? E8 ?? ?? ?? ?? 48 8B D0 49 8B CF E8 ?? ?? ?? ?? 84 C0 74 ?? F3 0F 11 7C 24 30 48 8D 8D C0 01 00 00 EB ?? E8 ?? ?? ?? ??", 0, "ClampToMaxCall"}, // HealthBarPatches.cpp
 {0x057FEA24, 0, "48 8D BB E4 09 00 00 48 85 D2 74 ??", 0, "DeathVfxScaleSite"}, // BloodPatches.cpp
 {0x0581ED50, 0, "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 57 48 81 EC F0 00 00 00 0F 29 70 E8 0F 29 78 D8 44 0F 29 40 C8 44 0F 29 48 B8 44 0F 29 50 A8 44 0F 29 58 98", 0, "VfxSpawn"}, // BloodPatches.cpp
+{0x05835B6B, 0, "E8 ?? ?? ?? ?? 48 63 C8 48 0F AF CB", 0, "XpLevelUpCheck"}, // CoopScalingPatches.cpp
+{0x05835BBE, 0, "E8 ?? ?? ?? ?? 48 63 C8 48 0F AF D9", 0, "XpLevelUpNext"}, // CoopScalingPatches.cpp
 {0x05838370, 0, "40 57 48 83 EC 20 80 B9 10 01 00 00 00", 0, "ApplyInitial"}, // CharacterPatches.cpp
 {0x05838450, 0, "48 89 5C 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC F0 00 00 00 48 8B F2 4C 8B F1", 0, "StartEquipment"}, // CharacterPatches.cpp
 {0x0583C03C, 0, "48 8B 07 48 8D 54 24 60 48 8B CF FF 90 D8 06 00 00", 0, "ComponentControllerRead"}, // ClientPatches.cpp
 {0x0583C1B0, 0, "48 8B 9C 24 B8 00 00 00 48 81 C4 90 00 00 00 5F 5E 5D C3 CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1", 0, "ComponentControllerExit"}, // ClientPatches.cpp
 {0x05841F40, 0, "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 4C 8B FA 48 8B D9 45 33 E4 4C 39 A1 18 01 00 00", 0, "ApplyDefinition"}, // CharacterPatches.cpp
+{0x0584763C, 0, "E8 ?? ?? ?? ?? 48 98 48 0F AF C3 48 8B 5C 24 30", 0, "XpRequired"}, // CoopScalingPatches.cpp
 {0x058495A0, 0, "40 53 48 83 EC 40 80 B9 C0 00 00 00 00", 0, "ProviderGetVelocity"}, // WalkAnimationPatches.cpp
+{0x0584AFB9, 0, "E8 ?? ?? ?? ?? 48 63 D0 48 8D 8F E0 00 00 00", 0, "XpSubtract"}, // CoopScalingPatches.cpp
 {0x0584F082, 0, "48 8B C8 48 8B 00 FF 90 30 03 00 00 8B E8", 0, "RunEndLocalPlayerSite"}, // PlayerPatches.cpp
 {0x0584F090, 0, "48 8B BE E8 00 00 00 8B D5 48 8B CF", 0, "RunEndContinue"}, // PlayerPatches.cpp
 {0x0585BFF0, 0, "40 53 48 83 EC 60 48 8B D9 E8 ?? ?? ?? ?? 48 8B 83 D8 00 00 00 45 33 C9", 0, "CameraFollowTick"}, // PlayerPatches.cpp
@@ -118,11 +122,14 @@
 {0x05906F08, 0, "48 8B 08 48 8B 91 30 03 00 00 48 8B C8 FF D2 8B D0 48 8B CB", 0, "SpawnNullSite"}, // PlayerPatches.cpp
 {0x05907073, 0, "4C 8B C5 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B 8C 24 D0 00 00 00 48 33 CC", 0, "SpawnSkipTarget"}, // PlayerPatches.cpp
 {0x059070B0, 0, "89 54 24 10 55 53 56 57 41 56 48 8B EC 48 83 EC 40", 0, "SpawnLocal"}, // LocalDevicePatches.cpp
+{0x05909151, 0, "E8 ?? ?? ?? ?? 4C 63 C8 C7 44 24 20 FF FF FF FF", 0, "DayEndThreatCall"}, // CoopScalingPatches.cpp
 {0x05909FE0, 0, "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 30 0F B6 EA 48 8B F1 E8 ?? ?? ?? ??", 0, "TriggerEndRound"}, // ClientPatches.cpp
 {0x0590D3BA, 0, "48 85 DB 74 ?? 40 84 ED 74 ?? B0 01 EB ??", 0, "DeviceCheckSite"}, // RemoteP2Patches.cpp
 {0x0590D3BF, 0, "40 84 ED 74 ?? B0 01 EB ?? 32 C0 44 3A F0", 0, "SoloLossTest"}, // RemoteP2Patches.cpp
 {0x0590D3C4, 0, "B0 01 EB ?? 32 C0 44 3A F0 0F 84 ?? ?? ?? ?? 88 87 89 01 00 00", 0, "NeedReconnect"}, // RemoteP2Patches.cpp
 {0x0590D930, 0, "48 83 EC 38 48 8D 44 24 48 48 89 44 24 28 48 8D 54 24 20 48 8D 05 ?? ?? ?? ?? 48 89 44 24 20 E8 ?? ?? ?? ?? 48 83 C4 38 C3 CC CC CC CC CC CC CC 40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 80 BB 10 04 00 00 00 74 ?? F3 0F 10 83 88 03 00 00 F2 0F 10 88 68 08 00 00", 0, "WasFinalMission"}, // RoundStatsPatches.cpp
+{0x059261DE, 0, "E8 ?? ?? ?? ?? 8B C8 E8 ?? ?? ?? ?? 8D 47 FF 0F 28 F8 66 0F 6E C8", 0, "ThreatPlayerCount"}, // CoopScalingPatches.cpp
+{0x0592C9B0, 0, "40 53 48 83 EC 20 80 B9 E0 00 00 00 00 48 8B D9 75 ?? 80 B9 E1 00 00 00 00", 0, "GetCurrentThreatLevelImpl"}, // CoopScalingPatches.cpp
 {0x05932890, 0, "4C 8B DC 49 89 5B 20 57 48 83 EC 30 48 8B B9 08 01 00 00 48 8B D9", 0, "NightThreatTick"}, // ClientPatches.cpp
 {0x05938CF0, 0, "40 57 48 83 EC 20 48 8B F9 80 FA 01", 0, "RunSaveRoundChanged"}, // ClientPatches.cpp
 {0x05940CB0, 0, "40 53 48 83 EC 20 48 83 3A 00 48 8B D9 74 ?? 48 8B 4A 08", 0, "RunSaveResave"}, // ClientPatches.cpp
@@ -181,4 +188,5 @@
 {0x05B0C050, 0, "4C 8B DC 55 53 56 57 41 56 49 8D 6B A8 48 81 EC 30 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 A0 4D 8B F1", 0, "LocalViewportCorners"}, // ExpPatches.cpp
 {0x05B11480, 0, "48 89 5C 24 18 48 89 74 24 20 55 57 41 54 41 56 41 57 48 8D 6C 24 F0 48 81 EC 10 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 00 48 8B DA 48 8B F1 48 89 4C 24 30 45 33 F6", 0, "GetPlayerCharacters"}, // ClientPatches.cpp
 {0x05B14115, 0, "48 8B 08 48 8B 91 30 03 00 00 48 8B C8 48 83 C4 28 48 FF E2 CC", 0, "PlayerIndexNullSite"}, // PlayerPatches.cpp
+{0x05B15D30, 0, "48 83 EC 28 48 85 C9 74 ?? 48 8B 01 FF 90 70 01 00 00 48 85 C0 74 ?? 48 8B 88 28 02 00 00 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 80 B8 80 01 00 00 00 74 ?? 8B 80 84 01 00 00", 0, "GetSharedPlayerCount"}, // CoopScalingPatches.cpp
 {0x05B1B260, 0, "48 89 5C 24 18 48 89 74 24 20 48 89 54 24 10 55 57 41 55", 0, "LoadMapByInformation"}, // RouteMapPatches.cpp
