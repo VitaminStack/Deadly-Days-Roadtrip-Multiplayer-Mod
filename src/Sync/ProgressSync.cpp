@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <map>
 #include <random>
+#include <string>
+#include <utility>
 #include "Core/Log.h"
 #include "Game/GameThread.h"
 #include "Game/ExpAdapter.h"
@@ -20,6 +22,17 @@ uint64_t NewRun()
     std::random_device Random;
     const uint64_t Value = (uint64_t(Random()) << 32) | Random();
     return Value ? Value : 1;
+}
+
+// Diagnose: Zustand des Snapshot-Wegs, nur bei Wechsel geloggt (fehlt ein Snapshot, fehlen beim Client XP und Airdrops).
+void ReportSnapshot(const char* Side, const char* Reason)
+{
+    static std::map<std::string, std::string> Last;
+    auto& Previous = Last[Side];
+    if (Previous == Reason)
+        return;
+    Previous = Reason;
+    Core::Log::Info("Fortschritt {}: {}", Side, Reason);
 }
 
 // Host: Abo eines Clients, Lauf und Nonce seiner aktuellen Lebensdauer.
@@ -77,6 +90,10 @@ void TickProgress(std::span<const Net::ControlMessage> Messages)
                 Client = {Message.Value.Run, Message.Value.Revision};
         }
         const auto Value = Game::ReadSharedProgress();
+        if (Subscribers.empty())
+            ReportSnapshot("Host", "kein Abo eines Clients");
+        else if (!Value)
+            ReportSnapshot("Host", "Snapshot ausgesetzt, Level/Anteil nicht lesbar");
         if (!Subscribers.empty() && Value)
         {
             Game::PrepareAirdropReplication();
@@ -89,9 +106,33 @@ void TickProgress(std::span<const Net::ControlMessage> Messages)
                     Image.AirdropsKnown = true;
                     Image.Airdrops = *Crates;
                 }
-                const auto Payload = Progress::Encode(Image);
-                if (!Payload.empty())
-                    Transport->SendControl(ClientPeer, {Run, Epoch, ++Revision, Progress::Snapshot, Payload});
+                auto Payload = Progress::Encode(Image);
+                // Ein ungueltiges Kistenbild kostet nur die Airdrops, nie Level und XP: Der Snapshot geht ohne Kisten raus, der
+                // Client behaelt seine letzte Kistenanzeige.
+                const bool CratesDropped = Payload.empty() && Image.AirdropsKnown;
+                if (CratesDropped)
+                {
+                    const int Bad = Progress::InvalidCrate(Image.Airdrops);
+                    static uint64_t LastBad = 0; // nur bei Wechsel der ungueltigen Kiste loggen
+                    if (Bad >= 0 && Bad < static_cast<int>(Image.Airdrops.size()) && std::exchange(LastBad, Image.Airdrops[Bad].Guid + 1) !=
+                        Image.Airdrops[Bad].Guid + 1)
+                    {
+                        const auto& Crate = Image.Airdrops[Bad];
+                        Core::Log::Warn("Fortschritt Host: Kiste {} von {} ungueltig (NetGUID {}, Kartenkiste {}, bereit {}, Animation {}, "
+                                        "verborgen {}, Seltenheit {}, Position {})", Bad + 1, Image.Airdrops.size(), Crate.Guid,
+                                        Crate.MapCrate, Crate.Ready, Crate.HasAnimation, Crate.Hidden, Crate.Rarity, Crate.Position);
+                    }
+                    Image.AirdropsKnown = false;
+                    Image.Airdrops.clear();
+                    Payload = Progress::Encode(Image);
+                }
+                if (Payload.empty())
+                    ReportSnapshot("Host", "Snapshot ausgesetzt, Encode verworfen");
+                else if (!Transport->SendControl(ClientPeer, {Run, Epoch, ++Revision, Progress::Snapshot, Payload}))
+                    ReportSnapshot("Host", "Snapshot ausgesetzt, Senden abgelehnt (Warteschlange voll)");
+                else
+                    ReportSnapshot("Host", CratesDropped ? "Snapshot gesendet, ohne Airdrops (Kistenbild ungueltig)"
+                                           : Crates ? "Snapshot gesendet" : "Snapshot gesendet, ohne Airdrops (Kisten nicht lesbar oder ueber 255)");
                 // Ein fehlgeschlagener Send verliert keinen Gewinn: naechster Tick liefert wieder das Vollbild.
             }
         }
@@ -113,7 +154,21 @@ void TickProgress(std::span<const Net::ControlMessage> Messages)
         unsigned Orbs = 0;
         for (const auto& Message : Messages)
         {
-            Updated |= Mirror.Accept(Message.Peer, Message.Value, Context->Map, Context->Day, Context->StateGuid);
+            const bool Accepted = Mirror.Accept(Message.Peer, Message.Value, Context->Map, Context->Day, Context->StateGuid);
+            Updated |= Accepted;
+            if (Message.Value.Type == Progress::Snapshot && !Accepted)
+            {
+                // Diagnose: welches Feld nicht passt. Abgelehnte alte Revisionen nach einem Neubinden sind normal.
+                const auto Next = Progress::Decode(Message.Value.Payload);
+                ReportSnapshot("Client", !Next ? "Snapshot verworfen, unlesbar"
+                    : Next->Nonce != Nonce ? "Snapshot verworfen, andere Nonce"
+                    : Next->Map != Context->Map ? "Snapshot verworfen, andere Karte"
+                    : Next->Day != Context->Day ? "Snapshot verworfen, anderer Tag"
+                    : Next->StateGuid != Context->StateGuid ? "Snapshot verworfen, andere GameState-GUID"
+                    : "Snapshot verworfen, alte Revision oder anderer Lauf");
+            }
+            else if (Accepted)
+                ReportSnapshot("Client", "Snapshot angenommen");
             if (const auto Spawns = Mirror.AcceptOrbs(Message.Peer, Message.Value, Context->Day, Context->StateGuid))
                 Orbs += Game::ReplayExpSpawns(*Spawns);
         }

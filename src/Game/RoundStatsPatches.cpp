@@ -15,7 +15,9 @@
 #include "Game/CodeCave.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
+#include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Patches.h"
 #include "Game/Reflection.h"
 
 namespace Game::RoundStats
@@ -55,6 +57,25 @@ constexpr uintptr_t GenerateStatsFinalCall = 0x5AE367D;
 // und Vergleich CurrentMissionIndex gegen CachedCurrentMissionIndex der Route (cmp edx,ecx; setne r12b), danach je ein Aufruf.
 constexpr uintptr_t StampAllDeadStore = 0x5AE3676;
 constexpr uintptr_t StampEventCompare = 0x5AE3D84;
+// werte-je-spieler: Sperren vor dem Buchen je Spieler, je cmp byte ptr [rax+180h],0 (bCoopEnabled des ULocalCoopSubsystem) und
+// je; danach geht es weiter zum Buchen oder springt darüber. Im Teil je Spieler von IncrementGameStat und im Kill-Pfad.
+constexpr uintptr_t PlayerBookGate = 0x58F4553;
+constexpr uintptr_t PlayerBookGateBook = 0x58F455C;
+constexpr uintptr_t PlayerBookGateSkip = 0x58F4585;
+constexpr uintptr_t KillBookGate = 0x58FABC0;
+constexpr uintptr_t KillBookGateBook = 0x58FABC9;
+constexpr uintptr_t KillBookGateSkip = 0x58FABF4;
+// Listen, die GenerateStats in der Ansicht für einen Spieler zeigt: Tag (Subsystem, Out, Tag*, Ausnahmen), alle Tage und
+// Höchstwerte (Subsystem, Out, Ausnahmen); dazu die Listen je Spieler der Koop-Ansicht (Subsystem, Out, Spieler[, Tag*]).
+constexpr uintptr_t GetDayStats = 0x58ECDB0;
+constexpr uintptr_t GetAllDaysStats = 0x58ECF80;
+constexpr uintptr_t GetMaxStats = 0x58EF9B0;
+constexpr uintptr_t GetPlayerDayStats = 0x58ED230;
+constexpr uintptr_t GetPlayerAllDaysStats = 0x58ED2F0;
+constexpr uintptr_t PanelDayCall = 0x5AE36A2;
+constexpr uintptr_t PanelAllDaysCall = 0x5AE36DC;
+constexpr uintptr_t PanelMaxCall = 0x5AE394B;
+constexpr uintptr_t StatsMemoryFree = 0x12F85E0; // FMemory::Free, für die Liste je Spieler
 
 bool CheckRoundStats()
 {
@@ -165,15 +186,148 @@ bool ApplyRoundStamps(Code::Writer& Code)
     return !Code.Failed() && Code::WriteJump(At(StampAllDeadStore), DeadCave) && Code::WriteJump(At(StampEventCompare), EventCave);
 }
 
+bool CheckPlayerStats()
+{
+    return Code::Expect(At(PlayerBookGate), {0x80, 0xB8, 0x80, 0x01, 0x00, 0x00, 0x00, 0x74, 0x29}, "Koop-Sperre in IncrementGameStat") &&
+           Code::Expect(At(KillBookGate), {0x80, 0xB8, 0x80, 0x01, 0x00, 0x00, 0x00, 0x74, 0x2B}, "Koop-Sperre im Kill-Pfad") &&
+           Code::Expect(At(GetDayStats), {0x4C, 0x8B, 0xDC, 0x4D, 0x89, 0x4B, 0x20, 0x4D, 0x89, 0x43, 0x18}, "Werte eines Tags") &&
+           Code::Expect(At(GetAllDaysStats), {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x54, 0x24, 0x10, 0x56, 0x57}, "Werte aller Tage") &&
+           Code::Expect(At(GetMaxStats), {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x18}, "Höchstwerte") &&
+           Code::Expect(At(GetPlayerDayStats), {0x4C, 0x89, 0x4C, 0x24, 0x20, 0x48, 0x89, 0x54, 0x24, 0x10, 0x53}, "Werte eines Tags je Spieler") &&
+           Code::Expect(At(GetPlayerAllDaysStats), {0x48, 0x89, 0x5C, 0x24, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54}, "Werte aller Tage je Spieler") &&
+           Code::Expect(At(StatsMemoryFree), {0x48, 0x85, 0xC9, 0x74, 0x2E, 0x53, 0x48, 0x83, 0xEC, 0x20}, "FMemory::Free") &&
+           ExpectBranch(At(PanelDayCall), CallRel32, GetDayStats, "Werte eines Tags in GenerateStats") &&
+           ExpectBranch(At(PanelAllDaysCall), CallRel32, GetAllDaysStats, "Werte aller Tage in GenerateStats") &&
+           ExpectBranch(At(PanelMaxCall), CallRel32, GetMaxStats, "Höchstwerte in GenerateStats");
+}
+
+// Liest die Höhle vor dem Buchen je Spieler, gesetzt im Takt (TickPerPlayer). Ein Byte, damit die Höhle ohne Aufruf auskommt.
+volatile uint8_t BookPerPlayerFlag = 0;
+
+struct StatArray
+{
+    RoundStats::Stat* Data;
+    int32_t Num;
+    int32_t Max;
+};
+using DayStatsFn = StatArray*(__fastcall*)(uintptr_t Subsystem, StatArray* Out, const void* Day, const void* Exclude);
+using AllStatsFn = StatArray*(__fastcall*)(uintptr_t Subsystem, StatArray* Out, const void* Exclude);
+using PlayerDayStatsFn = StatArray*(__fastcall*)(uintptr_t Subsystem, StatArray* Out, int32_t Player, const void* Day);
+using PlayerAllStatsFn = StatArray*(__fastcall*)(uintptr_t Subsystem, StatArray* Out, int32_t Player);
+using FreeFn = void(__fastcall*)(void*);
+
+// Spieler der Sitzung laut PlayerArray des GameState.
+int32_t SessionPlayers()
+{
+    const uintptr_t State = Memory::ReadPointer(CurrentWorld() + Offsets::UWorld::GameState).value_or(0);
+    return State ? Memory::Read<int32_t>(State + Offsets::AGameStateBase::PlayerArray + 8).value_or(0) : 0;
+}
+
+// Eigener Spielerindex für die Übersicht, GlobalPlayer, wenn sie wie bisher die Gesamtwerte zeigt. Hat der Stand keine eigenen
+// Werte (Host ohne Patch, Client ohne Stand des Hosts), bleibt es bei den Gesamtwerten statt Nullen.
+std::pair<int32_t, std::optional<RoundStats::Snapshot>> PanelPlayer()
+{
+    const NetRole Role = CurrentRole();
+    if (Role != NetRole::Host && Role != NetRole::Client)
+        return {RoundStats::GlobalPlayer, std::nullopt};
+    const int32_t Player = RoundStats::OwnPlayer(Role == NetRole::Host, SessionPlayers());
+    auto Values = Player == RoundStats::GlobalPlayer ? std::nullopt : RoundStats::ReadLocal();
+    if (!Values || !RoundStats::HasOwnValues(Values->Entries, Player))
+        return {RoundStats::GlobalPlayer, std::nullopt};
+    return {Player, std::move(Values)};
+}
+
+void UseOwnList(StatArray* Out, StatArray Own)
+{
+    if (Out && Out->Data && Out->Num > 0)
+        RoundStats::UseOwnValues({Out->Data, size_t(Out->Num)}, {Own.Data, size_t(std::max(Own.Num, 0))});
+    if (Own.Data)
+        reinterpret_cast<FreeFn>(At(StatsMemoryFree))(Own.Data);
+}
+
+StatArray* __fastcall DayStatsForPanel(uintptr_t Subsystem, StatArray* Out, const void* Day, const void* Exclude)
+{
+    reinterpret_cast<DayStatsFn>(At(GetDayStats))(Subsystem, Out, Day, Exclude);
+    if (const int32_t Player = PanelPlayer().first; Player != RoundStats::GlobalPlayer)
+    {
+        StatArray Own{};
+        reinterpret_cast<PlayerDayStatsFn>(At(GetPlayerDayStats))(Subsystem, &Own, Player, Day);
+        UseOwnList(Out, Own);
+    }
+    return Out;
+}
+
+StatArray* __fastcall AllDaysStatsForPanel(uintptr_t Subsystem, StatArray* Out, const void* Exclude)
+{
+    reinterpret_cast<AllStatsFn>(At(GetAllDaysStats))(Subsystem, Out, Exclude);
+    if (const int32_t Player = PanelPlayer().first; Player != RoundStats::GlobalPlayer)
+    {
+        StatArray Own{};
+        reinterpret_cast<PlayerAllStatsFn>(At(GetPlayerAllDaysStats))(Subsystem, &Own, Player);
+        UseOwnList(Out, Own);
+    }
+    return Out;
+}
+
+StatArray* __fastcall MaxStatsForPanel(uintptr_t Subsystem, StatArray* Out, const void* Exclude)
+{
+    reinterpret_cast<AllStatsFn>(At(GetMaxStats))(Subsystem, Out, Exclude);
+    const auto [Player, Values] = PanelPlayer();
+    for (int32_t i = 0; Values && Out && Out->Data && i < Out->Num; ++i)
+        if (RoundStats::PlayerStat(Out->Data[i].Type))
+            Out->Data[i].Value = RoundStats::OwnMax(Values->Entries, Player, Out->Data[i].Type);
+    return Out;
+}
+
+// Höhle für eine Sperre: nativ im Koop-Modus buchen wie bisher, sonst nur mit gesetztem BookPerPlayerFlag.
+uint8_t* EmitBookGate(Code::Writer& Code, uintptr_t Book, uintptr_t Skip)
+{
+    uint8_t* Cave = Code.Here();
+    Code.Emit({0x80, 0xB8, 0x80, 0x01, 0x00, 0x00, 0x00}); // cmp byte ptr [rax+180h],0
+    Code.Emit({0x0F, 0x85});                               // jne Book
+    Code.EmitRel(Book);
+    const auto Flag = reinterpret_cast<uintptr_t>(&BookPerPlayerFlag);
+    const uint8_t* Bytes = reinterpret_cast<const uint8_t*>(&Flag);
+    Code.Emit({0x49, 0xBB}); // mov r11,&BookPerPlayerFlag (r11 ist nach dem vorherigen Aufruf frei)
+    Code.Emit({Bytes[0], Bytes[1], Bytes[2], Bytes[3], Bytes[4], Bytes[5], Bytes[6], Bytes[7]});
+    Code.Emit({0x41, 0x80, 0x3B, 0x00}); // cmp byte ptr [r11],0
+    Code.Emit({0x0F, 0x84});             // je Skip
+    Code.EmitRel(Skip);
+    Code.Emit({0xE9}); // jmp Book
+    Code.EmitRel(Book);
+    return Cave;
+}
+
+bool RedirectCall(Code::Writer& Code, uintptr_t Site, uintptr_t Target)
+{
+    // Der CALL bleibt, nur sein Ziel ändert sich. So stimmt die Rücksprungadresse.
+    uint8_t* Stub = Code.EmitAbsoluteJump(Target);
+    const auto Delta = Code::Rel32(At(Site) + 5, reinterpret_cast<uintptr_t>(Stub));
+    return !Code.Failed() && Delta && Code::WriteCode(At(Site) + 1, &*Delta, sizeof(*Delta));
+}
+
+bool ApplyPlayerStats(Code::Writer& Code)
+{
+    uint8_t* PlayerCave = EmitBookGate(Code, At(PlayerBookGateBook), At(PlayerBookGateSkip));
+    uint8_t* KillCave = EmitBookGate(Code, At(KillBookGateBook), At(KillBookGateSkip));
+    return !Code.Failed() && RedirectCall(Code, PanelDayCall, reinterpret_cast<uintptr_t>(&DayStatsForPanel)) &&
+           RedirectCall(Code, PanelAllDaysCall, reinterpret_cast<uintptr_t>(&AllDaysStatsForPanel)) &&
+           RedirectCall(Code, PanelMaxCall, reinterpret_cast<uintptr_t>(&MaxStatsForPanel)) &&
+           Code::WriteJump(At(PlayerBookGate), PlayerCave) && Code::WriteJump(At(KillBookGate), KillCave);
+}
+
 // TickMap braucht keine der Stellen.
-constexpr uintptr_t PanelTickOptional[] = {StatIncrement, StatFind, PlayerFindOrAdd, IncrementImpl, IncrementPlayer, GetGameStatImpl, RoundChanged, RoundChangedThunk, WasFinalMission, GenerateStats, GenerateStatsFinalCall, StampAllDeadStore, StampEventCompare};
+constexpr uintptr_t PanelTickOptional[] = {StatIncrement, StatFind, PlayerFindOrAdd, IncrementImpl, IncrementPlayer, GetGameStatImpl, RoundChanged, RoundChangedThunk, WasFinalMission, GenerateStats, GenerateStatsFinalCall, StampAllDeadStore, StampEventCompare,
+                                           PlayerBookGate, KillBookGate, GetDayStats, GetAllDaysStats, GetMaxStats, GetPlayerDayStats, GetPlayerAllDaysStats, PanelDayCall, PanelAllDaysCall, PanelMaxCall, StatsMemoryFree};
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
 constexpr uintptr_t RoundStatsSites[] = {RoundChangedThunk, PlayerFindOrAdd, StatFind, GetGameStatImpl, IncrementImpl, IncrementPlayer, StatIncrement, RoundChanged, WasFinalMission, GenerateStats, GenerateStatsFinalCall};
 constexpr uintptr_t RoundStampsSites[] = {WasFinalMission, GenerateStats, StampAllDeadStore, StampEventCompare};
+constexpr uintptr_t PlayerStatsSites[] = {PlayerBookGate, KillBookGate, GetDayStats, GetAllDaysStats, GetMaxStats, GetPlayerDayStats, GetPlayerAllDaysStats, PanelDayCall, PanelAllDaysCall, PanelMaxCall, StatsMemoryFree};
 // Stehen in der Liste Map (MapPatches.cpp), hier nur für die Werkzeuge der Signaturtabelle.
 const Patch List[] = {
     {"Werte der Rundenübersicht vom Host", &CheckRoundStats, &ApplyRoundStats, RoundStatsSites},
     {"Tagesstempel der Rundenübersicht beim Client", &CheckRoundStamps, &ApplyRoundStamps, RoundStampsSites},
+    {"Eigene Werte je Spieler in der Rundenübersicht", &CheckPlayerStats, &ApplyPlayerStats, PlayerStatsSites},
 };
 }
 
@@ -185,6 +339,19 @@ Patch RoundStatsPatch()
 Patch RoundStampsPatch()
 {
     return List[1];
+}
+
+Patch PlayerStatsPatch()
+{
+    return List[2];
+}
+
+void TickPlayerStats(NetRole Role)
+{
+    const bool Book = RoundStats::BookPerPlayer(Role == NetRole::Host, Role == NetRole::Host && RemoteP2Bound());
+    if (Book != (BookPerPlayerFlag != 0))
+        Core::Log::Info("Rundenwerte: Werte je Spieler {}", Book ? "werden gebucht" : "aus");
+    BookPerPlayerFlag = Book ? 1 : 0;
 }
 
 std::span<const uintptr_t> RoundStatsTickOptionalSites()

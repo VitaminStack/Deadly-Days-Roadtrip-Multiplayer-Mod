@@ -5,6 +5,7 @@
 #include <cwchar>
 #include <map>
 #include <string_view>
+#include <unordered_map>
 #include <set>
 #include "Core/Dispatcher.h"
 #include "Core/Log.h"
@@ -216,7 +217,7 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
         {
             // client-truhe-fehlt: nur der Öffnungszustand. Felder hinter ACrate gehören bei Kartenkisten zu anderen Daten.
             const auto Opened = Memory::Read<uint8_t>(Entry.Object + 0x2A8);
-            if (!Opened || Values.size() >= 64)
+            if (!Opened || Values.size() >= MaxAirdropViews)
                 return std::nullopt;
             AirdropView Value{Entry.Guid, *Opened != 0};
             Value.MapCrate = true;
@@ -229,7 +230,7 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
         const auto Opened = Memory::Read<uint8_t>(Entry.Object + 0x2A8);
         const auto Lootable = Memory::Read<uint8_t>(Entry.Object + 0x360);
         const auto Flags = Memory::Read<uint8_t>(Entry.Object + 0x58);
-        if (!Opened || !Lootable || !Flags || Values.size() >= 64)
+        if (!Opened || !Lootable || !Flags || Values.size() >= MaxAirdropViews)
             return std::nullopt;
         AirdropView Value{Entry.Guid, *Opened != 0, *Lootable != 0};
         Value.Hidden = (*Flags & 0x80) != 0;
@@ -421,7 +422,7 @@ void TickMapCrateOpenings()
 
 unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t LocalGeneration)
 {
-    if (!Ready(NetRole::Client) || Values.size() > 64 || !LocalGeneration)
+    if (!Ready(NetRole::Client) || Values.size() > MaxAirdropViews || !LocalGeneration)
         return 0;
     const auto Entries = ReadNetworkObjects();
     if (!Entries)
@@ -452,17 +453,24 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
             Call(Entry.Object, "Actor", "SetActorHiddenInGame", &Hidden);
             Call(Entry.Object, "Actor", "SetActorEnableCollision", &Collision);
         }
+    // Bis zu 255 Kisten gegen tausende Netzobjekte: einmal nach GUID ordnen statt je Kiste alle Eintraege zu durchlaufen.
+    std::unordered_multimap<uint64_t, uintptr_t> ObjectsByGuid;
+    ObjectsByGuid.reserve(Values.size() * 2);
+    for (const auto& Entry : *Entries)
+        if (Present.contains(Entry.Guid))
+            ObjectsByGuid.emplace(Entry.Guid, Entry.Object);
     unsigned Shown = 0;
     for (const auto& Value : Values)
-        for (const auto& Entry : *Entries)
+        for (auto [Match, End] = ObjectsByGuid.equal_range(Value.Guid); Match != End; ++Match)
         {
-            if (Entry.Guid == Value.Guid && Value.MapCrate && MapCrate(Entry.Object))
+            const NetworkObject Entry{Match->first, Match->second};
+            if (Value.MapCrate && MapCrate(Entry.Object))
             {
                 ShowMapCrate(Entry.Object, Value, CrateCopies[Value.Guid]);
                 ++Shown;
                 break;
             }
-            if (Entry.Guid != Value.Guid || !Airdrop(Entry.Object) || Memory::Read<uint8_t>(Entry.Object + 0x168).value_or(3) == 3)
+            if (!Airdrop(Entry.Object) || Memory::Read<uint8_t>(Entry.Object + 0x168).value_or(3) == 3)
                 continue;
             const bool NotReadyForGameplay = false;
             bool Hidden = Value.Hidden, Collision = false;
