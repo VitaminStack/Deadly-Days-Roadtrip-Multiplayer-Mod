@@ -63,6 +63,7 @@ const char* DevName(Game::DevAction Action)
     case Game::DevAction::ThreatDown: return "Threat -";
     case Game::DevAction::ToggleAirdropPickup: return "Airdrop pickup";
     case Game::DevAction::SetStat: return "Set stat";
+    case Game::DevAction::Revive: return "Revive";
     }
     return "?";
 }
@@ -105,8 +106,8 @@ void TickDev(Net::Transport* Transport)
     const auto Role = Game::Patches::CurrentRole();
     // Knöpfe als Bits, gesetzte Spielerwerte als SetStat mit Wert, in dieser Reihenfolge.
     std::vector<Dev::Message> Requests;
-    for (uint8_t Id = 1; Id < static_cast<uint8_t>(Game::DevAction::SetStat); ++Id)
-        if (Pressed & (1u << Id))
+    for (uint8_t Id = 1; Id <= Game::LastDevAction; ++Id)
+        if (Id != static_cast<uint8_t>(Game::DevAction::SetStat) && (Pressed & (1u << Id)))
         {
             const auto Action = static_cast<Game::DevAction>(Id);
             Requests.push_back({Action, Action == Game::DevAction::SpawnZombies ? Cursor : std::nullopt, std::nullopt});

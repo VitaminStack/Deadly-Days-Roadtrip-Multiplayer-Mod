@@ -94,3 +94,15 @@ TEST_CASE("Dev stat text marks unreadable values")
     CHECK(DevPolicy::StatText(0.25f) == "0.25");
     CHECK(DevPolicy::StatText(std::nullopt) == "?");
 }
+
+TEST_CASE("Dev stat health and max health need at least 1")
+{
+    using DevPolicy::Stat;
+    const auto Id = [](Stat Which) { return static_cast<uint8_t>(Which); };
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::Health), 1.f));
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::Health), 250.5f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Health), 0.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::MaxHealth), 0.5f));
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::MaxHealth), 1000.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::MaxHealth), DevPolicy::MaxStatValue * 2));
+}
