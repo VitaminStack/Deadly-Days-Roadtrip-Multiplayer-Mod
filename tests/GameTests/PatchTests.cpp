@@ -1610,3 +1610,12 @@ TEST_CASE("airdrop-auswahl-absturz: ohne Panel nur die erste Meldung, volle List
     CHECK_FALSE(Panels.Rebuilt(0x100));
     CHECK(Panels.Rebuilt((PanelsWithoutInventory::Capacity + 1) * 0x100));
 }
+TEST_CASE("airdrop-auswahl-je-spieler: eigener Seed je Client, fest je Peer, nie der des Hosts")
+{
+    constexpr uint64_t A = 76561198000000001ull, B = 76561198000000002ull;
+    CHECK(ClientRewardSeed(0, A) != 0);
+    CHECK(ClientRewardSeed(0, 0) != 0);
+    CHECK(ClientRewardSeed(5, A) == ClientRewardSeed(5, A));
+    CHECK(ClientRewardSeed(5, A) != ClientRewardSeed(5, B));
+    CHECK(ClientRewardSeed(-1, 100002) != -1); // Überlauf ohne undefiniertes Verhalten
+}
