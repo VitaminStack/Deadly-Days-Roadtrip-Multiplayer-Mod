@@ -47,16 +47,29 @@ Statische Analyse der Exe von Build `26786272` und des SDK, RVAs in [OFFSETS.md]
 - [Vermutung] `GetSharedPlayerCount` global auf 2 zu heben schaltet auch das geteilte Inventar ein (Rasterhälften, Loot), das die Mod
   bewusst nicht nutzt. Prüfidee: nur gezielte Stellen ändern, nicht den Getter.
 
+## Regeln (vom Nutzer festgelegt)
+
+N ist die Zahl der Spieler mit eigener Figur in der laufenden Mission, Host eingeschlossen, 1 bis 4.
+
+| N | XP-Gewinn je Orb | Benötigte XP für Levelaufstieg | Gefahrstufe: Levelanteil | Gefahrstufe: Aufschlag gesamt |
+|---|---|---|---|---|
+| 1 | ×1 | ×1 | `(Level − 1) · 1,00` | 0 % |
+| 2 | ×1 | ×2 | `(Level − 1) · 1,41` | 0 % |
+| 3 | ×1 | ×2 | `(Level − 1) · 1,73` | +10 % |
+| 4 | ×1 | ×2 | `(Level − 1) · 1,99` | +20 % |
+
+- Gefahrstufe, Levelanteil: `(Level − 1) · N^0,4975` wie im lokalen Koop. Tagesanteil und übrige Anteile bleiben.
+- Gefahrstufe, Aufschlag: `Stufe · (1 + 0,10 · max(0, N − 2))`, gerundet. Bei N ≤ 2 genau wie im lokalen Koop.
+- Benötigte XP: ×2 ab N = 2, unabhängig von der Spielerzahl (lokaler Koop: ×N). XP-Gewinn bleibt unverändert.
+- Loot-Auswahl (`CoopPlayerCount`) und Inventarraster bleiben bei 1. `GetSharedPlayerCount` selbst wird nicht geändert, nur die
+  Stellen der Gefahrstufe und der XP-Schwelle.
+- Nur der Host rechnet und bucht. Tritt ein Spieler bei, zählt er ab seiner Figur. Verlässt er das Spiel, sinkt N erst nach 60 s ohne
+  Wiederbeitritt. Bei N = 1 ist alles wie heute.
+
 ## Nächster Schritt
 
-Der Nutzer entscheidet, welche native Koop-Skalierung online gelten soll:
-
-1. nur die Gefahrstufe (Wurzel aus Spielerzahl mal Levelanteil),
-2. Gefahrstufe und XP-Schwelle zusammen, wie im lokalen Koop (beide hängen am Level),
-3. zusätzlich die Loot-Auswahl.
-
-Danach die Blueprint-Prüfung an einer laufenden Instanz und der Vergleich unter Reproduktion. Eine Änderung greift nur beim Host und
-nur an den gewählten Stellen.
+Blueprint-Prüfung an einer laufenden Instanz (siehe Hypothesen). Danach die Regeln als Policy mit Tests umsetzen und beim Host an der
+Neuberechnung der Gefahrstufe und an den Stellen der XP-Schwelle anwenden.
 
 ## Abnahme
 
