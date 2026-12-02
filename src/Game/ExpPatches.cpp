@@ -185,6 +185,7 @@ const Patches::Patch List[] = {
     {"XP-Ausstoss beim Host aufzeichnen", CheckSpawn, ApplySpawn, SpawnSites},
     {"XP-Aufnahme beim Client nicht zaehlen", CheckReceive, ApplyReceive, ReceiveSites},
     {"XP-Sichtbereich aus lokaler Client-Kamera", CheckBounds, ApplyBounds, BoundsSites},
+    Patches::CoopScalingPatch(),
 };
 }
 

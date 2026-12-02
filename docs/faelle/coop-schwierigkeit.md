@@ -1,7 +1,7 @@
 # coop-schwierigkeit: Zu zweit rechnet das Spiel die Gefahrstufe wie solo
 
 Ziel: Online zu zweit skaliert die Schwierigkeit wie im lokalen Koop für zwei Spieler. Nur der Host bucht sie, solo bleibt alles
-unverändert. Welche Teile der nativen Koop-Skalierung online gelten sollen, entscheidet der Nutzer (siehe Nächster Schritt).
+unverändert. Die Regeln hat der Nutzer festgelegt (unten).
 
 ## Reproduktion
 
@@ -36,12 +36,15 @@ Statische Analyse der Exe von Build `26786272` und des SDK, RVAs in [OFFSETS.md]
 - [Belegt, Doku] Drei Zeilen der Coop-Tabelle in `OFFSETS.md` stimmten für diesen Build nicht (`SetCoopEnabled`,
   `GetPlayerController`, `GetActivePlayerCount`). Sie sind korrigiert.
 
+- [Belegt, Laufzeit] Kein geladener Blueprint ruft `GetSharedPlayerCount` oder `GetActivePlayerCount` (laufende Instanz in
+  `DDDynamic_Map`, 928 Blueprint-Klassen mit Spawnern, Gegnern und dem Schwierigkeits-Subsystem). `IsCoopEnabled` nutzen nur
+  `BP_EnvironmentObjectLootspot_C.CalculateNewProgress` (Plündertempo, `CoopMultiplier`) und UI-Widgets, `GetPlayerController` nur
+  `WP_PlayerPortrait_C`. `GetActivePlayerCount = 2` verändert online also nichts an der Schwierigkeit.
+- [Belegt, Exe] `ThreatLevel.AddAdditionalModifier(Key, Value)` schreibt in `AdditionalModifiers` (`+0xF0`) und plant über einen Timer
+  die Neuberechnung (`0x5925F80`) ein. Damit setzt die Mod den Aufschlag und erzwingt die Neuberechnung bei geänderter Spielerzahl.
+
 ## Hypothesen
 
-- [Vermutung] Blueprints nutzen `GetSharedPlayerCount`, `GetActivePlayerCount` oder `IsCoopEnabled` ebenfalls, etwa
-  `BP_EnvironmentObjectLootspot` mit seinem Feld `CoopMultiplier`. Die Pak-Container sind komprimiert, eine Textsuche findet darin nichts.
-  Prüfidee: an einer laufenden Instanz `tools/spike/blueprint_refs.py` mit den drei Funktionen als Ziel und Spawnern, Gegnern und
-  Lootspots als Besitzern. Bis dahin ist offen, ob `GetActivePlayerCount = 2` online schon etwas verändert.
 - [Vermutung] Die Gegnerzahl je Welle hängt nicht direkt an der Spielerzahl, sondern nur über die Gefahrstufe. Prüfidee: die nicht
   benannten Stellen oben den Klassen zuordnen, Spawner-Blueprints wie oben prüfen.
 - [Vermutung] `GetSharedPlayerCount` global auf 2 zu heben schaltet auch das geteilte Inventar ein (Rasterhälften, Loot), das die Mod
@@ -63,14 +66,25 @@ N ist die Zahl der Spieler mit eigener Figur in der laufenden Mission, Host eing
 - Benötigte XP: ×2 ab N = 2, unabhängig von der Spielerzahl (lokaler Koop: ×N). XP-Gewinn bleibt unverändert.
 - Loot-Auswahl (`CoopPlayerCount`) und Inventarraster bleiben bei 1. `GetSharedPlayerCount` selbst wird nicht geändert, nur die
   Stellen der Gefahrstufe und der XP-Schwelle.
-- Nur der Host rechnet und bucht. Tritt ein Spieler bei, zählt er ab seiner Figur. Verlässt er das Spiel, sinkt N nach 10 s ohne
+- Nur der Host rechnet und bucht. Tritt ein Spieler bei, zählt er ab seinem Controller in der Welt. Verlässt er das Spiel, sinkt N nach 10 s ohne
   Wiederbeitritt. Bei N = 1 ist alles wie heute, auch die XP-Schwelle (×1).
-- Der Client wendet die XP-Schwelle für seine Anzeige lokal genauso an, gebucht wird das Level beim Host.
+- Der Client braucht keine eigene XP-Regel: Level und Anteil der XP-Leiste kommen vom Host (`src/Sync/ProgressState.h`).
+
+## Umsetzung
+
+- `CoopScalingPatches.cpp` hängt an `GetSharedPlayerCount` und ersetzt den Wert nur beim Host und nur an fünf Aufrufstellen, erkannt an
+  der Rücksprungadresse: Gefahrstufe (`0x59261DE`) bekommt N, die vier XP-Stellen bekommen 2. Alle anderen Aufrufer (Loot, Raster)
+  behalten den Wert des Spiels.
+- N ist 1 plus die Remote-Controller der Welt (`RemoteControllers()`), gehalten von `HeldPlayers` (Beitritt sofort, Abgang nach 10 s).
+- Den Aufschlag setzt der Tick je Sekunde über `AddAdditionalModifier` (Schlüssel: die Komponente). Grundwert ist Stufe minus Aufschlag.
+  [Vermutung] Verrechnet das Spiel `AdditionalModifiers` mit einem Faktor (Beitragsmodifikatoren), ist der Aufschlag nur ungefähr
+  +10 %. Prüfidee: Log `Koop-Schwierigkeit: … Gefahrstufe … mit Aufschlag …` zu dritt mit der Stufe unter der Stoppuhr vergleichen.
+- Logs: `Koop-Schwierigkeit: Spielerzahl N`, je Aufrufstelle `… rechnet mit X (Spiel Y)` bei Änderung.
 
 ## Nächster Schritt
 
-Blueprint-Prüfung an einer laufenden Instanz (siehe Hypothesen). Danach die Regeln als Policy mit Tests umsetzen und beim Host an der
-Neuberechnung der Gefahrstufe und an den Stellen der XP-Schwelle anwenden.
+Spieltest auf zwei PCs durch den Menschen (der Agent fährt auf Anweisung des Nutzers keine Spieltests mehr): Mission zu zweit, im
+Host-Log `Koop-Schwierigkeit: Spielerzahl 2`, `Gefahrstufe rechnet mit 2` und `XP-Aufstieg rechnet mit 2`; solo rechnen alle Stellen mit 1. Client verlassen lassen: nach 10 s `Spielerzahl 1`.
 
 ## Abnahme
 
