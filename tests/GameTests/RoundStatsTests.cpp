@@ -167,3 +167,53 @@ TEST_CASE("Rundenwerte: Werte nach der Tageskennung des Hosts stammen aus einem 
     CHECK(StaleRun(Snapshot{2, 1, {}}, 2, 0));    // eigene Tageskennung danach, Teilmission zählt mit
     CHECK_FALSE(StaleRun(Snapshot{0, 0, {}}, 1, 0)); // frischer Client
 }
+
+TEST_CASE("Werte je Spieler: eigener Index nur zu zweit, Host 0, Client 1")
+{
+    CHECK(OwnPlayer(true, 2) == 0);
+    CHECK(OwnPlayer(false, 2) == 1);
+    CHECK(OwnPlayer(true, 1) == GlobalPlayer); // Solo
+    CHECK(OwnPlayer(true, 3) == GlobalPlayer); // das Spiel kennt nur die Spieler 0 und 1
+    CHECK(OwnPlayer(false, 4) == GlobalPlayer);
+}
+
+TEST_CASE("Werte je Spieler: nur Kills, Schaden, DPS, Level-ups, Items und Leben gehören einem Spieler")
+{
+    for (uint8_t Type = 0; Type < TypeCount; ++Type)
+        CHECK(PlayerStat(Type) == (Type >= 2 && Type <= 7));
+}
+
+TEST_CASE("Werte je Spieler: eigene Werte ersetzen die Gesamtwerte, gemeinsame bleiben")
+{
+    constexpr uint8_t Duration = 1, LevelUps = 5;
+    std::vector<Stat> Shown = {{Duration, 79}, {Kills, 21}, {DamageDealt, 1050}, {LevelUps, 2}};
+    const std::vector<Stat> Own = {{Kills, 7}, {DamageDealt, 350}};
+    UseOwnValues(Shown, Own);
+    CHECK(Shown[0].Value == 79);   // Dauer gemeinsam
+    CHECK(Shown[1].Value == 7);
+    CHECK(Shown[2].Value == 350);
+    CHECK(Shown[3].Value == 0);    // eigener Wert fehlt: 0, nicht die Summe des Teams
+}
+
+TEST_CASE("Werte je Spieler: eigene Werte gibt es nur, wenn der Stand welche für diesen Spieler hat")
+{
+    const std::vector<Entry> Values = {{1, 0, Kills, GlobalPlayer, 21}, {1, 0, Kills, 1, 7}};
+    CHECK(HasOwnValues(Values, 1));
+    CHECK_FALSE(HasOwnValues(Values, 0));
+    CHECK_FALSE(HasOwnValues(Values, GlobalPlayer));
+}
+
+TEST_CASE("Werte je Spieler: Höchstwert über alle Tage nur aus den eigenen Werten")
+{
+    const std::vector<Entry> Values = {{1, 0, Kills, 1, 7}, {2, 0, Kills, 1, 12}, {2, 0, Kills, 0, 30}, {2, 0, Kills, GlobalPlayer, 42}};
+    CHECK(OwnMax(Values, 1, Kills) == 12);
+    CHECK(OwnMax(Values, 0, Kills) == 30);
+    CHECK(OwnMax(Values, 1, DamageDealt) == 0);
+}
+
+TEST_CASE("Werte je Spieler: der Host bucht je Spieler nur zu zweit")
+{
+    CHECK(BookPerPlayer(true, true));
+    CHECK_FALSE(BookPerPlayer(true, false)); // kein Remote als P2 gebunden (Solo oder mehr als zwei Spieler)
+    CHECK_FALSE(BookPerPlayer(false, true)); // Client bucht nie selbst, er übernimmt den Stand des Hosts
+}

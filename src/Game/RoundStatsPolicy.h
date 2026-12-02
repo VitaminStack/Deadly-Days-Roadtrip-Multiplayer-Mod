@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <span>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -152,6 +153,62 @@ constexpr bool PanelEventStamp(bool Native, bool Client, bool FollowedHostEnd)
 constexpr bool PanelAllDead(bool Native, bool Client, bool FollowedHostEnd, bool HostLost)
 {
     return Client && FollowedHostEnd ? HostLost : Native;
+}
+
+// werte-je-spieler: Jeder Spieler sieht in der Rundenübersicht seine eigenen Werte. Das Spiel bucht Werte je Spieler nur im
+// nativen Koop-Modus, den die Mod auslässt; sie öffnet dafür beim Host nur die beiden Sperren im Buchen. Das Spiel kennt die
+// Spieler 0 und 1: Die Mod trägt den Remote-Controller als Schlüssel 1 in ActivePlayers ein, gemessen bucht die Figur des Clients
+// darum unter 1. Bei drei oder vier Spielern bleibt alles wie vorher (Gesamtwerte).
+constexpr bool BookPerPlayer(bool Host, bool RemoteP2Bound)
+{
+    return Host && RemoteP2Bound;
+}
+
+// Eigener Spielerindex in den Werten des Hosts, GlobalPlayer ohne eigene Werte.
+constexpr int32_t OwnPlayer(bool Host, int32_t SessionPlayers)
+{
+    return SessionPlayers != 2 ? GlobalPlayer : Host ? 0 : 1;
+}
+
+// Kills, Schaden, DPS, Level-ups, Items, Leben. Gefahr, Dauer, Nacht und die Trefferwerte bleiben gemeinsam.
+constexpr bool PlayerStat(uint8_t Type)
+{
+    return Type >= 2 && Type <= 7;
+}
+
+inline bool HasOwnValues(const std::vector<Entry>& Values, int32_t Player)
+{
+    return Player != GlobalPlayer &&
+           std::any_of(Values.begin(), Values.end(), [Player](const Entry& Value) { return Value.Player == Player; });
+}
+
+// Ein Element der Listen, die GenerateStats zeigt (FGameStat, 0x10 Byte): Typ, Wert bei +8.
+struct Stat
+{
+    uint8_t Type = 0;
+    int64_t Value = 0;
+};
+static_assert(sizeof(Stat) == 0x10 && offsetof(Stat, Value) == 8);
+
+// Gezeigte Werte der Spielertypen durch die eigenen ersetzen. Fehlt ein eigener Wert, ist er 0, nicht die Summe des Teams.
+inline void UseOwnValues(std::span<Stat> Shown, std::span<const Stat> Own)
+{
+    for (auto& Value : Shown)
+        if (PlayerStat(Value.Type))
+        {
+            const auto Found = std::find_if(Own.begin(), Own.end(), [&Value](const Stat& Mine) { return Mine.Type == Value.Type; });
+            Value.Value = Found == Own.end() ? 0 : Found->Value;
+        }
+}
+
+// Höchstwert über alle Tage, nur aus den eigenen Werten (GetMaxGameStats sucht im Gesamtcontainer).
+inline int64_t OwnMax(const std::vector<Entry>& Values, int32_t Player, uint8_t Type)
+{
+    int64_t Max = 0;
+    for (const auto& Value : Values)
+        if (Value.Player == Player && Value.Type == Type)
+            Max = std::max(Max, Value.Value);
+    return Max;
 }
 
 // TSet/TMap des Spiels (TSparseArray mit Belegungsbits, Hash), 0x50 Byte. Wie ControllerSet in PatchPolicy.h, aber nur gelesen,
