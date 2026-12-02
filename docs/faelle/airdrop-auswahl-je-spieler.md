@@ -19,15 +19,25 @@ jeder Client wählte daraus.
 ## Hypothesen
 
 - [Vermutung] Die zwei Aufrufer in `InventoryComponent` sind der Reroll. Der Hook sitzt darum am Generator selbst.
-- [Vermutung] Ein zusätzlicher Wurf ändert keinen Spielzustand: `CreateItemInstance` legt nur an, ohne ins Inventar zu legen; die
-  virtuelle Funktion bei Reroll 0 ist ungeprüft. Prüfidee: zwei Airdrops zu zweit, danach Inventare und Desync-Messung gleich.
+- [Belegt, Spieltest 02.12.2026, ein PC, Host und ein Client] Ein zusätzlicher Wurf ändert keinen sichtbaren Spielzustand: Nach
+  einem Airdrop mit eigenen Choices meldete die Desync-Messung `OK Day, Phase, Players, HP, Enemies, Inventory`. Die virtuelle Funktion
+  bei Reroll 0 ist im Einzelnen nicht untersucht.
 - [Vermutung] Der Run-Seed steckt im Wert `+0x2A0`; der Text und der weitere Wert sind nicht zugeordnet.
 
-## Nächster Schritt
+## Spieltest 02.12.2026
 
-Umgesetzt: Der Hook am Generator merkt Argumente und Items jedes Wurfs, `SetRewardsHook` übernimmt sie, wenn genau diese Items als
-Auswahl kommen. `SeatFor` würfelt je Client beim ersten Sitzungsbild mit `ClientRewardSeed` und dem `ForPlayer` des Hosts. Spieltest
-offen (Nutzervorgabe 02.12.2026: keine Spieltests).
+Ein PC, lokale Sitzung mit Host und einem Client, `DD_OpenAirdrop 1` beim Host:
+
+- Host-Log: „Sitzung 1 mit 3 Choices, Stufe 1, eigene Choices je Client true“ und „eigene Choices für Client (Sitzung 1,
+  SeedModifier 2 statt 0): Baseball-Schläger, Revolver, Rucksack“. Das Panel des Hosts zeigte Granate, Rucksack und Baseball-Schläger.
+- Der Client wählte den Revolver. Der Host nahm die Wahl an („Client wählt 1 (Revolver …), ins Inventar des Clients gelegt=true“)
+  und übernahm den Edit vollständig.
+- Der Host bestätigte von Hand, danach „Sitzung 1 beendet (Host hat bestätigt)“ und die Weltzeit lief weiter. Im Inventar des Clients
+  lagen Revolver und Pistole, im Inventar des Hosts Baseball-Schläger und Pistole. Die Desync-Messung meldete Inventory OK.
+- Kein Fehler der Mod: `!shop confirm 0` des Spikes traf beim Host das Inventar-Panel des HUD (`Inventory_C`, „Container fehlt“),
+  nicht die Auswahl. Darum lief das nachgeholte Bestätigen zehnmal ins Leere.
+
+Nicht geprüft: mehrere Clients, Reroll und Kisten mit festen Choices.
 
 ## Abnahme
 
