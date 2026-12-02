@@ -2,7 +2,8 @@
 // Ein Hook an UDDBlueprintFunctions::GetSharedPlayerCount ersetzt den Wert nur an den Aufrufstellen der Gefahrstufe und der
 // XP-Schwelle, erkannt an der Rücksprungadresse. Loot und Inventarraster rufen dieselbe Funktion und behalten den Wert des Spiels.
 // Den Aufschlag ab drei Spielern setzt der Tick über die native ThreatLevel.AddAdditionalModifier, die auch die Neuberechnung
-// einplant, sobald sich die Spielerzahl ändert.
+// einplant, sobald sich die Spielerzahl ändert. Am Tagesende bucht das Spiel „Max. Gefahrenlevel“ aus der aktuellen Stufe; der Host
+// gibt dort das Maximum des Tages, damit ein Abgang kurz vor Schluss den Wert nicht senkt.
 #include <windows.h>
 
 #include <array>
@@ -10,6 +11,7 @@
 #include <intrin.h>
 
 #include "Core/Hooks.h"
+#include "Game/CodeCave.h"
 #include "Core/Log.h"
 #include "Game/CoopScalingPolicy.h"
 #include "Game/Memory.h"
@@ -83,8 +85,40 @@ bool ApplyShared(Code::Writer&)
 }
 
 constexpr uintptr_t SharedSites[] = {GetSharedPlayerCount, ThreatPlayerCount, XpLevelUpCheck, XpLevelUpNext, XpRequired, XpSubtract};
+
+// ---- Max. Gefahrenlevel des Tages ----
+constexpr uintptr_t GetCurrentThreatLevelImpl = 0x592C9B0; // UThreatLevel::GetCurrentThreatLevel
+constexpr uintptr_t DayEndThreatCall = 0x5909151;          // Tagesend-Buchung der Stats (StopTracking): Stufe für MaxThreatLevel
+using ThreatFn = int32_t(__fastcall*)(uintptr_t);
+std::atomic<uintptr_t> DayComponent = 0; // Komponente, zu der DayMax gehört
+std::atomic<int32_t> DayMax = 0;
+
+int32_t __fastcall DayEndThreatHook(uintptr_t Component)
+{
+    const int32_t Current = reinterpret_cast<ThreatFn>(Patches::At(GetCurrentThreatLevelImpl))(Component);
+    const int32_t Value = DayEndThreat(Patches::CurrentRole(), Current, Component && Component == DayComponent.load(), DayMax.load());
+    if (Value != Current)
+        Core::Log::Info("Koop-Schwierigkeit: Max. Gefahrenlevel des Tages {} statt Stufe {} am Tagesende", Value, Current);
+    return Value;
+}
+
+bool CheckDayEnd()
+{
+    return Patches::ExpectBranch(Patches::At(DayEndThreatCall), Patches::CallRel32, GetCurrentThreatLevelImpl, "Stufe der Tagesend-Buchung");
+}
+
+bool ApplyDayEnd(Code::Writer& Code)
+{
+    // Der CALL bleibt, nur sein Ziel ändert sich. So stimmt die Rücksprungadresse.
+    uint8_t* Stub = Code.EmitAbsoluteJump(reinterpret_cast<uintptr_t>(&DayEndThreatHook));
+    const auto Delta = Code::Rel32(Patches::At(DayEndThreatCall, 5), reinterpret_cast<uintptr_t>(Stub));
+    return !Code.Failed() && Delta && Code::WriteCode(Patches::At(DayEndThreatCall, 1), &*Delta, sizeof(*Delta));
+}
+
+constexpr uintptr_t DayEndSites[] = {DayEndThreatCall, GetCurrentThreatLevelImpl};
 const Patches::Patch List[] = {
     {"Koop-Schwierigkeit: Spielerzahl für Gefahrstufe und XP-Schwelle", CheckShared, ApplyShared, SharedSites},
+    {"Koop-Schwierigkeit: Max. Gefahrenlevel als Tagesmaximum", CheckDayEnd, ApplyDayEnd, DayEndSites},
 };
 
 // ---- Aufschlag (nur Host, Game Thread) ----
@@ -144,6 +178,13 @@ void TickSurcharge(int32_t Players)
         SettleUntil = 0;
     }
     const auto Level = ReadHostThreatLevel();
+    if (Component && Level)
+    {
+        if (DayComponent.exchange(Component) != Component)
+            DayMax = *Level;
+        else if (*Level > DayMax.load())
+            DayMax = *Level;
+    }
     const ULONGLONG Now = GetTickCount64();
     if (!Component || !Level || Now < SettleUntil)
         return;
@@ -167,6 +208,11 @@ namespace Patches
 Patch CoopScalingPatch()
 {
     return List[0];
+}
+
+Patch DayEndThreatPatch()
+{
+    return List[1];
 }
 
 void TickCoopScaling(NetRole Role, bool Second)

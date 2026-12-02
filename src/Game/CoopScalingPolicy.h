@@ -57,6 +57,13 @@ inline int32_t ThreatSurcharge(int32_t Base, int32_t Players)
     return static_cast<int32_t>(std::lround(Base * 0.1 * Extra));
 }
 
+// Tagesend-Buchung von MaxThreatLevel: Das Spiel bucht die Stufe zum Tagesende. Sinkt sie vorher, weil ein Spieler ging, bucht der Host
+// stattdessen die höchste Stufe dieses Tages. Seen gilt nur für dieselbe Komponente (Tag), sonst bleibt die aktuelle Stufe.
+constexpr int32_t DayEndThreat(NetRole Role, int32_t Current, bool SameDay, int32_t Seen)
+{
+    return Role == NetRole::Host && SameDay ? std::max(Current, Seen) : Current;
+}
+
 // Spielerzahl mit Frist: Ein Beitritt zählt sofort, ein Verlassen erst, wenn die Zahl 10 s lang darunter blieb. Je Stufe eine Frist,
 // damit zwei Abgänge kurz nacheinander je 10 s nach ihrem eigenen Abgang zählen.
 struct PlayerHold

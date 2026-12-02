@@ -42,6 +42,8 @@ std::span<const Patch> AirdropPatches();
 std::span<const Patch> ExpPatches();
 // coop-schwierigkeit, in der Liste Exp: Gefahrstufe und XP-Schwelle nach Spielerzahl beim Host (CoopScalingPolicy.h).
 Patch CoopScalingPatch();
+// coop-schwierigkeit, ebenfalls in der Liste Exp: „Max. Gefahrenlevel“ bucht beim Host das Maximum des Tages.
+Patch DayEndThreatPatch();
 // Host: Spielerzahl mit Frist halten und den Aufschlag der Gefahrstufe setzen. Aus Tick, je Sekunde.
 void TickCoopScaling(NetRole Role, bool Second);
 std::span<const Patch> RemoteP2Patches();

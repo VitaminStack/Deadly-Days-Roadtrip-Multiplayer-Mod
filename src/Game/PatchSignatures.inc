@@ -122,12 +122,14 @@
 {0x05906F08, 0, "48 8B 08 48 8B 91 30 03 00 00 48 8B C8 FF D2 8B D0 48 8B CB", 0, "SpawnNullSite"}, // PlayerPatches.cpp
 {0x05907073, 0, "4C 8B C5 48 8B D7 48 8B CE E8 ?? ?? ?? ?? 48 8B 8C 24 D0 00 00 00 48 33 CC", 0, "SpawnSkipTarget"}, // PlayerPatches.cpp
 {0x059070B0, 0, "89 54 24 10 55 53 56 57 41 56 48 8B EC 48 83 EC 40", 0, "SpawnLocal"}, // LocalDevicePatches.cpp
+{0x05909151, 0, "E8 ?? ?? ?? ?? 4C 63 C8 C7 44 24 20 FF FF FF FF", 0, "DayEndThreatCall"}, // CoopScalingPatches.cpp
 {0x05909FE0, 0, "48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 30 0F B6 EA 48 8B F1 E8 ?? ?? ?? ??", 0, "TriggerEndRound"}, // ClientPatches.cpp
 {0x0590D3BA, 0, "48 85 DB 74 ?? 40 84 ED 74 ?? B0 01 EB ??", 0, "DeviceCheckSite"}, // RemoteP2Patches.cpp
 {0x0590D3BF, 0, "40 84 ED 74 ?? B0 01 EB ?? 32 C0 44 3A F0", 0, "SoloLossTest"}, // RemoteP2Patches.cpp
 {0x0590D3C4, 0, "B0 01 EB ?? 32 C0 44 3A F0 0F 84 ?? ?? ?? ?? 88 87 89 01 00 00", 0, "NeedReconnect"}, // RemoteP2Patches.cpp
 {0x0590D930, 0, "48 83 EC 38 48 8D 44 24 48 48 89 44 24 28 48 8D 54 24 20 48 8D 05 ?? ?? ?? ?? 48 89 44 24 20 E8 ?? ?? ?? ?? 48 83 C4 38 C3 CC CC CC CC CC CC CC 40 53 48 83 EC 20 48 8B D9 E8 ?? ?? ?? ?? 80 BB 10 04 00 00 00 74 ?? F3 0F 10 83 88 03 00 00 F2 0F 10 88 68 08 00 00", 0, "WasFinalMission"}, // RoundStatsPatches.cpp
 {0x059261DE, 0, "E8 ?? ?? ?? ?? 8B C8 E8 ?? ?? ?? ?? 8D 47 FF 0F 28 F8 66 0F 6E C8", 0, "ThreatPlayerCount"}, // CoopScalingPatches.cpp
+{0x0592C9B0, 0, "40 53 48 83 EC 20 80 B9 E0 00 00 00 00 48 8B D9 75 ?? 80 B9 E1 00 00 00 00", 0, "GetCurrentThreatLevelImpl"}, // CoopScalingPatches.cpp
 {0x05932890, 0, "4C 8B DC 49 89 5B 20 57 48 83 EC 30 48 8B B9 08 01 00 00 48 8B D9", 0, "NightThreatTick"}, // ClientPatches.cpp
 {0x05938CF0, 0, "40 57 48 83 EC 20 48 8B F9 80 FA 01", 0, "RunSaveRoundChanged"}, // ClientPatches.cpp
 {0x05940CB0, 0, "40 53 48 83 EC 20 48 83 3A 00 48 8B D9 74 ?? 48 8B 4A 08", 0, "RunSaveResave"}, // ClientPatches.cpp

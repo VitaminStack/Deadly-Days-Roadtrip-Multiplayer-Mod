@@ -186,6 +186,7 @@ const Patches::Patch List[] = {
     {"XP-Aufnahme beim Client nicht zaehlen", CheckReceive, ApplyReceive, ReceiveSites},
     {"XP-Sichtbereich aus lokaler Client-Kamera", CheckBounds, ApplyBounds, BoundsSites},
     Patches::CoopScalingPatch(),
+    Patches::DayEndThreatPatch(),
 };
 }
 

@@ -241,7 +241,7 @@ Funktionen von `ULocalCoopSubsystem` und ihre Aufrufer, Ablauf siehe [Coop-Ablau
 | `SpawnLocalPlayer` | `0x5901E90` | Exec-Thunk `0x57374E0`; in der Mod `LocalDevicePatches.cpp` |
 | `GetPlayerController(Index)` | `0x58F1F10` | |
 | `GetActivePlayerCount` | `0x58EC4A0` | Belegte Controller 0, 1 |
-| `GetSharedPlayerCount` | `0x5B15D30` | Koop `MaxLocalPlayers`, sonst 1; XP `0x5835B6B`, `0x5835BBE`, `0x584763C`, `0x584AFB9` |
+| `GetSharedPlayerCount` | `0x5B15D30` | Koop `MaxLocalPlayers`, sonst 1. XP `0x5835B6B`, `0x5835BBE`, `0x584763C`, `0x584AFB9` |
 | `ActivePlayers`: natives Map-Add | `0x58D1940` | `Map, int32*-Schlüssel, WeakController*-Wert`; benutzt in `SpawnLocalPlayer` bei `0x590214E` |
 | `ActivePlayers`: nativer SparseArray-Entferner | `0x1344470` | Elemente `0x14` Byte, `Map, Index, Count`; Hash-Link vorher aushängen, nicht der `SpawnedPlayers`-Entferner für `0x10`-Byte-Elemente |
 | Lokale P2-Gerätepflicht im Reconnect-Update | `0x59072AA` | In der Mod `RemoteP2Patches.cpp`. Ersetzt nur fehlende P2-Bindung bei echtem aktuellem Remote-P2; P1-Test davor, Solo-Verlusttest ab `0x59072AF`, Reconnect-Pfad ab `0x59072B4` |
@@ -806,7 +806,7 @@ Die Mod nutzt davon nur die Funktionen, die Offsets sind Belege.
 | Was | Wert |
 |---|---|
 | `UThreatLevel` (Komponente am GameState, 0x1C0) | `OnThreatLevelChanged` `0xC0`, `OnThreatLevelFreezeChanged` `0xD0`; Stufe ohne Reflexionsdaten bei `0x1B8` (`int32`, beim Client −1) |
-| `ThreatLevel.GetCurrentThreatLevel` | `int32`, Rechnung `0x5925F80`, N `0x59261DE`; neu über `AddAdditionalModifier` |
+| `ThreatLevel.GetCurrentThreatLevel` | Rechnung `0x5925F80`, N `0x59261DE`, Tagesende `0x5909151` |
 | `WBP_Stopwatch_C.CustomEvent` | Ereignis `(Old, New)` je `int32`, an `OnThreatLevelChanged` gebunden |
 | `WBP_Stopwatch_C.ThreatLevel`, `DangerLevel_Bind` | `0x430` (Komponente), `0x3D8` (`FString`, Zahl unter der Uhr) |
 

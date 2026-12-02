@@ -49,6 +49,15 @@ TEST_CASE("coop-schwierigkeit: Wert an der Aufrufstelle, nur beim Host")
     CHECK(SharedPlayerCount(Site::Xp, NetRole::Host, 1, 2) == 2);
 }
 
+TEST_CASE("coop-schwierigkeit: Max. Gefahrenlevel bucht das Tagesmaximum")
+{
+    CHECK(DayEndThreat(NetRole::Host, 4, true, 6) == 6);
+    CHECK(DayEndThreat(NetRole::Host, 7, true, 6) == 7);
+    CHECK(DayEndThreat(NetRole::Host, 4, false, 6) == 4); // anderer Tag
+    CHECK(DayEndThreat(NetRole::Client, 4, true, 6) == 4);
+    CHECK(DayEndThreat(NetRole::Standalone, 4, true, 6) == 4);
+}
+
 TEST_CASE("coop-schwierigkeit: Beitritt sofort, Verlassen nach 10 s")
 {
     PlayerHold Hold;
