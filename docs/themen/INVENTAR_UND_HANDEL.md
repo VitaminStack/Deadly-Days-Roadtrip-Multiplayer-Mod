@@ -31,6 +31,9 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der Seltenheit,
   die der Host im Bild mitschickt.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
+  Bei gewürfelten Kisten bekommt jeder Client eigene Choices (`airdrop-auswahl-je-spieler`, im Spiel geprüft am 02.12.2026 mit einem Client): Der Host merkt
+  die Argumente jedes nativen Wurfs und würfelt je Client mit denselben Argumenten, nur mit eigenem `SeedModifier` (`ClientRewardSeed`,
+  fest je Peer). Kisten mit festen Choices und ein Wurf ohne Ergebnis bleiben bei den Choices des Hosts.
 - Inventar-Panel beim Client (`airdrop-auswahl-absturz`): Nach jedem Laden baut der Client das Inventar-Panel des HUD auf, bevor PlayerState
   und Inventar repliziert sind. Die native Init holt das Inventar nur einmal je Widget. Darum hält die Mod sie beim Client zurück, bis das
   Inventar auflösbar ist, und holt dann Init und `SetupInventory` nach (Log „Init von … nachgeholt“, auf einem PC nach 0,04 bis 0,15 s).

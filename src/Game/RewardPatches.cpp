@@ -59,6 +59,11 @@ constexpr uintptr_t PanelInitialized = 0x35D;
 // sie beim Client.
 constexpr uintptr_t CreateItemInstance = 0x595FB80;
 constexpr uintptr_t MemoryFree = 0x12F85E0;
+// Generator der Airdrop-Choices, nativ (airdrop-auswahl-je-spieler): (Ergebnis, GameMode, Stufe, Reroll, BagTag, SeedModifier,
+// ForPlayer, Anzahl, 0). Der Seed hängt unter anderem an Stufe, Reroll und SeedModifier; gleiche Werte geben dieselben Items. Legt die
+// Instanzen an, öffnet aber keine Auswahl: Das tun die Aufrufer danach mit SetRewardItems (OpenAirdropWithLevelupChoices 0x5A4A230 und
+// zwei weitere in InventoryComponent, vermutlich Reroll).
+constexpr uintptr_t GenerateChoices = 0x5A3B5E0;
 // UInventoryComponent::UpgradeItems, Exec-Thunk 0x571F300. Rufen InventoryPanel.UpgradeDroppedItem (0x5AA1000) und
 // UpgradeItemToNextLevelAndReEquip (0x59876F0) direkt (werkbank-client).
 constexpr uintptr_t UpgradeItems = 0x59878D0;
@@ -110,6 +115,7 @@ struct ItemArray
     int32_t Count, Max;
 };
 using SetRewardsFn = void(__fastcall*)(uintptr_t, ItemArray*, int32_t);
+using GenerateChoicesFn = ItemArray*(__fastcall*)(ItemArray*, uintptr_t, int32_t, int32_t, uintptr_t, int32_t, uintptr_t, int32_t, uintptr_t);
 using ConfirmFn = void(__fastcall*)(uintptr_t);
 using CreateFn = uintptr_t(__fastcall*)(uintptr_t, uintptr_t, bool, uintptr_t);
 using FreeFn = void(__fastcall*)(void*);
@@ -118,6 +124,7 @@ using UpgradeFn = uintptr_t(__fastcall*)(uintptr_t, ItemArray*, uintptr_t, uintp
 // UInventoryComponent::HandleItemSold(this, Item), nativ
 using SoldFn = void(__fastcall*)(uintptr_t, uintptr_t);
 SetRewardsFn OriginalSetRewards = nullptr;
+GenerateChoicesFn OriginalGenerateChoices = nullptr;
 ConfirmFn OriginalConfirm = nullptr;
 ConfirmFn OriginalSetupInventory = nullptr;
 ConfirmFn OriginalForceUpdate = nullptr;
@@ -138,6 +145,10 @@ struct ClientSeat
     std::optional<uint32_t> Pick;
     bool Ready = false; // Bestätigen gedrückt (bestaetigen-alle), für ReadyRevision
     uint64_t ReadyRevision = 0;
+    // airdrop-auswahl-je-spieler: eigene Choices des Clients, beim ersten Bedarf gewürfelt. Leer: die des Hosts.
+    bool Rolled = false;
+    std::vector<Game::Rewards::ChoiceItem> Choices;
+    std::vector<std::pair<uintptr_t, uintptr_t>> Data;
 };
 
 // Host: Stand eines Clients am Rundenende aus 0x306.
@@ -145,6 +156,17 @@ struct RoundEndSeat
 {
     uint64_t In = 0, Ready = 0; // Rundenende, in dessen Lager er ist, und das, für das er bereit ist
 };
+
+// Host, airdrop-auswahl-je-spieler: Argumente eines nativen Wurfs und seine Items.
+struct RollArgs
+{
+    bool Valid = false;
+    uintptr_t GameMode = 0, BagTag = 0, ForPlayer = 0, Extra = 0;
+    int32_t Level = 0, Reroll = 0, Seed = 0, Count = 0;
+    std::vector<uintptr_t> Items;
+};
+// Letzter Wurf des Generators beim Host. SetRewardsHook übernimmt ihn nur, wenn genau seine Items als Auswahl kommen.
+RollArgs LastRoll;
 
 // Host: aktuelle Auswahl.
 struct
@@ -156,6 +178,7 @@ struct
     std::vector<Game::Rewards::ChoiceItem> Choices;
     std::vector<std::pair<uintptr_t, uintptr_t>> Data; // ItemData, Rarity je Choice
     int32_t Level = 0;
+    RollArgs Roll; // Wurf dieser Sitzung; ungültig bei Kisten mit festen Choices, dann wählen alle Clients aus denen des Hosts
     std::map<uint64_t, ClientSeat> Clients; // je Client-Peer
     uintptr_t HeldPanel = 0;
     Game::Objects::Ref HeldRef; // HeldPanel im Objekt-Array, dazu die Welt beim Zurückhalten
@@ -532,6 +555,83 @@ void ClearReadyTint()
         SetReadyTint(0, false);
 }
 
+// Host, airdrop-auswahl-je-spieler: eigene Choices des Clients Peer mit dem nativen Generator würfeln, einmal je Sitzung. Alle
+// Argumente wie beim Wurf des Hosts, nur ein eigener SeedModifier (ClientRewardSeed). ForPlayer bleibt der des Hosts: Der Generator
+// liest daraus das Inventar und ruft bei Reroll 0 eine virtuelle Funktion an einem Feld des PlayerState; am PlayerState eines Clients
+// ist das ungeprüft. Ohne Wurf der Sitzung (Kiste mit festen Choices) oder ohne Ergebnis bleibt der Client bei den Choices des Hosts.
+ClientSeat& SeatFor(uint64_t Peer)
+{
+    ClientSeat& Seat = Host.Clients[Peer];
+    const RollArgs& Roll = Host.Roll;
+    if (Seat.Rolled || !Host.Active || !Roll.Valid || !Alive(Roll.GameMode) || (Roll.ForPlayer && !Alive(Roll.ForPlayer)))
+        return Seat;
+    // Ohne Figur (lädt noch) kann der Client nicht wählen; gewürfelt wird, sobald er zugeordnet ist.
+    if (!::Game::PeerController(Peer))
+        return Seat;
+    Seat.Rolled = true;
+    const int32_t Seed = ClientRewardSeed(Roll.Seed, Peer);
+    ItemArray Out{};
+    OriginalGenerateChoices(&Out, Roll.GameMode, Roll.Level, Roll.Reroll, Roll.BagTag, Seed, Roll.ForPlayer, Roll.Count, Roll.Extra);
+    std::string Names;
+    for (int32_t i = 0; Out.Data && i < Out.Count && i < 8; ++i)
+    {
+        const uintptr_t Item = Out.Data[i];
+        const uintptr_t Data = Item ? Pointer(Item + ItemData) : 0, Rarity = Item ? Pointer(Item + ItemRarity) : 0;
+        if (!Data)
+            continue;
+        Seat.Data.emplace_back(Data, Rarity);
+        Seat.Choices.push_back({ItemName(Data, Rarity), Memory::NameOf(Data), Rarity ? Memory::NameOf(Rarity) : std::string{},
+                                Memory::Read<uint8_t>(Item + ItemBroken).value_or(0) != 0});
+        Names += (Names.empty() ? "" : ", ") + Seat.Choices.back().Name;
+    }
+    if (Out.Data)
+        reinterpret_cast<FreeFn>(At(MemoryFree))(Out.Data);
+    if (Seat.Data.empty())
+        Core::Log::Warn("Airdrop-Auswahl: eigener Wurf für Client ohne Ergebnis, er wählt aus den Choices des Hosts (Sitzung {})", Host.Session);
+    else
+        Core::Log::Info("Airdrop-Auswahl: eigene Choices für Client (Sitzung {}, SeedModifier {} statt {}): {}", Host.Session, Seed, Roll.Seed,
+                        Names);
+    return Seat;
+}
+
+const std::vector<Game::Rewards::ChoiceItem>& ChoicesFor(uint64_t Peer)
+{
+    const ClientSeat& Seat = SeatFor(Peer);
+    return Seat.Data.empty() ? Host.Choices : Seat.Choices;
+}
+
+const std::vector<std::pair<uintptr_t, uintptr_t>>& DataFor(uint64_t Peer)
+{
+    const ClientSeat& Seat = SeatFor(Peer);
+    return Seat.Data.empty() ? Host.Data : Seat.Data;
+}
+
+// Revision der Choices, die der Client Peer sieht: die des Hosts, bei eigenem Wurf zusätzlich über dessen Daten.
+uint64_t RevisionFor(uint64_t Peer)
+{
+    const ClientSeat& Seat = SeatFor(Peer);
+    std::vector<uintptr_t> Parts = Host.Items;
+    for (const auto& [Data, Rarity] : Seat.Data)
+    {
+        Parts.push_back(Data);
+        Parts.push_back(Rarity);
+    }
+    return Revision(Parts);
+}
+
+// Host: Argumente und Items jedes nativen Wurfs merken. Die Clients würfeln erst beim ersten Sitzungsbild (SeatFor).
+ItemArray* __fastcall GenerateChoicesHook(ItemArray* Out, uintptr_t GameMode, int32_t Level, int32_t Reroll, uintptr_t BagTag, int32_t Seed,
+                                          uintptr_t ForPlayer, int32_t Count, uintptr_t Extra)
+{
+    ItemArray* Result = OriginalGenerateChoices(Out, GameMode, Level, Reroll, BagTag, Seed, ForPlayer, Count, Extra);
+    if (CurrentRole() != NetRole::Host)
+        return Result;
+    LastRoll = {true, GameMode, BagTag, ForPlayer, Extra, Level, Reroll, Seed, Count, {}};
+    for (int32_t i = 0; Out && Out->Data && i < Out->Count && i < 8; ++i)
+        LastRoll.Items.push_back(Out->Data[i]);
+    return Result;
+}
+
 void EndHostSession(const char* Why)
 {
     if (!Host.Active)
@@ -564,7 +664,12 @@ void __fastcall SetRewardsHook(uintptr_t Inventory, ItemArray* Items, int32_t Le
             Host.Choices.push_back({ItemName(Data, Rarity), Data ? Memory::NameOf(Data) : std::string{}, Rarity ? Memory::NameOf(Rarity) : std::string{},
                                     Item && Memory::Read<uint8_t>(Item + ItemBroken).value_or(0) != 0});
         }
-        Core::Log::Info("Airdrop-Auswahl: Sitzung {} mit {} Choices, Stufe {}", Host.Session, Host.Items.size(), Level);
+        // Nur der Wurf, dessen Items genau diese Auswahl sind; Kisten mit festen Choices kommen ohne Wurf.
+        if (LastRoll.Valid && LastRoll.Items == Host.Items)
+            Host.Roll = std::move(LastRoll);
+        LastRoll = {};
+        Core::Log::Info("Airdrop-Auswahl: Sitzung {} mit {} Choices, Stufe {}, eigene Choices je Client {}", Host.Session, Host.Items.size(), Level,
+                        Host.Roll.Valid);
     }
     OriginalSetRewards(Inventory, Items, Level);
 }
@@ -1287,6 +1392,16 @@ bool CheckConfirm()
                         "InventoryPanel.HandleConfirmButton, IsDragging") &&
            Code::Expect(At(MemoryFree), {0x48, 0x85, 0xC9, 0x74, 0x2E}, "FMemory::Free");
 }
+bool CheckGenerateChoices()
+{
+    return Code::Expect(At(GenerateChoices), {0x48, 0x8B, 0xC4, 0x48, 0x89, 0x58, 0x20, 0x55, 0x56, 0x57, 0x41, 0x54}, "Generator der Airdrop-Choices") &&
+           Code::Expect(At(MemoryFree), {0x48, 0x85, 0xC9, 0x74, 0x2E}, "FMemory::Free");
+}
+bool ApplyGenerateChoices(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(GenerateChoices)), reinterpret_cast<void*>(&GenerateChoicesHook),
+                                reinterpret_cast<void**>(&OriginalGenerateChoices));
+}
 bool ApplySetRewards(Code::Writer&)
 {
     return Core::Hooks::Install(reinterpret_cast<void*>(At(SetRewardItems)), reinterpret_cast<void*>(&SetRewardsHook),
@@ -1384,6 +1499,7 @@ bool ApplyFinalizeCopy(Code::Writer&)
 }
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
 constexpr uintptr_t SetRewardsSites[] = {MemoryFree, SetRewardItems};
+constexpr uintptr_t GenerateChoicesSites[] = {MemoryFree, GenerateChoices};
 constexpr uintptr_t UpgradeSites[] = {UpgradeItems};
 constexpr uintptr_t SoldSites[] = {HandleItemSold};
 constexpr uintptr_t TryBuySites[] = {TryBuyItem};
@@ -1394,6 +1510,7 @@ constexpr uintptr_t ForceUpdateSites[] = {PanelForceUpdate};
 constexpr uintptr_t PanelInitSites[] = {PanelInit};
 const Patch List[] = {
     {"Airdrop-Auswahl: Choices des Hosts mitlesen", CheckSetRewards, ApplySetRewards, SetRewardsSites},
+    {"Airdrop-Auswahl: eigene Choices je Client würfeln", CheckGenerateChoices, ApplyGenerateChoices, GenerateChoicesSites},
     {"Aufwerten beim Client nur in lokaler Bearbeitung, Host übernimmt", CheckUpgrade, ApplyUpgrade, UpgradeSites},
     {"Verkaufen beim Client nur in lokaler Bearbeitung, Host bucht", CheckSold, ApplySold, SoldSites},
     {"Kaufen beim Händler nur in lokaler Bearbeitung, Host legt an und bucht", CheckTryBuy, ApplyTryBuy, TryBuySites},
@@ -1726,15 +1843,15 @@ std::optional<Offer> ReadOffer(uint64_t Peer)
         return std::nullopt;
     Offer Result;
     Result.Session = Host.Session;
-    Result.Revision = Revision(Host.Items);
+    Result.Revision = RevisionFor(Peer);
     Result.Level = Host.Level;
-    Result.Choices = Host.Choices;
+    Result.Choices = ChoicesFor(Peer);
     Result.ClientClaimed = Picked(Peer);
     Result.HostClaimed = false;
     // bestaetigen-alle: Der Client löst sein Bestätigen erst aus, wenn der Host und alle anderen Clients bereit sind.
     const auto Seated = SeatedClients();
     Result.HostWaiting = Host.HeldPanel != 0 && std::all_of(Seated.begin(), Seated.end(), [&](uint64_t Other) {
-                             return Other == Peer || Settled(Other, Result.Revision);
+                             return Other == Peer || Settled(Other, RevisionFor(Other));
                          });
     const auto It = Host.Clients.find(Peer);
     Result.ClientReady = It != Host.Clients.end() && It->second.Ready && It->second.ReadyRevision == Result.Revision;
@@ -1753,12 +1870,14 @@ void SetClientReady(uint64_t Peer, uint64_t Session, uint64_t Expected, bool Rea
 }
 
 // Host: Wahl eines Clients in sein Inventar legen (CreateAndAddItem), das Item repliziert. 0, wenn sie nicht passt. Jeder Client
-// wählt aus denselben Choices, jede Wahl wird neu angelegt.
+// wählt aus seinen eigenen Choices (ChoicesFor), jede Wahl wird neu angelegt.
 uintptr_t ClaimForClient(uint64_t Peer, uintptr_t Inventory, uint64_t SessionId, uint64_t Expected, uint32_t Index)
 {
-    if (CurrentRole() != NetRole::Host || !Host.Active || SessionId != Host.Session || Picked(Peer) || Revision(Host.Items) != Expected ||
-        Index >= Host.Data.size() || !Host.Data[Index].first)
+    if (CurrentRole() != NetRole::Host || !Host.Active || SessionId != Host.Session || Picked(Peer) || RevisionFor(Peer) != Expected ||
+        Index >= DataFor(Peer).size() || !DataFor(Peer)[Index].first)
         return 0;
+    const auto& Data = DataFor(Peer);
+    const auto& Choices = ChoicesFor(Peer);
     static uintptr_t Create = 0;
     if (!Inventory || !Function(Create, "CreateAndAddItem", "InventoryComponent"))
         return 0;
@@ -1771,10 +1890,10 @@ uintptr_t ClaimForClient(uint64_t Peer, uintptr_t Inventory, uint64_t SessionId,
         bool AllowP2Reserve;
         uint8_t Pad2[7];
         uintptr_t Result;
-    } Add{Host.Data[Index].first, Host.Data[Index].second, Host.Choices[Index].Broken, true, true, 0, -1, false, {}, 0};
+    } Add{Data[Index].first, Data[Index].second, Choices[Index].Broken, true, true, 0, -1, false, {}, 0};
     static_assert(sizeof(Add) == 0x28);
     Objects::ProcessEvent(Inventory, Create, &Add);
-    Core::Log::Info("Airdrop-Auswahl: Client wählt {} ({}), ins Inventar des Clients gelegt={}", Index, Host.Choices[Index].Name, Add.Result != 0);
+    Core::Log::Info("Airdrop-Auswahl: Client wählt {} ({}), ins Inventar des Clients gelegt={}", Index, Choices[Index].Name, Add.Result != 0);
     if (Add.Result)
         Host.Clients[Peer].Pick = Index;
     return Add.Result;
@@ -2067,8 +2186,8 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
         Core::Log::Warn("Inventar lokal: Inventar des Clients nicht gefunden, Edit {} abgelehnt", Value.Id);
         return Rejected(EditReason::NoInventory);
     }
-    if (Value.Choice && (!Host.Active || Value.Session != Host.Session || Picked(Peer) || Revision(Host.Items) != Value.Revision ||
-                         *Value.Choice >= Host.Data.size()))
+    if (Value.Choice && (!Host.Active || Value.Session != Host.Session || Picked(Peer) || RevisionFor(Peer) != Value.Revision ||
+                         *Value.Choice >= DataFor(Peer).size()))
     {
         Core::Log::Warn("Inventar lokal: Edit {} mit Wahl {} passt nicht zur Sitzung {}, abgelehnt", Value.Id, *Value.Choice, Host.Session);
         return Rejected(EditReason::Session);
@@ -2131,7 +2250,7 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
         const ItemState& Want = Value.Items[i];
         if (i == ChoiceAt)
         {
-            if (Want.Present && Value.Choice && *Value.Choice < Host.Choices.size() && Want.Broken != Host.Choices[*Value.Choice].Broken)
+            if (Want.Present && Value.Choice && *Value.Choice < ChoicesFor(Peer).size() && Want.Broken != ChoicesFor(Peer)[*Value.Choice].Broken)
             {
                 Core::Log::Warn("Inventar lokal: Wahl des Edits {} mit anderem Zustand (kaputt {}), abgelehnt", Value.Id, Want.Broken);
                 return Rejected(EditReason::ChoiceState);
@@ -2295,9 +2414,9 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
     const auto NameOrNone = [](uintptr_t Object) { return Object ? Memory::NameOf(Object) : std::string("ohne Seltenheit"); };
     if (Value.Choice)
     {
-        Kinds[ChoiceSource] = {KindOf(Host.Data[*Value.Choice].first, Host.Data[*Value.Choice].second), NextRarityOf(Host.Data[*Value.Choice].second)};
-        Texts[ChoiceSource] = std::format("Belohnung {}: {} {}", *Value.Choice, Memory::NameOf(Host.Data[*Value.Choice].first),
-                                          NameOrNone(Host.Data[*Value.Choice].second));
+        const auto& [Data, Rarity] = DataFor(Peer)[*Value.Choice];
+        Kinds[ChoiceSource] = {KindOf(Data, Rarity), NextRarityOf(Rarity)};
+        Texts[ChoiceSource] = std::format("Belohnung {}: {} {}", *Value.Choice, Memory::NameOf(Data), NameOrNone(Rarity));
     }
     for (size_t K = 0; K < Wares.size(); ++K)
     {

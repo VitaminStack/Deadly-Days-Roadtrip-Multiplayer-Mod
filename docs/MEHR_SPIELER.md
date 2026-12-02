@@ -53,7 +53,7 @@ Sonst bleibt ein Peer ohne Controller, bis er eindeutig ist (Reise, erste Replik
 
 ### Airdrop-Auswahl und Lager
 
-Jeder Client wählt aus denselben Choices, der Host legt jede Wahl neu in das Inventar dieses Clients (`ClaimForClient`).
+Jeder Client wählt aus eigenen Choices (bei Kisten mit festen Choices aus denen des Hosts), der Host legt jede Wahl neu in das Inventar dieses Clients (`ClaimForClient`).
 An der Auswahl nimmt jeder verbundene Client teil, dem ein Controller zugeordnet ist; auf einen Client ohne Figur wartet niemand.
 Der Host hält sein Bestätigen, bis jeder dieser Clients gewählt hat, und ein Client löst seines erst aus, wenn der Host und alle anderen bereit sind.
 Am Rundenende hält der Host, solange ein verbundener Client im Lager dieses Rundenendes nicht bereit ist. Die Bits je Empfänger stehen in [Mehrere Clients](CONTROL_PROTOCOL.md#mehrere-clients-mod-kompatibilität-17).
