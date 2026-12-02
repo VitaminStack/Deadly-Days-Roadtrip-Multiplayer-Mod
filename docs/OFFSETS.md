@@ -13,7 +13,7 @@ Die Spielfehler-Fixes nutzt auch die Mod, mit denselben Werten am Anfang von `sr
 
 ## Dumper-7 liest hinter das Image-Ende (`dumper7-image-ende`)
 
-Stand 21.11.2026. Der Absturz des Dumpers auf `26669225` (siehe oben, bisher **[Vermutung]**) ist jetzt **belegt** und behoben.
+Stand 21.11.2026. Der Absturz des Dumpers auf `26669225` ist belegt und behoben.
 
 - **Ursache:** `PlatformWindows::FindStringInRange` liest jede Bytefolge `48 8D` / `4C 8D` in `.text` als `lea`, rechnet das Ziel aus
   und prüft nur dessen **erstes** Byte (`IsAddressInProcessRange`, lesbare Sektion oder `IsBadReadPtr`). Danach vergleicht `wcsncmp` ab
@@ -236,17 +236,18 @@ Funktionen von `ULocalCoopSubsystem` und ihre Aufrufer, Ablauf siehe [Coop-Ablau
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| `SetCoopEnabled` | `0x59003E0` | Exec-Thunk `0x5735F10` |
+| `SetCoopEnabled` | `0x5905600` | Exec-Thunk `0x57376E0` |
 | `SetMaxLocalPlayers` | `0x5900770` | Exec-Thunk `0x57363C0` |
 | `SpawnLocalPlayer` | `0x5901E90` | Exec-Thunk `0x57374E0`; in der Mod `LocalDevicePatches.cpp` |
-| `GetPlayerController(Index)` | `0x58EE0D0` | |
-| `GetActivePlayerCount` | `0x58E8890` | Zählt die nichtleeren Ergebnisse von `GetPlayerController(0/1)`, nicht die Map-Slots |
+| `GetPlayerController(Index)` | `0x58F1F10` | |
+| `GetActivePlayerCount` | `0x58EC4A0` | Belegte Controller 0, 1 |
+| `GetSharedPlayerCount` | `0x5B15D30` | Koop `MaxLocalPlayers`, sonst 1. XP `0x5835B6B`, `0x5835BBE`, `0x584763C`, `0x584AFB9` |
 | `ActivePlayers`: natives Map-Add | `0x58D1940` | `Map, int32*-Schlüssel, WeakController*-Wert`; benutzt in `SpawnLocalPlayer` bei `0x590214E` |
 | `ActivePlayers`: nativer SparseArray-Entferner | `0x1344470` | Elemente `0x14` Byte, `Map, Index, Count`; Hash-Link vorher aushängen, nicht der `SpawnedPlayers`-Entferner für `0x10`-Byte-Elemente |
-| Lokale P2-Gerätepflicht im Reconnect-Update | `0x59072AA` | In der Mod `RemoteP2Patches.cpp`, früher Spike-Probe. Ersetzt nur fehlende P2-Bindung bei echtem aktuellem Remote-P2; P1-Test davor, Solo-Verlusttest ab `0x59072AF`, Reconnect-Pfad ab `0x59072B4` |
+| Lokale P2-Gerätepflicht im Reconnect-Update | `0x59072AA` | In der Mod `RemoteP2Patches.cpp`. Ersetzt nur fehlende P2-Bindung bei echtem aktuellem Remote-P2; P1-Test davor, Solo-Verlusttest ab `0x59072AF`, Reconnect-Pfad ab `0x59072B4` |
 | Script-Multicast-Broadcast | `0x24E9410` | `OnPlayerJoined`: Delegate an `LocalCoopSubsystem+0x38`, Parameter Index bei `+0`, Controller bei `+8`, Größe `0x10`; [Probe](../research/spikes/a-connect/RemoteP2.md) |
-| `GetPlayerIndex` | `0x58EE2A0` | Rückgriff ohne `LocalPlayer` |
-| `IsSecondaryPlayer` | `0x58F47C0` | Rückgriff ohne `LocalPlayer` |
+| `GetPlayerIndex` | `0x58EE2A0` | ohne `LocalPlayer` |
+| `IsSecondaryPlayer` | `0x58F47C0` | ohne `LocalPlayer` |
 | `ApplyDeviceAssignmentDraftAndJoin` | `0x58D8AA0` | Ruft `SpawnLocalPlayer(1)` |
 | `ApplyDeviceAssignmentDraft` | `0x58D8720` | Exec-Thunk `0x5730E90` |
 | `AssignPhysicalDevice(DeviceId, PlayerIndex)` | `0x58D93B0` | Exec-Thunk `0x5731400`; Index 0 bis 1. In der Mod `LocalDevicePatches.cpp` |
@@ -805,8 +806,8 @@ Die Mod nutzt davon nur die Funktionen, die Offsets sind Belege.
 | Was | Wert |
 |---|---|
 | `UThreatLevel` (Komponente am GameState, 0x1C0) | `OnThreatLevelChanged` `0xC0`, `OnThreatLevelFreezeChanged` `0xD0`; Stufe ohne Reflexionsdaten bei `0x1B8` (`int32`, beim Client −1) |
-| `ThreatLevel.GetCurrentThreatLevel` | native Funktion, Rückgabe `int32` |
-| `WBP_Stopwatch_C.CustomEvent` | Blueprint-Ereignis `(int32 Old, int32 New)`, 8 Bytes Parameter, an `OnThreatLevelChanged` gebunden |
+| `ThreatLevel.GetCurrentThreatLevel` | Rechnung `0x5925F80`, N `0x59261DE`, Tagesende `0x5909151` |
+| `WBP_Stopwatch_C.CustomEvent` | Ereignis `(Old, New)` je `int32`, an `OnThreatLevelChanged` gebunden |
 | `WBP_Stopwatch_C.ThreatLevel`, `DangerLevel_Bind` | `0x430` (Komponente), `0x3D8` (`FString`, Zahl unter der Uhr) |
 
 ## Aufsammelsound (`opt-item-sound`)

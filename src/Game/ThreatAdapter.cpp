@@ -173,6 +173,11 @@ std::optional<int32_t> ReadHostThreatLevel()
     return HostLevel = Result[0];
 }
 
+uintptr_t HostThreatComponent()
+{
+    return Ready(NetRole::Host) && Objects::IsLive(Component) && Patches::CurrentWorld() == HostWorld ? Component.Object : 0;
+}
+
 void ShowThreatLevel(int32_t Level)
 {
     if (!Ready(NetRole::Client))
