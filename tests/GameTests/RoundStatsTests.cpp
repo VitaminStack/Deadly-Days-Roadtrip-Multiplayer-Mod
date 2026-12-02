@@ -177,22 +177,25 @@ TEST_CASE("Werte je Spieler: eigener Index nur zu zweit, Host 0, Client 1")
     CHECK(OwnPlayer(false, 4) == GlobalPlayer);
 }
 
-TEST_CASE("Werte je Spieler: nur Kills, Schaden, DPS, Level-ups, Items und Leben gehören einem Spieler")
+TEST_CASE("Werte je Spieler: nur Kills, Schaden, DPS, Items und Leben gehören einem Spieler")
 {
+    // Level-ups bucht das Spiel nur gesamt (gemessen: gesamt 1, je Spieler keiner), das Level gehört dem Team.
     for (uint8_t Type = 0; Type < TypeCount; ++Type)
-        CHECK(PlayerStat(Type) == (Type >= 2 && Type <= 7));
+        CHECK(PlayerStat(Type) == (Type >= 2 && Type <= 7 && Type != 5));
 }
 
 TEST_CASE("Werte je Spieler: eigene Werte ersetzen die Gesamtwerte, gemeinsame bleiben")
 {
     constexpr uint8_t Duration = 1, LevelUps = 5;
-    std::vector<Stat> Shown = {{Duration, 79}, {Kills, 21}, {DamageDealt, 1050}, {LevelUps, 2}};
+    constexpr uint8_t ItemsLooted = 6;
+    std::vector<Stat> Shown = {{Duration, 79}, {Kills, 21}, {DamageDealt, 1050}, {LevelUps, 2}, {ItemsLooted, 3}};
     const std::vector<Stat> Own = {{Kills, 7}, {DamageDealt, 350}};
     UseOwnValues(Shown, Own);
     CHECK(Shown[0].Value == 79);   // Dauer gemeinsam
     CHECK(Shown[1].Value == 7);
     CHECK(Shown[2].Value == 350);
-    CHECK(Shown[3].Value == 0);    // eigener Wert fehlt: 0, nicht die Summe des Teams
+    CHECK(Shown[3].Value == 2);    // Level-ups gemeinsam
+    CHECK(Shown[4].Value == 0);    // eigener Wert fehlt: 0, nicht die Summe des Teams
 }
 
 TEST_CASE("Werte je Spieler: eigene Werte gibt es nur, wenn der Stand welche für diesen Spieler hat")

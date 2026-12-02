@@ -170,10 +170,11 @@ constexpr int32_t OwnPlayer(bool Host, int32_t SessionPlayers)
     return SessionPlayers != 2 ? GlobalPlayer : Host ? 0 : 1;
 }
 
-// Kills, Schaden, DPS, Level-ups, Items, Leben. Gefahr, Dauer, Nacht und die Trefferwerte bleiben gemeinsam.
+// Kills, Schaden, DPS, Items, Leben. Gefahr, Dauer, Level-ups, Nacht und die Trefferwerte bleiben gemeinsam: Level-ups bucht
+// das Spiel nur gesamt (gemessen: gesamt 1, je Spieler keiner), das Level gehört dem Team.
 constexpr bool PlayerStat(uint8_t Type)
 {
-    return Type >= 2 && Type <= 7;
+    return Type >= 2 && Type <= 7 && Type != 5;
 }
 
 inline bool HasOwnValues(const std::vector<Entry>& Values, int32_t Player)
