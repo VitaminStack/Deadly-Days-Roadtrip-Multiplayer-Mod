@@ -19,6 +19,11 @@ die Weltzeit steht (Zeitfaktor 0,0001, Pauser gesetzt, `pause_state.py`). Dann i
   (Änderung)` aus der Schleife über Client-Figuren), aber die Rucksack-Anfrage des Clients kommt nie an. Der Host schickt in der Sperre nur
   rund 90 B/s (Spike-Log `Last:`), sonst bis über 100 KB/s.
 - [Belegt, Spiel] Ein frisch gestarteter Client-Prozess (`Restart-Instance.ps1`) kam während der Sperre in 16 s mit 2 Spielern herein.
+- [Belegt, Spiel] Auch ein frischer Prozess kann hängen (02.12.2026, `coop-schwierigkeit`, drei Instanzen mit `-Clients 2 -Godmode`):
+  Ein Remote-Spieler öffnete eine Airdrop-Kiste (`Airdrop-Auswahl: Kiste vom Remote-Spieler geöffnet`, Pause ab dem Öffnen), 4 s danach
+  wurde sein Client hart beendet (`Test-ClientKill.ps1 -AnyWorld`). Der neu gestartete Client (`Restart-Instance.ps1`) stand über 120 s
+  bei `Welt: DDDynamic_Map, Client, 0 Spieler`, der Host zeigte `Spieler=3 Pause=ja Zeitanfragen=1`. Die offene Auswahl gehörte dem
+  getrennten Spieler, niemand konnte sie abschließen.
 - [Belegt, Spiel] `slomo 1` beim Host (Zeitfaktor 1, Pauser bleibt) holte einen hängenden Client auf `main` nicht herein.
 - [Belegt, Spiel] Verklemmung auf `main`: Bestätigt der Host, wartet er auf den hängenden Client (`Bestätigen: Host bereit, wartet auf
   1 Client(s)`), der nie wählen kann. Die Pause endete in über 6 min nicht. `SeatedClients` in `src/Game/RewardPatches.cpp` zählt jeden
