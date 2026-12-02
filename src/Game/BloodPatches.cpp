@@ -133,16 +133,8 @@ void FlushTimed(bool Client)
 {
     if (Timed.empty())
         return;
-    std::unordered_map<uintptr_t, uint64_t> Guids;
-    if (const auto Entries = ReadNetworkObjects())
-        for (const auto& Entry : *Entries)
-            Guids.emplace(Entry.Object, Entry.Guid);
     for (const auto& Entry : Timed)
-    {
-        const auto Guid = Guids.find(Entry.Object);
-        Core::Log::Info("Blutzeit: {} {} {} {:.1f}", Client ? "Client" : "Host", Entry.Event,
-                        Guid == Guids.end() ? uint64_t{0} : Guid->second, Entry.Ms);
-    }
+        Core::Log::Info("Blutzeit: {} {} {} {:.1f}", Client ? "Client" : "Host", Entry.Event, NetworkGuidFor(Entry.Object), Entry.Ms);
     Timed.clear();
 }
 

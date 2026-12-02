@@ -36,6 +36,23 @@ Messweg: Gegner aus `ULevel::Actors` beider Instanzen lesen und zählen, wie oft
 (`tools/spike/enemy_sync.py` für den Spawnverzug). Fenster mit offener Airdrop-Auswahl gelten nicht, die Welt pausiert dann.
 Offen ist die Bestätigung auf zwei PCs: Ping und Anteil beim Client; steigt der Ping unter Last, die Rate auf 500000 senken.
 
+## NetGUID-Cache
+
+Eigene Nachrichten nennen Actors über ihre Unreal-NetGUID (Schadenszahlen, Warnanzeigen, Airdrop-Kisten, Nachladesound, Fortschritt, Desync-Melder).
+Sie steht in `ObjectLookup` im GUID-Cache des NetDrivers, Layout in [OFFSETS](../OFFSETS.md#felder-fuer-den-eigenen-sync-sdk-sync-bedarf) (Zeile `FNetGUIDCache`). Auf `26786272` gemessen: gesetzte Belegt-Bits = Num − NumFree; die Mod prüft das bei jedem Durchlauf selbst.
+
+- Der Slot-Höchststand wächst über die Sitzung und fällt nie, auch nicht bei einer Reise: 117 504 Slots nach 62 Minuten zu zweit, unter Last rund 5000 neue Slots je Minute.
+- `src/Game/NetworkObjects.cpp` hält darum ein Abbild mit Suche in beide Richtungen (`NetworkGuidFor`, `NetworkObjectFor`). Ein Treffer prüft nur seinen einen Slot im Spiel.
+- Erst ein Fehltreffer liest den Cache neu: höchstens einmal je Takt (16 ms), wenn sich sein Kopf geändert hat, sonst nach 250 ms. Der Durchlauf liest blockweise und ändert die Suche nur für geänderte Slots.
+- `WatchNetworkObjects` führt eine Teilmenge nach Klasse mit (Kisten und Airdrops), damit niemand alle Einträge durchgeht.
+- Die NetGUID des GameState merkt sich `ReadProgressContext` je Cache und Zustand (`NetworkObjectsPolicy::GuidMemo`).
+- Grenze sind 2^24 Slots (`NetworkObjectsPolicy::MaxSlots`). Sie weist nur unmögliche Zählerstände ab; jedes Lesen ist abgesichert und der Cache über seinen Rückverweis auf den NetDriver geprüft.
+- Scheitert das Lesen, steht einmal je Grund `Netz-GUIDs: Lesen abgebrochen (…)` im Log, danach einmal `Netz-GUIDs: Lesen wieder in Ordnung`. Level und Fortschritt laufen mit der gemerkten NetGUID weiter.
+- Je 65 536 Slots und wenn der Stand fällt (neue Verbindung) steht `Netz-GUIDs: Slots im Cache …` im Log.
+- Testschalter: `DDCOOP_TEST_GUID_TIMING=1` schreibt alle 10 s `Netz-GUIDs: Messung, Slots … von …, Einträge …` mit Abfragen, Durchläufen und deren Dauer. `DDCOOP_TEST_GUID_SLOT_LIMIT=<n>` senkt die Grenze, um die Meldung ohne kaputten Cache zu prüfen.
+- Nur lesend von außen: `py tools/spike/guidcache.py <pid>` zeigt Einträge und Slots.
+- Gemessen im Lasttest auf einem PC (02.12.2026, Host bis 82 278 Slots): ein Durchlauf im Mittel 0,06 ms unter 10 000 Slots und 0,64 ms bei 80 000, rund vier Durchläufe je Sekunde; bis zu 1800 Abfragen in 10 s ohne eigenen Durchlauf. Einzelne Durchläufe dauerten bis 24 ms, wenn der Cache gerade gewachsen war.
+
 ## Code
 
 | Datei | Aufgabe | Test |
@@ -47,6 +64,7 @@ Offen ist die Bestätigung auf zwei PCs: Ping und Anteil beim Client; steigt der
 | `src/Net/SteamLobbyApi.cpp`, `src/Mod/Lobby.cpp` | Steam-Lobby erstellen und beitreten | `tests/NetTests/SessionTests.cpp` |
 | `src/Sync/SessionLog.cpp` | Zustandszeile und Testermarken im Log | `tests/NetTests/SessionLogTests.cpp` |
 | `src/Game/NetRatePolicy.h`, `src/Game/NetRatePatches.cpp` | Senderate des Hosts je Client | `tests/GameTests/NetRatePolicyTests.cpp` |
+| `src/Game/NetworkObjectsPolicy.h`, `src/Game/NetworkObjects.cpp` | NetGUID-Cache lesen, Abbild und Suche | `tests/GameTests/NetworkObjectsPolicyTests.cpp` |
 
 Mehr zum Aufbau: [src/Net/README.md](../../src/Net/README.md).
 
