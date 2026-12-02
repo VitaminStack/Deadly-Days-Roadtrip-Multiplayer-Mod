@@ -1,7 +1,7 @@
 # hotjoin-spawn-host: Client landet beim Hot Join an seinem Bus statt beim Host
 
 Wunsch des Nutzers aus dem Live-Test vom 02.12.2026: Tritt der Client mitten in einer Mission bei, soll seine Figur beim Host
-erscheinen, nicht am Bus. Behoben mit Mod-Version 33: Der Host erkennt den Beitritt, sucht neben seiner Figur einen freien Platz mit
+erscheinen, nicht am Bus. Behoben mit Mod-Version 34: Der Host erkennt den Beitritt, sucht neben seiner Figur einen freien Platz mit
 Boden und schickt ihn (`0x404`). Der Client räumt an seinem Bus nicht frei und setzt seine Figur nach seiner Kartenerzeugung dorthin.
 
 ## Reproduktion
@@ -27,7 +27,7 @@ Controllers beim Host, eigene Kartenerzeugung des Clients.
 - [Belegt, Host-Log 01.12.2026] Bei jeder Reise in eine Zone registriert der Host die Controller 30 bis 60 ms vor seiner Karte
   (`SpawnedPlayers: Quelle=registration` und `swap` vor `Karte: Host erzeugt`). Eine Registrierung eines Remote-Controllers deutlich
   nach der eigenen Karte gibt es dort nicht; sie kennzeichnet den Beitritt in die laufende Mission.
-- [Belegt, ein PC mit zwei Instanzen, 02.12.2026, Mod-Version 33] Zone über die Route (`Run-Route.ps1 -Days 1 -StayLast`,
+- [Belegt, ein PC mit zwei Instanzen, 02.12.2026, Mod-Version 33 dieses Branches, vor dem Abgleich mit main] Zone über die Route (`Run-Route.ps1 -Days 1 -StayLast`,
   `MGP_City_LittleItaly`, Bus bei `(200, 5000, 0)`), Host-Figur mit `!shop to` versetzt, dann Wiederbeitritt (`Test-Rejoin.ps1`) oder
   Hot Join eines frisch gestarteten Client-Prozesses (`Restart-Instance.ps1`):
 
