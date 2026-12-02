@@ -36,6 +36,7 @@
     <ClCompile Include="ReflectionTests.cpp" />
     <ClCompile Include="AttributeReplicationPolicyTests.cpp" />
     <ClCompile Include="BusFloorPolicyTests.cpp" />
+    <ClCompile Include="JoinSpotPolicyTests.cpp" />
     <ClCompile Include="TileFloorPolicyTests.cpp" />
     <ClCompile Include="InventoryEditTests.cpp" />
     <ClCompile Include="AirdropTests.cpp" />

@@ -52,6 +52,7 @@ Lager, Station). Während einer Bearbeitung zeigt der Client seine lokale Vorsch
 | Client plündert ein Auto, nimmt Power-ups und Itemsäcke | Schrott und Benzin wie beim Host | beide F9: `Tank=` und `Schrott=` gleich; Zähler `wieder gezeigt` | `opt-loot-aufnahme-client` |
 | Level-up, danach Level-up-Kiste im Endbildschirm | Kein Schrott-Dauersound beim Client, Kiste ohne Soundfehler | – | `opt-levelup-sound` |
 | Ein abgeschaltetes Item (graues Symbol) | Beim Client gleich abgeschaltet wie beim Host | – | `update-26786272-run` |
+| Host läuft weit vom Bus weg, Client verlässt die Sitzung und tritt der laufenden Mission wieder bei (oder Hot Join) | Client-Figur erscheint neben dem Host auf Boden, nicht am Bus; beim nächsten Zonenstart stehen beide wieder am Bus | Client: `Busplatz: Beitritt in die laufende Mission, keine Freiräumung am Bus`, `Beitritt: eigene Figur … neben den Host … gesetzt`; Host: `Beitritt: Client-Figur steht nach … s bei der Host-Figur` | [hotjoin-spawn-host](faelle/hotjoin-spawn-host.md) |
 | Client öffnet sein Pausemenü, danach der Host seines | Der jeweils andere sieht nach 1 s „A player paused the game“, nach dem Schließen weg | `Pause: Hinweis an, ein anderer Spieler hält die Weltzeit an` im Log des anderen | `livetest-0112` |
 
 ## Airdrop

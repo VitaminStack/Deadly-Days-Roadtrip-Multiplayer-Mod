@@ -80,6 +80,7 @@ struct
     // Host
     std::optional<Map::HostMap> Published;
     uintptr_t PublishedWorld = 0;
+    ULONGLONG PublishedAt = 0;
     // Client
     std::optional<Map::HostMap> Received;
     ULONGLONG ReceivedAt = 0;
@@ -224,6 +225,7 @@ void PublishHostMap(uintptr_t Generator)
     Core::Log::Info("Karte: Host erzeugt {} {}{}", Value.Seed, Value.Profile, TagText);
     S.Published = std::move(Value);
     S.PublishedWorld = CurrentWorld();
+    S.PublishedAt = GetTickCount64();
     S.BossWorld = CurrentWorld();
     S.BossSince = GetTickCount64();
 }
@@ -805,6 +807,23 @@ void NoteBusPlacement()
     else
         Core::Log::Info("Spawn-Messung: Busplatz des Clients, eigene Figur bei ({:.0f}, {:.0f}, {:.0f}), Welt seit {} ms", At->X,
                         At->Y, At->Z, Age);
+}
+
+std::optional<uint64_t> HostMapAgeMs()
+{
+    if (!S.Published || S.PublishedWorld != CurrentWorld())
+        return std::nullopt;
+    return GetTickCount64() - S.PublishedAt;
+}
+
+uint64_t ClientUsedMapId()
+{
+    return S.UsedWorld && S.UsedWorld == CurrentWorld() ? S.Used.UsedId : 0;
+}
+
+bool ClientMapReady()
+{
+    return S.Generator && S.GeneratorWorld == CurrentWorld() && !ClientGenerationActive();
 }
 
 void NoteHostRoundEnd(bool Lost)

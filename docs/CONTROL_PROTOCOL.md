@@ -14,7 +14,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 | `0x100` Fortschritt | `0x100` Abo, `0x101` Bild, `0x102` Orbs; die Kistenliste in `0x101` nennt seit `ModVersion` 26 auch Kartenkisten ([Kartenkisten](#kartenkisten-mod-kompatibilität-26)) | `Sync/ProgressState.h` |
 | `0x200` Desync-Melder | `0x200` Probe, `0x201` Ergebnis | `Sync/DesyncState.h` |
 | `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18, bis 120 Aufwertungen seit `ModVersion` 25, Ausgangszustand je Item seit `ModVersion` 31, verkaufte Ausgaben, Käufe und Kopien seit `ModVersion` 32 ([Verkauf im Edit entstandener Items](#verkauf-im-edit-entstandener-items-mod-kompatibilität-32)) | `Sync/Inventory/RewardState.h` |
-| `0x400` Karte | `0x400` Karte, `0x401` Rundenende, `0x402` Rundenwerte (seit `ModVersion` 19), `0x403` Route (seit `ModVersion` 20) | `Sync/World/MapState.h`, `Sync/World/RouteState.h` |
+| `0x400` Karte | `0x400` Karte, `0x401` Rundenende, `0x402` Rundenwerte (seit `ModVersion` 19), `0x403` Route (seit `ModVersion` 20), `0x404` Beitrittsplatz (seit `ModVersion` 34, [Beitrittsplatz](#beitrittsplatz-mod-kompatibilität-34)) | `Sync/World/MapState.h`, `Sync/World/RouteState.h` |
 | `0x500` Bewegung | `0x500` Dodge-Richtung | `Sync/MovementState.h` |
 | `0x600` Entwickler | `0x600` Anfrage; Aktionen 8 (Airdrop-Aufnahme) und 9 (Spielerwert setzen) seit `ModVersion` 30 ([Dev-Schalter](#dev-schalter-airdrop-aufnahme-und-spielerwerte-mod-kompatibilität-30)), Aktion 10 (Wiederbeleben) und Werte 16, 17 (Leben) seit `ModVersion` 33 | `Sync/DevState.h` |
 | `0x700` Pause | `0x700` Pausemenü | `Sync/Players/PauseState.h` |
@@ -341,6 +341,21 @@ vorige Route als Kennung (je int32 4, beide -1 ohne), Anzahl der Wahl (1, höchs
 höchstens einmal je Sekunde, und schickt ihn je Client bei Änderung, sonst alle 5 s. Der Client übernimmt ihn einmal je Tagesende,
 direkt bevor er das Rundenende `0x401` derselben Karte nachzieht, nie am Run-Ende. Eine falsche Länge, ein Wert außerhalb der
 Bereiche oder eine halbe Kennung machen die Nachricht ungültig.
+
+## Beitrittsplatz (Mod-Kompatibilität 34)
+
+Aufgabe `hotjoin-spawn-host`, Fallakte [hotjoin-spawn-host](faelle/hotjoin-spawn-host.md), Code in `src/Game/BusFloorPatches.cpp` und
+`src/Sync/World/MapSync.cpp`. Mod-Version 34, weil ein Client mit älterer Version den Platz verwirft und wieder an seinem Bus landet.
+Lokal bleiben Kartenerzeugung, Busplatz, Halten und Loslassen der Figur beim Client, er bleibt Autorität für den Ort seiner Figur.
+Geteilt wird nur der Platz, an dem er nach einem Beitritt in die laufende Mission beginnt; ob es ein solcher Beitritt ist und wo der
+Platz liegt, entscheidet allein der Host. Die native Replikation trägt das nicht: Den Ort der Client-Figur übernimmt der Host vom Client,
+und der Client kann Beitritt und Missionsstart nicht unterscheiden.
+
+`0x404` Host an Client, Little-Endian, genau 28 Bytes: Id des Beitritts (8, zufällig, nie 0), Karten-Id der Mission (`HostMap::Id`, 8,
+nie 0), dann X, Y, Z der Kapselmitte über dem Boden (je int32 4, ganze Unreal-Einheiten). Der Host schickt sie je Client jede Sekunde mit
+dem Platz neben seiner aktuellen Figur, solange der Beitritt offen ist: ab 5 s, wenn die Client-Figur höchstens 1500 Einheiten von der
+Host-Figur steht, sonst bis 180 s. Der Client nimmt einen Platz nur für die Karte, die er in dieser Welt übernommen hat, und jede Id nur
+einmal, nach dem Ende seiner Kartenerzeugung. Eine andere Länge oder eine Id 0 machen die Nachricht ungültig.
 
 ## Dodge-Richtung (Mod-Kompatibilität 8)
 
