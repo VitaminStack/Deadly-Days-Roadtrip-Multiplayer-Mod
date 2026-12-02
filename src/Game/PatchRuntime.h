@@ -135,12 +135,10 @@ void NoteBusPlacement();
 // busplatz-ohne-boden, Host und Client, aus der Freiräumung am Busplatz, vor (false) und nach (true) dem Original: Boden am
 // Busort prüfen, ins Log schreiben und die eigene Figur halten, solange die Weltzeit steht oder dort kein Boden ist (BusFloorPatches.cpp).
 void NoteBusFloor(bool AfterClear);
-// busplatz-ohne-boden: Actor des Bodens am Bus aus der Prüfung vor der Freiräumung, 0 ohne. Die Freiräumung schont ihn; beim Host
-// nahm sie im Labyrinth sonst die Kachel unter dem Bus weg (BP_Labyrinth_Entrance_C).
-uintptr_t BusFloorActor();
-// busplatz-ohne-boden, aus der Freiräumung vor dem Original: was die geschonten Actors überlappen, ins Log. Die Freiräumung
-// zerstört diese Actors, soweit sie nicht selbst geschont sind.
-void NoteBusOverlaps(const uintptr_t* Keep, size_t Num);
+// busplatz-ohne-boden, aus der Freiräumung direkt vor und nach dem Original: Ort und Kugel der geschonten Actors ins Log, danach
+// die Zahl der zerstörten Actors je Klasse.
+void NoteBusClearStart(const uintptr_t* Keep, size_t Num);
+void NoteBusClearEnd();
 // busplatz-ohne-boden: Spielerfigur nahe an einem Actor der Schonliste des Spiels (KeepFigureAtBus). Ferne Figuren schont die Mod
 // nicht, sonst räumt die Freiräumung auch um sie herum.
 bool FigureNearBusKeep(uintptr_t Figure, const uintptr_t* Keep, int32_t Num);

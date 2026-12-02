@@ -1,12 +1,14 @@
 # busplatz-ohne-boden: Figur fällt am Bus durch die Karte, weil dort kein Boden ist
 
-Stand 02.12.2026, Build `26786272`. Ursache belegt für das Labyrinth: Die Mod setzt beim Busplatz alle Spielerfiguren auf die
-Schonliste der Freiräumung (`ClearSpawnArea`). Die Freiräumung räumt aber um jeden geschonten Actor herum. Steht die andere Figur
-dann noch am Startpunkt `(3467, -399, 952)`, trifft die Kugel um sie eine Wand des Labyrinth-Eingangs. Die Freiräumung zerstört den
-ganzen Actor `BP_Labyrinth_Entrance_C` samt der Kachel unter dem Bus. Beim Host ist das seit dem nativen Ladeablauf (#337) immer so,
-live traf es am 01.12. auch den Client. Seit #350 schont die Freiräumung den Actor des Bodens am Bus, jetzt kommen außerdem nur Figuren
-nahe am Bus auf die Schonliste. Host und Client halten ihre eigene Figur am Busort, solange die Weltzeit steht oder dort kein Boden
-ist, setzen sie dann über den Boden und fangen sie auf, falls sie trotzdem fällt. Lokal, ohne Nachricht.
+Stand 02.12.2026, Build `26786272`. Ursache für das Labyrinth belegt: Die Mod setzte beim Busplatz alle Spielerfiguren auf die
+Schonliste der Freiräumung (`ClearSpawnArea`), auch eine, die noch am Startpunkt `(3467, -399, 952)` stand. Die Freiräumung räumt um
+jeden geschonten Actor herum und zerstörte dabei den Actor `BP_Labyrinth_Entrance_C`, zu dem auch die Kachel unter dem Bus gehört.
+Welche ihrer Abfragen den Eingang am Startpunkt trifft, ist nicht gemessen (Vermutung: die Kugel um die Figur, an einer Wand des
+Eingangs). Beim Host steht die Client-Figur in der Ladepause immer noch am Startpunkt. Live traf es am 01.12. auch den Client, weil
+dort die Host-Figur noch am Startpunkt stand (Flugschreiber); auf einem PC ist das beim Client nicht nachgestellt. Jetzt kommen nur
+Figuren nahe am Bus auf die Schonliste. Das Schonen des Bodens aus #350 ist wieder entfernt: Es machte den Eingang selbst zum
+Mittelpunkt der Freiräumung und nahm 7 `BP_Fog_Border_C` mit. Host und Client halten ihre eigene Figur am Busort, solange die Weltzeit
+steht oder dort kein Boden ist, setzen sie dann über den Boden und fangen sie auf, falls sie trotzdem fällt. Lokal, ohne Nachricht.
 Herkunft: [spawn-nach-kartenaufbau](spawn-nach-kartenaufbau.md). Dort wurde die Vermutung „Host setzt die Figuren zu früh an den Bus“ widerlegt.
 
 ## Reproduktion
@@ -17,6 +19,10 @@ Auf einem PC mit zwei Instanzen ist das ohne Testschalter nicht nachgestellt.
 Nachstellen mit spätem Boden: Wie in [spawn-nach-kartenaufbau](spawn-nach-kartenaufbau.md#reproduktion), dazu
 `DDCOOP_TEST_CLIENT_FLOOR_DELAY_MS=1500` ([Testen](../TESTING.md#gezielt-in-eine-karte)). Mit `DDCOOP_TEST_CLIENT_BUS_HOLD_OFF=1`
 hält die Mod die Figur nicht, dann fällt sie durch.
+
+Nachstellen der Ursache: Labyrinth-Profil (`DDCOOP_TEST_MAP_PROFILE`, [Testen](../TESTING.md#gezielt-in-eine-karte)) über die echte
+Route mit `DDCOOP_TEST_BUS_ALL_FIGURES=1`. Dann setzt die Mod wie früher auch die ferne Client-Figur auf die Schonliste, und der Host
+verliert die Kachel unter dem Bus (`check_round.py`: `Tiles 49/50`).
 
 ## Belege
 
@@ -75,7 +81,7 @@ hält die Mod die Figur nicht, dann fällt sie durch.
   50. Host-Log: vor der Freiräumung `Boden bei Z 0 (Road_tile_24x24_base27 von BP_Labyrinth_Entrance_C)`, direkt danach `kein Boden`
   und so jeden Frame. Das Halten hielt die Host-Figur durch die Pause, gab nach 5 s laufender Weltzeit auf, dann fiel sie (nach 3 s
   Z −4405). Der Busplatz des Clients kam erst nach der Pause, sein Boden blieb, seine Figur stand bei Z 90.
-- [Belegt] Mit Schonen des Bodens: 3 von 3 Zonen `sauber`, `Tiles 50/50`. Host: `Busplatz: 1 geschont, 2 ergänzt, davon Boden
+- [Belegt, inzwischen ersetzt] Mit Schonen des Bodens (#350): 3 von 3 Zonen `sauber`, `Tiles 50/50`. Host: `Busplatz: 1 geschont, 2 ergänzt, davon Boden
   BP_Labyrinth_Entrance_C (Host)`, Boden auch nach der Freiräumung, Figur in der Pause gehalten und nach 15 bis 47 ms laufender
   Weltzeit bei Z 90 losgelassen. Client stand wie vorher.
 - [Belegt, Client-Log des Live-Tests 01.12., Stand vor dem Schonen] Auch der Client verlor seine Kachel durch die eigene
@@ -101,29 +107,36 @@ hält die Mod die Figur nicht, dann fällt sie durch.
 - [Belegt, Log] Die Figur am Bus überlappt vor der Freiräumung nur den Bus (`BP_SpawnAndLeaveBus_C`), ihre Kugel hat Radius 116 und
   reicht nur bis Z 50 hinab, also nicht in die Kachel bei Z 0. Weg (1) und die Kugel um die Figur am Bus scheiden damit aus.
 - [Belegt, Log] Die kollidierenden Bounds von `BP_Labyrinth_Entrance_C` reichen über X −3719 bis 10801, Y −3600 bis 22800, Z −2400 bis
-  2400. Der Startpunkt `(3467, -399, 952)` liegt darin.
+  2400, sein Ort ist `(0, 0, 0)`. Der Startpunkt `(3467, -399, 952)` liegt darin.
 
-### Nachgestellt auf einem PC, 02.12.2026 (eigenes Skript mit `Run-Route.ps1 -Days 3 -StayLast -Godmode`, Profil Labyrinth, Start in der Nacht)
+### Nachgestellt auf einem PC, 02.12.2026 (eigenes Skript mit `Run-Route.ps1 -StayLast -Godmode`, Profil Labyrinth, Start in der Nacht)
 
 - [Belegt] Beim Busplatz des Hosts (in der Ladepause) steht die Client-Figur bei ihm noch am Startpunkt `(3467, -399, 952)`, beim
   Busplatz des Clients (2,2 s später) steht die Host-Figur schon am Bus. Darum traf es auf einem PC nur den Host.
-- [Belegt, Gegentest mit `DDCOOP_TEST_BUS_FLOOR_KEEP_OFF=1`, ohne den neuen Abstand] 3 von 3 Zonen `Tiles 49/50`, Host-Log `Boden nach
-  der Freiräumung weg, Komponente lebt false, Kollision -1, Actor lebt false`, die Host-Figur fiel nach 5 s Halten. Der Client
-  behielt in 3 von 3 Zonen seinen Boden.
-- [Belegt, Schonen aus, ferne Figuren nicht auf der Schonliste] 3 von 3 Zonen `sauber`, `Tiles 50/50`. Host-Log `Spielerfigur bei
-  (3467, -399, 952) fern vom Bus, nicht auf der Schonliste`, Boden nach der Freiräumung da, Figur bei Z 90 losgelassen.
-- [Belegt, Standard] Mit Schonen und Abstand: Ergebnisse unter [Abnahme](#abnahme).
+- [Belegt] Alte Regel (alle Figuren, Boden nicht geschont): 3 von 3 Zonen `Tiles 49/50`, Host-Log `Boden nach der Freiräumung weg,
+  Komponente lebt false, Kollision -1, Actor lebt false`, die Host-Figur fiel nach 5 s Halten. Der Client behielt seinen Boden.
+  Mit `DDCOOP_TEST_BUS_ALL_FIGURES=1` auf dem fertigen Stand nachgestellt: Host-Log `Freiräumung zerstörte 12 von 453 Actors:
+  1 BP_Labyrinth_Entrance_C, 11 BP_Fog_Border_C`, `Tiles 49/50`, beide Figuren fielen; Client `zerstörte 0 von 336 Actors`.
+- [Belegt] Nur Figuren nahe am Bus, Boden nicht geschont: Labyrinth 6 von 6 Zonen `sauber`, `Tiles 50/50`, Host-Log `Spielerfigur bei
+  (3467, -399, 952) fern vom Bus, nicht auf der Schonliste`, Boden nach der Freiräumung da. Mit Labyrinth und normalen Karten im
+  Wechsel (`DDCOOP_TEST_MAP_PROFILE_EVERY=2`, 4 Zonen) zerstörte die Freiräumung auf beiden Seiten 0 Actors.
+- [Belegt] Gleicher Lauf, aber mit Schonen des Bodens aus #350: In beiden Labyrinth-Zonen zerstörte die Freiräumung auf beiden Seiten
+  `7 BP_Fog_Border_C`, auf den normalen Karten 0. Geschont mit Kugel Radius 7627 um `(0, 0, 0)` (Eingang) bzw. 849 (Straßenkacheln).
+  Darum schont die Mod den Boden nicht mehr.
 
 ## Nächster Schritt
 
 Bestätigungstest auf zwei PCs: im Labyrinth-Event (Ziel „Finde die Benzinkiste!“), am besten mit Start in der Nacht, beide Figuren am
-Bus stehen sehen. In beiden Logs `Busboden: nach der Freiräumung … Boden bei Z 0 (… BP_Labyrinth_Entrance_C)`; steht die andere Figur
-beim Busplatz noch am Startpunkt, dazu `Busplatz: Spielerfigur bei (3467, -399, 952) fern vom Bus, nicht auf der Schonliste`.
+Bus stehen sehen. In beiden Logs `Busboden: nach der Freiräumung … Boden bei Z 0 (… BP_Labyrinth_Entrance_C)` und `Freiräumung
+zerstörte 0 von …`; steht die andere Figur beim Busplatz noch am Startpunkt, dazu `Busplatz: Spielerfigur bei (3467, -399, 952) fern
+vom Bus, nicht auf der Schonliste`.
 
 ## Abnahme
 
-Erfüllt auf einem PC (02.12.2026, Profil Labyrinth über die echte Route, Start in der Nacht, Standard ohne Testschalter): 3 von 3 Zonen
-`sauber`, `Tiles 50/50`. Host-Log je Zone `Spielerfigur bei (3467, -399, 952) fern vom Bus, nicht auf der Schonliste`, `Busplatz: 1
-geschont, 1 ergänzt, davon Boden BP_Labyrinth_Entrance_C (Host)`, Boden nach der Freiräumung da, Figur nach der Pause bei Z 90
-losgelassen. Client-Log je Zone Boden nach der Freiräumung da, Figur nach drei Frames in Modus 1 bei Z 90. Bild beider Fenster
-(PrintWindow): Nacht, beide Figuren am Bus. Offen ist der Bestätigungstest auf zwei PCs.
+Erfüllt auf einem PC (02.12.2026, Standard ohne Testschalter außer dem Kartenprofil, Labyrinth und normale Karten im Wechsel über die
+echte Route, Start in der Nacht): 4 von 4 Zonen `sauber` (Labyrinth 2-mal `Tiles 50/50`, dazu 63/63 und 75/75). Host-Log je Zone
+`Spielerfigur bei (3467, -399, 952) fern vom Bus, nicht auf der Schonliste`, `Freiräumung zerstörte 0 von …`, Boden nach der
+Freiräumung da, Figur nach der Pause bei Z 90 (Labyrinth) bzw. Z 100 losgelassen. Client-Log je Zone `Freiräumung zerstörte 0 von …`,
+Boden nach der Freiräumung da, Figur in Modus 1. `check_round.py` im Labyrinth: beide Figuren bei Host und Client bei
+`(-250, 9350, 90)`, 365 vom Bus. Bild des Clients (PrintWindow): Nacht, Ziel „Finde die Benzinkiste!“, Figur am Bus; beide Figuren
+stehen am selben Ort und liegen im Bild übereinander. Offen ist der Bestätigungstest auf zwei PCs.

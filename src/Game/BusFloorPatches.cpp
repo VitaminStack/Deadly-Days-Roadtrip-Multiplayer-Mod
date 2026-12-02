@@ -11,8 +11,10 @@
 #include <cmath>
 #include <cstring>
 #include <format>
+#include <functional>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "Core/Log.h"
@@ -34,6 +36,8 @@ constexpr uintptr_t ObjectClass = 0x10;
 constexpr uintptr_t ActorRole = 0x168;
 constexpr uintptr_t ActorRemoteRole = 0x60;
 constexpr uintptr_t ComponentOwner = 0xA8;
+constexpr uintptr_t ActorDestroyFlags = 0x5D; // AActor, Bit 0x02 = bActorIsBeingDestroyed (wie BossBarAdapter.cpp)
+constexpr uint8_t ActorBeingDestroyed = 0x02;
 constexpr uint8_t RoleAutonomousProxy = 2, RoleAuthority = 3;
 constexpr uint8_t ModeNone = 0, ModeWalking = 1, ModeFalling = 3;
 
@@ -206,80 +210,63 @@ std::string FloorText(const Floor& F)
     return std::format("Boden bei Z {:.0f} ({})", F.ImpactZ, OwnerText(F.Component));
 }
 
-// ---- Überlappungen vor der Freiräumung ----
+// ---- Was die Freiräumung räumt ----
 
-constexpr uintptr_t MemoryFree = 0x12F85E0; // FMemory::Free, für die Liste aus GetOverlappingActors (wie ClientPatches.cpp)
+// ClearSpawnArea (0x5998940) räumt um jeden geschonten Actor: unter anderem eine Kugel auf dem Kanal Visibility mit Radius
+// |BoxExtent| seiner kollidierenden Bounds mal 0,5 (im Spiel gemessen), Mitte um den Radius über seinem Ort.
+constexpr double ClearSphereFactor = 0.5;
 
-// Actors, die ein geschonter Actor gerade überlappt. Die Freiräumung zerstört sie (ClearSpawnArea, erster Weg), soweit sie
-// nicht selbst geschont sind. Klassennamen, höchstens acht.
-std::string OverlapText(uintptr_t Actor)
+struct Bounds
 {
-    static const uintptr_t Function = Objects::FindObject("GetOverlappingActors", "Actor");
-    static const auto Out = Function ? Reflection::Parameter(Function, {"", "", "OverlappingActors", "ArrayProperty", 16}) : std::nullopt;
-    if (!Actor || !Out || ParamsSize(Function) > static_cast<int32_t>(ParamsCapacity))
-        return "nicht lesbar";
-    Params P; // ClassFilter leer: alle Klassen
-    Objects::ProcessEvent(Actor, Function, P.Bytes.data());
-    const uintptr_t Data = P.Get<uintptr_t>(Out->Offset);
-    const int32_t Num = P.Get<int32_t>(Out->Offset + 8);
-    std::string Text = std::format("{}", Num);
-    for (int32_t Index = 0; Data && Index < std::min(Num, 8); ++Index)
-        Text += std::format("{}{}", Index ? ", " : ": ",
-                            Memory::NameOf(Memory::ReadPointer(Memory::ReadPointer(Data + 8 * Index).value_or(0) + ObjectClass).value_or(0)));
-    if (Data)
-        reinterpret_cast<void(__fastcall*)(void*)>(At(MemoryFree))(reinterpret_cast<void*>(Data));
-    return Text;
-}
+    Vector Origin, Extent;
+};
 
-// Zweiter Weg der Freiräumung: Kugel auf dem Kanal Visibility um jeden geschonten Actor, Radius |BoxExtent| der kollidierenden
-// Bounds mal einem Faktor, Mitte um den Radius über dem Ort. Ort, Radius und Unterkante der Kugel ins Log.
-constexpr uintptr_t ClearRadiusFactor = 0x82C5480; // double, in ClearSpawnArea (0x5998BC0) geladen
-std::string SphereText(uintptr_t Actor)
-{
-    static const uintptr_t Function = Objects::FindObject("GetActorBounds", "Actor");
-    static const auto Only = Function ? Reflection::Parameter(Function, {"", "", "bOnlyCollidingComponents", "BoolProperty", 1}) : std::nullopt;
-    static const auto Extent = Function ? Reflection::Parameter(Function, {"", "", "BoxExtent", "StructProperty", 24}) : std::nullopt;
-    const auto At_ = ActorLocation(Actor);
-    if (!Function || !Only || !Extent || !At_ || ParamsSize(Function) > static_cast<int32_t>(ParamsCapacity))
-        return "Kugel nicht lesbar";
-    Params P;
-    P.Set<uint8_t>(Only->Offset, 1);
-    Objects::ProcessEvent(Actor, Function, P.Bytes.data());
-    const Vector E = P.Get<Vector>(Extent->Offset);
-    const double Factor = Memory::Read<double>(At(ClearRadiusFactor)).value_or(0);
-    const double Radius = std::sqrt(E.X * E.X + E.Y * E.Y + E.Z * E.Z) * Factor;
-    return std::format("bei ({:.0f}, {:.0f}, {:.0f}), Kugel Radius {:.0f} (Faktor {:.2f}), Unterkante Z {:.0f}", At_->X, At_->Y, At_->Z, Radius, Factor,
-                       At_->Z);
-}
-
-std::string BoundsText(uintptr_t Actor)
+std::optional<Bounds> CollidingBounds(uintptr_t Actor)
 {
     static const uintptr_t Function = Objects::FindObject("GetActorBounds", "Actor");
     static const auto Only = Function ? Reflection::Parameter(Function, {"", "", "bOnlyCollidingComponents", "BoolProperty", 1}) : std::nullopt;
     static const auto Origin = Function ? Reflection::Parameter(Function, {"", "", "Origin", "StructProperty", 24}) : std::nullopt;
     static const auto Extent = Function ? Reflection::Parameter(Function, {"", "", "BoxExtent", "StructProperty", 24}) : std::nullopt;
     if (!Actor || !Function || !Only || !Origin || !Extent || ParamsSize(Function) > static_cast<int32_t>(ParamsCapacity))
-        return "nicht lesbar";
+        return std::nullopt;
     Params P;
     P.Set<uint8_t>(Only->Offset, 1);
     Objects::ProcessEvent(Actor, Function, P.Bytes.data());
-    const Vector O = P.Get<Vector>(Origin->Offset), E = P.Get<Vector>(Extent->Offset);
-    return std::format("X {:.0f} bis {:.0f}, Y {:.0f} bis {:.0f}, Z {:.0f} bis {:.0f}", O.X - E.X, O.X + E.X, O.Y - E.Y, O.Y + E.Y, O.Z - E.Z,
-                       O.Z + E.Z);
+    return Bounds{P.Get<Vector>(Origin->Offset), P.Get<Vector>(Extent->Offset)};
+}
+
+std::string SphereText(uintptr_t Actor)
+{
+    const auto At_ = ActorLocation(Actor);
+    const auto B = CollidingBounds(Actor);
+    if (!At_ || !B)
+        return "Kugel nicht lesbar";
+    const Vector& E = B->Extent;
+    const double Radius = std::sqrt(E.X * E.X + E.Y * E.Y + E.Z * E.Z) * ClearSphereFactor;
+    return std::format("bei ({:.0f}, {:.0f}, {:.0f}), Kugel Radius {:.0f}", At_->X, At_->Y, At_->Z, Radius);
+}
+
+// Actors des Levels vor der Freiräumung, um danach zu zählen, was sie zerstört hat.
+std::vector<Objects::Ref> LevelBefore;
+
+void ForEachCurrentActor(const std::function<void(uintptr_t)>& Visit)
+{
+    const uintptr_t World = CurrentWorld();
+    Objects::ForEachLevelActor(World ? Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel).value_or(0) : 0, Visit);
 }
 
 // ---- Testschalter ----
 
-// DDCOOP_TEST_BUS_FLOOR_KEEP_OFF=1: den Boden am Bus nicht auf die Schonliste der Freiräumung setzen, wie vor dem Schonen.
+// DDCOOP_TEST_BUS_ALL_FIGURES=1: alle Spielerfiguren auf die Schonliste der Freiräumung, auch ferne, wie vor busplatz-ohne-boden.
 // Für den Gegentest, gilt bei Host und Client.
-bool TestFloorKeepOff()
+bool TestAllFigures()
 {
-    static const bool Off = []
+    static const bool On = []
     {
         char Value[4]{};
-        return GetEnvironmentVariableA("DDCOOP_TEST_BUS_FLOOR_KEEP_OFF", Value, sizeof(Value)) == 1 && Value[0] == '1';
+        return GetEnvironmentVariableA("DDCOOP_TEST_BUS_ALL_FIGURES", Value, sizeof(Value)) == 1 && Value[0] == '1';
     }();
-    return Off;
+    return On;
 }
 
 // DDCOOP_TEST_CLIENT_FLOOR_DELAY_MS=<ms>: Beim Busplatz des Clients schaltet die Mod die Kollision der Komponenten unter dem
@@ -613,21 +600,10 @@ void NoteBusFloor(bool AfterClear)
         Bus.Deciding = Decide(F, Now);
 }
 
-uintptr_t BusFloorActor()
-{
-    const uintptr_t Floor = Bus.World == CurrentWorld() && Objects::IsLive(Bus.FloorOwnerBefore) ? Bus.FloorOwnerBefore.Object : 0;
-    if (Floor && TestFloorKeepOff())
-    {
-        Core::Log::Warn("Busboden: Testschalter DDCOOP_TEST_BUS_FLOOR_KEEP_OFF, Boden {} wird nicht geschont", Memory::NameOf(Floor));
-        return 0;
-    }
-    return Floor;
-}
-
 bool FigureNearBusKeep(uintptr_t Figure, const uintptr_t* Keep, int32_t Num)
 {
     const auto At_ = ActorLocation(Figure);
-    if (!At_)
+    if (!At_ || TestAllFigures())
         return true; // Ort nicht lesbar: schonen wie bisher
     for (int32_t Index = 0; Index < Num; ++Index)
     {
@@ -640,14 +616,30 @@ bool FigureNearBusKeep(uintptr_t Figure, const uintptr_t* Keep, int32_t Num)
     return false;
 }
 
-void NoteBusOverlaps(const uintptr_t* Keep, size_t Num)
+void NoteBusClearStart(const uintptr_t* Keep, size_t Num)
 {
-    if (Bus.World == CurrentWorld() && Objects::IsLive(Bus.FloorOwnerBefore))
-        Core::Log::Info("Busplatz: Boden-Actor {}, kollidierende Bounds {}", Memory::NameOf(Bus.FloorOwnerBefore.Object),
-                        BoundsText(Bus.FloorOwnerBefore.Object));
     for (size_t Index = 0; Keep && Index < std::min<size_t>(Num, 4); ++Index)
-        Core::Log::Info("Busplatz: {} {}, überlappt vor der Freiräumung {}", Memory::NameOf(Memory::ReadPointer(Keep[Index] + ObjectClass).value_or(0)),
-                        SphereText(Keep[Index]), OverlapText(Keep[Index]));
+        Core::Log::Info("Busplatz: geschont {} {}", Memory::NameOf(Memory::ReadPointer(Keep[Index] + ObjectClass).value_or(0)), SphereText(Keep[Index]));
+    LevelBefore.clear();
+    ForEachCurrentActor([](uintptr_t Actor) { LevelBefore.push_back(Objects::RefTo(Actor)); });
+}
+
+void NoteBusClearEnd()
+{
+    std::unordered_map<std::string, int> Gone;
+    int Total = 0;
+    for (const Objects::Ref& Actor : LevelBefore)
+        if (!Objects::IsLive(Actor) || (Memory::Read<uint8_t>(Actor.Object + ActorDestroyFlags).value_or(0) & ActorBeingDestroyed))
+        {
+            ++Total;
+            ++Gone[Memory::NameOf(Memory::ReadPointer(Actor.Object + ObjectClass).value_or(0))];
+        }
+    std::string Text;
+    for (const auto& [Name, Count] : Gone)
+        if (Text.size() < 400)
+            Text += std::format("{}{} {}", Text.empty() ? ": " : ", ", Count, Name);
+    Core::Log::Info("Busplatz: Freiräumung zerstörte {} von {} Actors{}", Total, LevelBefore.size(), Text);
+    LevelBefore.clear();
 }
 
 void TickBusFloor(NetRole Role)
