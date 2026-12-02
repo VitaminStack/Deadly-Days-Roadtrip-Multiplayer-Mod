@@ -4,8 +4,8 @@
 
 - Live-Test 02.12.2026 abends, zwei PCs, Mod-Version 32, Build 26786272, Client. Sitzung 50 mit drei Belohnungen, gewählt
   `ItemData_Backpack_1Slot_1x1`, angelegt als ein neues Feld; 0,26 s danach `EXCEPTION_ACCESS_VIOLATION` beim Lesen von `0x80`.
-- Ohne Eingaben auf einem PC: `!shop reserve <ItemData> <x> <y>` beim Client in einer Airdrop-Bearbeitung hängt die Anzeige eines
-  Rucksack-Items in die Reserve und legt danach ein Feld an wie das Ablegen eines Rucksacks (siehe PR).
+- Der natürliche Auslöser ist nicht nachgestellt. Nachgestellt ist der Zustand mit dem Testschalter `DDCOOP_TEST_SNAP_RESERVE=1`
+  (Anzeige eines Rucksack-Items nach `SetupInventory` in der Reserve), siehe PR.
 
 ## Belege
 
@@ -14,24 +14,29 @@
   `SetupInventoryHook` danach `RestoreBackpackVisuals`, dort `SnapRepresentationToTile` (`0x5A9AB50`).
 - [Belegt] Disassembly `0x5A9ACE0` bis `0x5A9AD80`: Der Snap nimmt `Widget.Slot` der Anzeige, prüft per IsA auf `CanvasPanelSlot`
   und gibt bei Fehlschlag null an `CanvasPanelSlot::SetPosition` (`0x3F59380`), das `[rcx+0x80]` liest. Im Dump `rcx = 0`.
-- [Belegt] Im Dump ist `Widget.Slot` der Anzeige nicht null: Der Slot hat eine andere Klasse, die Anzeige hing also nicht im
-  Rucksack-Canvas.
-- [Belegt] Das ausgerichtete Item (Platz 0 der Itemliste) hat `IsInBackpack = 1` und `IsInStash = 1`, ist weder Belohnung noch Müll.
-  Das Panel hat die Reserve als `ReserveContainer` (`UVerticalBox`, `+0x440`); deren Slots sind keine Canvas-Slots.
-- [Belegt] Zwei frühere Rucksäcke im selben Log (20:16:53 und 20:18:18, gleiche Abfolge) liefen ohne Absturz. Vor dem Absturz setzte
-  das Panel beim Öffnen der Auswahl `UpdateIsInStash` an `ItemData_BalloonPump`, nach den beiden Ausrichtungen beim Öffnen.
+- [Belegt] Im Dump ist `Widget.Slot` der Anzeige nicht null: Der Slot hat eine andere Klasse, die Anzeige hing nicht im Rucksack-Canvas.
+  In welchem Container sie hing, zeigt der Dump nicht.
+- [Belegt] Das ausgerichtete Item (Platz 0 der Itemliste, Pivot (-1, 1), Drehung 2) ist nach Zählung der Items die Epic-Ballonpumpe aus
+  der Doppel-Aufwertung in Sitzung 49 (Ausgabe auf dem Platz der Eingabe Quelle 38). Beim Öffnen von Sitzung 50 setzte das Panel an ihr
+  `UpdateIsInStash`, nach den beiden Ausrichtungen beim Öffnen; sonst kommt `UpdateIsInStash` im Log nie im Öffnen vor.
+- [Belegt] Zwei frühere Rucksäcke im selben Log (20:16:53 und 20:18:18, gleiche Abfolge) liefen ohne Absturz.
 
 ## Hypothesen
 
-- [Vermutung] Das Item ist die zweimal aufgewertete Ballonpumpe; das Panel legte ihre Anzeige beim Öffnen in die Reserve, ohne
-  `IsInBackpack` zu löschen. Prüfidee: Logzeile „nicht ausgerichtet“ der Mod nennt künftig Item, Elternwidget und beide Flags.
+- [Widerlegt] `IsInStash` allein legt die Anzeige in die Reserve: Alle drei im Dump erfassten Items haben dieselben Flags; auf einem PC
+  hängte `SetupInventory` die Pistole nach `UpdateIsInStash(true)` und neuem Feld wieder in den Rucksack-Canvas.
+- [Widerlegt] Eine vorher in die Reserve gehängte Anzeige bleibt dort: `SetupInventory` hängt Rucksack-Items stets zurück, auch mit
+  `IsInStash`.
+- [Vermutung] Die frisch aufgewertete Ausgabe hatte nach dem Öffnen einen Zustand, in dem `SetupInventory` ihre Anzeige nicht in den
+  Canvas legt (Belegung der Felder, Platz im Panel). Prüfidee: die Logzeile „nicht ausgerichtet“ der Mod nennt künftig Item, Container
+  und beide Flags; nachstellen mit Doppel-Aufwertung in einer Auswahl, danach in der nächsten Auswahl einen Rucksack anlegen.
 
 ## Nächster Schritt
 
 Fix im PR: Die Mod richtet nur Anzeigen aus, deren Slot im Rucksack-Container hängt. Bestätigung zu zweit mit echtem Ablegen eines
-Rucksacks in der Airdrop-Auswahl beim Client.
+Rucksacks in der Airdrop-Auswahl beim Client, am besten nach einer Doppel-Aufwertung in der Auswahl davor.
 
 ## Abnahme
 
-Der Client legt in der Airdrop-Auswahl einen gewählten Rucksack an den eigenen Rucksack ohne Absturz; nachgestellt auf einem PC
-mit zwei Instanzen.
+Der Client legt in der Airdrop-Auswahl einen gewählten Rucksack an den eigenen Rucksack ohne Absturz; der Zustand ist auf einem PC
+mit zwei Instanzen nachgestellt.
