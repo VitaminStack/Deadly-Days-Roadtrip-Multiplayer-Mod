@@ -4,6 +4,7 @@
 #include <commctrl.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <filesystem>
@@ -25,7 +26,10 @@ namespace
 constexpr wchar_t WindowClass[] = L"DDCoop.Overlay";
 // Hinweis über dem Spielbild (opt-boss-tafel-client): eigenes kleines Fenster ohne Rahmen, nie aktivierbar, Klicks gehen durch.
 constexpr wchar_t NoticeClass[] = L"DDCoop.Notice";
-constexpr int CreateId = 101, JoinId = 102, InviteId = 103, LeaveId = 104, LobbyId = 105, CopyId = 106, TabId = 107, ModeId = 108, DevXpId = 110, DevTankId = 111, DevGodId = 112, DevZombiesId = 113, DevItemId = 114, DevThreatUpId = 115, DevThreatDownId = 116, DevStatusId = 117;
+constexpr int CreateId = 101, JoinId = 102, InviteId = 103, LeaveId = 104, LobbyId = 105, CopyId = 106, TabId = 107, ModeId = 108, DevXpId = 110, DevTankId = 111, DevGodId = 112, DevZombiesId = 113, DevItemId = 114, DevThreatUpId = 115, DevThreatDownId = 116, DevStatusId = 117, DevPickupId = 118;
+// Tab "Stats": je Spielerwert (UI::DevStatNames) Name mit aktuellem Wert, Eingabefeld und Knopf "Set".
+constexpr int DevStatSetId = 120, DevStatLabelId = 140, DevStatEditId = 160;
+constexpr int DevStatCount = UI::DevStatCount;
 constexpr int TabHeight = 34;
 std::mutex Lifecycle;
 HANDLE Thread = nullptr;
@@ -39,7 +43,8 @@ struct WindowState
     HWND Status = nullptr, Message = nullptr, Debug = nullptr, Hint = nullptr, Diagnostics = nullptr;
     HWND Create = nullptr, Join = nullptr, Invite = nullptr, Leave = nullptr, Lobby = nullptr, Copy = nullptr, Mode = nullptr;
     HWND Tab = nullptr, DevXp = nullptr, DevTank = nullptr, DevGod = nullptr, DevZombies = nullptr, DevItem = nullptr, DevInfo = nullptr;
-    HWND DevThreatUp = nullptr, DevThreatDown = nullptr, DevStatus = nullptr;
+    HWND DevThreatUp = nullptr, DevThreatDown = nullptr, DevStatus = nullptr, DevPickup = nullptr;
+    HWND DevStatLabel[DevStatCount] = {}, DevStatEdit[DevStatCount] = {}, DevStatSet[DevStatCount] = {};
     bool KeyDown = false;
     bool MarkDown = false;
     uint32_t HotkeysDown = 0;
@@ -141,12 +146,20 @@ void Layout(WindowState& State, HWND Window, int Dpi)
     Place(State.DevXp, 12, 10, 200, 34);
     Place(State.DevTank, 12, 52, 200, 34);
     Place(State.DevGod, 12, 94, 200, 34);
+    Place(State.DevPickup, 228, 94, 200, 34);
     Place(State.DevZombies, 12, 136, 200, 34);
     Place(State.DevItem, 12, 178, 200, 34);
     Place(State.DevThreatDown, 12, 220, 200, 34);
     Place(State.DevThreatUp, 228, 220, 200, 34);
     Place(State.DevStatus, 12, 264, 416, 48);
     Place(State.DevInfo, 12, 318, 416, 64);
+    for (int Index = 0; Index < DevStatCount; ++Index)
+    {
+        const int Y = 6 + 26 * Index;
+        Place(State.DevStatLabel[Index], 12, Y + 2, 230, 20);
+        Place(State.DevStatEdit[Index], 248, Y, 106, 23);
+        Place(State.DevStatSet[Index], 360, Y, 68, 23);
+    }
     Place(State.Status, 12, 10, 416, 24);
     Place(State.Message, 12, 36, 416, 46);
     // Höhe einer Dropdown-Liste schließt die aufgeklappte Liste ein.
@@ -201,14 +214,36 @@ bool CopyLobbyId(HWND Window, uint64_t Lobby)
     return Copied;
 }
 
+// Tab "Stats": Wert aus dem Eingabefeld als Anfrage, Komma oder Punkt als Dezimalzeichen. Ob er passt, prüft der Host.
+void SetStatFromEdit(WindowState& State, int Index)
+{
+    wchar_t Buffer[16] = {};
+    GetWindowTextW(State.DevStatEdit[Index], Buffer, 16);
+    for (wchar_t& Letter : Buffer)
+        if (Letter == L',')
+            Letter = L'.';
+    wchar_t* End = nullptr;
+    const float Value = std::wcstof(Buffer, &End);
+    if (End == Buffer || *End != 0 || !UI::Overlay().RequestStat({ static_cast<uint8_t>(Index), Value }))
+    {
+        MessageBeep(MB_ICONWARNING);
+        return;
+    }
+    SetWindowTextW(State.DevStatEdit[Index], L"");
+}
+
 void ShowTab(WindowState& State)
 {
-    const bool Dev = TabCtrl_GetCurSel(State.Tab) == 1;
+    const int Selected = TabCtrl_GetCurSel(State.Tab);
+    const bool Dev = Selected == 1, Stats = Selected == 2;
     for (HWND Item : { State.Status, State.Message, State.Debug, State.Hint, State.Diagnostics, State.Create, State.Invite,
                        State.Leave, State.Lobby, State.Join, State.Copy, State.Mode })
-        ShowWindow(Item, Dev ? SW_HIDE : SW_SHOW);
+        ShowWindow(Item, Selected == 0 ? SW_SHOW : SW_HIDE);
+    for (int Index = 0; Index < DevStatCount; ++Index)
+        for (HWND Item : { State.DevStatLabel[Index], State.DevStatEdit[Index], State.DevStatSet[Index] })
+            ShowWindow(Item, Stats ? SW_SHOW : SW_HIDE);
     for (HWND Item : { State.DevXp, State.DevTank, State.DevGod, State.DevZombies, State.DevItem, State.DevInfo,
-                       State.DevThreatUp, State.DevThreatDown, State.DevStatus })
+                       State.DevThreatUp, State.DevThreatDown, State.DevStatus, State.DevPickup })
         ShowWindow(Item, Dev ? SW_SHOW : SW_HIDE);
 }
 
@@ -248,15 +283,24 @@ void UpdateControls(WindowState& State)
     EnableWindow(State.DevItem, CanDev(UI::DevButton::SpawnRandomItem));
     EnableWindow(State.DevThreatUp, CanDev(UI::DevButton::ThreatUp));
     EnableWindow(State.DevThreatDown, CanDev(UI::DevButton::ThreatDown));
-    // Schalter sichtbar machen: Godmode als eingedrückter Knopf mit Zustand im Text, darunter Stufe und letzte Aktion.
+    EnableWindow(State.DevPickup, CanDev(UI::DevButton::ToggleAirdropPickup));
+    for (HWND Item : State.DevStatSet)
+        EnableWindow(Item, UI::OverlayModel::CanDev(View));
+    // Schalter sichtbar machen: Godmode und Airdrop-Sperre als eingedrückte Knöpfe mit Zustand im Text, darunter Stufe und
+    // letzte Aktion.
     const auto& Dev = View.Dev;
     SendMessageW(State.DevGod, BM_SETCHECK, Dev.Godmode ? BST_CHECKED : BST_UNCHECKED, 0);
     Text(State.DevGod, Dev.Godmode ? L"Godmode: ON [Num3]" : L"Godmode: off [Num3]");
+    SendMessageW(State.DevPickup, BM_SETCHECK, Dev.AirdropPickupOff ? BST_CHECKED : BST_UNCHECKED, 0);
+    Text(State.DevPickup, Dev.AirdropPickupOff ? L"Airdrop pickup: OFF [Num8]" : L"Airdrop pickup: on [Num8]");
     Text(State.DevStatus, std::wstring(L"Godmode: ") + (Dev.Godmode ? L"ON" : L"off") + L"  |  Threat: " +
         (Dev.Threat >= 0 ? std::to_wstring(Dev.Threat) : Status.Role == UI::SessionRole::Client ? L"host only" : L"-") +
         L"\r\nLast: " + (Dev.Last.empty() ? L"-" : Widen(Dev.Last)));
+    for (int Index = 0; Index < DevStatCount; ++Index)
+        Text(State.DevStatLabel[Index], Widen(std::string(UI::DevStatNames[Index]) + ": " +
+            (Index < static_cast<int>(Dev.StatValues.size()) ? Dev.StatValues[Index] : std::string("?"))));
     Text(State.DevInfo, L"Solo: local; co-op: through the host. Only works in a mission. Zombies spawn at the last cursor point in the game view. "
-        L"Godmode shows the requested state. Threat buttons: host only. Hotkeys: Numpad 1 to 7.");
+        L"Godmode and airdrop pickup show the requested state of your own figure. Threat buttons: host only. Hotkeys: Numpad 1 to 8.");
     const bool Copied = State.CopiedAt && GetTickCount64() - State.CopiedAt < 1500;
     Text(State.Copy, Copied ? L"Copied" : L"Copy lobby ID");
 }
@@ -380,12 +424,15 @@ void Refresh(WindowState& State, HWND Window)
         MessageBeep(MB_OK);
     }
     State.MarkDown = MarkNow;
-    // Dev-Hotkeys Numpad 1 bis 7 (Wert wie UI::DevButton), nur mit Fokus auf Spiel oder Overlay, auch bei verstecktem Overlay.
+    // Dev-Hotkeys Numpad 1 bis 8 (Wert wie UI::DevButton), nur mit Fokus auf Spiel oder Overlay, auch bei verstecktem Overlay.
     // Der Zeiger liegt dann ueber dem Spielbild, so trifft Spawn Zombies den Cursorpunkt. Bei ausgeschaltetem NumLock
     // meldet Windows andere Tasten, dann wirken sie nicht.
     uint32_t HotkeysNow = 0;
+    // Nicht beim Tippen in ein Eingabefeld des Overlays: Ziffern vom Numpad wären sonst Dev-Knöpfe.
+    wchar_t FocusClass[8] = {};
+    const bool Typing = Foreground == Window && GetClassNameW(GetFocus(), FocusClass, 8) && _wcsicmp(FocusClass, L"Edit") == 0;
     for (uint8_t Button = 1; Button <= UI::LastDevButton; ++Button)
-        if (Focused && (GetAsyncKeyState(VK_NUMPAD0 + Button) & 0x8000))
+        if (Focused && !Typing && (GetAsyncKeyState(VK_NUMPAD0 + Button) & 0x8000))
             HotkeysNow |= 1u << Button;
     for (uint8_t Button = 1; Button <= UI::LastDevButton; ++Button)
         if ((HotkeysNow & ~State.HotkeysDown) & (1u << Button))
@@ -472,11 +519,26 @@ LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LPa
                 State->Tab = Control(Window, WC_TABCONTROLW, L"", WS_TABSTOP | WS_CLIPSIBLINGS, TabId);
                 TCITEMW Item{};
                 Item.mask = TCIF_TEXT;
-                wchar_t Status[] = L"Status", DevName[] = L"Dev";
+                wchar_t Status[] = L"Status", DevName[] = L"Dev", StatsName[] = L"Stats";
                 Item.pszText = Status;
                 TabCtrl_InsertItem(State->Tab, 0, &Item);
                 Item.pszText = DevName;
                 TabCtrl_InsertItem(State->Tab, 1, &Item);
+                Item.pszText = StatsName;
+                TabCtrl_InsertItem(State->Tab, 2, &Item);
+            }
+            // Nach allen anderen angelegt, damit die Anlagereihenfolge für tools/spike/Common.ps1 gleich bleibt.
+            State->DevPickup = Control(Window, L"BUTTON", L"Airdrop pickup: on [Num8]", WS_TABSTOP | BS_CHECKBOX | BS_PUSHLIKE, DevPickupId);
+            EnableWindow(State->DevPickup, FALSE);
+            {
+                for (int Index = 0; Index < DevStatCount; ++Index)
+                {
+                    State->DevStatLabel[Index] = Control(Window, L"STATIC", L"", SS_LEFT, DevStatLabelId + Index);
+                    State->DevStatEdit[Index] = Control(Window, L"EDIT", L"", WS_BORDER | WS_TABSTOP | ES_AUTOHSCROLL, DevStatEditId + Index);
+                    SendMessageW(State->DevStatEdit[Index], EM_SETLIMITTEXT, 12, 0);
+                    State->DevStatSet[Index] = Control(Window, L"BUTTON", L"Set", WS_TABSTOP, DevStatSetId + Index);
+                    EnableWindow(State->DevStatSet[Index], FALSE);
+                }
             }
             Layout(*State, Window, 96);
             ShowTab(*State);
@@ -513,6 +575,11 @@ LRESULT CALLBACK WindowProc(HWND Window, UINT Message, WPARAM WParam, LPARAM LPa
                 case DevItemId: UI::Overlay().RequestDev(UI::DevButton::SpawnRandomItem); break;
                 case DevThreatUpId: UI::Overlay().RequestDev(UI::DevButton::ThreatUp); break;
                 case DevThreatDownId: UI::Overlay().RequestDev(UI::DevButton::ThreatDown); break;
+                case DevPickupId: UI::Overlay().RequestDev(UI::DevButton::ToggleAirdropPickup); break;
+                default:
+                    if (LOWORD(WParam) >= DevStatSetId && LOWORD(WParam) < DevStatSetId + DevStatCount)
+                        SetStatFromEdit(*State, LOWORD(WParam) - DevStatSetId);
+                    break;
                 case CopyId:
                     // Clipboard only, no backend action: stays on the window thread.
                     if (CopyLobbyId(Window, UI::Overlay().Snapshot().Status.LobbyId))

@@ -12,6 +12,7 @@
 #include "Core/Log.h"
 #include "Core/Protection.h"
 #include "Core/Version.h"
+#include "Game/DevPolicy.h"
 #include "Game/FlightRecorder.h"
 #include "Game/Game.h"
 #include "Mod/Control.h"
@@ -70,9 +71,17 @@ void Start()
     Mod::Lobby::Install();
     Mod::Control::Install();
     Sync::BindDevSource([] { return UI::Overlay().TakeDevRequests(); });
+    static_assert(UI::DevStatCount == Game::DevPolicy::StatCount, "UI::DevStatNames folgt Game::DevPolicy::Stat");
+    Sync::BindDevStatSource([]
+    {
+        std::vector<Sync::DevStatRequest> Out;
+        for (const auto& Request : UI::Overlay().TakeStatRequests())
+            Out.push_back({Request.Stat, Request.Value});
+        return Out;
+    });
     Sync::BindDevStatusSink([](Sync::DevStatus Status)
     {
-        UI::Overlay().PublishDev({Status.Godmode, Status.Threat, std::move(Status.Last)});
+        UI::Overlay().PublishDev({Status.Godmode, Status.AirdropPickupOff, Status.Threat, std::move(Status.Last), std::move(Status.StatValues)});
     });
     Sync::BindMarkSource([] { return UI::TakeMarks(); });
     Sync::BindNoticeSink([](std::string Text) { UI::Overlay().PublishNotice(std::move(Text)); });

@@ -6,6 +6,8 @@
 
 #include <cwchar>
 #include <algorithm>
+#include <format>
+#include <string>
 #include <vector>
 
 #include "Core/Log.h"
@@ -82,6 +84,28 @@ SOCKET OpenUdp(uint16_t Port)
 bool IsEnd(SteamConnectionState State)
 {
     return State == SteamConnectionState::ClosedByPeer || State == SteamConnectionState::ProblemDetectedLocally;
+}
+}
+
+namespace
+{
+// Diagnose: "0x101 x3, 0x900 x60" fuer die wartenden Kontrollnachrichten, sortiert nach Typ.
+std::string ControlTypeCounts(const std::vector<ControlMessage>& Waiting)
+{
+    std::vector<std::pair<uint16_t, int>> Counts;
+    for (const auto& Item : Waiting)
+    {
+        auto Found = std::find_if(Counts.begin(), Counts.end(), [&](const auto& Pair) { return Pair.first == Item.Value.Type; });
+        if (Found == Counts.end())
+            Counts.push_back({Item.Value.Type, 1});
+        else
+            ++Found->second;
+    }
+    std::sort(Counts.begin(), Counts.end());
+    std::string Out;
+    for (const auto& [Type, Count] : Counts)
+        Out += std::format("{}0x{:X} x{}", Out.empty() ? "" : ", ", Type, Count);
+    return Out;
 }
 }
 
@@ -806,16 +830,24 @@ bool Transport::ReceiveFrame(Link& Entry, std::span<const uint8_t> Bytes)
         auto Value = Protocol::DecodeControl(Frame->Payload);
         if (!Value)
             return false;
+        std::string Waiting; // Diagnose: wartende Nachrichten je Typ, bei 64, 96 und voller Schlange
         {
             std::lock_guard Guard(ControlLock);
-            if (Incoming.size() < MaxControlQueue)
-            {
+            const bool Full = Incoming.size() >= MaxControlQueue;
+            if (!Full)
                 Incoming.push_back({Entry.Peer, std::move(*Value)});
+            if (Full || ((Incoming.size() == 64 || Incoming.size() == 96) && Incoming.size() > ControlInPeak))
+                Waiting = ControlTypeCounts(Incoming);
+            if (!Full)
+            {
                 if (Incoming.size() > ControlInPeak)
                     ControlInPeak = Incoming.size();
+                if (!Waiting.empty())
+                    Core::Log::Warn("Protokoll: {} Kontrollnachrichten warten auf Abholung: {}", Incoming.size(), Waiting);
                 return true;
             }
         }
+        Core::Log::Warn("Protokoll: Eingangsschlange voll, wartend je Typ: {}", Waiting);
         // Nicht still einen verlaesslichen Zustand verlieren. Eine volle Schlange heisst: Das Spiel holt nicht ab, die Nachricht
         // selbst ist in Ordnung (client-haenger-nach-niederlage). Reject ausserhalb von ControlLock.
         Reject(Entry, ControlQueueFullMessage(MaxControlQueue));

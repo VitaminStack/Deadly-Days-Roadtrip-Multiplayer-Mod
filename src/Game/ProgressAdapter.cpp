@@ -99,17 +99,32 @@ std::optional<ProgressContext> ReadProgressContext()
 {
     if (!Core::GameThread().IsDrainThread())
         return std::nullopt;
+    // Diagnose: warum Fortschritt und Airdrops ohne Kontext bleiben, nur bei Wechsel. Ohne Mission ist das normal.
+    static const char* LastMiss = "";
+    const auto Miss = [](const char* Reason)
+    {
+        if (Reason != LastMiss)
+        {
+            LastMiss = Reason;
+            if (Reason)
+                Core::Log::Info("Fortschritt: kein Kontext ({})", Reason);
+            else
+                Core::Log::Info("Fortschritt: Kontext da");
+        }
+        return std::nullopt;
+    };
     const uintptr_t World = Patches::CurrentWorld();
     const uintptr_t State = MissionState();
     if (!World || !State || !Live(State))
-        return std::nullopt;
+        return Miss("keine Mission");
     const auto Day = Memory::Read<int32_t>(State + 0x390);
     const uint64_t WorldLife = Lifetime(World), StateLife = Lifetime(State);
     if (!WorldLife || !StateLife || !Day || *Day < 0 || *Day > 100000)
-        return std::nullopt;
+        return Miss("Welt oder Tag unlesbar");
     const uint64_t Guid = NetworkGuidFor(State);
     if (!Guid)
-        return std::nullopt; // Erst nach UE-Replikationsidentitaet an diese Welt binden.
+        return Miss("GameState ohne Netz-GUID"); // Erst nach UE-Replikationsidentitaet an diese Welt binden.
+    Miss(nullptr);
     return ProgressContext{WorldLife, StateLife, Guid, Memory::NameOf(World), *Day, Patches::CurrentRole()};
 }
 
@@ -127,9 +142,17 @@ std::optional<SharedProgress> ReadSharedProgress()
     SharedProgress Value;
     Objects::ProcessEvent(Level, GetLevel, &Value.Level);
     Objects::ProcessEvent(Level, GetFraction, &Value.Fraction);
-    if (Value.Level < 1 || Value.Level > 100000 || !std::isfinite(Value.Fraction) || Value.Fraction < 0 || Value.Fraction > 1)
-        return std::nullopt;
-    return Value;
+    const bool Valid = Value.Level >= 1 && Value.Level <= 100000 && std::isfinite(Value.Fraction) && Value.Fraction >= 0 && Value.Fraction <= 1;
+    static bool WasValid = true;
+    if (Valid != WasValid)
+    {
+        WasValid = Valid;
+        if (Valid)
+            Core::Log::Info("Fortschritt Host: Level und Anteil wieder gueltig, Level {}, Anteil {}", Value.Level, Value.Fraction);
+        else
+            Core::Log::Warn("Fortschritt Host: Level {} oder Anteil {} ungueltig, kein Snapshot", Value.Level, Value.Fraction);
+    }
+    return Valid ? std::optional(Value) : std::nullopt;
 }
 
 unsigned ShowSharedProgress(const SharedProgress& Value)
