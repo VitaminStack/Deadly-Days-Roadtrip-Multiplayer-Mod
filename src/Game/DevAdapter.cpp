@@ -115,7 +115,7 @@ constexpr Reflection::FieldSpec ClipSize{"/Script/DDSurvivors", "WeaponData", "C
 // FGameplayAttributeData: BaseValue +0x8, CurrentValue +0xC (hinter der vtable).
 constexpr uintptr_t AttributeBase = 0x8, AttributeCurrent = 0xC;
 
-// Attribut je DevPolicy::Stat (Projektile und Magazin sind keins); nur AttackSpeedBuff liegt im CommonAttributeSet.
+// Attribut je DevPolicy::Stat (Projektile und Magazin sind keins); AttackSpeedBuff, Health und MaxHealth liegen im CommonAttributeSet.
 constexpr Reflection::FieldSpec Character(std::string_view Name)
 {
     return {"/Script/DDSurvivors", "DDCharacterAttributeSet", Name, "StructProperty", 16};
@@ -125,7 +125,9 @@ constexpr Reflection::FieldSpec StatFields[DevPolicy::StatCount] = {
     Character("RangedDamageMultiplier"), {}, Character("CritDamageChance"), Character("CritDamageMultiplier"),
     Character("ReloadDurationBuff"), Character("MeleeDamageMultiplier"), Character("MeleeAttackSpeedBuff"),
     Character("ExperienceGainMultiplier"), Character("LootRadius"), Character("AdditionalAttractionSpeed"),
-    Character("ScrapGainMultiplier"), Character("Luck"), Character("PowerupCooldownSpeed"), {}, Character("ExtraHands")};
+    Character("ScrapGainMultiplier"), Character("Luck"), Character("PowerupCooldownSpeed"), {}, Character("ExtraHands"),
+    {"/Script/DDSurvivors", "CommonAttributeSet", "Health", "StructProperty", 16},
+    {"/Script/DDSurvivors", "CommonAttributeSet", "MaxHealth", "StructProperty", 16}};
 
 // Adresse des Attributs der Figur, 0 wenn ein Glied fehlt.
 uintptr_t AttributeOf(uintptr_t Pawn, DevPolicy::Stat Which)
@@ -133,7 +135,7 @@ uintptr_t AttributeOf(uintptr_t Pawn, DevPolicy::Stat Which)
     const auto Index = static_cast<size_t>(Which);
     if (DevPolicy::WeaponStat(Which) || Index >= DevPolicy::StatCount)
         return 0;
-    const bool Common = Which == DevPolicy::Stat::FireRate;
+    const bool Common = Which == DevPolicy::Stat::FireRate || DevPolicy::HealthStat(Which);
     const auto State = Reflection::Property(PawnState);
     const auto Set = Reflection::Property(Common ? CommonSet : CharacterSet);
     const auto Value = Reflection::Property(StatFields[Index]);
@@ -186,6 +188,38 @@ bool SetStat(uintptr_t Player, std::optional<DevStatValue> Value)
     const uintptr_t Attribute = AttributeOf(Pawn, Which);
     const float Values[2] = {Value->Value, Value->Value};
     return Attribute && Memory::WriteBytes(Attribute + AttributeBase, Values, sizeof(Values));
+}
+
+// BP_DD_Character_C.IsDowned. Das Paket des Blueprints steht nicht fest im Code, es ist der Outer der geladenen Klasse.
+std::optional<Reflection::Field> DownedField()
+{
+    static std::string Package;
+    if (Package.empty())
+    {
+        const uintptr_t Class = Objects::FindObject("BP_DD_Character_C", {});
+        const uintptr_t Outer = Class ? Memory::ReadPointer(Class + Offsets::UObject::Outer).value_or(0) : 0;
+        if (!Outer)
+            return std::nullopt;
+        Package = Memory::NameOf(Outer);
+    }
+    return Reflection::Property({Package, "BP_DD_Character_C", "IsDowned", "BoolProperty", 1});
+}
+
+// Liegende Figur wiederbeleben: Blueprint-Ereignis Ressurect der Figur, nur wenn sie liegt. Ungeprüft im Spiel (Nutzervorgabe
+// 02.12.2026: keine Spieltests); das Leben danach setzt das Ereignis selbst oder der Tab "Stats".
+bool Revive(uintptr_t Player)
+{
+    const uintptr_t Pawn = PlayerPawn(Player);
+    const auto Downed = Pawn && Objects::IsA(Pawn, "BP_DD_Character_C") ? DownedField() : std::nullopt;
+    const auto Flag = Downed ? Memory::Read<uint8_t>(Pawn + Downed->Offset) : std::nullopt;
+    if (!Flag || !(*Flag & Downed->BoolMask))
+    {
+        Core::Log::Info("Dev: Wiederbeleben ausgelassen, {} liegt nicht", Player ? "die Figur des Clients" : "die eigene Figur");
+        return false;
+    }
+    const bool Done = Call(Pawn, "BP_DD_Character_C", "Ressurect", nullptr);
+    Core::Log::Info("Dev: {} wiederbelebt={}", Player ? "Figur des Clients" : "eigene Figur", Done);
+    return Done;
 }
 
 bool FillTank()
@@ -429,6 +463,7 @@ bool RunDevAction(DevAction Action, uintptr_t Player, std::optional<DevPosition>
     case DevAction::ThreatDown: Done = !Player && StepThreat(false); break;
     case DevAction::ToggleAirdropPickup: Done = ToggleAirdropPickup(Player); break;
     case DevAction::SetStat: Done = SetStat(Player, Value); break;
+    case DevAction::Revive: Done = Revive(Player); break;
     }
     Core::Log::Info("Dev: Aktion {} fuer {} {}", static_cast<int>(Action), Player ? "einen Client" : "den eigenen Spieler",
                     Done ? "ausgefuehrt" : "fehlgeschlagen");

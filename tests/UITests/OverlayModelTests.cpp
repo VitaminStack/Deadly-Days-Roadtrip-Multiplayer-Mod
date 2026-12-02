@@ -420,3 +420,12 @@ TEST_CASE("Dev status is published for the window and the last action is bounded
     CHECK(View.Dev.StatValues[0].size() == 16);
     CHECK(View.Dev.StatValues[1] == "?");
 }
+
+TEST_CASE("Dev hotkeys: Numpad 1 to 8 as the button, Revive on Numpad 9, none for SetStat")
+{
+    CHECK(UI::DevHotkey(1) == 0x61);
+    CHECK(UI::DevHotkey(8) == 0x68);
+    CHECK(UI::DevHotkey(9) == 0);
+    CHECK(UI::DevHotkey(static_cast<uint8_t>(UI::DevButton::Revive)) == 0x69);
+    CHECK(UI::DevHotkey(0) == 0);
+}
