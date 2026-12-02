@@ -35,6 +35,7 @@ siehe [Koop-Modus](#koop-modus-mod-kompatibilität-23). Ein neuer Schlüssel ode
 Aufgabe `client-truhe-fehlt`. Kartenkisten (`ACrate` ohne `ARewardChest`, etwa `BP_MAIN_lootbox2_C` und die `BP_INST_loot*`-Varianten)
 erzeugt nur der Host. Er schaltet ihre Actor-Replikation ein, der Ort kommt nativ beim Client an.
 Der Öffnungszustand `bIsOpened` repliziert nicht: Der Host trägt jede replizierte Kartenkiste in die Kistenliste von `0x101` ein.
+Die Liste fasst seit `ModVersion` 30 bis 255 Kisten (Zählbyte, vorher 64); mit mehr schickt der Host das Bild ohne Kisten.
 Ein Eintrag bleibt 13 Byte lang: NetGUID, Flagbyte mit dem neuen Flag `32` (Kartenkiste) und `1` (geöffnet), dann statt der
 Animationsposition 4 Byte Seltenheit des Inhalts: `NameHash` des Objektnamens der `URarity` am `ChestLootSpot` des Hosts, `0` für keine.
 Der Client färbt damit den Schimmer seiner geschlossenen Kopie (Niagara-Parameter `RarityColor` aus `URarity.RarityColor`).

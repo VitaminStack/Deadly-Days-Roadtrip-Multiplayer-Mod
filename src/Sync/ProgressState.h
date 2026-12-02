@@ -44,11 +44,11 @@ inline bool ValidCrate(const Game::AirdropView& Crate)
            (Crate.MapCrate ? !(Crate.Ready || Crate.HasAnimation || Crate.Hidden) : Crate.Rarity == 0);
 }
 
-// Erste Kiste, die das Bild ungültig macht (Grenze überschritten zählt als Platz 64), sonst -1. Für die Diagnose beim Host.
+// Erste Kiste, die das Bild ungültig macht (Grenze überschritten zählt als Platz MaxAirdropViews), sonst -1. Für die Diagnose beim Host.
 inline int InvalidCrate(const std::vector<Game::AirdropView>& Crates)
 {
-    if (Crates.size() > 64)
-        return 64;
+    if (Crates.size() > Game::MaxAirdropViews)
+        return static_cast<int>(Game::MaxAirdropViews);
     std::set<uint64_t> Guids;
     for (size_t Index = 0; Index < Crates.size(); ++Index)
         if (!ValidCrate(Crates[Index]) || !Guids.insert(Crates[Index].Guid).second)
@@ -93,7 +93,7 @@ inline std::optional<State> Decode(std::span<const uint8_t> In)
     if (In.size() < 40 || In.size() < size_t(39) + In[36])
         return std::nullopt;
     const size_t Tail = size_t(37) + In[36];
-    if (In[Tail] > 1 || In[Tail + 1] > 64 || In.size() != Tail + 2 + size_t(In[Tail + 1]) * 13)
+    if (In[Tail] > 1 || In[Tail + 1] > Game::MaxAirdropViews || In.size() != Tail + 2 + size_t(In[Tail + 1]) * 13)
         return std::nullopt;
     State Value{Get(In, 0, 8), Get(In, 8, 8), static_cast<int32_t>(Get(In, 16, 4)),
         static_cast<int32_t>(Get(In, 20, 4)), std::bit_cast<float>(static_cast<uint32_t>(Get(In, 24, 4))),

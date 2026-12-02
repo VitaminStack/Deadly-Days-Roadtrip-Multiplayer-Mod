@@ -132,7 +132,7 @@ void TickProgress(std::span<const Net::ControlMessage> Messages)
                     ReportSnapshot("Host", "Snapshot ausgesetzt, Senden abgelehnt (Warteschlange voll)");
                 else
                     ReportSnapshot("Host", CratesDropped ? "Snapshot gesendet, ohne Airdrops (Kistenbild ungueltig)"
-                                           : Crates ? "Snapshot gesendet" : "Snapshot gesendet, ohne Airdrops (Kisten nicht lesbar oder ueber 64)");
+                                           : Crates ? "Snapshot gesendet" : "Snapshot gesendet, ohne Airdrops (Kisten nicht lesbar oder ueber 255)");
                 // Ein fehlgeschlagener Send verliert keinen Gewinn: naechster Tick liefert wieder das Vollbild.
             }
         }

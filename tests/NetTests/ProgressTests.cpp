@@ -104,8 +104,17 @@ TEST_CASE("Airdrops sind absolute netGUID-gebundene Anzeigezustaende, keine Rewa
     Bad.Airdrops = Value.Airdrops;
     Bad.Airdrops.push_back(Bad.Airdrops[0]);
     CHECK(InvalidCrate(Bad.Airdrops) == 2);
-    Bad.Airdrops.assign(65, Value.Airdrops[0]);
-    CHECK(InvalidCrate(Bad.Airdrops) == 64);
+    Bad.Airdrops.assign(Game::MaxAirdropViews + 1, Value.Airdrops[0]);
+    CHECK(InvalidCrate(Bad.Airdrops) == static_cast<int>(Game::MaxAirdropViews));
+    // Lasttest 02.12.2026: mehr als 64 Kisten auf der Karte. Bis 255 gehen sie im Bild mit.
+    auto Many = Value;
+    Many.Airdrops.clear();
+    for (uint64_t Guid = 1; Guid <= Game::MaxAirdropViews; ++Guid)
+        Many.Airdrops.push_back({Guid * 2, false, true, true, true, 0.5f});
+    REQUIRE(Decode(Encode(Many)));
+    CHECK(*Decode(Encode(Many)) == Many);
+    Many.Airdrops.push_back({9999, false, true, true, true, 0.5f});
+    CHECK(Encode(Many).empty());
     Bad.AirdropsKnown = false;
     Bad.Airdrops.clear();
     REQUIRE(Decode(Encode(Bad)));
