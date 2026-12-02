@@ -183,7 +183,7 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | Funktion oder Feld | RVA oder Offset | Hinweis |
 |---|---|---|
 | `RewardChest.OpenAirdropChoices` | `0x5A49F40` | Hook in `AirdropPatches.cpp` |
-| `RewardChest::OpenAirdropWithLevelupChoices`, Generator | `0x5A4A230`, `0x5A3B5E0` | Generator `(Ergebnis, GameMode, Stufe, Reroll, BagTag, SeedModifier, ForPlayer, 3, 0)`, Seed aus Run-Seed, Stufe, Reroll, SeedModifier |
+| Generator der Airdrop-Choices | `0x5A3B5E0` | `(Ergebnis, GameMode, Stufe, Reroll, BagTag, SeedModifier, ForPlayer, 3, 0)`, Seed u. a. aus Stufe, Reroll, SeedModifier. Hook in `RewardPatches.cpp` |
 | `InventoryComponent::SetRewardItems` | `0x59808C0` | `(this, TArray*, Level)`, öffnet das Panel |
 | `InventoryPanel.HandleConfirmButton` | `0x5A74D50` | bricht bei `IsDragging` (`+0x788`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |

@@ -7,25 +7,29 @@ jeder Client wählte daraus.
 
 ## Belege
 
-- [Belegt, Disassembly, `26786272`] `RewardChest::OpenAirdropWithLevelupChoices` (`0x5A4A230`) ruft den Generator `0x5A3B5E0` mit
-  `(Ergebnis, GameMode, Stufe, Reroll, BagTag, SeedModifier, ForPlayer, 3, 0)`, danach `OpenAirdropWithChoicesStatic` (`0x5A49FF0`).
-  Erst dieser öffnet die Auswahl.
-- [Belegt, Disassembly] Der Generator baut seinen Zufall aus einem Hash über Run-Seed (GameMode `+0x2A0`), Stufe, Reroll und
-  `SeedModifier`. Gleiche Werte geben dieselben Items, ein zweiter Aufruf mit denselben Werten also dieselbe Auswahl.
+- [Belegt, Disassembly, `26786272`] Der Generator `0x5A3B5E0` bekommt `(Ergebnis, GameMode, Stufe, Reroll, BagTag, SeedModifier,
+  ForPlayer, 3, 0)` und legt die Instanzen an. Aufrufer: `RewardChest::OpenAirdropWithLevelupChoices` (`0x5A4A230`, danach öffnet
+  `0x5A49FF0` die Auswahl über `SetRewardItems`) und zwei Stellen in `InventoryComponent` (`0x595BC99`, `0x597C297`), die danach selbst
+  `SetRewardItems` rufen.
+- [Belegt, Disassembly] Der Zufall kommt aus einem Hash über einen Text, einen Wert aus dem Objekt von `0x598BD50(GameMode)` (`+0x2A0`),
+  Stufe, Reroll, `SeedModifier` und einen weiteren Wert. Bei festen Werten gibt derselbe Aufruf dieselben Items.
+- [Belegt, Disassembly] `ForPlayer` geht über einen Cast auf den PlayerState; daraus holt der Generator das Inventar für
+  `CreateItemInstance` und ruft bei Reroll 0 eine virtuelle Funktion an `PlayerState+0x158`.
 
 ## Hypothesen
 
-- [Vermutung] Der Generator legt nur Instanzen an und ändert keinen Spielzustand (Item-Gewichte, Bann-Liste). Prüfidee: zwei
-  Airdrops zu zweit, danach Inventare und Desync-Messung gleich, Host-Auswahl unverändert gegenüber Solo mit gleichem Seed.
-- [Vermutung] Ein Reroll des Hosts läuft wieder über `OpenAirdropWithLevelupChoices`. Sonst sieht der Client nach einem Reroll die
-  Choices des Hosts (Log ohne „eigene Choices für Client“).
+- [Vermutung] Die zwei Aufrufer in `InventoryComponent` sind der Reroll. Der Hook sitzt darum am Generator selbst.
+- [Vermutung] Ein zusätzlicher Wurf ändert keinen Spielzustand: `CreateItemInstance` legt nur an, ohne ins Inventar zu legen; die
+  virtuelle Funktion bei Reroll 0 ist ungeprüft. Prüfidee: zwei Airdrops zu zweit, danach Inventare und Desync-Messung gleich.
+- [Vermutung] Der Run-Seed steckt im Wert `+0x2A0`; der Text und der weitere Wert sind nicht zugeordnet.
 
 ## Nächster Schritt
 
-Umgesetzt: Hook auf `0x5A4A230` merkt die Argumente einer Sitzung, `SeatFor` würfelt je Client beim ersten Sitzungsbild mit
-`ClientRewardSeed` und dem PlayerState des Clients. Offen ist der Spieltest auf einem PC mit zwei Instanzen.
+Umgesetzt: Der Hook am Generator merkt Argumente und Items jedes Wurfs, `SetRewardsHook` übernimmt sie, wenn genau diese Items als
+Auswahl kommen. `SeatFor` würfelt je Client beim ersten Sitzungsbild mit `ClientRewardSeed` und dem `ForPlayer` des Hosts. Spieltest
+offen (Nutzervorgabe 02.12.2026: keine Spieltests).
 
 ## Abnahme
 
-Log-Zeilen „Airdrop-Auswahl: Sitzung … mit 3 Choices“ (Host) und „eigene Choices für Client …“ mit anderen Namen, beide Panels
+Log-Zeilen „Airdrop-Auswahl: Sitzung … eigene Choices je Client true“ und „eigene Choices für Client …“ mit anderen Namen, beide Panels
 zeigen verschiedene Items, die Wahl des Clients liegt danach in seinem Inventar, Inventare gleich.
