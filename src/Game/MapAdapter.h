@@ -41,6 +41,21 @@ void SetHostMap(std::optional<HostMap> Value);
 // Hosts noch einmal, wenn er der laufenden Mission wieder beitritt (wiedereintritt-karte).
 void NoteConnectionChanged();
 
+// hotjoin-spawn-host: Platz neben der Host-Figur für einen Client, der der laufenden Mission beitritt. Ort ist die Kapselmitte über dem
+// Boden in ganzen Unreal-Einheiten. Id ist zufällig je Beitritt, MapId die Karte, in der er gilt (HostMap::Id), beide nie 0.
+struct JoinSpot
+{
+    uint64_t Id = 0, MapId = 0;
+    int32_t X = 0, Y = 0, Z = 0;
+    bool operator==(const JoinSpot&) const = default;
+};
+
+// Host: aktueller Platz für den Client hinter Peer, nullopt ohne Beitritt in die laufende Mission oder wenn er schon angekommen ist.
+std::optional<JoinSpot> HostJoinSpot(uint64_t Peer);
+
+// Client: neuester Platz des Hosts, nullopt ohne Verbindung.
+void SetHostJoinSpot(std::optional<JoinSpot> Value);
+
 // Rundenende des Hosts (rundenende-client). Der Client beendet seine Runde damit lokal und sieht Rundenübersicht und
 // Lager selbst. MapId bindet es an die Karte, die beide gerade spielen, damit kein altes Ende eine neue Mission beendet.
 enum class RunOutcome : uint8_t

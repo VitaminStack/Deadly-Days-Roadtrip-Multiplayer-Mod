@@ -21,6 +21,7 @@ struct Sent
     std::optional<std::optional<Game::Map::RoundEnd>> End;
     uint64_t NextEndResend = 0;
     std::optional<Game::Map::RoundStatsImage> Stats; // zuletzt angenommenes Bild, eins je Rundenende
+    uint64_t NextJoinSend = 0, LoggedJoin = 0;
 };
 
 struct
@@ -74,6 +75,25 @@ void TickHostRoundEnd(Net::Transport& Transport, uint64_t Peer, Sent& State)
     State.NextEndResend = Now + 1000;
 }
 
+// hotjoin-spawn-host: Platz neben der Host-Figur jede Sekunde, solange der Client der laufenden Mission beitritt. Der Platz folgt der
+// Host-Figur; der Client nimmt den, der bei ihm zuletzt angekommen ist, wenn seine Karte fertig ist.
+void TickHostJoinSpot(Net::Transport& Transport, uint64_t Peer, Sent& State)
+{
+    const uint64_t Now = NowMs();
+    if (!M.Run || Now < State.NextJoinSend)
+        return;
+    const auto Spot = Game::Map::HostJoinSpot(Peer);
+    if (!Spot)
+        return;
+    auto Payload = MapWire::EncodeJoinSpot(*Spot);
+    if (Payload.empty() || !Transport.SendControl(Peer, {M.Run, 1, ++M.Revision, MapWire::JoinSpotType, std::move(Payload)}))
+        return;
+    State.NextJoinSend = Now + 1000;
+    if (State.LoggedJoin != Spot->Id)
+        Core::Log::Info("Beitritt: Platz neben der Host-Figur ({}, {}, {}) an den Client gesendet (Peer {:x})", Spot->X, Spot->Y, Spot->Z, Peer);
+    State.LoggedJoin = Spot->Id;
+}
+
 void TickHost(Net::Transport& Transport, uint64_t Peer, Sent& State)
 {
     const auto Map = Game::Map::CurrentHostMap();
@@ -118,6 +138,13 @@ void TickClient(std::span<const Net::ControlMessage> Messages)
             else
                 Core::Log::Warn("Rundenende: unlesbare Nachricht vom Host verworfen");
         }
+        else if (Message.Peer == M.Peer && Message.Value.Type == MapWire::JoinSpotType)
+        {
+            if (auto Spot = MapWire::DecodeJoinSpot(Message.Value.Payload))
+                Game::Map::SetHostJoinSpot(*Spot);
+            else
+                Core::Log::Warn("Beitritt: unlesbarer Platz vom Host verworfen");
+        }
         else if (Message.Peer == M.Peer && Message.Value.Type == MapWire::HostMapType)
         {
             if (auto Map = MapWire::Decode(Message.Value.Payload))
@@ -150,6 +177,7 @@ void TickMap(std::span<const Net::ControlMessage> Messages)
         {
             Sent& State = M.Peers[Peer];
             TickHost(*Transport, Peer, State);
+            TickHostJoinSpot(*Transport, Peer, State);
             TickHostRoundStats(*Transport, Peer, State, Stats);
             TickHostRoundEnd(*Transport, Peer, State);
         }
@@ -164,6 +192,7 @@ void TickMap(std::span<const Net::ControlMessage> Messages)
         Game::Map::SetHostMap(std::nullopt);
         Game::Map::SetHostRoundEnd(std::nullopt);
         Game::Map::SetHostRoundStats(std::nullopt);
+        Game::Map::SetHostJoinSpot(std::nullopt);
     }
     if (Transport && Peer)
         TickClient(Messages);

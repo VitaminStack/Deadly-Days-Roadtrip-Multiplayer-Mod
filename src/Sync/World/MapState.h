@@ -144,6 +144,34 @@ inline std::optional<std::optional<Game::Map::RoundEnd>> DecodeRoundEnd(std::spa
     return std::optional<Game::Map::RoundEnd>(Value);
 }
 
+// hotjoin-spawn-host: Platz neben der Host-Figur für einen Client, der der laufenden Mission beitritt. Id (8) und Karten-Id (8), beide
+// nie 0, dann X, Y, Z (je int32 4). Genau 28 Bytes.
+inline constexpr uint16_t JoinSpotType = 0x404;
+inline constexpr size_t JoinSpotSize = 28;
+
+inline std::vector<uint8_t> EncodeJoinSpot(const Game::Map::JoinSpot& Value)
+{
+    if (!Value.Id || !Value.MapId)
+        return {};
+    std::vector<uint8_t> Out;
+    Detail::Put(Out, Value.Id, 8);
+    Detail::Put(Out, Value.MapId, 8);
+    for (const int32_t Axis : {Value.X, Value.Y, Value.Z})
+        Detail::Put(Out, static_cast<uint32_t>(Axis), 4);
+    return Out;
+}
+
+inline std::optional<Game::Map::JoinSpot> DecodeJoinSpot(std::span<const uint8_t> In)
+{
+    if (In.size() != JoinSpotSize)
+        return std::nullopt;
+    Game::Map::JoinSpot Value{Detail::Get(In, 0, 8), Detail::Get(In, 8, 8), static_cast<int32_t>(Detail::Get(In, 16, 4)),
+                              static_cast<int32_t>(Detail::Get(In, 20, 4)), static_cast<int32_t>(Detail::Get(In, 24, 4))};
+    if (!Value.Id || !Value.MapId)
+        return std::nullopt;
+    return Value;
+}
+
 // opt-ergebnis-werte: Stand der Rundenübersicht des Hosts, vor dem Rundenende 0x401 desselben Endes. Id des Rundenendes (8), bekannt
 // (1: 0 oder 1), Tageskennung des Hosts mit Tag (4) und Teilmission (int8, 1), Anzahl (2), je Wert Tag (4), Teilmission (int8, 1),
 // Typ (1), Spieler (1, 0xFF gesamt), Wert (8). Unbekannt heißt Tageskennung 0.0 ohne Werte. Jeder Schlüssel aus Spieler, Tag,

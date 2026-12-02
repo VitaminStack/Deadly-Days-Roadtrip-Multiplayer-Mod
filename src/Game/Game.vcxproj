@@ -142,6 +142,7 @@
     <ClInclude Include="PatchPolicy.h" />
     <ClInclude Include="AttributeReplicationPolicy.h" />
     <ClInclude Include="BusFloorPolicy.h" />
+    <ClInclude Include="JoinSpotPolicy.h" />
     <ClInclude Include="TileFloorPolicy.h" />
     <ClInclude Include="PatchRuntime.h" />
     <ClInclude Include="Patches.h" />
