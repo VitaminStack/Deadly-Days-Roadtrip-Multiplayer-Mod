@@ -347,6 +347,8 @@ TEST_CASE("Dev buttons stay available in solo and multiplayer and are taken once
     CHECK(Model.TakeDevRequests() == ((1u << 4) | (1u << 5)));
     CHECK(Model.RequestDev(UI::DevButton::ToggleAirdropPickup)); // auch beim Client, gilt für die eigene Figur
     CHECK(Model.TakeDevRequests() == (1u << 8));
+    CHECK(Model.RequestDev(UI::DevButton::LootRadiusDown)); // Spielerwerte auch beim Client
+    CHECK(Model.TakeDevRequests() == (1u << 18));
 }
 
 TEST_CASE("Coop mode is chosen only without a session and outside a run, never while locked")
@@ -401,10 +403,11 @@ TEST_CASE("Dev status is published for the window and the last action is bounded
     CHECK_FALSE(Model.Snapshot().Dev.Godmode);
     CHECK(Model.Snapshot().Dev.Threat == -1);
     CHECK_FALSE(Model.Snapshot().Dev.AirdropPickupOff);
-    Model.PublishDev({true, true, 35, std::string(300, 'x')});
+    Model.PublishDev({true, true, 35, std::string(300, 'x'), std::string(300, 'y')});
     const auto View = Model.Snapshot();
     CHECK(View.Dev.Godmode);
     CHECK(View.Dev.AirdropPickupOff);
     CHECK(View.Dev.Threat == 35);
     CHECK(View.Dev.Last.size() == 128);
+    CHECK(View.Dev.Stats.size() == 160);
 }

@@ -58,6 +58,7 @@ void OverlayModel::PublishDev(DevView View)
 {
     const std::lock_guard Lock(State->Mutex);
     View.Last = View.Last.substr(0, 128);
+    View.Stats = View.Stats.substr(0, 160);
     State->Dev = std::move(View);
 }
 

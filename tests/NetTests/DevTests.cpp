@@ -27,10 +27,13 @@ TEST_CASE("Dev requests carry a cursor target only for SpawnZombies")
     CHECK_FALSE(Sync::Dev::Decode(Sync::Dev::Encode({DevAction::SpawnXp, Game::DevPosition{1, 2, 3}})));
     CHECK_FALSE(Sync::Dev::Decode(std::vector<uint8_t>{6}));
     CHECK_FALSE(Sync::Dev::Decode(std::vector<uint8_t>{7}));
-    CHECK_FALSE(Sync::Dev::Decode(std::vector<uint8_t>{9}));
+    CHECK_FALSE(Sync::Dev::Decode(std::vector<uint8_t>{19}));
     const auto Pickup = Sync::Dev::Decode(Sync::Dev::Encode({DevAction::ToggleAirdropPickup, std::nullopt}));
     REQUIRE(Pickup);
     CHECK(Pickup->Action == DevAction::ToggleAirdropPickup);
+    const auto Stat = Sync::Dev::Decode(std::vector<uint8_t>{18});
+    REQUIRE(Stat);
+    CHECK(Stat->Action == DevAction::LootRadiusDown);
     CHECK_FALSE(Sync::Dev::Decode(std::vector<uint8_t>{}));
     const auto Bad = Sync::Dev::Encode({DevAction::SpawnZombies, Game::DevPosition{std::numeric_limits<double>::quiet_NaN(), 0, 0}});
     CHECK_FALSE(Sync::Dev::Decode(Bad));

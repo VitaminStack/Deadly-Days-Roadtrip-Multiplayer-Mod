@@ -60,3 +60,39 @@ TEST_CASE("Dev airdrop pickup block holds per figure and ends with a new figure 
     CHECK(Blocked.Entries.size() == 1);
     CHECK_FALSE(Blocked.Contains(0, 0));
 }
+
+TEST_CASE("Dev stat actions map to a stat and a direction")
+{
+    CHECK_FALSE(DevPolicy::StatOf(DevAction::ToggleAirdropPickup));
+    const auto First = DevPolicy::StatOf(DevAction::FireRateUp);
+    REQUIRE(First);
+    CHECK(First->Which == DevPolicy::Stat::FireRate);
+    CHECK(First->Up);
+    const auto Projectiles = DevPolicy::StatOf(DevAction::ProjectilesDown);
+    REQUIRE(Projectiles);
+    CHECK(Projectiles->Which == DevPolicy::Stat::Projectiles);
+    CHECK_FALSE(Projectiles->Up);
+    const auto Last = DevPolicy::StatOf(DevAction::LootRadiusDown);
+    REQUIRE(Last);
+    CHECK(Last->Which == DevPolicy::Stat::LootRadius);
+    CHECK_FALSE(DevPolicy::StatOf(static_cast<DevAction>(19)));
+}
+
+TEST_CASE("Dev stat values double or halve within bounds")
+{
+    CHECK(DevPolicy::NextStatValue(1.f, true) == 2.f);
+    CHECK(DevPolicy::NextStatValue(450.f, false) == 225.f);
+    CHECK_FALSE(DevPolicy::NextStatValue(0.f, true));
+    CHECK_FALSE(DevPolicy::NextStatValue(DevPolicy::MinStatFactor, false));
+    CHECK_FALSE(DevPolicy::NextStatValue(DevPolicy::MaxStatValue, true));
+    CHECK(DevPolicy::NextProjectileCount(1, true) == 2);
+    CHECK_FALSE(DevPolicy::NextProjectileCount(1, false));
+    CHECK_FALSE(DevPolicy::NextProjectileCount(DevPolicy::MaxProjectiles, true));
+    CHECK_FALSE(DevPolicy::NextProjectileCount(0, true));
+}
+
+TEST_CASE("Dev stats text marks unreadable values")
+{
+    CHECK(DevPolicy::StatsText(2.f, 1.f, std::nullopt, 0.5f, 450.f) ==
+          "Fire rate x2, damage x1, projectiles ?, XP x0.5, loot radius 450");
+}

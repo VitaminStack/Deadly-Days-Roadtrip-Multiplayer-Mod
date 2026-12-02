@@ -16,8 +16,14 @@ enum class DevAction : uint8_t
     ThreatUp = 6, // Bedrohungsstufe um DevPolicy::ThreatStep hoeher (DDCheatManager.DD_SetThreatLevel), nur beim Host
     ThreatDown = 7, // ebenso niedriger, nie unter 0
     ToggleAirdropPickup = 8, // Figur des Spielers oeffnet keine Airdrops mehr (OpenCrate beim Host gesperrt) bzw. wieder
+    // Werte des Spielers (Tab "Stats"), je Wert hoch und runter, Stufen in DevPolicy::StatOf und NextStatValue.
+    FireRateUp = 9, FireRateDown = 10, // CommonAttributeSet.AttackSpeedBuff
+    DamageUp = 11, DamageDown = 12, // DDCharacterAttributeSet.RangedDamageMultiplier
+    ProjectilesUp = 13, ProjectilesDown = 14, // WeaponData.ProjectileCount der ausgeruesteten Fernwaffen (je Waffentyp)
+    XpGainUp = 15, XpGainDown = 16, // DDCharacterAttributeSet.ExperienceGainMultiplier
+    LootRadiusUp = 17, LootRadiusDown = 18, // DDCharacterAttributeSet.LootRadius
 };
-inline constexpr uint8_t LastDevAction = static_cast<uint8_t>(DevAction::ToggleAirdropPickup);
+inline constexpr uint8_t LastDevAction = static_cast<uint8_t>(DevAction::LootRadiusDown);
 
 struct DevPosition { double X, Y, Z; };
 
@@ -31,6 +37,15 @@ std::optional<DevPosition> CursorGroundPosition();
 
 // Host, Hook RewardChest.OpenCrate: wahr, wenn der Dev-Schalter dieser Figur das Oeffnen von Airdrops sperrt. Nur Game Thread.
 bool AirdropPickupBlocked(uintptr_t Character);
+
+// Werte der eigenen Figur fuer den Tab "Stats", leer wenn nicht lesbar. Nur Game Thread. Die Projektile stehen in den
+// Waffen der Figur, die nur der Host hat; beim Client bleiben sie leer.
+struct DevStats
+{
+    std::optional<float> FireRate, Damage, XpGain, LootRadius;
+    std::optional<int32_t> Projectiles;
+};
+DevStats ReadOwnStats();
 
 // Eigene Figur (0 ohne Mission oder Figur), fuer den angezeigten Godmode-Stand. Nur Game Thread.
 uintptr_t OwnPawn();

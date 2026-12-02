@@ -98,7 +98,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     SendMessageW(Window, WM_TIMER, 1, 0);
     std::vector<std::wstring> Texts;
     EnumChildWindows(Window, ReadStaticText, reinterpret_cast<LPARAM>(&Texts));
-    REQUIRE(Texts.size() == 6);
+    REQUIRE(Texts.size() == 7);
     const std::wstring ExpectedPrefix = L"DDCoop v" + std::to_wstring(Net::Protocol::ModVersion) + L" | ";
     CHECK(Texts[0] == ExpectedPrefix + L"Offline");
     // Auch bei Missionsstart und danach in der MetaBase bleibt die Versionsquelle identisch.
@@ -107,7 +107,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     SendMessageW(Window, WM_TIMER, 1, 0);
     Texts.clear();
     EnumChildWindows(Window, ReadStaticText, reinterpret_cast<LPARAM>(&Texts));
-    REQUIRE(Texts.size() == 6);
+    REQUIRE(Texts.size() == 7);
     CHECK(Texts[0] == ExpectedPrefix + L"In game");
     Status.State = UI::SessionState::Offline;
     UI::Overlay().Publish(Status);
@@ -115,7 +115,8 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     CHECK(Texts[1] == L"Lobby test message");
     CHECK(Texts[2].find(L"Role:") != std::wstring::npos);
     CHECK(Texts[4] == L"Desync: test diagnostics");
-    CHECK(Texts[5].find(L"Godmode: off") == 0); // Dev-Status, zuletzt angelegt
+    CHECK(Texts[5].find(L"Godmode: off") == 0); // Dev-Status
+    CHECK(Texts[6].find(L"-\r\nOwn figure") == 0); // Stats-Tab, zuletzt angelegt, ohne Mission keine Werte
     CHECK(IsWindowEnabled(GetDlgItem(Window, 101)));
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 106))); // Nothing to copy without a lobby.
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 102)));

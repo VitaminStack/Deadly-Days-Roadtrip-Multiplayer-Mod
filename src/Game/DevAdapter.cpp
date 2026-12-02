@@ -3,6 +3,7 @@
 #include "Game/DevPolicy.h"
 #include "Game/ThreatAdapter.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cmath>
@@ -17,6 +18,7 @@
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
 
 namespace Game
 {
@@ -97,6 +99,85 @@ bool ToggleAirdropPickup(uintptr_t Player)
     const bool Blocked = PickupBlocked.Toggle(Pawn, Life);
     Core::Log::Info("Dev: Airdrop-Aufnahme fuer {} {}", Player ? "einen Client" : "den eigenen Spieler", Blocked ? "gesperrt" : "wieder an");
     return true;
+}
+
+// Spielerwerte (Tab "Stats"). Die Attribute stehen am PlayerState in den Attributsets der GAS; geschrieben wird roh wie in
+// tools/spike/extra_hands.py, Basis- und aktueller Wert zusammen. Kein Spielweg setzt sie: es gibt keinen Setter als UFunction.
+// Der Host bucht Schuss und Schaden, darum reicht sein Wert. Er haelt bis zum naechsten Kartenwechsel; ein Spieleffekt auf
+// demselben Attribut kann ihn vorher zuruecksetzen.
+constexpr Reflection::FieldSpec PawnState{"/Script/Engine", "Pawn", "PlayerState", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec CommonSet{"/Script/DDSurvivors", "DDPlayerState", "HealthAttributeSet", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec CharacterSet{"/Script/DDSurvivors", "DDPlayerState", "CharacterAttributeSet", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec AttackSpeed{"/Script/DDSurvivors", "CommonAttributeSet", "AttackSpeedBuff", "StructProperty", 16};
+constexpr Reflection::FieldSpec RangedDamage{"/Script/DDSurvivors", "DDCharacterAttributeSet", "RangedDamageMultiplier", "StructProperty", 16};
+constexpr Reflection::FieldSpec XpGain{"/Script/DDSurvivors", "DDCharacterAttributeSet", "ExperienceGainMultiplier", "StructProperty", 16};
+constexpr Reflection::FieldSpec LootRadius{"/Script/DDSurvivors", "DDCharacterAttributeSet", "LootRadius", "StructProperty", 16};
+constexpr Reflection::FieldSpec Equipped{"/Script/DDSurvivors", "DDCharacter", "EquippedWeapons", "ArrayProperty", 16};
+constexpr Reflection::FieldSpec WeaponDataOf{"/Script/DDSurvivors", "WeaponInstanceBase", "WeaponData", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec ProjectileCount{"/Script/DDSurvivors", "WeaponData", "ProjectileCount", "IntProperty", 4};
+// FGameplayAttributeData: BaseValue +0x8, CurrentValue +0xC (hinter der vtable).
+constexpr uintptr_t AttributeBase = 0x8, AttributeCurrent = 0xC;
+
+// Adresse des Attributs der Figur, 0 wenn ein Glied fehlt.
+uintptr_t AttributeOf(uintptr_t Pawn, DevPolicy::Stat Which)
+{
+    const bool Common = Which == DevPolicy::Stat::FireRate;
+    const auto State = Reflection::Property(PawnState);
+    const auto Set = Reflection::Property(Common ? CommonSet : CharacterSet);
+    const auto Value = Reflection::Property(Which == DevPolicy::Stat::FireRate ? AttackSpeed
+        : Which == DevPolicy::Stat::Damage ? RangedDamage : Which == DevPolicy::Stat::XpGain ? XpGain : LootRadius);
+    const uintptr_t Player = Pawn && State ? Memory::ReadPointer(Pawn + State->Offset).value_or(0) : 0;
+    const uintptr_t Attributes = Player && Set ? Memory::ReadPointer(Player + Set->Offset).value_or(0) : 0;
+    return Attributes && Value && Objects::IsA(Attributes, Common ? "CommonAttributeSet" : "DDCharacterAttributeSet")
+        ? Attributes + Value->Offset : 0;
+}
+
+// Waffendaten der ausgeruesteten Fernwaffen, jede einmal. Sie gelten fuer jeden mit derselben Waffe; die Liste hat nur der Host.
+std::vector<uintptr_t> RangedWeaponData(uintptr_t Pawn)
+{
+    const auto List = Reflection::Property(Equipped);
+    const auto Data = Reflection::Property(WeaponDataOf);
+    const uintptr_t Array = Pawn && List ? Memory::ReadPointer(Pawn + List->Offset).value_or(0) : 0;
+    const int32_t Count = Array ? Memory::Read<int32_t>(Pawn + List->Offset + 8).value_or(0) : 0;
+    std::vector<uintptr_t> Out;
+    for (int32_t Index = 0; Data && Index < Count && Index < 16; ++Index)
+    {
+        const uintptr_t Weapon = Memory::ReadPointer(Array + Index * 8).value_or(0);
+        const uintptr_t Asset = Weapon && Objects::IsA(Weapon, "RangedWeaponInstance")
+            ? Memory::ReadPointer(Weapon + Data->Offset).value_or(0) : 0;
+        if (Asset && Objects::IsA(Asset, "WeaponData") && std::find(Out.begin(), Out.end(), Asset) == Out.end())
+            Out.push_back(Asset);
+    }
+    return Out;
+}
+
+bool StepStat(uintptr_t Player, DevPolicy::StatStep Step)
+{
+    const uintptr_t Pawn = PlayerPawn(Player);
+    if (Step.Which == DevPolicy::Stat::Projectiles)
+    {
+        const auto Field = Reflection::Property(ProjectileCount);
+        int Changed = 0;
+        for (const uintptr_t Asset : Field ? RangedWeaponData(Pawn) : std::vector<uintptr_t>{})
+        {
+            const auto Next = DevPolicy::NextProjectileCount(Memory::Read<int32_t>(Asset + Field->Offset).value_or(0), Step.Up);
+            if (Next && Memory::WriteBytes(Asset + Field->Offset, &*Next, sizeof(*Next)))
+            {
+                ++Changed;
+                Core::Log::Info("Dev: {} schiesst {} Projektile", Memory::NameOf(Asset), *Next);
+            }
+        }
+        return Changed > 0;
+    }
+    const uintptr_t Attribute = AttributeOf(Pawn, Step.Which);
+    const auto Base = Attribute ? Memory::Read<float>(Attribute + AttributeBase) : std::nullopt;
+    const auto Current = Attribute ? Memory::Read<float>(Attribute + AttributeCurrent) : std::nullopt;
+    const auto NextBase = Base ? DevPolicy::NextStatValue(*Base, Step.Up) : std::nullopt;
+    const auto NextCurrent = Current ? DevPolicy::NextStatValue(*Current, Step.Up) : std::nullopt;
+    if (!NextBase || !NextCurrent)
+        return false;
+    const float Values[2] = {*NextBase, *NextCurrent};
+    return Memory::WriteBytes(Attribute + AttributeBase, Values, sizeof(Values));
 }
 
 bool FillTank()
@@ -300,6 +381,25 @@ bool AirdropPickupBlocked(uintptr_t Character)
            PickupBlocked.Contains(Character, PawnLife(Character));
 }
 
+DevStats ReadOwnStats()
+{
+    if (!Core::GameThread().IsDrainThread())
+        return {};
+    const uintptr_t Pawn = PlayerPawn(0);
+    const auto Value = [Pawn](DevPolicy::Stat Which) -> std::optional<float>
+    {
+        const uintptr_t Attribute = AttributeOf(Pawn, Which);
+        return Attribute ? Memory::Read<float>(Attribute + AttributeCurrent) : std::nullopt;
+    };
+    DevStats Out{Value(DevPolicy::Stat::FireRate), Value(DevPolicy::Stat::Damage), Value(DevPolicy::Stat::XpGain),
+                 Value(DevPolicy::Stat::LootRadius), std::nullopt};
+    const auto Field = Reflection::Property(ProjectileCount);
+    const auto Weapons = Field ? RangedWeaponData(Pawn) : std::vector<uintptr_t>{};
+    if (!Weapons.empty())
+        Out.Projectiles = Memory::Read<int32_t>(Weapons.front() + Field->Offset);
+    return Out;
+}
+
 uintptr_t OwnPawn()
 {
     return Core::GameThread().IsDrainThread() ? PlayerPawn(0) : 0;
@@ -320,6 +420,10 @@ bool RunDevAction(DevAction Action, uintptr_t Player, std::optional<DevPosition>
     case DevAction::ThreatUp: Done = !Player && StepThreat(true); break;
     case DevAction::ThreatDown: Done = !Player && StepThreat(false); break;
     case DevAction::ToggleAirdropPickup: Done = ToggleAirdropPickup(Player); break;
+    default:
+        if (const auto Step = DevPolicy::StatOf(Action))
+            Done = StepStat(Player, *Step);
+        break;
     }
     Core::Log::Info("Dev: Aktion {} fuer {} {}", static_cast<int>(Action), Player ? "einen Client" : "den eigenen Spieler",
                     Done ? "ausgefuehrt" : "fehlgeschlagen");

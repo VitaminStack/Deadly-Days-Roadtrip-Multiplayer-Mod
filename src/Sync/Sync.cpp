@@ -60,16 +60,27 @@ const char* DevName(Game::DevAction Action)
     case Game::DevAction::ThreatUp: return "Threat +";
     case Game::DevAction::ThreatDown: return "Threat -";
     case Game::DevAction::ToggleAirdropPickup: return "Airdrop pickup";
+    case Game::DevAction::FireRateUp: return "Fire rate x2";
+    case Game::DevAction::FireRateDown: return "Fire rate /2";
+    case Game::DevAction::DamageUp: return "Damage x2";
+    case Game::DevAction::DamageDown: return "Damage /2";
+    case Game::DevAction::ProjectilesUp: return "Projectiles +1";
+    case Game::DevAction::ProjectilesDown: return "Projectiles -1";
+    case Game::DevAction::XpGainUp: return "XP gain x2";
+    case Game::DevAction::XpGainDown: return "XP gain /2";
+    case Game::DevAction::LootRadiusUp: return "Loot radius x2";
+    case Game::DevAction::LootRadiusDown: return "Loot radius /2";
     }
     return "?";
 }
 
 // Dev-Tab: Der Host fuehrt eigene Knoepfe direkt aus, Anfragen eines Clients nach Eingang fuer dessen Figur.
-// Dazu der Stand fuer die Anzeige: Godmode und Airdrop-Sperre der eigenen Figur (angefordert), Bedrohungsstufe (Host), letzte Aktion.
+// Dazu der Stand fuer die Anzeige: Godmode und Airdrop-Sperre der eigenen Figur (angefordert), Bedrohungsstufe (Host), letzte Aktion
+// und die Spielerwerte der eigenen Figur, so wie diese Seite sie liest (beim Client erst nach der Replikation).
 void TickDev(Net::Transport* Transport)
 {
     static Game::DevPolicy::ToggleMark Godmode, PickupOff;
-    static DevStatus Shown{false, false, -2, "-"};
+    static DevStatus Shown{false, false, -2, "-", ""};
     // Nach einem ausgefuehrten (Host) oder gesendeten (Client) Umschalten den angeforderten Stand nachfuehren.
     const auto Toggled = [](Game::DevAction Action)
     {
@@ -142,8 +153,11 @@ void TickDev(Net::Transport* Transport)
         Status.Godmode = Godmode.On;
         Status.AirdropPickupOff = PickupOff.On;
         Status.Threat = Role == Game::NetRole::Client ? -1 : Game::ReadHostThreatLevel().value_or(-1);
+        const auto Stats = Game::ReadOwnStats();
+        Status.Stats = Game::DevPolicy::StatsText(Stats.FireRate, Stats.Damage, Stats.Projectiles, Stats.XpGain, Stats.LootRadius);
     }
-    if (DevStatusOut && (Status.Godmode != Shown.Godmode || Status.AirdropPickupOff != Shown.AirdropPickupOff || Status.Threat != Shown.Threat || Status.Last != Shown.Last))
+    if (DevStatusOut && (Status.Godmode != Shown.Godmode || Status.AirdropPickupOff != Shown.AirdropPickupOff || Status.Threat != Shown.Threat || Status.Last != Shown.Last ||
+                         Status.Stats != Shown.Stats))
         DevStatusOut(Status);
     Shown = Status;
 }
