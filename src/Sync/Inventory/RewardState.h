@@ -145,7 +145,7 @@ inline Game::InventoryEdit::Tile GetTile(std::span<const uint8_t> In, size_t At)
     return {static_cast<int32_t>(Get(In, At, 4)), static_cast<int32_t>(Get(In, At + 4, 4))};
 }
 // Ein Item: 25 Byte plus 8 je belegtem Feld. Flags: Bit 0 vorhanden, 1 im Rucksack, 2 Papierkorb, 3 Rucksackwirkung, seit Mod-Version 9
-// (lager-handel-client) Bit 4 kaputt. Verkauft heißt nicht vorhanden mit RemoveContext SoldForScrap (2). Seit Mod-Version 30
+// (lager-handel-client) Bit 4 kaputt. Verkauft heißt nicht vorhanden mit RemoveContext SoldForScrap (2). Seit Mod-Version 31
 // (lager-rezepte-client) folgt auf die Prüfsumme der Daten die der Seltenheit zu Beginn der Bearbeitung, Bit 5 heißt zu Beginn kaputt.
 inline constexpr size_t ItemHead = 25;
 inline void PutItem(std::vector<uint8_t>& Out, const Game::InventoryEdit::ItemState& Item)

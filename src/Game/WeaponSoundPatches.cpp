@@ -334,18 +334,14 @@ std::vector<ReloadSound> TakeReloadSounds()
         PendingCount = 0;
         return Result;
     }
-    // Die NetGUID-Tabelle nur in Takten mit Nachladen lesen, nie im Beobachter.
-    std::unordered_map<uintptr_t, uint64_t> Guids;
-    if (const auto Entries = ReadNetworkObjects())
-        for (const auto& Entry : *Entries)
-            Guids.emplace(Entry.Object, Entry.Guid);
+    // Die NetGUID nur in Takten mit Nachladen nachschlagen, nie im Beobachter.
     for (size_t i = 0; i < PendingCount; ++i)
     {
-        const auto Guid = Objects::IsLive(Pending[i].Hands) ? Guids.find(Pending[i].Hands.Object) : Guids.end();
-        if (Guid == Guids.end())
+        const uint64_t Guid = Objects::IsLive(Pending[i].Hands) ? NetworkGuidFor(Pending[i].Hands.Object) : 0;
+        if (!Guid)
             ++Count.ReloadNoGuid;
         else
-            Result.push_back({Guid->second, std::move(Pending[i].Override)});
+            Result.push_back({Guid, std::move(Pending[i].Override)});
     }
     PendingCount = 0;
     Count.ReloadSent += static_cast<uint32_t>(Result.size());
@@ -358,14 +354,10 @@ void PlayReloadSounds(std::span<const ReloadSound> Reloads)
         return;
     Count.ReloadReceived += static_cast<uint32_t>(Reloads.size());
     const ULONGLONG Now = GetTickCount64();
-    std::unordered_map<uint64_t, uintptr_t> Known;
-    if (const auto Entries = ReadNetworkObjects())
-        for (const auto& Entry : *Entries)
-            Known.emplace(Entry.Guid, Entry.Object);
     for (const ReloadSound& Reload : Reloads)
     {
-        const auto Found = Known.find(Reload.Hands);
-        if (Found == Known.end() || !Alive(Found->second) || !Objects::IsA(Found->second, "Hands"))
+        const uintptr_t Hands = NetworkObjectFor(Reload.Hands);
+        if (!Hands || !Alive(Hands) || !Objects::IsA(Hands, "Hands"))
         {
             ++Count.ReloadNoHands;
             continue;
@@ -374,7 +366,7 @@ void PlayReloadSounds(std::span<const ReloadSound> Reloads)
         uintptr_t Override = Reload.Override.empty() ? 0 : ReloadSoundNamed(Reload.Override, Now);
         if (!Reload.Override.empty() && !Override)
             ++Count.ReloadNoSound;
-        Objects::ProcessEvent(Found->second, ReloadFunction, &Override);
+        Objects::ProcessEvent(Hands, ReloadFunction, &Override);
         ++Count.ReloadPlayed;
         if (ReloadReported < 3 && ++ReloadReported)
             Core::Log::Info("Waffensound: Client spielt den Nachladesound an den eigenen Händen ({})",

@@ -42,10 +42,10 @@ Items mit `!give` beim Host vor `!finish`, im Lager beim Client die Testhilfen a
 - [Belegt, ein PC] Den Fehlerweg gibt es trotzdem (Reparatur für das falsche Item, oben): Der Host schloss aus „bei mir kaputt, im Edit heil“ auf eine Reparatur und bezahlte sie vom gemeinsamen Schrott.
 - [Belegt, ein PC] Im pausierten Lager kommt ein Item, das der Host neu vergibt, beim Client nicht an (Host 17, Client 14 Items nach `!give`), erst nach der Reise.
 
-## Behebung (Mod-Version 30)
+## Behebung (Mod-Version 31)
 
 - `IsIngredient` und `IsRecipe` prüfen eine Zutat wie die Werkbank: gleiche Daten, nicht kaputt, die Seltenheit des Rezepts oder eine mit höherem `RarityValue`. Die Ausgabe bleibt bei der Vorgabe des Rezepts oder ohne Seltenheit; der Host ruft `UpgradeItems` wie der Client, das Spiel wählt bei beiden gleich.
-- Der Edit nennt je Item die Seltenheit und den Kaputt-Zustand zu Beginn der Bearbeitung ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#ausgangszustand-im-edit-mod-kompatibilität-30)).
+- Der Edit nennt je Item die Seltenheit und den Kaputt-Zustand zu Beginn der Bearbeitung ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#ausgangszustand-im-edit-mod-kompatibilität-31)).
   `ResolveSources` ordnet damit jedes Item einer eigenen Instanz zu: erst am Platz, wenn alles stimmt, dann irgendwo, wenn alles stimmt, erst danach nur über die Daten (Warnung im Log).
 - Der Client bringt `MyItems` nach dem Zurückrollen wieder in die Reihenfolge vom Beginn (`RestoredOrder`).
 - Eine Reparatur bucht der Host nur, wenn der Client sie meldet (`ClaimsRepair`). Ein beim Host kaputtes Item, das der Client als von Anfang an heil meldet, bleibt kaputt und kostet nichts.

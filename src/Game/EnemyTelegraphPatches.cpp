@@ -237,14 +237,23 @@ HostLine* FindHostLine(uintptr_t Execution, bool Create)
         HostLines.fill({});
         HostWorld = World;
     }
+    // Ohne NetGUID (Gegner noch nicht repliziert) bleibt Enemy 0 und die Linie wird nicht gemeldet. Jeder Aufruf fragt dann neu;
+    // das kostet ohne Treffer nur eine Suche im Abbild, der Cache selbst wird höchstens einmal je Takt neu gelesen.
+    const auto EnemyGuid = [Execution]
+    {
+        const uintptr_t Enemy = Memory::ReadPointer(Execution + Offsets::UObject::Outer).value_or(0);
+        return Enemy ? NetworkGuidFor(Enemy) : uint64_t{0};
+    };
     for (HostLine& Line : HostLines)
         if (Line.Execution == Execution)
+        {
+            if (!Line.Enemy)
+                Line.Enemy = EnemyGuid();
             return &Line;
+        }
     if (!Create)
         return nullptr;
-    // Ohne NetGUID (Gegner noch nicht repliziert) bleibt Enemy 0: gemerkt, damit nicht jeder Frame neu sucht, aber nie gemeldet.
-    const uintptr_t Enemy = Memory::ReadPointer(Execution + Offsets::UObject::Outer).value_or(0);
-    const uint64_t Guid = Enemy ? NetworkGuidFor(Enemy) : 0;
+    const uint64_t Guid = EnemyGuid();
     HostLine* Slot = &HostLines[0];
     for (HostLine& Line : HostLines)
         if (!Line.Execution || Line.LastSent < Slot->LastSent)
@@ -945,12 +954,7 @@ void Deactivate(uintptr_t Component)
 // Eigene UTackleAbilityExecution des Gegners beim Client: Default-Subobjekt mit dem Gegner als Outer.
 Known FindExecution(uint64_t Enemy)
 {
-    const auto Entries = ReadNetworkObjects();
-    uintptr_t Actor = 0;
-    if (Entries)
-        for (const NetworkObject& Entry : *Entries)
-            if (Entry.Guid == Enemy)
-                Actor = Entry.Object;
+    const uintptr_t Actor = NetworkObjectFor(Enemy);
     if (!Actor || !Objects::IsA(Actor, "EnemyBase"))
         return {};
     const auto Cached = [Actor]() -> Known {
@@ -1119,12 +1123,7 @@ uintptr_t FindSceneComponent(uintptr_t Actor, const std::string& Name)
 
 uintptr_t ActorFor(uint64_t Guid)
 {
-    const auto Entries = ReadNetworkObjects();
-    if (Entries)
-        for (const NetworkObject& Entry : *Entries)
-            if (Entry.Guid == Guid)
-                return Entry.Object;
-    return 0;
+    return NetworkObjectFor(Guid);
 }
 
 void SetEffectParam(uintptr_t Component, const TelegraphParam& Param)

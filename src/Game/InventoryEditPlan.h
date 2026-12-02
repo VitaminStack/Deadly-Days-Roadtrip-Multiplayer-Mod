@@ -88,7 +88,7 @@ struct ItemState
     std::vector<Tile> Tiles;
     bool AddEffect = false; // Panel hat ApplyAddToBackpackEffect gerufen, der Host löst ihn nach dem Ablegen aus
     bool Broken = false; // UInventoryItemInstance.Broken; kaputt zu heil heißt repariert (lager-handel-client)
-    // lager-rezepte-client, seit Mod-Version 30: Zustand zu Beginn der Bearbeitung, wie der Client ihn sah. BaseRarity ist die Prüfsumme
+    // lager-rezepte-client, seit Mod-Version 31: Zustand zu Beginn der Bearbeitung, wie der Client ihn sah. BaseRarity ist die Prüfsumme
     // des Objektnamens der Seltenheit (0 = unbekannt), BaseBroken der Kaputt-Zustand. Der Host findet damit unter mehreren Instanzen
     // gleicher Daten die gemeinte (ResolveSources) und bucht eine Reparatur nur, wenn der Client sie meldet (ClaimsRepair).
     uint32_t BaseRarity = 0;
