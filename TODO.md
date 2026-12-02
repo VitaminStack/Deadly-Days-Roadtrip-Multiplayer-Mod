@@ -20,6 +20,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `opt-dash-ruecksprung-host` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-highway-ziel` | P2 | [Problem](#probleme) | parallel | wenig |
 | `opt-itemsack-flug` | P2 | [Problem](#probleme) | parallel | wenig |
+| `werte-je-spieler` | P2 | Die Rundenübersicht und der Ergebnisbildschirm zeigen bei allen Spielern dieselben Werte (Kills, Schaden, DPS, Level-ups, Items, Leben): Der Client übernimmt die Gesamtwerte des Hosts (`opt-ergebnis-werte`), die Werte je Spieler des Spiels bleiben leer. **Fertig, wenn** jeder Spieler seine eigenen Werte sieht, Tage, Dauer, Nachtminuten und Gefahrenlevel für alle gleich bleiben und Solo unverändert ist, auf einem PC mit zwei Instanzen belegt. **Einstieg** [Fallakte](docs/faelle/werte-je-spieler.md) | parallel | wenig |
 | `opt-waffen-hover` | P2 | [Problem](#probleme) | parallel | wenig |
 | `doku-rest-ist-zustand` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
 | `game-readme-kuerzen` | P2 | [Verbesserung](#verbesserungen) | parallel | keine |
