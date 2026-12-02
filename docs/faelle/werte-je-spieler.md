@@ -33,22 +33,27 @@ Gemeldet am 02.12.2026 mit Bild: Ergebnisbildschirm der Niederlage bei Host und 
   - Items (6) in `0x59B1F50` über `IncrementGameStatForCurrentDay` (`0x58F4490`). Level-ups (5) kommen vermutlich aus Blueprints
     über die Exec-Thunks (`0x56C1B40`, `0x56C1CA0`), Index unbekannt.
 
+- [Belegt, Spiel 02.12.2026, ein PC, Host und Client, Seed 20795, Godmode] Mit `bCoopEnabled` = 1 nur beim Host (von Hand im
+  Speicher, Mission Tag 1) bucht der Host je Spieler. Die Figur des Clients bekommt Index 1. `round_stats.py` am Tagesende:
+  gesamt 21 Kills, 1.050 Schaden, DPS 13. P0: 12 Kills, 600 Schaden, DPS 8, Leben 100. P1: 7 Kills, 350 Schaden, DPS 4, Leben 100.
+  Die Differenz zur Summe sind die Kills vor dem Setzen. Der Client hatte über `0x402` dieselben Werte je Spieler („gleich“).
+  Level-ups und Items kamen in dem Lauf nicht vor.
+- [Belegt, Spiel] Die Übersicht des Hosts zeigt dann zwei Porträts. Getrennt nach Spieler sind nur DPS (8 | 4) und Leben, Kills und
+  Schaden bleiben Summen. Die native Koop-Ansicht trennt Kills also nicht. Der Client zeigte die Ansicht für einen Spieler.
+- [Belegt, Spiel] Mit dem Byte zeigt das Lager des Hosts nach „Fortsetzen“ zwei Inventare und „Bestätigen & Wechseln“. Nach dem
+  Zurücksetzen auf 0 ging „Bestätigen“ normal weiter zur Routenkarte von Tag 2. Das Byte selbst zu setzen kommt also nicht in Frage.
+
 ## Hypothesen
 
-- [Vermutung] Beim Host liefert `0x58F20E0` für die Figur des Clients den Index 1, weil die Mod dessen Controller als Schlüssel 1
-  in `ActivePlayers` einträgt. Prüfidee: Sperre beim Host öffnen, `round_stats.py` zeigt Werte unter Spieler 0 und 1.
-- [Vermutung] Öffnet die Mod nur diese drei Sperren und nicht den Koop-Modus, bucht der Host je Spieler und beide Übersichten
-  zeigen die native Ansicht für zwei Spieler. Lager und Airdrop bleiben unberührt. Prüfidee: ein PC, zwei Instanzen, Tagesende
-  und Niederlage.
+- [Vermutung] Öffnet die Mod nur die Sperren an `0x58F4553` und `0x58FABC0` und nicht den Koop-Modus, bucht der Host je Spieler,
+  ohne dass Lager und Airdrop sich ändern. Prüfidee: Patch, ein PC, Tagesende mit Lager.
+- [Vermutung] Welche Zeilen `GenerateStats` je Spieler zeigt, legt das Panel selbst fest (nur DPS und Leben). Prüfidee:
+  Disassembly von `GenerateStats` ab `0x5AE38E0`.
 
 ## Nächster Schritt
 
-Messung vor jedem Patch, ein PC, zwei Instanzen: Beim Host in der Mission mit verbundenem Client `ULocalCoopSubsystem+0x180`
-auf 1 setzen, beide Figuren kämpfen lassen (Mensch), dann `tools/spike/round_stats.py`. Zu klären: Bucht die Figur des Clients
-unter Index 1, welche Typen kommen je Spieler an (auch Level-ups), schaltet die Übersicht des Hosts auf zwei Spalten, und wartet
-„Fortsetzen“ am Tagesende dann auf P2.
-
-Erst danach der Patch in `src/Game/RoundStatsPatches.cpp`: Höhlen an `0x58F4553` und `0x58FABC0` (Buchen, nur Host mit
+Der Nutzer entscheidet die Anzeige: native Koop-Ansicht (nur DPS und Leben getrennt) oder jeder sieht seine eigenen Kills, Schaden,
+DPS und Leben in der Ansicht für einen Spieler. Danach der Patch in `src/Game/RoundStatsPatches.cpp`: Höhlen an `0x58F4553` und `0x58FABC0` (Buchen, nur Host mit
 verbundenem Client) und an `0x5AE376F` (Ansicht, ganze Bedingung ersetzen, weil der Client nur einen Eintrag in `ActivePlayers`
 hat). Die Ansicht nur erzwingen, wenn der übernommene Stand Werte mit `Player >= 0` hat, sonst zeigt sie zwei Spalten mit Nullen.
 Solo bleibt unverändert.
