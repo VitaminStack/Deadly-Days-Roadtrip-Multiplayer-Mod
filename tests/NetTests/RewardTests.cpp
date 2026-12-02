@@ -134,7 +134,7 @@ TEST_CASE("Inventory edit round-trips with choice, new slots and removed items")
 {
     const auto Value = SampleEdit();
     const auto Bytes = Encode(Value);
-    REQUIRE(Bytes.size() == 26 + 2 * 8 + 1 + 3 * 21 + 3 * 8 + 1 + 1 + 1);
+    REQUIRE(Bytes.size() == 26 + 2 * 8 + 1 + 3 * 25 + 3 * 8 + 1 + 1 + 1);
     const auto Back = DecodeEdit(Bytes);
     REQUIRE(Back);
     CHECK(*Back == Value);
@@ -168,7 +168,7 @@ TEST_CASE("Inventory edit rejects malformed payloads")
     CHECK(Encode(ChoiceWithoutSession).empty());
 
     auto BadFlags = Bytes;
-    BadFlags[26 + 2 * 8 + 1 + 6] = 8;
+    BadFlags[26 + 2 * 8 + 1 + 10] = 8;
     CHECK_FALSE(DecodeEdit(BadFlags));
 }
 
@@ -185,7 +185,7 @@ TEST_CASE("Inventory edit carries upgrades with inputs, names and output")
     Next.Output = {UpgradeSource(0), NameHash(Next.Data), true, 0, true, false, 1, {0, 0}, {{0, 0}, {0, 1}}};
     Value.Upgrades = {Next};
     const auto Bytes = Encode(Value);
-    REQUIRE(Bytes.size() == 26 + 1 + 2 * 21 + 1 + 1 + 2 * 2 + 1 + 15 + 1 + 15 + 21 + 2 * 8 + 1 + 1);
+    REQUIRE(Bytes.size() == 26 + 1 + 2 * 25 + 1 + 1 + 2 * 2 + 1 + 15 + 1 + 15 + 25 + 2 * 8 + 1 + 1);
     const auto Back = DecodeEdit(Bytes);
     REQUIRE(Back);
     CHECK(*Back == Value);
@@ -195,7 +195,7 @@ TEST_CASE("Inventory edit carries upgrades with inputs, names and output")
     LongName.Upgrades[0].Rarity = std::string(MaxObjectName + 1, 'x');
     CHECK(Encode(LongName).empty());
     auto BadInputs = Bytes;
-    BadInputs[26 + 1 + 2 * 21 + 1] = static_cast<uint8_t>(MaxUpgradeInputs + 1);
+    BadInputs[26 + 1 + 2 * 25 + 1] = static_cast<uint8_t>(MaxUpgradeInputs + 1);
     CHECK_FALSE(DecodeEdit(BadInputs));
 }
 
@@ -304,7 +304,7 @@ TEST_CASE("Reward names are clipped on UTF-8 boundaries")
     CHECK(Clip("kurz") == "kurz");
 }
 
-TEST_CASE("lager-handel-client: Edit trägt kaputt und verkauft, Flags über 31 sind ungültig")
+TEST_CASE("lager-handel-client: Edit trägt kaputt und verkauft, Flags über 63 sind ungültig")
 {
     using namespace Game::InventoryEdit;
     Edit Value;
@@ -322,15 +322,41 @@ TEST_CASE("lager-handel-client: Edit trägt kaputt und verkauft, Flags über 31 
     CHECK(Back->Items[1].Broken);
     CHECK(IsSold(Back->Items[2]));
 
-    // Flags des zweiten Items: 26 Byte Kopf, 1 Byte Anzahl, erstes Item 21 + 8.
+    // Flags des zweiten Items: 26 Byte Kopf, 1 Byte Anzahl, erstes Item 25 + 8, darin die Flags hinter Quelle und zwei Prüfsummen.
     auto BadFlags = Bytes;
-    const size_t Flags = 26 + 1 + 21 + 8 + 6;
+    const size_t Flags = 26 + 1 + 25 + 8 + 10;
     REQUIRE(BadFlags[Flags] == 17); // vorhanden und kaputt
-    BadFlags[Flags] = 33;
+    BadFlags[Flags] = 65;
     CHECK_FALSE(DecodeEdit(BadFlags));
     auto BadContext = Bytes;
-    BadContext[26 + 1 + 21 + 8 + 21 + 7] = 4; // RemoveContext über UsedAsIngredient
+    BadContext[26 + 1 + 25 + 8 + 25 + 11] = 4; // RemoveContext über UsedAsIngredient
     CHECK_FALSE(DecodeEdit(BadContext));
+}
+
+TEST_CASE("lager-rezepte-client: Edit trägt Seltenheit und Kaputt-Zustand zu Beginn der Bearbeitung")
+{
+    using namespace Game::InventoryEdit;
+    Edit Value;
+    Value.Id = 12;
+    // Im Lager repariert und in den Rucksack gelegt: zu Beginn kaputt, im Edit heil.
+    ItemState Repaired{2, NameHash("ItemData_Revolver"), true, 0, true, false, 0, {0, 0}, {{0, 0}}};
+    Repaired.BaseRarity = NameHash("Rarity_1_Uncommon");
+    Repaired.BaseBroken = true;
+    // Als Eingabe verbraucht, von Anfang an heil.
+    ItemState Used{5, NameHash("ItemData_Rollerblades"), false, 3, false, false, 0, {}, {}};
+    Used.BaseRarity = NameHash("Rarity_2_Rare");
+    Value.Items = {Repaired, Used};
+    const auto Bytes = Encode(Value);
+    REQUIRE(Bytes.size() == 26 + 1 + 2 * 25 + 8 + 1 + 1 + 1);
+    CHECK(Bytes[26 + 1 + 10] == (1 | 2 | 32)); // vorhanden, im Rucksack, zu Beginn kaputt
+    const auto Back = DecodeEdit(Bytes);
+    REQUIRE(Back);
+    CHECK(*Back == Value);
+    CHECK(Back->Items[0].BaseBroken);
+    CHECK(Back->Items[0].BaseRarity == NameHash("Rarity_1_Uncommon"));
+    CHECK(ClaimsRepair(Back->Items[0], false));
+    CHECK_FALSE(Back->Items[1].BaseBroken);
+    CHECK(Back->Items[1].BaseRarity == NameHash("Rarity_2_Rare"));
 }
 
 TEST_CASE("lager-handel-client: Schrott round-trips und lehnt ungültige Stände ab")
@@ -366,7 +392,7 @@ TEST_CASE("Inventory edit carries purchases with names, cost and output")
     Next.Output = {PurchaseSource(0), NameHash(Next.Data), true, 0, true, false, 1, {0, 0}, {{0, 0}, {0, 1}}};
     Value.Purchases = {Next};
     const auto Bytes = Encode(Value);
-    REQUIRE(Bytes.size() == 26 + 1 + 1 + 1 + 1 + 15 + 1 + 15 + 4 + 21 + 2 * 8 + 1);
+    REQUIRE(Bytes.size() == 26 + 1 + 1 + 1 + 1 + 15 + 1 + 15 + 4 + 25 + 2 * 8 + 1);
     const auto Back = DecodeEdit(Bytes);
     REQUIRE(Back);
     CHECK(*Back == Value);
@@ -399,7 +425,7 @@ TEST_CASE("opt-kopierladen: Edit trägt Kopien mit Original, Preis und Kopie")
     Next.Output = {CopySource(0), NameHash("ItemData_Pistol"), true, 0, false, false, 0, {}, {}, false, true}; // kaputt wie das Original
     Value.Copies = {Next};
     const auto Bytes = Encode(Value);
-    REQUIRE(Bytes.size() == 26 + 1 + 1 + 1 + 1 + 2 + 4 + 21);
+    REQUIRE(Bytes.size() == 26 + 1 + 1 + 1 + 1 + 2 + 4 + 25);
     const auto Back = DecodeEdit(Bytes);
     REQUIRE(Back);
     CHECK(*Back == Value);

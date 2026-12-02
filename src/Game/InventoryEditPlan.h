@@ -88,6 +88,11 @@ struct ItemState
     std::vector<Tile> Tiles;
     bool AddEffect = false; // Panel hat ApplyAddToBackpackEffect gerufen, der Host löst ihn nach dem Ablegen aus
     bool Broken = false; // UInventoryItemInstance.Broken; kaputt zu heil heißt repariert (lager-handel-client)
+    // lager-rezepte-client, seit Mod-Version 31: Zustand zu Beginn der Bearbeitung, wie der Client ihn sah. BaseRarity ist die Prüfsumme
+    // des Objektnamens der Seltenheit (0 = unbekannt), BaseBroken der Kaputt-Zustand. Der Host findet damit unter mehreren Instanzen
+    // gleicher Daten die gemeinte (ResolveSources) und bucht eine Reparatur nur, wenn der Client sie meldet (ClaimsRepair).
+    uint32_t BaseRarity = 0;
+    bool BaseBroken = false;
     bool operator==(const ItemState&) const = default;
 };
 
@@ -218,6 +223,7 @@ inline bool SamePlacement(const ItemState& A, const ItemState& B)
     return !A.InBackpack || (A.Turns == B.Turns && A.Pivot == B.Pivot && A.Tiles == B.Tiles);
 }
 
+// Der Zustand zu Beginn (BaseRarity, BaseBroken) zählt hier nicht, er beschreibt nur, welches Item gemeint ist.
 inline bool SameState(const ItemState& A, const ItemState& B)
 {
     if (A.Present != B.Present)
@@ -235,6 +241,15 @@ inline bool IsSold(const ItemState& Item)
 inline bool IsRepair(const ItemState& Before, const ItemState& After)
 {
     return Before.Present && Before.Broken && After.Present && !After.Broken;
+}
+
+// lager-rezepte-client, Host: Meldet der Client für dieses Item eine Reparatur? Zu Beginn kaputt, im Edit heil, und vorhanden oder Eingabe
+// einer Aufwertung (Input). Bis Mod-Version 29 schloss der Host aus „bei mir kaputt, im Edit heil“ auf eine Reparatur. Löste er die Quelle
+// auf eine andere Instanz gleicher Daten auf, reparierte er ein Item, das der Client nie angefasst hatte, und zog den Preis vom gemeinsamen
+// Schrott ab (nachgestellt am 01.12.2026: heiler Revolver in den Rucksack gelegt, Host reparierte den kaputten zweiten für 18 Schrott).
+constexpr bool ClaimsRepair(const ItemState& Want, bool Input)
+{
+    return Want.BaseBroken && !Want.Broken && (Want.Present || Input);
 }
 
 // Host: Schrott nach Verkäufen und Reparaturen eines Edits. Erst alle Verkäufe gutschreiben, dann jede Reparatur abziehen; so
@@ -505,10 +520,14 @@ inline std::set<uint16_t> ConsumedSources(const Edit& Value)
     return Result;
 }
 
-// Art eines Items für die Regeln: Prüfsummen der Objektnamen von ItemData und Rarity, 0 = keine.
+// Art eines Items für die Regeln: Prüfsummen der Objektnamen von ItemData und Rarity, 0 = keine. Level ist der Rang der Seltenheit
+// (URarity.RarityValue, negativ = unbekannt; die niedrigste Seltenheit des Spiels kann den Rang 0 haben), Broken der Kaputt-Zustand;
+// beide zählen nur für die Zutaten eines Rezepts (IsRecipe).
 struct ItemKind
 {
     uint32_t Data = 0, Rarity = 0;
+    float Level = -1;
+    bool Broken = false;
     bool operator==(const ItemKind&) const = default;
 };
 
@@ -529,8 +548,20 @@ struct Recipe
     std::vector<ItemKind> Required;
 };
 
-// Passt die Aufwertung zu einem Rezept? Jede benötigte Zutat braucht eine eigene Eingabe mit denselben Daten und, falls
-// vorgegeben, derselben Seltenheit. Gibt das Rezept eine Seltenheit vor, muss die Ausgabe sie haben. Ohne Vorgabe ruft die Werkbank
+// Passt eine Eingabe als Zutat? Wie die Werkbank des Spiels (lager-rezepte-client, Live-Test 01.12.2026: Dynamit verlangt Feuerwerk und
+// Granate in Selten, der Client fertigte es mit einem Feuerwerk in Episch, der Host verlangte genau Selten und lehnte ab): gleiche Daten,
+// nicht kaputt, und ist eine Seltenheit vorgegeben, dann genau sie oder eine mit höherem Rang. Das Spiel vergleicht dafür
+// URarity.RarityValue von Item und Vorgabe und nimmt jede Zutat für sich, auch mit verschiedenem Abstand zur Vorgabe. Ohne bekannten
+// Rang (Level negativ) bleibt es bei genau der Seltenheit.
+constexpr bool IsIngredient(const ItemKind& Need, const ItemKind& Have)
+{
+    if (!Need.Data || Need.Data != Have.Data || Have.Broken)
+        return false;
+    return !Need.Rarity || Need.Rarity == Have.Rarity || (Need.Level >= 0 && Have.Level > Need.Level);
+}
+
+// Passt die Aufwertung zu einem Rezept? Jede benötigte Zutat braucht eine eigene Eingabe, die als Zutat passt (IsIngredient).
+// Gibt das Rezept eine Seltenheit vor, muss die Ausgabe sie haben. Ohne Vorgabe ruft die Werkbank
 // UpgradeItems ohne Seltenheit (lager-rezepte-client, Minigun im Live-Test am 28.11.2026): Die Ausgabe hat dann Seltenheit 0, und der Host
 // ruft UpgradeItems ebenso ohne Seltenheit, das Spiel entscheidet bei beiden gleich. Eine genannte Seltenheit muss die einer Eingabe sein.
 inline bool IsRecipe(const std::vector<Recipe>& Recipes, const std::vector<ItemKind>& Inputs, ItemKind Output)
@@ -552,16 +583,71 @@ inline bool IsRecipe(const std::vector<Recipe>& Recipes, const std::vector<ItemK
         {
             bool All = true;
             for (size_t i = 0; i < Order.size() && All; ++i)
-            {
-                const ItemKind& Need = Candidate.Required[i];
-                const ItemKind& Have = Inputs[Order[i]];
-                All = Need.Data == Have.Data && (!Need.Rarity || Need.Rarity == Have.Rarity);
-            }
+                All = IsIngredient(Candidate.Required[i], Inputs[Order[i]]);
             if (All)
                 return true;
         } while (std::next_permutation(Order.begin(), Order.end()));
     }
     return false;
+}
+
+// lager-rezepte-client, Host: eine Instanz im Inventar des Clients, wie der Host sie sieht (Prüfsummen wie ItemKind).
+struct HostItem
+{
+    uint32_t Data = 0, Rarity = 0;
+    bool Broken = false;
+    bool operator==(const HostItem&) const = default;
+};
+
+// Ergebnis für ein Item des Edits: Platz der Instanz in MyItems des Hosts und ob Platz, Daten, Seltenheit und Kaputt-Zustand so stimmen,
+// wie der Client sie meldet. NoItem: keine Instanz mit diesen Daten frei.
+inline constexpr size_t NoItem = static_cast<size_t>(-1);
+struct ResolvedSource
+{
+    size_t At = NoItem;
+    bool Exact = false; // Daten, Seltenheit und Kaputt-Zustand stimmen
+    bool operator==(const ResolvedSource&) const = default;
+};
+
+// Host: Ordnet jedem Item des Edits eine eigene Instanz zu. Die Quelle ist der Platz in MyItems, wie der Client ihn sieht. Bis Mod-Version 29
+// nahm der Host die Instanz an diesem Platz, sobald nur die Daten stimmten, sonst die erste freie mit gleichen Daten. Weicht die
+// Reihenfolge beim Client ab (nach einer Ablehnung, siehe RestoredOrder), traf das eine andere Instanz gleicher Daten: Im Live-Test am
+// 01.12.2026 legte der Client zwei Rollerblades in Ungewöhnlich zusammen, der Host nahm eins in Ungewöhnlich und eins in Selten und lehnte
+// ab („lassen sich nativ nicht zusammen aufwerten“). Jetzt in vier Durchgängen über alle Items, damit ein Ersatz keinem Item die Instanz an
+// seinem eigenen Platz wegnimmt: 1. am Platz, alles stimmt; 2. irgendwo frei, alles stimmt; 3. am Platz, nur die Daten stimmen;
+// 4. irgendwo frei, nur die Daten stimmen. Eine unbekannte Seltenheit (BaseRarity 0) passt zu jeder. Die Wahl (ChoiceSource) bleibt ohne
+// Instanz, sie entsteht erst.
+inline std::vector<ResolvedSource> ResolveSources(const std::vector<ItemState>& Wanted, const std::vector<HostItem>& Have)
+{
+    std::vector<ResolvedSource> Result(Wanted.size());
+    std::vector<bool> Taken(Have.size());
+    const auto Fits = [&](const ItemState& Want, size_t At, bool Exact)
+    {
+        if (At >= Have.size() || Taken[At] || !Want.DataHash || Have[At].Data != Want.DataHash)
+            return false;
+        return !Exact || ((!Want.BaseRarity || Want.BaseRarity == Have[At].Rarity) && Want.BaseBroken == Have[At].Broken);
+    };
+    for (int Pass = 0; Pass < 4; ++Pass)
+        for (size_t i = 0; i < Wanted.size(); ++i)
+        {
+            const ItemState& Want = Wanted[i];
+            if (Want.Source == ChoiceSource || Result[i].At != NoItem)
+                continue;
+            const bool Exact = Pass < 2;
+            size_t Found = NoItem;
+            if (Pass % 2 == 0)
+                Found = Fits(Want, Want.Source, Exact) ? Want.Source : NoItem;
+            else
+                for (size_t At = 0; At < Have.size() && Found == NoItem; ++At)
+                    if (Fits(Want, At, Exact))
+                        Found = At;
+            if (Found != NoItem)
+            {
+                Taken[Found] = true;
+                Result[i] = {Found, Exact};
+            }
+        }
+    return Result;
 }
 
 // Host: Passt der Edit in den Rucksack? Slots sind die vorhandenen Felder, Others die Felder, die Items außerhalb des
@@ -686,5 +772,25 @@ struct Loose
 constexpr bool NeedsLooseRestore(const Loose& Start, const Loose& Now)
 {
     return Now.Present && !Now.InBackpack && (Now.Pivot != Start.Pivot || Now.Turns != Start.Turns);
+}
+
+// lager-rezepte-client: Reihenfolge von MyItems nach dem Zurückrollen. Eine Bearbeitung nimmt verbrauchte, verkaufte und als Rucksack
+// eingelöste Items lokal aus MyItems, das Zurückrollen legt sie mit AddToInventory wieder hinein, aber an anderer Stelle. Der Host hat
+// sein Array nie geändert und repliziert es darum nicht neu. Die Quelle eines Items im Edit ist sein Platz in MyItems: Nach einer
+// Ablehnung zeigten die Quellen des nächsten Edits beim Host auf andere Items (Live-Test 01.12.2026: dieselben Items erst als Quellen
+// 3, 4, 7 …, nach der Rücknahme als 0 bis 16). Liefert die Items aus Now in der Reihenfolge von Base; was in Base fehlt, folgt dahinter
+// in seiner Reihenfolge aus Now. Was in Now fehlt, lässt die Funktion aus.
+template <typename Item>
+std::vector<Item> RestoredOrder(const std::vector<Item>& Base, const std::vector<Item>& Now)
+{
+    std::vector<Item> Result;
+    Result.reserve(Now.size());
+    for (const Item& Next : Base)
+        if (std::find(Now.begin(), Now.end(), Next) != Now.end() && std::find(Result.begin(), Result.end(), Next) == Result.end())
+            Result.push_back(Next);
+    for (const Item& Next : Now)
+        if (std::find(Base.begin(), Base.end(), Next) == Base.end())
+            Result.push_back(Next);
+    return Result;
 }
 }

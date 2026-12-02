@@ -799,3 +799,123 @@ TEST_CASE("lager-edit-stabil: Beim Host ist Current immer vorhanden, Break bleib
     for (const Step& Next : Plan({Reward}, {Goal}, false, false))
         CHECK(Next.Kind != StepKind::Break);
 }
+
+TEST_CASE("lager-rezepte-client: Zutat mit höherer Seltenheit als im Rezept, wie das Dynamit im Live-Test am 01.12.2026")
+{
+    // DT_RecipeTable: Dynamit aus Feuerwerk und Granate, beide in Selten, ohne Vorgabe für die Ausgabe. Rang wie URarity.RarityValue.
+    const uint32_t Firework = 1, Grenade = 2, Dynamite = 3, Uncommon = 11, Rare = 12, Epic = 13;
+    const std::vector<Recipe> Recipes{{{Dynamite, 0}, {{Firework, Rare, 2.0f}, {Grenade, Rare, 2.0f}}}};
+    const ItemKind RareGrenade{Grenade, Rare, 2.0f};
+    // Genau die Vorgabe: ging schon immer.
+    CHECK(IsRecipe(Recipes, {{Firework, Rare, 2.0f}, RareGrenade}, {Dynamite, 0}));
+    // Live-Test: Feuerwerk in Episch, Granate in Selten. Die Werkbank des Spiels nimmt es, der Host lehnte ab.
+    CHECK(IsRecipe(Recipes, {{Firework, Epic, 3.0f}, RareGrenade}, {Dynamite, 0}));
+    CHECK(IsRecipe(Recipes, {RareGrenade, {Firework, Epic, 3.0f}}, {Dynamite, 0}));
+    // Beide höher, mit verschiedenem Abstand zur Vorgabe: Das Spiel prüft jede Zutat für sich.
+    CHECK(IsRecipe(Recipes, {{Firework, Epic, 3.0f}, {Grenade, 14, 4.0f}}, {Dynamite, 0}));
+    // Unter der Vorgabe: nimmt auch das Spiel nicht.
+    CHECK_FALSE(IsRecipe(Recipes, {{Firework, Uncommon, 1.0f}, RareGrenade}, {Dynamite, 0}));
+    // Kaputte Zutat: nimmt das Spiel nicht, auch nicht in der richtigen Seltenheit.
+    ItemKind Broken{Firework, Rare, 2.0f};
+    Broken.Broken = true;
+    CHECK_FALSE(IsRecipe(Recipes, {Broken, RareGrenade}, {Dynamite, 0}));
+    CHECK_FALSE(IsIngredient(Recipes[0].Required[0], Broken));
+    // Andere Daten bleiben falsch, egal wie selten.
+    CHECK_FALSE(IsRecipe(Recipes, {{Grenade, Epic, 3.0f}, RareGrenade}, {Dynamite, 0}));
+    // Ohne bekannten Rang (Feld nicht auflösbar) gilt weiter genau die Seltenheit des Rezepts.
+    const std::vector<Recipe> NoLevels{{{Dynamite, 0}, {{Firework, Rare}, {Grenade, Rare}}}};
+    CHECK(IsRecipe(NoLevels, {{Firework, Rare}, {Grenade, Rare}}, {Dynamite, 0}));
+    CHECK_FALSE(IsRecipe(NoLevels, {{Firework, Epic}, {Grenade, Rare}}, {Dynamite, 0}));
+    // Die niedrigste Seltenheit hat im Spiel den Rang 0 (gelesen am 01.12.2026: Gewöhnlich 0 bis Ultimativ 6): UZI verlangt eine Pistole in
+    // Gewöhnlich, eine in Ungewöhnlich passt auch. Rang 0 ist also ein bekannter Rang.
+    CHECK(IsIngredient({Firework, 10, 0.0f}, {Firework, Uncommon, 1.0f}));
+    CHECK_FALSE(IsIngredient({Firework, Uncommon, 1.0f}, {Firework, 10, 0.0f}));
+    // Zutat ohne Vorgabe im Rezept: jede Seltenheit, aber nicht kaputt.
+    CHECK(IsIngredient({Firework, 0}, {Firework, Uncommon, 1.0f}));
+    CHECK_FALSE(IsIngredient({Firework, 0}, Broken));
+}
+
+TEST_CASE("lager-rezepte-client: Quellen nach vertauschter Reihenfolge, wie die Rollerblades im Live-Test am 01.12.2026")
+{
+    const uint32_t Blades = 1, Grenade = 2, Firework = 3, Uncommon = 11, Rare = 12, Epic = 13;
+    // Host: Rollerblades Selten, Ungewöhnlich, Ungewöhnlich, dann Granate und Feuerwerk. Beim Client liegen nach einer Rücknahme Feuerwerk
+    // und Granate vorn, die Rollerblades zwei Plätze weiter hinten.
+    const std::vector<HostItem> Have{{Blades, Rare, false}, {Blades, Uncommon, false}, {Blades, Uncommon, false}, {Grenade, Rare, false},
+                                     {Firework, Epic, false}};
+    const auto Want = [](uint16_t Source, uint32_t Data, uint32_t Rarity, bool Broken = false)
+    {
+        ItemState Item;
+        Item.Source = Source;
+        Item.DataHash = Data;
+        Item.Present = false;
+        Item.BaseRarity = Rarity;
+        Item.BaseBroken = Broken;
+        return Item;
+    };
+    // Der Client legt die zwei Ungewöhnlichen an seinen Plätzen 3 und 4 zusammen. Bis Mod-Version 29 nahm der Host die erste und zweite freie
+    // Instanz gleicher Daten, also Selten und Ungewöhnlich, und lehnte ab.
+    const auto Merge = ResolveSources({Want(3, Blades, Uncommon), Want(4, Blades, Uncommon)}, Have);
+    CHECK(Merge == std::vector<ResolvedSource>{{1, true}, {2, true}});
+    // Stimmt die Reihenfolge, bleibt jeder an seinem Platz, auch wenn ein Zwilling davor frei wäre.
+    const auto InPlace = ResolveSources({Want(2, Blades, Uncommon), Want(0, Blades, Rare)}, Have);
+    CHECK(InPlace == std::vector<ResolvedSource>{{2, true}, {0, true}});
+    // Ein Ersatz nimmt keinem späteren Item die Instanz an dessen eigenem Platz weg: Quelle 7 gibt es beim Host nicht, Quelle 1 schon.
+    const auto NoSteal = ResolveSources({Want(7, Blades, Uncommon), Want(1, Blades, Uncommon)}, Have);
+    CHECK(NoSteal == std::vector<ResolvedSource>{{2, true}, {1, true}});
+    // Unbekannte Seltenheit beim Client (0) passt zu jeder, der Platz entscheidet.
+    CHECK(ResolveSources({Want(0, Blades, 0)}, Have) == std::vector<ResolvedSource>{{0, true}});
+    // Kein Zwilling in der gemeldeten Seltenheit: wie bisher der Platz mit gleichen Daten, aber nicht mehr als genau gekennzeichnet.
+    CHECK(ResolveSources({Want(1, Blades, Epic)}, Have) == std::vector<ResolvedSource>{{1, false}});
+    // Platz mit anderen Daten und keine genaue Instanz: die erste freie mit gleichen Daten.
+    CHECK(ResolveSources({Want(4, Blades, Epic)}, Have) == std::vector<ResolvedSource>{{0, false}});
+    // Mehr Items einer Art gemeldet, als der Host hat: das dritte bleibt ohne Instanz, der Host lehnt den Edit ab.
+    const auto TooMany = ResolveSources({Want(0, Grenade, Rare), Want(3, Grenade, Rare)}, Have);
+    CHECK(TooMany[1].At == 3);
+    CHECK(TooMany[0].At == NoItem);
+    // Die Wahl hat keine Instanz, sie entsteht erst.
+    CHECK(ResolveSources({Want(ChoiceSource, Blades, 0)}, Have)[0].At == NoItem);
+}
+
+TEST_CASE("lager-rezepte-client: kaputter Zwilling, Reparatur nur auf Meldung des Clients")
+{
+    // Nachgestellt am 01.12.2026: Revolver heil und Revolver kaputt beim Client vertauscht. Der Client legt den heilen in den Rucksack;
+    // der Host nahm den kaputten an diesem Platz, reparierte ihn und zog 18 Schrott ab.
+    const uint32_t Revolver = 1, Uncommon = 11;
+    const std::vector<HostItem> Have{{Revolver, Uncommon, false}, {Revolver, Uncommon, true}};
+    ItemState Placed = Stored(1);
+    Placed.DataHash = Revolver;
+    Placed.InBackpack = true;
+    Placed.Tiles = {{0, 0}};
+    Placed.BaseRarity = Uncommon;
+    Placed.BaseBroken = false; // beim Client war er nie kaputt
+    // Der Host nimmt jetzt den heilen Revolver, obwohl am genannten Platz der kaputte liegt.
+    CHECK(ResolveSources({Placed}, Have) == std::vector<ResolvedSource>{{0, true}});
+    CHECK_FALSE(ClaimsRepair(Placed, false));
+    // Gemeldete Reparatur: zu Beginn kaputt, im Edit heil und vorhanden.
+    ItemState Repaired = Placed;
+    Repaired.BaseBroken = true;
+    CHECK(ResolveSources({Repaired}, Have) == std::vector<ResolvedSource>{{1, true}});
+    CHECK(ClaimsRepair(Repaired, false));
+    // Repariert und als Eingabe einer Aufwertung verbraucht: zählt auch.
+    ItemState Consumed = Gone(Repaired);
+    CHECK(ClaimsRepair(Consumed, true));
+    // Repariert und verkauft oder weggeworfen: keine Reparatur beim Host, wie bisher.
+    CHECK_FALSE(ClaimsRepair(Consumed, false));
+    // Kaputt geblieben: keine Reparatur.
+    ItemState StillBroken = Repaired;
+    StillBroken.Broken = true;
+    CHECK_FALSE(ClaimsRepair(StillBroken, false));
+}
+
+TEST_CASE("lager-rezepte-client: Reihenfolge von MyItems nach dem Zurückrollen")
+{
+    // Ausgangsreihenfolge 1 bis 6. Die Bearbeitung nahm 2 und 5 heraus, das Zurückrollen legte sie vorn wieder an.
+    const std::vector<int> Base{1, 2, 3, 4, 5, 6};
+    CHECK(RestoredOrder(Base, std::vector<int>{5, 2, 1, 3, 4, 6}) == Base);
+    // Unverändert bleibt unverändert.
+    CHECK(RestoredOrder(Base, Base) == Base);
+    // Ein Item, das es zu Beginn nicht gab (vom Host während der Bearbeitung repliziert), bleibt und folgt hinten.
+    CHECK(RestoredOrder(Base, std::vector<int>{9, 5, 2, 1, 3, 4, 6}) == std::vector<int>{1, 2, 3, 4, 5, 6, 9});
+    // Ein Item, das fehlt (nicht wiederhergestellt), wird nicht erfunden; Zahl und Inhalt bleiben wie in Now.
+    CHECK(RestoredOrder(Base, std::vector<int>{2, 1, 3, 4, 6}) == std::vector<int>{1, 2, 3, 4, 6});
+}
