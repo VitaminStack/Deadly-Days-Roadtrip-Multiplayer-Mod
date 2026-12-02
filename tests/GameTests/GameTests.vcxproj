@@ -44,6 +44,7 @@
     <ClCompile Include="SavePathsTests.cpp" />
     <ClCompile Include="TelemetryAdapterTests.cpp" />
     <ClCompile Include="BossBarPolicyTests.cpp" />
+    <ClCompile Include="CoopScalingPolicyTests.cpp" />
     <ClCompile Include="PowerUpPolicyTests.cpp" />
     <ClCompile Include="TelegraphPolicyTests.cpp" />
     <ClCompile Include="ZoneGoalPolicyTests.cpp" />

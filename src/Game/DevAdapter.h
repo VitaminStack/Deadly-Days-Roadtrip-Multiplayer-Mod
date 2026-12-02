@@ -18,8 +18,9 @@ enum class DevAction : uint8_t
     ThreatDown = 7, // ebenso niedriger, nie unter 0
     ToggleAirdropPickup = 8, // Figur des Spielers oeffnet keine Airdrops mehr (OpenCrate beim Host gesperrt) bzw. wieder
     SetStat = 9, // Spielerwert (Tab "Stats") der Figur des Spielers auf einen Wert setzen, DevPolicy::Stat und ValidStatValue
+    Revive = 10, // liegende Figur des Spielers (BP_DD_Character_C.IsDowned) wiederbeleben, Blueprint-Ereignis Ressurect
 };
-inline constexpr uint8_t LastDevAction = static_cast<uint8_t>(DevAction::SetStat);
+inline constexpr uint8_t LastDevAction = static_cast<uint8_t>(DevAction::Revive);
 
 struct DevPosition { double X, Y, Z; };
 // Ziel von SetStat: Wert Nummer Stat (DevPolicy::Stat) auf Value.

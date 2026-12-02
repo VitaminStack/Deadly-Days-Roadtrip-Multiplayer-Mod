@@ -93,9 +93,9 @@ struct BlockedPawns
 enum class Stat : uint8_t
 {
     FireRate, Damage, Projectiles, CritChance, CritDamage, ReloadTime, MeleeDamage, MeleeSpeed, XpGain, LootRadius,
-    AttractionSpeed, ScrapGain, Luck, PowerupCooldown, ClipSize, WeaponSlots
+    AttractionSpeed, ScrapGain, Luck, PowerupCooldown, ClipSize, WeaponSlots, Health, MaxHealth
 };
-inline constexpr uint8_t StatCount = 16;
+inline constexpr uint8_t StatCount = 18;
 inline constexpr float MaxStatValue = 1000000.f;
 inline constexpr int32_t MaxProjectiles = 64, MaxClipSize = 10000, MaxWeaponSlots = 16;
 
@@ -105,13 +105,21 @@ constexpr bool WeaponStat(Stat Which)
     return Which == Stat::Projectiles || Which == Stat::ClipSize;
 }
 
+// Leben und maximales Leben stehen im CommonAttributeSet. Unter 1 nie: Ein roh geschriebenes Leben 0 löst keinen Tod aus.
+constexpr bool HealthStat(Stat Which)
+{
+    return Which == Stat::Health || Which == Stat::MaxHealth;
+}
+
 // Wert, den der Host für Which übernimmt: endlich, 0 bis MaxStatValue. Ganzzahlig: Projektile 1 bis MaxProjectiles, Magazin
-// 1 bis MaxClipSize, zusätzliche Waffenslots (ExtraHands) 0 bis MaxWeaponSlots.
+// 1 bis MaxClipSize, zusätzliche Waffenslots (ExtraHands) 0 bis MaxWeaponSlots. Leben und maximales Leben ab 1.
 constexpr bool ValidStatValue(uint8_t Which, float Value)
 {
     if (Which >= StatCount || !(Value >= 0) || !(Value <= MaxStatValue))
         return false;
     const auto Kind = static_cast<Stat>(Which);
+    if (HealthStat(Kind))
+        return Value >= 1;
     const int32_t Min = Kind == Stat::WeaponSlots ? 0 : 1;
     const int32_t Max = Kind == Stat::Projectiles ? MaxProjectiles : Kind == Stat::ClipSize ? MaxClipSize : MaxWeaponSlots;
     if (!WeaponStat(Kind) && Kind != Stat::WeaponSlots)

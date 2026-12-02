@@ -52,6 +52,7 @@
     <ClCompile Include="Reflection.cpp" />
     <ClCompile Include="RewardPatches.cpp" />
     <ClCompile Include="RoundStatsPatches.cpp" />
+    <ClCompile Include="CoopScalingPatches.cpp" />
     <ClCompile Include="PowerUpPatches.cpp" />
     <ClCompile Include="RouteMapPatches.cpp" />
     <ClCompile Include="InventoryEdit.cpp" />
@@ -181,6 +182,7 @@
     <ClInclude Include="ZoneGoalAdapter.h" />
     <ClInclude Include="PowerUpAdapter.h" />
     <ClInclude Include="PowerUpPolicy.h" />
+    <ClInclude Include="CoopScalingPolicy.h" />
     <ClInclude Include="ZoneGoalPolicy.h" />
     <ClInclude Include="ReaperAnnouncementAdapter.h" />
     <ClInclude Include="ReaperAnnouncementPolicy.h" />

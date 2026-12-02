@@ -8,6 +8,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Was beim Host nur lokal entsteht, zeigt der Client nach: Warnanzeigen der Angriffe (Kreise, Sprint-Striche und die Anzeigen, die Blueprints von Fähigkeiten und Gegnerprojektilen direkt über die Niagara-Bibliothek anlegen, etwa der Kreis unter der Note des Yodlers), Schadenszahlen, Gegner-Sounds, Bedrohungsstufe.
 - Boss-Leisten: Der Client zeigt wie der Host nur die HP der laufenden Phase und erst ab Kampfbeginn, umgesetzt für alle Bosse. Zu zweit bestätigt sind bisher der Lazy-Boss und der BlobBall (Client-Seite, Phase 1 und 2 bis zum Tod); offen sind der HQ-Endboss und ein Beitritt mitten im Kampf.
 - Hält der Host die Weltzeit an (etwa nach dem Bosstod), schaltet der Client nach 1 s den Hinweis „A player paused the game“ ein. Zu zweit im randlosen Vollbild war er nicht oder erst viel später zu sehen, obwohl die Logs beider Seiten ihn als eingeschaltet melden ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
+- Gefahrstufe und XP-Schwelle skaliert der Host nach Spielerzahl, siehe [Schwierigkeit nach Spielerzahl](#schwierigkeit-nach-spielerzahl).
 - Den Sensenmann erzeugt nur der Host. Kommt er beim Client an, holt dieser Ansage, Ton und Stoppuhr lokal nach, ohne Nachricht; die Ausweitung der Spawn-Biome bleibt beim Host ([Fallakte](../faelle/opt-sensenmann-ansage-client.md)).
 
 ## Code
@@ -18,11 +19,35 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 | `src/Game/DamageNumberPatches.cpp`, `src/Game/DamageNumberAdapter.h` | Schadenszahlen beim Client | `tests/NetTests/DamageNumberTests.cpp` |
 | `src/Game/EnemySoundPatches.cpp`, `src/Game/EnemySoundPolicy.h` | Gegner-Sounds | `tests/GameTests/EnemySoundPolicyTests.cpp` |
 | `src/Game/ThreatAdapter.cpp`, `src/Game/ThreatPolicy.h` | Bedrohungsstufe | `tests/NetTests/ThreatTests.cpp` (Nachricht `ThreatState`) |
+| `src/Game/CoopScalingPatches.cpp`, `src/Game/CoopScalingPolicy.h` | Schwierigkeit nach Spielerzahl (Liste `Exp`) | `tests/GameTests/CoopScalingPolicyTests.cpp` |
 | `src/Game/BossBarAdapter.cpp`, `src/Game/BossBarPolicy.h` | Boss-Leiste | `tests/GameTests/BossBarPolicyTests.cpp` |
 | `src/Game/ProjectilePatches.cpp`, `src/Game/ProjectileVelocityPolicy.h` | Projektile aus dem Pool beim Client sichtbar, Tempo der Bewegungskomponente beim Client wie repliziert | `tests/GameTests/ProjectileVelocityPolicyTests.cpp` |
 | `src/Game/ReaperAnnouncementAdapter.cpp`, `src/Game/ReaperAnnouncementPolicy.h` | Ansage des Sensenmanns beim Client | `tests/GameTests/ReaperAnnouncementPolicyTests.cpp` |
 
 Mehr: [src/Sync/Enemies/README.md](../../src/Sync/Enemies/README.md).
+
+## Schwierigkeit nach Spielerzahl
+
+Das Spiel skaliert im lokalen Koop über `GetSharedPlayerCount`, das online ohne Koop-Modus 1 liefert. `CoopScalingPatches.cpp` ersetzt
+den Wert beim Host nur an den Aufrufstellen der Gefahrstufe und der XP-Schwelle (erkannt an der Rücksprungadresse). Loot-Auswahl
+und Inventarraster behalten 1. Kein Blueprint ruft die Funktion. N zählt die Spieler mit eigener Figur, ein Beitritt zählt sofort,
+ein Abgang nach 10 s.
+
+| N | Benötigte XP | Gefahrstufe: Levelanteil | Aufschlag auf die Stufe |
+|---|---|---|---|
+| 1 | ×1 | `(Level − 1) · 1,00` | 0 % |
+| 2 | ×2 | `(Level − 1) · 1,41` | 0 % |
+| 3 | ×2 | `(Level − 1) · 1,73` | +10 % |
+| 4 | ×2 | `(Level − 1) · 1,99` | +20 % |
+
+- Levelanteil wie im lokalen Koop (`N^0,4975`). Tagesanteil und übrige Anteile bleiben. XP-Gewinn bleibt, der Client bekommt Level
+  und XP-Anteil vom Host.
+- Den Aufschlag setzt der Host über `ThreatLevel.AddAdditionalModifier` (additiv verrechnet), das plant auch die Neuberechnung bei
+  geänderter Spielerzahl ein. Steht die Weltzeit (Pause), folgt die Stufe erst danach.
+- Gemessen am 02.12.2026 auf einem PC (Host, Clients als eigene Instanzen): N = 2, Level 4/5 → Stufe 4/6. N = 3, Level 6 → Stufe 9
+  plus Aufschlag 1 = 10. Solo 1000 XP → Level 4, zu zweit dafür 2000 XP. Abgang: nach 10,5 s N = 1, Stufe 4.
+- „Max. Gefahrenlevel“ bucht das Spiel am Tagesende aus der aktuellen Stufe (`0x5909151`, Stat-Typ 0 als Maximum). Beim Host liefert
+  die Mod dort das Maximum des Tages, damit ein Abgang kurz vor Schluss den Wert nicht senkt (gemessen: 5 statt 4).
 
 ## Offene Fehler
 

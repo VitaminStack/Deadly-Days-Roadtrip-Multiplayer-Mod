@@ -281,6 +281,8 @@ void Tick()
         { const GameThread::SlowScope Watch("RemoteP2"); TickRemoteP2(Role); }
     if (ListOn(Reward))
         { const GameThread::SlowScope Watch("Belohnungen"); Rewards::Tick(); }
+    if (ListOn(Exp))
+        { const GameThread::SlowScope Watch("Koop-Schwierigkeit"); TickCoopScaling(Role, Second); }
     if (ListOn(HealthBar))
         { const GameThread::SlowScope Watch("Busbalken"); TickBusBar(Role); }
     if (ListOn(Client))
