@@ -554,14 +554,12 @@ const std::optional<NavLayout>& Navigation()
     L.Defaults = Objects::FindNamed("Default__NavigationSystemV1");
     L.Project = Reflection::Function("/Script/NavigationSystem", "NavigationSystemV1", "K2_ProjectPointToNavigation");
     L.Raycast = Reflection::Function("/Script/NavigationSystem", "NavigationSystemV1", "NavigationRaycast");
+    Tried = true; // das Modul lädt mit der Engine, ein zweiter Versuch fände nichts Neues
     if (!L.Defaults || !L.Project || !L.Raycast)
     {
-        Tried = L.Project || L.Raycast; // Klasse noch nicht geladen: später neu suchen
-        if (Tried)
-            Core::Log::Warn("Beitritt: Navigationssystem unvollständig, Platz nur über den Boden");
+        Core::Log::Warn("Beitritt: Navigationssystem nicht gefunden, Platz nur über den Boden");
         return Layout;
     }
-    Tried = true;
     const auto Param = [](uintptr_t Function, std::string_view Name, std::string_view Type, int32_t Size)
     { return Reflection::Parameter(Function, {"", "", Name, Type, Size}); };
     const auto PContext = Param(L.Project, "WorldContextObject", "ObjectProperty", 8);
