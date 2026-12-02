@@ -779,6 +779,14 @@ constexpr bool PanelMayRebuild(uintptr_t Panel, uintptr_t Inventory)
     return Panel != 0 && Inventory != 0;
 }
 
+// airdrop-auswahl-je-spieler: SeedModifier für die eigene Airdrop-Auswahl eines Clients. Der native Generator würfelt aus Run-Seed,
+// Stufe, Reroll und SeedModifier, gleiche Werte geben dieselben Items. Je Client ein fester, anderer Wert als beim Host; derselbe Peer
+// bekommt nach einem Wiedereintritt dieselbe Auswahl.
+constexpr int32_t ClientRewardSeed(int32_t HostSeed, uint64_t Peer)
+{
+    return static_cast<int32_t>(static_cast<uint32_t>(HostSeed) + 1u + static_cast<uint32_t>(Peer % 100003u));
+}
+
 // airdrop-auswahl-absturz: Die native Init des Inventar-Panels holt das Inventar einmal aus dem PlayerState des lokalen
 // Controllers und markiert das Panel danach als initialisiert, auch wenn es fehlte. Beim Client kann sie laufen, bevor PlayerState
 // und Inventar repliziert sind; das Panel bliebe ohne Inventar, bis das Spiel es abbaut. Darum wartet die Init beim Client, bis
