@@ -15,10 +15,9 @@ enum class DevAction : uint8_t
     SpawnRandomItem = 5, // Itemsack mit zufaelligem Item neben der Figur (SpawnSpecificItemLoot)
     ThreatUp = 6, // Bedrohungsstufe um DevPolicy::ThreatStep hoeher (DDCheatManager.DD_SetThreatLevel), nur beim Host
     ThreatDown = 7, // ebenso niedriger, nie unter 0
+    ToggleAirdropPickup = 8, // Figur des Spielers oeffnet keine Airdrops mehr (OpenCrate beim Host gesperrt) bzw. wieder
 };
-inline constexpr uint8_t LastDevAction = static_cast<uint8_t>(DevAction::ThreatDown);
-// Hoechste Aktion, die ein Client beim Host anfragen darf (0x600). Die Bedrohung bucht nur der Host.
-inline constexpr uint8_t LastRequestAction = static_cast<uint8_t>(DevAction::SpawnRandomItem);
+inline constexpr uint8_t LastDevAction = static_cast<uint8_t>(DevAction::ToggleAirdropPickup);
 
 struct DevPosition { double X, Y, Z; };
 
@@ -29,6 +28,9 @@ bool RunDevAction(DevAction Action, uintptr_t Player, std::optional<DevPosition>
 // Lokal auf jeder Seite: Bodenpunkt unter dem Mauszeiger auf Hoehe der eigenen Figur. Merkt sich den letzten
 // gueltigen Wert, denn beim Klick im Overlay liegt der Zeiger nicht mehr ueber dem Spielbild. Jeden Takt aufrufen.
 std::optional<DevPosition> CursorGroundPosition();
+
+// Host, Hook RewardChest.OpenCrate: wahr, wenn der Dev-Schalter dieser Figur das Oeffnen von Airdrops sperrt. Nur Game Thread.
+bool AirdropPickupBlocked(uintptr_t Character);
 
 // Eigene Figur (0 ohne Mission oder Figur), fuer den angezeigten Godmode-Stand. Nur Game Thread.
 uintptr_t OwnPawn();

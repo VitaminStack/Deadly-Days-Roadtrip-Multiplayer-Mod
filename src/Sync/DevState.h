@@ -6,6 +6,7 @@
 #include <span>
 #include <vector>
 #include "Game/DevAdapter.h"
+#include "Game/DevPolicy.h"
 
 // Client -> Host: Anfrage eines Dev-Knopfes (Overlay-Tab "Dev"). Die Aktion, bei SpawnZombies dazu der Bodenpunkt
 // unter dem Cursor des Clients (lokal bestimmt). Der Host entscheidet und fuehrt aus.
@@ -33,7 +34,8 @@ inline std::vector<uint8_t> Encode(const Message& In)
 
 inline std::optional<Message> Decode(std::span<const uint8_t> In)
 {
-    if (In.empty() || In[0] < 1 || In[0] > Game::LastRequestAction)
+    // Die Bedrohung bucht nur der Host; jede andere Aktion darf ein Client anfragen.
+    if (In.empty() || In[0] < 1 || In[0] > Game::LastDevAction || Game::DevPolicy::HostOnly(static_cast<Game::DevAction>(In[0])))
         return std::nullopt;
     Message Out{static_cast<Game::DevAction>(In[0]), std::nullopt};
     const bool NeedsTarget = Out.Action == Game::DevAction::SpawnZombies;

@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
+#include <vector>
 
 #include "Game/DevAdapter.h"
 
@@ -25,9 +27,9 @@ constexpr bool HostOnly(DevAction Action)
     return Action == DevAction::ThreatUp || Action == DevAction::ThreatDown;
 }
 
-// Godmode-Stand der eigenen Figur, wie ihn diese Seite ausgelöst hat. Das Spiel schaltet die Unverwundbarkeit nur beim Host und
-// meldet sie nicht zurück; eine neue Figur (nach jeder Reise) beginnt ohne. Der Stand ist darum „angefordert“, nicht gelesen.
-struct GodmodeMark
+// Stand eines Schalters der eigenen Figur (Godmode, Airdrop-Aufnahme), wie ihn diese Seite ausgelöst hat. Das Spiel meldet ihn
+// nicht zurück, und eine neue Figur (nach jeder Reise) beginnt ohne. Der Stand ist darum „angefordert“, nicht gelesen.
+struct ToggleMark
 {
     uintptr_t Pawn = 0;
     bool On = false;
@@ -47,6 +49,36 @@ struct GodmodeMark
     {
         if (Pawn)
             On = !On;
+    }
+};
+
+// Host: Figuren, die keine Airdrops öffnen (Dev-Schalter je Spieler). Life unterscheidet eine neue Figur an derselben Adresse
+// (Platz und Serial im Objekt-Array); so gilt der Schalter wie ToggleMark nur bis zur nächsten Figur.
+struct BlockedPawns
+{
+    struct Entry
+    {
+        uintptr_t Pawn;
+        uint64_t Life;
+    };
+    std::vector<Entry> Entries;
+
+    // Neuer Stand für diese Figur: true, wenn sie jetzt gesperrt ist. Alte Einträge derselben Adresse fallen weg.
+    bool Toggle(uintptr_t Pawn, uint64_t Life)
+    {
+        if (!Pawn || !Life)
+            return false;
+        const bool Was = Contains(Pawn, Life);
+        std::erase_if(Entries, [Pawn](const Entry& Item) { return Item.Pawn == Pawn; });
+        if (!Was)
+            Entries.push_back({Pawn, Life});
+        return !Was;
+    }
+
+    bool Contains(uintptr_t Pawn, uint64_t Life) const
+    {
+        return Pawn && Life && std::any_of(Entries.begin(), Entries.end(),
+            [&](const Entry& Item) { return Item.Pawn == Pawn && Item.Life == Life; });
     }
 };
 }

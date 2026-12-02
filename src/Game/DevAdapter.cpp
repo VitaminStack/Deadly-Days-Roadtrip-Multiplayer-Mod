@@ -80,6 +80,25 @@ bool ToggleGodmode(uintptr_t Player)
     return Call(PlayerPawn(Player), "DDCharacter", "DD_ToggleInvincible", nullptr);
 }
 
+DevPolicy::BlockedPawns PickupBlocked;
+
+uint64_t PawnLife(uintptr_t Pawn)
+{
+    const auto Held = Objects::RefTo(Pawn);
+    return Held.Object ? (uint64_t(Held.Serial) << 32) | static_cast<uint32_t>(Held.Index) : 0;
+}
+
+bool ToggleAirdropPickup(uintptr_t Player)
+{
+    const uintptr_t Pawn = PlayerPawn(Player);
+    const uint64_t Life = Pawn ? PawnLife(Pawn) : 0;
+    if (!Life)
+        return false;
+    const bool Blocked = PickupBlocked.Toggle(Pawn, Life);
+    Core::Log::Info("Dev: Airdrop-Aufnahme fuer {} {}", Player ? "einen Client" : "den eigenen Spieler", Blocked ? "gesperrt" : "wieder an");
+    return true;
+}
+
 bool FillTank()
 {
     const uintptr_t State = MissionState();
@@ -275,6 +294,12 @@ std::optional<DevPosition> CursorGroundPosition()
     return Last;
 }
 
+bool AirdropPickupBlocked(uintptr_t Character)
+{
+    return Character && !PickupBlocked.Entries.empty() && Core::GameThread().IsDrainThread() &&
+           PickupBlocked.Contains(Character, PawnLife(Character));
+}
+
 uintptr_t OwnPawn()
 {
     return Core::GameThread().IsDrainThread() ? PlayerPawn(0) : 0;
@@ -294,6 +319,7 @@ bool RunDevAction(DevAction Action, uintptr_t Player, std::optional<DevPosition>
     case DevAction::SpawnRandomItem: Done = SpawnRandomItem(Player); break;
     case DevAction::ThreatUp: Done = !Player && StepThreat(true); break;
     case DevAction::ThreatDown: Done = !Player && StepThreat(false); break;
+    case DevAction::ToggleAirdropPickup: Done = ToggleAirdropPickup(Player); break;
     }
     Core::Log::Info("Dev: Aktion {} fuer {} {}", static_cast<int>(Action), Player ? "einen Client" : "den eigenen Spieler",
                     Done ? "ausgefuehrt" : "fehlgeschlagen");

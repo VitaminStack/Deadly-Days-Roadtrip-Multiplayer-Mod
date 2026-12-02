@@ -10,11 +10,12 @@ namespace Sync
 using DiagnosticSink = std::function<void(std::string)>;
 // Entwicklerwerkzeug: liefert die seit dem letzten Aufruf gedrueckten Dev-Knoepfe als Bitmaske (1 << Game::DevAction).
 void BindDevSource(std::function<uint32_t()> Source);
-// Entwicklerwerkzeug: Stand fuer den Dev-Tab, bei jeder Aenderung. Godmode der eigenen Figur wie von dieser Seite angefordert,
+// Entwicklerwerkzeug: Stand fuer den Dev-Tab, bei jeder Aenderung. Godmode und Airdrop-Sperre der eigenen Figur wie angefordert,
 // Bedrohungsstufe nur beim Host (sonst -1), Last die letzte Aktion mit Ergebnis.
 struct DevStatus
 {
     bool Godmode = false;
+    bool AirdropPickupOff = false;
     int32_t Threat = -1;
     std::string Last;
 };

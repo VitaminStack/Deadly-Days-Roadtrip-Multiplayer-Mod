@@ -21,11 +21,12 @@ TEST_CASE("Dev threat actions run only on the host")
     CHECK(DevPolicy::HostOnly(DevAction::ThreatDown));
     CHECK_FALSE(DevPolicy::HostOnly(DevAction::ToggleGodmode));
     CHECK_FALSE(DevPolicy::HostOnly(DevAction::SpawnZombies));
+    CHECK_FALSE(DevPolicy::HostOnly(DevAction::ToggleAirdropPickup));
 }
 
 TEST_CASE("Dev godmode mark follows own toggles and resets with a new figure")
 {
-    DevPolicy::GodmodeMark Mark;
+    DevPolicy::ToggleMark Mark;
     Mark.Toggle();
     CHECK_FALSE(Mark.On); // ohne Figur nichts zu schalten
     Mark.Observe(0x1000);
@@ -40,4 +41,22 @@ TEST_CASE("Dev godmode mark follows own toggles and resets with a new figure")
     CHECK_FALSE(Mark.On);
     Mark.Observe(0);
     CHECK_FALSE(Mark.On);
+}
+
+TEST_CASE("Dev airdrop pickup block holds per figure and ends with a new figure at the same address")
+{
+    DevPolicy::BlockedPawns Blocked;
+    CHECK_FALSE(Blocked.Toggle(0, 7)); // ohne Figur nichts zu sperren
+    CHECK_FALSE(Blocked.Toggle(0x1000, 0));
+    CHECK(Blocked.Toggle(0x1000, 7));
+    CHECK(Blocked.Contains(0x1000, 7));
+    CHECK_FALSE(Blocked.Contains(0x2000, 9)); // andere Figur nimmt weiter auf
+    CHECK(Blocked.Toggle(0x2000, 9));
+    CHECK_FALSE(Blocked.Toggle(0x1000, 7));
+    CHECK_FALSE(Blocked.Contains(0x1000, 7));
+    CHECK(Blocked.Contains(0x2000, 9));
+    CHECK_FALSE(Blocked.Contains(0x2000, 10)); // Reise: neue Figur an derselben Adresse
+    CHECK(Blocked.Toggle(0x2000, 10)); // ersetzt den alten Eintrag
+    CHECK(Blocked.Entries.size() == 1);
+    CHECK_FALSE(Blocked.Contains(0, 0));
 }

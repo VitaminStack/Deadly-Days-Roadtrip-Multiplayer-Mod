@@ -72,7 +72,7 @@ void Start()
     Sync::BindDevSource([] { return UI::Overlay().TakeDevRequests(); });
     Sync::BindDevStatusSink([](Sync::DevStatus Status)
     {
-        UI::Overlay().PublishDev({Status.Godmode, Status.Threat, std::move(Status.Last)});
+        UI::Overlay().PublishDev({Status.Godmode, Status.AirdropPickupOff, Status.Threat, std::move(Status.Last)});
     });
     Sync::BindMarkSource([] { return UI::TakeMarks(); });
     Sync::BindNoticeSink([](std::string Text) { UI::Overlay().PublishNotice(std::move(Text)); });

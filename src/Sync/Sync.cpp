@@ -59,16 +59,25 @@ const char* DevName(Game::DevAction Action)
     case Game::DevAction::SpawnRandomItem: return "Spawn Random Item";
     case Game::DevAction::ThreatUp: return "Threat +";
     case Game::DevAction::ThreatDown: return "Threat -";
+    case Game::DevAction::ToggleAirdropPickup: return "Airdrop pickup";
     }
     return "?";
 }
 
 // Dev-Tab: Der Host fuehrt eigene Knoepfe direkt aus, Anfragen eines Clients nach Eingang fuer dessen Figur.
-// Dazu der Stand fuer die Anzeige: Godmode der eigenen Figur (angefordert), Bedrohungsstufe (Host) und die letzte Aktion.
+// Dazu der Stand fuer die Anzeige: Godmode und Airdrop-Sperre der eigenen Figur (angefordert), Bedrohungsstufe (Host), letzte Aktion.
 void TickDev(Net::Transport* Transport)
 {
-    static Game::DevPolicy::GodmodeMark Godmode;
-    static DevStatus Shown{false, -2, "-"};
+    static Game::DevPolicy::ToggleMark Godmode, PickupOff;
+    static DevStatus Shown{false, false, -2, "-"};
+    // Nach einem ausgefuehrten (Host) oder gesendeten (Client) Umschalten den angeforderten Stand nachfuehren.
+    const auto Toggled = [](Game::DevAction Action)
+    {
+        if (Action == Game::DevAction::ToggleGodmode)
+            Godmode.Toggle();
+        else if (Action == Game::DevAction::ToggleAirdropPickup)
+            PickupOff.Toggle();
+    };
     static auto NextStatus = std::chrono::steady_clock::time_point{};
     DevStatus Status = Shown;
     const uint32_t Pressed = DevSource ? DevSource() : 0;
@@ -98,8 +107,8 @@ void TickDev(Net::Transport* Transport)
         if (Role != Game::NetRole::Client)
         {
             const bool Done = Game::RunDevAction(Action, 0, Target);
-            if (Done && Action == Game::DevAction::ToggleGodmode)
-                Godmode.Toggle();
+            if (Done)
+                Toggled(Action);
             Report(Done ? "done" : "failed (only in a mission)");
             continue;
         }
@@ -118,8 +127,8 @@ void TickDev(Net::Transport* Transport)
         static uint64_t Revision = 0;
         const bool Sent = Peers.size() == 1 &&
             Transport->SendControl(Peers[0], {1, 1, ++Revision, Dev::Request, Dev::Encode({Action, Target})});
-        if (Sent && Action == Game::DevAction::ToggleGodmode)
-            Godmode.Toggle();
+        if (Sent)
+            Toggled(Action);
         Report(Sent ? "sent to the host" : "not sent (no host)");
     }
     // Viermal je Sekunde: eigene Figur und Bedrohungsstufe lesen; sofort nach einem Knopf.
@@ -127,11 +136,14 @@ void TickDev(Net::Transport* Transport)
     if (Now >= NextStatus || Status.Last != Shown.Last)
     {
         NextStatus = Now + std::chrono::milliseconds(250);
-        Godmode.Observe(Game::OwnPawn());
+        const uintptr_t Pawn = Game::OwnPawn();
+        Godmode.Observe(Pawn);
+        PickupOff.Observe(Pawn);
         Status.Godmode = Godmode.On;
+        Status.AirdropPickupOff = PickupOff.On;
         Status.Threat = Role == Game::NetRole::Client ? -1 : Game::ReadHostThreatLevel().value_or(-1);
     }
-    if (DevStatusOut && (Status.Godmode != Shown.Godmode || Status.Threat != Shown.Threat || Status.Last != Shown.Last))
+    if (DevStatusOut && (Status.Godmode != Shown.Godmode || Status.AirdropPickupOff != Shown.AirdropPickupOff || Status.Threat != Shown.Threat || Status.Last != Shown.Last))
         DevStatusOut(Status);
     Shown = Status;
 }
