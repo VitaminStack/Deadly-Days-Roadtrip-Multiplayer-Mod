@@ -779,6 +779,14 @@ constexpr bool PanelMayRebuild(uintptr_t Panel, uintptr_t Inventory)
     return Panel != 0 && Inventory != 0;
 }
 
+// airdrop-rucksack-absturz: InventoryPanel.SnapRepresentationToTile (0x5A9AB50) castet den Slot der Anzeige auf CanvasPanelSlot
+// und schreibt ohne Prüfung hinein; hängt die Anzeige in einem Slot einer anderen Klasse (etwa der Reserve, VerticalBox), liest es bei
+// 0x80. Die Mod richtet darum nur Anzeigen aus, deren Slot im Rucksack-Container (GetBackpackContainer) hängt.
+constexpr bool SnapsIntoContainer(uintptr_t SlotParent, uintptr_t Container)
+{
+    return Container != 0 && SlotParent == Container;
+}
+
 // airdrop-auswahl-je-spieler: SeedModifier für die eigene Airdrop-Auswahl eines Clients. Der native Generator würfelt aus Run-Seed,
 // Stufe, Reroll und SeedModifier, gleiche Werte geben dieselben Items. Je Client ein fester, anderer Wert als beim Host; derselbe Peer
 // bekommt nach einem Wiedereintritt dieselbe Auswahl.

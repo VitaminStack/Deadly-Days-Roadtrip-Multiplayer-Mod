@@ -93,6 +93,7 @@ constexpr uintptr_t ItemData = 0xE0;
 constexpr uintptr_t ItemBroken = 0x110;
 constexpr uintptr_t ItemRarity = 0x118;
 constexpr uintptr_t ItemInBackpack = 0x180;
+constexpr uintptr_t ItemInStash = 0x181;
 constexpr uintptr_t ItemIsReward = 0x182;
 constexpr uintptr_t DataName = 0x40;
 constexpr uintptr_t RarityName = 0x28;
@@ -1189,6 +1190,33 @@ void __fastcall FinalizeCopyHook(uintptr_t Panel)
 // aus dem Host-Inventar kommt daher mit (0, 0), obwohl ZeroPivotTile und Slots
 // korrekt replizieren. SetupInventory zeichnet sonst Revolver und Pistole
 // übereinander. Den nativen UI-Snap nutzen, nicht Inventar oder Pixelraster erfinden.
+// Nur zum Test (airdrop-rucksack-absturz): DDCOOP_TEST_SNAP_RESERVE=1 hängt beim ersten Ausrichten nach SetupInventory die Anzeige
+// des ersten Rucksack-Items in die Reserve des Panels (VerticalBox), wie im Live-Test vom 02.12.; der Schutz muss sie auslassen.
+// Ein Spike-Befehl reicht dafür nicht, SetupInventory hängt Rucksack-Items vorher immer zurück in den Canvas.
+void InjectForeignSlot(uintptr_t Panel, uintptr_t Representation)
+{
+    static bool Pending = []
+    {
+        char Value[4]{};
+        return GetEnvironmentVariableA("DDCOOP_TEST_SNAP_RESERVE", Value, sizeof(Value)) == 1 && Value[0] == '1';
+    }();
+    if (!Pending)
+        return;
+    Pending = false;
+    constexpr Reflection::FieldSpec ReserveSpec{"/Script/DDSurvivors", "InventoryPanel", "ReserveContainer", "ObjectProperty", 8};
+    static uintptr_t AddChild = 0;
+    const auto Reserve = Reflection::Property(ReserveSpec);
+    const uintptr_t Box = Reserve ? Pointer(Panel + Reserve->Offset) : 0;
+    if (!Alive(Box) || !Function(AddChild, "AddChildToVerticalBox", "VerticalBox"))
+        return;
+    struct
+    {
+        uintptr_t Content, Result;
+    } Params{Representation, 0};
+    Objects::ProcessEvent(Box, AddChild, &Params);
+    Core::Log::Warn("Testschalter DDCOOP_TEST_SNAP_RESERVE: Anzeige {:#x} in die Reserve gehängt (Slot {:#x})", Representation, Params.Result);
+}
+
 void RestoreBackpackVisuals(uintptr_t Panel)
 {
     if (CurrentRole() != NetRole::Client || !Alive(Panel) || Memory::Read<uint8_t>(Panel + PanelIsDragging).value_or(1))
@@ -1203,6 +1231,14 @@ void RestoreBackpackVisuals(uintptr_t Panel)
         !Function(GetRepresentation, "TryGetItemRepresentation", "InventoryPanel") ||
         !Function(Snap, "SnapRepresentationToTile", "InventoryPanel"))
         return;
+    // airdrop-rucksack-absturz: Der Snap castet den Slot der Anzeige auf CanvasPanelSlot und schreibt ungeprüft hinein. Ohne
+    // auflösbare Felder lieber gar nicht ausrichten.
+    constexpr Reflection::FieldSpec WidgetSlotSpec{"/Script/UMG", "Widget", "Slot", "ObjectProperty", 8};
+    constexpr Reflection::FieldSpec SlotParentSpec{"/Script/UMG", "PanelSlot", "Parent", "ObjectProperty", 8};
+    const auto WidgetSlot = Reflection::Property(WidgetSlotSpec);
+    const auto SlotParent = Reflection::Property(SlotParentSpec);
+    if (!WidgetSlot || !SlotParent)
+        return;
     uintptr_t Container = 0;
     Objects::ProcessEvent(Panel, GetContainer, &Container);
     if (!Alive(Container))
@@ -1213,7 +1249,7 @@ void RestoreBackpackVisuals(uintptr_t Panel)
         return;
     // opt-rucksack-ueberlappung: Der Snap erwartet die obere linke Ecke der belegten Felder, nicht den Pivot (SnapTile).
     const std::vector<Game::InventoryEdit::SlotInfo> Slots = Game::InventoryEdit::SlotsOf(Inventory);
-    unsigned Restored = 0, Moved = 0;
+    unsigned Restored = 0, Moved = 0, Outside = 0;
     for (int32_t i = 0; i < Count; ++i)
     {
         const uintptr_t Item = Pointer(Data + 8 * i);
@@ -1233,6 +1269,26 @@ void RestoreBackpackVisuals(uintptr_t Panel)
         Objects::ProcessEvent(Panel, GetRepresentation, &Lookup);
         if (!Lookup.Found || !Alive(Lookup.Representation))
             continue;
+        InjectForeignSlot(Panel, Lookup.Representation);
+        // airdrop-rucksack-absturz (Live-Test 02.12.): Nach dem Ablegen eines Rucksacks löste NotifySlots SetupInventory aus; danach
+        // hing die Anzeige eines Rucksack-Items (die eben aufgewertete Ballonpumpe) in einem Slot einer anderen Klasse, der Snap las bei 0x80.
+        const uintptr_t Slot = Pointer(Lookup.Representation + WidgetSlot->Offset);
+        const uintptr_t Parent = Alive(Slot) ? Pointer(Slot + SlotParent->Offset) : 0;
+        if (!Game::Patches::SnapsIntoContainer(Parent, Container))
+        {
+            ++Outside;
+            static unsigned OutsideLines = 0;
+            if (OutsideLines < 50)
+            {
+                ++OutsideLines;
+                Core::Log::Info("Rucksack-Anzeige: {} nicht ausgerichtet, Anzeige hängt in {} ({}), nicht im Rucksack-Container; "
+                                "Rucksack {}, Lager {}",
+                                Memory::NameOf(Pointer(Item + ItemData)), Parent ? Memory::NameOf(Parent) : std::string("-"),
+                                Parent ? Memory::NameOf(Pointer(Parent + 0x10)) : std::string("kein Slot"),
+                                Memory::Read<uint8_t>(Item + ItemInBackpack).value_or(0), Memory::Read<uint8_t>(Item + ItemInStash).value_or(0));
+            }
+            continue;
+        }
         struct
         {
             uintptr_t Representation;
@@ -1260,9 +1316,10 @@ void RestoreBackpackVisuals(uintptr_t Panel)
                             Corner.second, Tiles.size(), Memory::Read<double>(Item + 0x150).value_or(0), Memory::Read<double>(Item + 0x158).value_or(0));
         }
     }
-    if (Restored)
-        Core::Log::Info("Airdrop-Auswahl: {} Rucksack-Anzeige(n) aus replizierten Feldern positioniert, {} davon mit Ecke abseits des Pivots", Restored,
-                        Moved);
+    if (Restored || Outside)
+        Core::Log::Info("Airdrop-Auswahl: {} Rucksack-Anzeige(n) aus replizierten Feldern positioniert, {} davon mit Ecke abseits des Pivots, "
+                        "{} außerhalb des Rucksack-Containers ausgelassen",
+                        Restored, Moved, Outside);
 }
 
 // airdrop-dodge-absturz: SetupInventory liest das Inventar des Panels (+0x370) ohne Prüfung, und keiner der acht nativen Aufrufer

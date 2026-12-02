@@ -1555,6 +1555,20 @@ TEST_CASE("airdrop-auswahl-absturz: Panel-Aufbau nur mit Panel und Inventar")
     CHECK_FALSE(PanelMayRebuild(0, 0));
 }
 
+TEST_CASE("airdrop-rucksack-absturz: Snap nur für Anzeigen im Rucksack-Container")
+{
+    using Game::Patches::SnapsIntoContainer;
+    constexpr uintptr_t Backpack = 0x1000, Reserve = 0x2000;
+    // Live-Test 02.12.: Nach dem Ablegen eines Rucksacks rief OnRep_Slots SetupInventory, die Mod richtete danach ein Item aus,
+    // dessen Anzeige nicht im Rucksack-Canvas hing; der native Snap castete deren Slot auf CanvasPanelSlot, bekam null und las 0x80.
+    CHECK_FALSE(SnapsIntoContainer(Reserve, Backpack));
+    // Ohne Slot (nicht eingehängt) ebenso.
+    CHECK_FALSE(SnapsIntoContainer(0, Backpack));
+    // Ohne Container ist nichts auszurichten, auch nicht bei gleichem Wert.
+    CHECK_FALSE(SnapsIntoContainer(0, 0));
+    CHECK(SnapsIntoContainer(Backpack, Backpack));
+}
+
 TEST_CASE("airdrop-auswahl-absturz: Init des Inventar-Panels beim Client erst mit auflösbarem Inventar")
 {
     using Game::Patches::PanelInitWaits;
