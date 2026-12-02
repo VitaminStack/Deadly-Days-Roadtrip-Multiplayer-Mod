@@ -64,9 +64,13 @@ int32_t __fastcall SharedHook(uintptr_t WorldContext)
 
 bool CheckShared()
 {
+    // Die Stellen hier ausgeschrieben, damit tools/patch_signatures.py sites sie dem Patch zuordnet; Reihenfolge wie Calls.
+    constexpr uintptr_t Checked[] = {ThreatPlayerCount, XpLevelUpCheck, XpLevelUpNext, XpRequired, XpSubtract};
+    static_assert(std::size(Checked) == CallCount);
     bool Ok = Code::Expect(Patches::At(GetSharedPlayerCount), {0x48, 0x83, 0xEC, 0x28, 0x48, 0x85, 0xC9, 0x74}, "GetSharedPlayerCount");
     for (size_t Index = 0; Index < CallCount; ++Index)
-        Ok = Patches::ExpectBranch(Patches::At(Calls[Index]), Patches::CallRel32, GetSharedPlayerCount, Names[Index]) && Ok;
+        Ok = Calls[Index] == Checked[Index] &&
+             Patches::ExpectBranch(Patches::At(Checked[Index]), Patches::CallRel32, GetSharedPlayerCount, Names[Index]) && Ok;
     return Ok;
 }
 
@@ -79,7 +83,9 @@ bool ApplyShared(Code::Writer&)
 }
 
 constexpr uintptr_t SharedSites[] = {GetSharedPlayerCount, ThreatPlayerCount, XpLevelUpCheck, XpLevelUpNext, XpRequired, XpSubtract};
-const Patches::Patch Shared = {"Koop-Schwierigkeit: Spielerzahl für Gefahrstufe und XP-Schwelle", CheckShared, ApplyShared, SharedSites};
+const Patches::Patch List[] = {
+    {"Koop-Schwierigkeit: Spielerzahl für Gefahrstufe und XP-Schwelle", CheckShared, ApplyShared, SharedSites},
+};
 
 // ---- Aufschlag (nur Host, Game Thread) ----
 PlayerHold Hold;
@@ -114,15 +120,27 @@ bool SetModifier(uintptr_t Component, int32_t Value)
     return true;
 }
 
+// Remote-Spieler mit eigener Figur: Controller mit Pawn.
+int32_t RemotesWithFigure()
+{
+    static const auto Pawn = Reflection::Property({"/Script/Engine", "Controller", "Pawn", "ObjectProperty", 8});
+    int32_t Count = 0;
+    for (const uintptr_t Controller : RemoteControllers())
+        if (Pawn && Memory::ReadPointer(Controller + Pawn->Offset).value_or(0))
+            ++Count;
+    return Count;
+}
+
 void TickSurcharge(int32_t Players)
 {
     const uintptr_t Component = HostThreatComponent();
     if (Component != SurchargeComponent)
     {
-        // Neue Welt: Die Komponente kennt den Wert der Mod nicht, die Rechnung lief schon mit der gehaltenen Zahl.
+        // Neue Welt: Die Komponente kennt den Wert der Mod nicht. Ihre Stufe kann noch mit einer alten Spielerzahl gerechnet sein,
+        // darum zu zweit oder mehr einmal neu rechnen lassen. Solo bleibt die Komponente unberührt.
         SurchargeComponent = Component;
         Surcharge = 0;
-        SurchargePlayers = Players;
+        SurchargePlayers = 1;
         SettleUntil = 0;
     }
     const auto Level = ReadHostThreatLevel();
@@ -148,7 +166,7 @@ namespace Patches
 {
 Patch CoopScalingPatch()
 {
-    return Shared;
+    return List[0];
 }
 
 void TickCoopScaling(NetRole Role, bool Second)
@@ -161,7 +179,7 @@ void TickCoopScaling(NetRole Role, bool Second)
     }
     if (!Second)
         return;
-    const int32_t Seen = 1 + static_cast<int32_t>(RemoteControllers().size());
+    const int32_t Seen = 1 + RemotesWithFigure();
     const int32_t Players = HeldPlayers(Hold, Seen, GetTickCount64());
     if (HeldCount.exchange(Players) != Players)
         Core::Log::Info("Koop-Schwierigkeit: Spielerzahl {} (gesehen {})", Players, Seen);

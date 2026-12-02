@@ -66,7 +66,7 @@ N ist die Zahl der Spieler mit eigener Figur in der laufenden Mission, Host eing
 - Benötigte XP: ×2 ab N = 2, unabhängig von der Spielerzahl (lokaler Koop: ×N). XP-Gewinn bleibt unverändert.
 - Loot-Auswahl (`CoopPlayerCount`) und Inventarraster bleiben bei 1. `GetSharedPlayerCount` selbst wird nicht geändert, nur die
   Stellen der Gefahrstufe und der XP-Schwelle.
-- Nur der Host rechnet und bucht. Tritt ein Spieler bei, zählt er ab seinem Controller in der Welt. Verlässt er das Spiel, sinkt N nach 10 s ohne
+- Nur der Host rechnet und bucht. Tritt ein Spieler bei, zählt er ab seiner Figur. Verlässt er das Spiel, sinkt N nach 10 s ohne
   Wiederbeitritt. Bei N = 1 ist alles wie heute, auch die XP-Schwelle (×1).
 - Der Client braucht keine eigene XP-Regel: Level und Anteil der XP-Leiste kommen vom Host (`src/Sync/ProgressState.h`).
 
@@ -75,10 +75,14 @@ N ist die Zahl der Spieler mit eigener Figur in der laufenden Mission, Host eing
 - `CoopScalingPatches.cpp` hängt an `GetSharedPlayerCount` und ersetzt den Wert nur beim Host und nur an fünf Aufrufstellen, erkannt an
   der Rücksprungadresse: Gefahrstufe (`0x59261DE`) bekommt N, die vier XP-Stellen bekommen 2. Alle anderen Aufrufer (Loot, Raster)
   behalten den Wert des Spiels.
-- N ist 1 plus die Remote-Controller der Welt (`RemoteControllers()`), gehalten von `HeldPlayers` (Beitritt sofort, Abgang nach 10 s).
+- N ist 1 plus die Remote-Controller der Welt mit Figur (`Controller.Pawn`), gehalten von `HeldPlayers` (Beitritt sofort, Abgang nach 10 s).
 - Den Aufschlag setzt der Tick je Sekunde über `AddAdditionalModifier` (Schlüssel: die Komponente). Grundwert ist Stufe minus Aufschlag.
   [Vermutung] Verrechnet das Spiel `AdditionalModifiers` mit einem Faktor (Beitragsmodifikatoren), ist der Aufschlag nur ungefähr
   +10 %. Prüfidee: Log `Koop-Schwierigkeit: … Gefahrstufe … mit Aufschlag …` zu dritt mit der Stufe unter der Stoppuhr vergleichen.
+- Bei einer neuen Komponente (Reise) und N ≥ 2 setzt der Tick den Wert einmal, damit die Stufe mit der aktuellen Spielerzahl neu
+  gerechnet wird. Solo schreibt die Mod nichts in die Komponente.
+- [Vermutung] Ist die Gefahrstufe eingefroren (`FreezeThreatLevelManager`) oder läuft schon ein Timer, plant `0x5940860` keine
+  Neuberechnung ein. Der Wert steht dann, die Stufe folgt erst mit der nächsten Neuberechnung des Spiels.
 - Logs: `Koop-Schwierigkeit: Spielerzahl N`, je Aufrufstelle `… rechnet mit X (Spiel Y)` bei Änderung.
 
 ## Nächster Schritt
