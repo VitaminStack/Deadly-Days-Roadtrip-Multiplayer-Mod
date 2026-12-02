@@ -7,7 +7,7 @@
 #include "Game/RemoteP2Policy.h"
 #include "Game/WorldAdapter.h"
 
-// coop-schwierigkeit: Schwierigkeit nach Spielerzahl wie im lokalen Koop, Regeln in docs/faelle/coop-schwierigkeit.md.
+// coop-schwierigkeit: Schwierigkeit nach Spielerzahl wie im lokalen Koop, Regeln in docs/themen/GEGNER_UND_BOSSE.md.
 // Das Spiel skaliert über UDDBlueprintFunctions::GetSharedPlayerCount, das ohne Koop-Modus 1 liefert. Die Mod ersetzt den Wert nur
 // an den Aufrufstellen der Gefahrstufe und der XP-Schwelle, nur beim Host. Ohne Spielzugriff, damit testbar.
 namespace Game::CoopScaling

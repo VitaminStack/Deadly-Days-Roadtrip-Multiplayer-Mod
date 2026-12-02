@@ -1,4 +1,4 @@
-// coop-schwierigkeit: Schwierigkeit nach Spielerzahl beim Host (CoopScalingPolicy.h, docs/faelle/coop-schwierigkeit.md).
+// coop-schwierigkeit: Schwierigkeit nach Spielerzahl beim Host (CoopScalingPolicy.h, docs/themen/GEGNER_UND_BOSSE.md).
 // Ein Hook an UDDBlueprintFunctions::GetSharedPlayerCount ersetzt den Wert nur an den Aufrufstellen der Gefahrstufe und der
 // XP-Schwelle, erkannt an der Rücksprungadresse. Loot und Inventarraster rufen dieselbe Funktion und behalten den Wert des Spiels.
 // Den Aufschlag ab drei Spielern setzt der Tick über die native ThreatLevel.AddAdditionalModifier, die auch die Neuberechnung

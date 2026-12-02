@@ -15,7 +15,6 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | Kennung | Prio | Phase | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
 | `wiedereintritt-airdrop-pause` | P1 | [Problem](#probleme) | parallel | wenig |
-| `coop-schwierigkeit` | P1 | [Verbesserung](#verbesserungen) | parallel | mittel |
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
 | `opt-dash-ruecksprung-host` | P2 | [Problem](#probleme) | parallel | wenig |
@@ -40,7 +39,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 | `coop-spielstand` | P2 | [Verbesserung](#verbesserungen) | parallel | viel |
 | `coop-inventar-geteilt` | P2 | [Verbesserung](#verbesserungen) | zentral | viel |
 
-**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 18, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
+**Bestätigungstests ausstehend (nur Info, blockiert nichts):** 19, siehe [docs/ERLEDIGT.md](docs/ERLEDIGT.md#bestätigungstests-ausstehend).
 <!-- frei:end -->
 
 ## Probleme
@@ -61,7 +60,6 @@ Neue Funktionen, Feinschliff und Release. Jede Zeile nennt ihre Abnahme („Fert
 
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
-| `coop-schwierigkeit` | P1 | Die Schwierigkeit zu zweit nach Spielerzahl skalieren. Das Spiel skaliert im lokalen Koop über `GetSharedPlayerCount`, vor allem die Gefahrstufe (Levelanteil mal Wurzel der Spielerzahl), dazu XP-Schwelle und Loot; online liefert es 1, weil der Koop-Modus aus bleibt. **Fertig, wenn** online die Regeln der Fallakte gelten (Gefahrstufe wie im lokalen Koop, ab drei Spielern +10 % je weiterem Spieler, XP-Schwelle ×2 ab zwei Spielern), nur der Host sie bucht, solo alles unverändert bleibt und ein Test auf zwei PCs Gefahrstufe und XP-Schwelle im Log zeigt. **Einstieg** [Fallakte](docs/faelle/coop-schwierigkeit.md) | parallel | mittel |
 | `coop-inventar-konzept` | P1 | Das native geteilte Koop-Inventar ohne Mod untersuchen (lokaler Koop mit zwei Controllern auf einem PC) und daraus das Konzept für das geteilte Inventar online für zwei bis vier Spieler schreiben. Was andere Aufgaben schon gebaut oder festgelegt haben, übernimmt und prüft das Konzept. **Fertig, wenn** `docs/themen/INVENTAR_UND_HANDEL.md` Datenmodell, Wirkregeln über Bereichsgrenzen und native Andockpunkte mit Belegt/Vermutung nennt, das Konzept in `docs/` die Fragen des Architekturprinzips beantwortet und das Team es freigegeben hat. **Einstieg** [Details](docs/OPTIONEN.md#coop-inventar-konzept) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | Geteiltes Inventar für zwei Spieler online: ein gemeinsamer Rucksack mit einem Bereich je Spieler, samt Airdrop-Wahl, Itemsäcken, Werkbank, Lager und Rundenende. Fehlende Festlegungen (Datenmodell, wer bucht, Umschalter zwischen den Modi) trifft die Aufgabe selbst und hält sie in `docs/themen/INVENTAR_UND_HANDEL.md` fest. Vorhandenes übernimmt und prüft sie. **Fertig, wenn** auf zwei PCs ein Run von Tag 1 bis Tag 4 im geteilten Inventar ohne Absturz und ohne Desync-Befund läuft, ein Unterstützungs-Item im Bereich von Spieler A die Waffe von Spieler B bei beiden mit gleichen Werten verstärkt und ein Run bis Tag 2 mit eigenen Inventaren wie in Release 1.0 läuft. **Einstieg** [Details](docs/OPTIONEN.md#coop-inventar-zwei) | zentral | viel |
 | `dev-flugschreiber-korrekturen` | P2 | Der Flugschreiber (Dev-Build, Abschnitt Flugschreiber in `docs/TESTING.md`) reicht nicht, um die Rücksprünge und Ausflüge aus `opt-kamera-ruck` einer Ursache zuzuordnen: keine harten Korrekturen, Orte aus `RelativeLocation` statt Weltposition, Blickort aus dem Kamera-Actor, `live_analyze.py` ohne Ausflüge und Unterlage, Unterlage nur als Klassenname, Eigenzeit-Spitzen bis 7,7 ms, keine Erinnerung an F9 und Client-Aufzeichnung. **Fertig, wenn** alle Punkte der [Fallakte](docs/faelle/dev-flugschreiber-korrekturen.md) erledigt sind und ein Test mit zwei Instanzen und `-NetProfile Schlecht` Korrekturen beim Dodge des Clients belegt. | zentral | wenig |
