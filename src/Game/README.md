@@ -87,7 +87,7 @@ bei allen Patches oder keinem.
 
 | Datei | Seite | Inhalt |
 |---|---|---|
-| `PlayerPatches.cpp` | Host | Spawn und Spielerindex ohne `LocalPlayer`, Loot- und Gegner-Spawner ohne Spieler, `SpawnedPlayers` bei Registrierung und Controller-Tausch, Abgleich je Sekunde als Rückfall, Client-Position annehmen, Busplatz schont alle Spielerfiguren, Run-Ende ohne `LocalPlayer` |
+| `PlayerPatches.cpp` | Host | Spawn und Spielerindex ohne `LocalPlayer`, Loot- und Gegner-Spawner ohne Spieler, `SpawnedPlayers` bei Registrierung und Controller-Tausch, Abgleich je Sekunde als Rückfall, Client-Position annehmen, Busplatz schont nur Figuren am Bus, Run-Ende ohne `LocalPlayer` |
 | `ClientPatches.cpp` | Client | Refresh, Attribut-Tick, AttributeSet-Suche, Kartengenerator-Schritt, Figurenkomponente und ThreatLevel ohne Host-Objekte; Exp-Aggregation wartet auf AttributeSets; Blockaden nur beim Host; NetGUID-Pfade bleiben; SneakApproach wartet auf Mesh und PlayerState; keine lokale PowerUp-Kopie; `UReaperComponent.BeginPlay` bindet ohne GameMode nicht und der `AReaperSpawner` des Clients erzeugt keinen eigenen Sensenmann (Sensenmann des Hosts beim Client, [Befund](../../docs/archive/GAME_ANALYSIS.md#client-absturz-am-sensenmann-karte-nach-labyrinth-absturz)); Niederlage entscheidet der Host (`run-ende`), Client schaltet seine Rundenübersicht auf das Run-Ende um; der Run-Stand gehört dem Host, ein Netz-Client führt `URunPersistencyManager.OnRoundChanged` und `ResavePersistable` nicht aus (`client-runstand-abbruch`); Nacht ohne Gefahr |
 | `MovementPatches.cpp` | beide | Client: eigene Figur übernimmt das Lauftempo aus dem replizierten Attribut `MovementSpeed` und dodgt bei HP 0 nicht ([Tod des Clients](../../docs/archive/GAME_ANALYSIS.md#tod-des-clients-tod-client)), eigene Figur bekommt nach haengendem Dodge Reibung und Schwerkraft zurueck, fremde Figur folgt dem replizierten Ort bei unbekannter Unterlage oder fehlendem Modus. Host: Richtung des Client-Dodges aus der Meldung des Clients (`0x500`, Schlüssel der Aktivierung), Schätzung nur als Rückfall; [Dodge](../../docs/archive/GAME_ANALYSIS.md#dodge-des-clients-beim-host-ausweichen-client), [Zwei-PC-Befund und Fix](../../docs/archive/GAME_ANALYSIS.md#dodge-im-zwei-pc-test-dodge-client-live) |
 | `CameraPatches.cpp` | Client | Kamera-Spieler aus der `PlayerArray` statt aus dem GameMode, Bodenfix, gemeinsame Kamera als ViewTarget je Sekunde; Bewegungs-Restrictor ohne GameState stürzt nicht ab und bekommt ihn nachgetragen, siehe [Restrictor](../../docs/archive/GAME_ANALYSIS.md#client-absturz-im-restrictor-tick-absturz) |
@@ -540,11 +540,11 @@ Host-Prüfung und Buchung, Schrott), `InventoryEdit.cpp` (`RepairItem` lokal, Zu
   wie die erste Aufwertung (`BeginLagerEdit`). Darin laufen die Entfern-RPCs lokal (das Item wird nicht zerstört), `RepairItem` lokal
   (`Broken` wird heil, das Item lässt sich sofort ablegen). Gutschrift und Abzug des Panels sind nur Vorschau.
 - **Geteilt:** Der Edit (`0x303`) trägt je Item den Zustand kaputt; verkauft steht schon als `RemoveContext` drin. Dazu schickt der Host
-  seinen Schrott (`0x309`), der Client übernimmt ihn außerhalb einer Bearbeitung. So stimmt auch die native Vorprüfung beim Client.
-- **Entscheidet:** Der Host. Vor jeder Änderung prüft er jede Aktion am eigenen Bild: verkauft nur ein Ausgangs-Item ohne
-  Belohnungsflag, repariert nur ein bei ihm kaputtes Item, nie heil zu kaputt. Preise rechnet er selbst, `TradeBalance` prüft den
-  Schrott (erst Verkäufe, dann Reparaturen). Dann führt der Plan die nativen Funktionen aus: `RepairItem` vor dem Ablegen, Verkauf als
-  Entfernen mit `SoldForScrap`. Erst danach bucht er einmal mit `AddAmount` (`Handel: … gebucht`).
+  seinen Schrott (`0x309`), der Client übernimmt ihn außerhalb einer Bearbeitung. So stimmt die native Vorprüfung beim Client.
+- **Entscheidet:** Der Host. Vor jeder Änderung prüft er am eigenen Bild: verkauft nur ein Ausgangs-Item ohne
+  Belohnungsflag oder ein im Edit neues, repariert nur ein bei ihm kaputtes Item, nie heil zu kaputt.
+  Preise rechnet er selbst, `TradeBalance` prüft den Schrott (erst Verkäufe, dann Reparaturen). Dann führt der Plan die Funktionen aus:
+  `RepairItem` vor dem Ablegen, Verkauf als Entfernen mit `SoldForScrap`. Erst danach bucht er einmal mit `AddAmount` (`Handel: … gebucht`).
 - **Ablehnung:** Der Client rollt wie bei jedem Edit zurück; reparierte Items setzt er wieder kaputt (`StepKind::Break`, nur lokal),
   verkaufte kommen zurück. Den Schrott gleicht danach der nächste Stand des Hosts an.
 - **Außerhalb einer Bearbeitung** verwirft der Client `HandleItemSold` und `RepairItem` (Warnung im Log), der Host verwirft ein direktes

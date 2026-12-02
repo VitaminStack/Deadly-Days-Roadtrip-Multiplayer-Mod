@@ -13,6 +13,17 @@ TEST_CASE("Boden am Bus zählt nur nahe unter dem Busort")
     CHECK_FALSE(FloorAtBus(true, 50, 51 + BusFloorProbeAbove));
 }
 
+TEST_CASE("Nur Spielerfiguren nahe am Bus kommen auf die Schonliste der Freiräumung")
+{
+    // Zweite Figur neben der ersten am Bus, auch übereinander gesetzt.
+    CHECK(KeepFigureAtBus(0, 0, 0));
+    CHECK(KeepFigureAtBus(-250, -250, 40));
+    CHECK(KeepFigureAtBus(BusKeepFigureRange, 0, 0));
+    // Gemessen im Labyrinth: Client-Figur beim Busplatz des Hosts noch am Startpunkt (3467, -399, 952), Bus bei (-250, 9350, 50).
+    CHECK_FALSE(KeepFigureAtBus(3467 - -250, -399 - 9350, 952 - 50));
+    CHECK_FALSE(KeepFigureAtBus(0, 0, BusKeepFigureRange + 1));
+}
+
 TEST_CASE("Halten am Bus nur ohne Boden und höchstens bis zur Grenze laufender Weltzeit")
 {
     // Boden schon beim Busplatz und Welt läuft: nie halten, Verhalten wie ohne Mod.

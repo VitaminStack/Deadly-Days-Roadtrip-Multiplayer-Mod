@@ -215,7 +215,10 @@ ab und nach so vielen Millisekunden wieder ein, wie bei einem Boden, der spät k
 Testschalter …`. Die Mod hält die eigene Figur dann am Busort, bis Boden da ist, höchstens 5 s laufende Weltzeit. `DDCOOP_TEST_CLIENT_BUS_HOLD_OFF=1`
 schaltet das Halten für den Gegentest ab; mit 1500 ms fällt die Figur dann durch die Karte. Der Host ignoriert beide Schalter. Die
 Zeilen `Busboden: …` zeigen bei Host und Client in jeder Zone Boden, Ort, Modus, Fallgeschwindigkeit und Weltzeit am Busplatz und in
-den Frames danach.
+den Frames danach. `Busplatz: geschont … bei (…), Kugel Radius …` nennt je geschontem Actor Ort und Kugel, um die die Freiräumung
+räumt, `Freiräumung zerstörte N von M Actors` was sie zerstört hat, `Spielerfigur bei (…) fern vom Bus, nicht auf der Schonliste` eine
+Figur, die die Mod deshalb nicht schont. `DDCOOP_TEST_BUS_ALL_FIGURES=1` schont wie früher alle Spielerfiguren, bei Host und Client,
+für den Gegentest.
 
 Der Client beginnt seine Kartenerzeugung erst, wenn seine eigene Figur in der PlayerArray steht, höchstens 10 s nach dem Aufruf des
 Spiels (`busplatz-vor-figur`). Log: `Karte: Client wartet auf seine eigene Figur …`, dann `Karte: eigene Figur nach … ms da`. Beim
@@ -278,7 +281,7 @@ Send-SpikeCommand <client-pid> '!shop call WP_PauseMenu_C ContinueReturnToMainMe
 Mission `!finish` beim Host, rund 7 s warten, dann die Rundenübersicht beim Client und beim Host schließen
 (`!shop call WP_Round_Stats_C BndEvt__WP_Round_Stats_ContinueButton_K2Node_ComponentBoundEvent_6_OnClickResponse__DelegateSignature`).
 Im Lager je Instanz `!shop panels` senden: Das Spike-Log nennt je Panel Index und Adresse. Bestätigt wird nur das Panel, dessen
-Outer-Kette `WI_BusScreen_C` enthält (Outer bei `+0x20` aus dem Speicher lesen, der Index wechselt je Tag), mit `!shop confirm <n>`,
+Outer-Kette `WI_BusScreen_C` enthält (`!shop panels` nennt die Kette, der Index wechselt je Tag), mit `!shop confirm <n>`,
 erst beim Host, dann beim Client. Danach meldet `Test-RouteMap` die Routenkarte. Den nächsten Knoten trifft `callat <n>` mit
 wechselndem Index (gesehen 0, 1, 7, 9, 15, 16): der Reihe nach senden, bis im Mod-Log des Hosts eine neue Zeile „Reise umgeleitet“
 steht. Das Boss-Profil für den Testschalter heißt
@@ -291,7 +294,8 @@ und `!shop confirm <n>` am Panel, dessen Outer-Kette `WI_MerchantPanel_C` enthä
 **Werkbank-Rezepte ohne Eingaben** (gemessen am 28.11.2026 auf `26786272`, `lager-rezepte-client`): Zutaten beim Host mit
 `!give <ItemData> <Rarity>` (geht an jedes Spielerinventar), `!shop recipes` listet die 20 Rezepte mit Zutaten und Vorgaben. Im Lager
 nach `!finish` beim Client `!shop craft <ItemData der Ausgabe>` je Rezept, dazu `!shop upgrade` für Ablegen; alles bleibt eine
-Bearbeitung bis `!shop confirm <n>`. Die Seltenheiten im eigenen Inventar zeigt `!shop list`.
+Bearbeitung bis `!shop confirm <n>`. Die Seltenheiten im eigenen Inventar zeigt `!shop list`. `!shop sell <n>` verkauft das n-te Item dieser Liste
+wie der Verkaufen-Knopf (`aufwertung-verkauf`: `!shop upgrade`, dann `!shop sell` auf die Ausgabe, dann bestätigen).
 Gezielt (gemessen am 01.12.2026): `!shop list` nennt je Item den Platz, `!shop upgrade <a> <b>` legt genau diese zwei zusammen, `!shop repair <n>`
 repariert genau dieses, `!shop craft <ItemData> <a> <b> [<c>]` nimmt genau diese Zutaten, ohne sie zu prüfen. `!shop bench <n> <ItemData>` bedient
 dagegen die Werkbank des Spiels am Panel `n`: Rezept anzeigen, automatisch füllen, fertigen; hier wählt und prüft das Spiel die Zutaten.

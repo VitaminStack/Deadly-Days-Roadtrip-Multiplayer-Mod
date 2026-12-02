@@ -368,10 +368,11 @@ inline Edit Diff(const std::vector<ItemState>& Base, const std::vector<ItemState
 }
 
 // Prüft einen Edit ohne Spielzustand: Grenzen, eindeutige Quellen, Belohnung nur mit Wahl, keine doppelt belegten Felder.
-// Aufwertungen: Jede Eingabe ist ein im Edit entferntes Item, die Belohnung oder eine frühere, wieder verbrauchte Ausgabe
-// und wird nur einmal verbraucht. Käufe: Jedes gekaufte Item hat seine eigene Quelle, ist heil und entweder vorhanden oder
-// Eingabe einer Aufwertung; verkaufen lässt es sich im selben Edit nicht. Liefert den Grund der ersten Verletzung fürs Log,
-// nullptr bei einem gültigen Edit.
+// Aufwertungen: Jede Eingabe ist ein im Edit entferntes, nicht verkauftes Item, die Belohnung oder eine frühere, wieder verbrauchte
+// Ausgabe und wird nur einmal verbraucht. Käufe: Jedes gekaufte Item hat seine eigene Quelle und ist heil. Was im Edit entsteht
+// (Ausgabe, Kauf, Kopie), ist danach vorhanden, Eingabe einer späteren Aufwertung oder verkauft (aufwertung-verkauf, seit
+// Mod-Version 32; das Spiel lässt ein eben aufgewertetes, gekauftes oder kopiertes Item sofort verkaufen). Liefert den Grund der
+// ersten Verletzung fürs Log, nullptr bei einem gültigen Edit.
 inline const char* Malformed(const Edit& Value)
 {
     if (Value.Items.size() > MaxItems || Value.NewSlots.size() > MaxNewSlots || Value.Choice.value_or(uint8_t{0}) >= 8 ||
@@ -418,8 +419,8 @@ inline const char* Malformed(const Edit& Value)
             return "Kauf: Name oder Preis ungültig";
         if (Next.Output.Source != PurchaseSource(K) || Next.Output.DataHash != NameHash(Next.Data))
             return "Kauf: Item passt nicht";
-        if (Next.Output.Broken || IsSold(Next.Output))
-            return "Kauf: Item kaputt oder verkauft";
+        if (Next.Output.Broken)
+            return "Kauf: Item kaputt";
         if (Next.Output.RemoveContext > MaxRemoveContext || (Next.Output.Present && Next.Output.RemoveContext != 0))
             return "Kauf: Entfernen-Kontext ungültig";
         if (const char* Why = Placement(Next.Output))
@@ -436,8 +437,6 @@ inline const char* Malformed(const Edit& Value)
         const auto Same = std::find_if(Value.Items.begin(), Value.Items.end(), [&](const ItemState& Item) { return Item.Source == Next.Original; });
         if (Same != Value.Items.end() && Same->DataHash != Next.Output.DataHash)
             return "Kopie: Daten weichen vom Original ab";
-        if (IsSold(Next.Output))
-            return "Kopie: Item verkauft";
         if (Next.Output.RemoveContext > MaxRemoveContext || (Next.Output.Present && Next.Output.RemoveContext != 0))
             return "Kopie: Entfernen-Kontext ungültig";
         if (const char* Why = Placement(Next.Output))
@@ -454,8 +453,9 @@ inline const char* Malformed(const Edit& Value)
             return "Aufwertung: Ausgabe passt nicht";
         if (const char* Why = Placement(Next.Output))
             return Why;
-        if (IsSold(Next.Output))
-            return "Aufwertung: Ausgabe verkauft";
+        // aufwertung-verkauf: Der Kontext geht beim Host in RemoveFromInventory, seit die Ausgabe verkauft sein darf.
+        if (Next.Output.RemoveContext > MaxRemoveContext || (Next.Output.Present && Next.Output.RemoveContext != 0))
+            return "Aufwertung: Entfernen-Kontext der Ausgabe ungültig";
         for (const uint16_t Input : Next.Inputs)
         {
             if (!Consumed.insert(Input).second)
@@ -467,6 +467,8 @@ inline const char* Malformed(const Edit& Value)
                     return "Aufwertung: Eingabe aus unbekanntem Kauf";
                 if (Value.Purchases[From].Output.Present)
                     return "Aufwertung: gekauftes Item noch vorhanden";
+                if (IsSold(Value.Purchases[From].Output))
+                    return "Aufwertung: Eingabe verkauft";
                 continue;
             }
             if (IsCopySource(Input))
@@ -476,6 +478,8 @@ inline const char* Malformed(const Edit& Value)
                     return "Aufwertung: Eingabe aus unbekannter Kopie";
                 if (Value.Copies[From].Output.Present)
                     return "Aufwertung: kopiertes Item noch vorhanden";
+                if (IsSold(Value.Copies[From].Output))
+                    return "Aufwertung: Eingabe verkauft";
                 continue;
             }
             if (Input >= UpgradeSourceBase && Input != ChoiceSource)
@@ -485,6 +489,8 @@ inline const char* Malformed(const Edit& Value)
                     return "Aufwertung: Eingabe aus späterer Aufwertung";
                 if (Value.Upgrades[From].Output.Present)
                     return "Aufwertung: verbrauchte Ausgabe noch vorhanden";
+                if (IsSold(Value.Upgrades[From].Output))
+                    return "Aufwertung: Eingabe verkauft";
                 continue;
             }
             const auto It = std::find_if(Value.Items.begin(), Value.Items.end(), [&](const ItemState& Item) { return Item.Source == Input; });
@@ -496,19 +502,37 @@ inline const char* Malformed(const Edit& Value)
                 return "Aufwertung: Eingabe verkauft";
         }
     }
-    // Ein gekauftes Item verschwindet nur als Eingabe einer Aufwertung.
+    // Ein gekauftes oder kopiertes Item verschwindet nur als Eingabe einer Aufwertung oder verkauft.
     for (size_t K = 0; K < Value.Purchases.size(); ++K)
-        if (!Value.Purchases[K].Output.Present && !Consumed.contains(PurchaseSource(K)))
-            return "Kauf: Item verschwunden ohne Aufwertung";
+        if (!Value.Purchases[K].Output.Present && !Consumed.contains(PurchaseSource(K)) && !IsSold(Value.Purchases[K].Output))
+            return "Kauf: Item verschwunden ohne Aufwertung oder Verkauf";
     for (size_t K = 0; K < Value.Copies.size(); ++K)
-        if (!Value.Copies[K].Output.Present && !Consumed.contains(CopySource(K)))
-            return "Kopie: Item verschwunden ohne Aufwertung";
+        if (!Value.Copies[K].Output.Present && !Consumed.contains(CopySource(K)) && !IsSold(Value.Copies[K].Output))
+            return "Kopie: Item verschwunden ohne Aufwertung oder Verkauf";
     return nullptr;
 }
 
 inline bool WellFormed(const Edit& Value)
 {
     return Malformed(Value) == nullptr;
+}
+
+// aufwertung-verkauf, Host: Quellen der im Edit entstandenen Items, die der Client im selben Edit verkauft hat, in der Reihenfolge
+// Ausgaben, Käufe, Kopien. Der Host legt sie erst an und verkauft sie dann; den Preis liest er von seiner neuen Instanz. Im Live-Test am
+// 02.12.2026 verwarf der Client eine Bearbeitung mit drei Aufwertungen ganz, weil er danach eine Ausgabe verkauft hatte.
+inline std::vector<uint16_t> SoldCreated(const Edit& Value)
+{
+    std::vector<uint16_t> Result;
+    for (size_t K = 0; K < Value.Upgrades.size(); ++K)
+        if (IsSold(Value.Upgrades[K].Output))
+            Result.push_back(UpgradeSource(K));
+    for (size_t K = 0; K < Value.Purchases.size(); ++K)
+        if (IsSold(Value.Purchases[K].Output))
+            Result.push_back(PurchaseSource(K));
+    for (size_t K = 0; K < Value.Copies.size(); ++K)
+        if (IsSold(Value.Copies[K].Output))
+            Result.push_back(CopySource(K));
+    return Result;
 }
 
 // Sources, die eine Aufwertung verbraucht. Der Host entfernt sie nicht selbst, das macht UpgradeItems.

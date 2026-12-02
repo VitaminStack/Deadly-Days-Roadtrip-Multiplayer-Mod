@@ -2344,12 +2344,41 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
         Originals.push_back(Found);
         Core::Log::Info("Handel: Kopie {} geprüft, {} für {}", K + 1, Memory::NameOf(Pointer(Found + ItemData)), Next.Cost);
     }
-    const bool Trades = !Sells.empty() || !Repairs.empty() || !Value.Purchases.empty() || !Value.Copies.empty();
+    // aufwertung-verkauf: Verkaufte Ausgaben, Käufe und Kopien gibt es beim Prüfen noch nicht. Ihr Erlös geht geschätzt in die Prüfung ein
+    // (Verkaufspreis der Art beim Host, bei Kopien der des Originals), sonst lehnte der Host ab, wenn der Client mit dem Erlös repariert
+    // oder gekauft hat. Gebucht wird später der Preis der angelegten Instanz. Ohne Preis zählt die Schätzung 0.
+    const std::vector<uint16_t> SoldNew = SoldCreated(Value);
+    std::vector<int32_t> Estimates;
+    if (!SoldNew.empty())
+    {
+        std::vector<Game::Rewards::ChoiceItem> Names;
+        for (const Upgrade& Next : Value.Upgrades)
+            if (IsSold(Next.Output))
+                Names.push_back({{}, Next.Data, Next.Rarity, false});
+        const auto SoldKinds = Names.empty() ? std::vector<std::pair<uintptr_t, uintptr_t>>{} : ResolveChoices(Names);
+        size_t Upgraded = 0;
+        for (const uint16_t Source : SoldNew)
+        {
+            int32_t Price = -1;
+            if (IsPurchaseSource(Source))
+                Price = BaseSellPrice(Wares[Source - PurchaseSourceBase].first, Wares[Source - PurchaseSourceBase].second);
+            else if (IsCopySource(Source))
+                Price = SellPrice(Originals[Source - CopySourceBase]);
+            else if (Upgraded < SoldKinds.size())
+            {
+                Price = BaseSellPrice(SoldKinds[Upgraded].first, SoldKinds[Upgraded].second);
+                ++Upgraded;
+            }
+            Estimates.push_back(std::clamp(Price, 0, MaxPrice));
+            Core::Log::Info("Handel: Verkauf des im Edit {} entstandenen Items {:#x} geschätzt für {}", Value.Id, Source, Estimates.back());
+        }
+    }
+    const bool Trades = !Sells.empty() || !Repairs.empty() || !Value.Purchases.empty() || !Value.Copies.empty() || !Estimates.empty();
     const uintptr_t Wallet = Trades ? ScrapWallet() : 0;
     if (Trades)
     {
         const std::optional<int32_t> Have = ScrapAmount(Wallet);
-        std::vector<int32_t> SellPrices, RepairPrices, BuyPrices;
+        std::vector<int32_t> SellPrices = Estimates, RepairPrices, BuyPrices;
         for (const Purchase& Next : Value.Purchases)
             BuyPrices.push_back(Next.Cost);
         for (const Copy& Next : Value.Copies)
@@ -2556,6 +2585,16 @@ Game::InventoryEdit::Verdict ApplyClientEdit(uint64_t Peer, const Game::Inventor
             Targets.push_back(Copied[K]);
             Goal.push_back(Value.Copies[K].Output);
             Goal.back().Broken = IsBroken(Copied[K]); // den Zustand gibt die Kopie des Hosts vor, eine Reparatur gibt es hier nicht
+        }
+    // aufwertung-verkauf: Verkaufte Ausgaben, Käufe und Kopien stehen mit ihrem Endstand (verkauft) in Goal; Apply entfernt sie mit
+    // SoldForScrap. Gutgeschrieben wird unten wie jeder Verkauf, mit dem Preis der Instanz vor dem Entfernen. Fehlt eine Instanz, ist Ok
+    // schon falsch (Kauf, Kopie oder Aufwertung misslang) und es gibt nichts gutzuschreiben.
+    for (size_t i = 0; i < SoldNew.size(); ++i)
+        if (const uintptr_t Item = Live.contains(SoldNew[i]) ? Live[SoldNew[i]] : 0; Alive(Item))
+        {
+            Sells.push_back({Item, std::max(SellPrice(Item), 0)});
+            Core::Log::Info("Handel: im Edit {} entstandenes Item {:#x} ({}) wird verkauft für {}, geschätzt {}", Value.Id, SoldNew[i],
+                            Memory::NameOf(Pointer(Item + ItemData)), Sells.back().Price, Estimates[i]);
         }
     const std::vector<SlotInfo> Now = SlotsOf(Inventory);
     std::vector<ItemState> Current;
