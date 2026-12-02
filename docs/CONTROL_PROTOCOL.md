@@ -16,7 +16,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 | `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18, bis 120 Aufwertungen seit `ModVersion` 25 | `Sync/Inventory/RewardState.h` |
 | `0x400` Karte | `0x400` Karte, `0x401` Rundenende, `0x402` Rundenwerte (seit `ModVersion` 19), `0x403` Route (seit `ModVersion` 20) | `Sync/World/MapState.h`, `Sync/World/RouteState.h` |
 | `0x500` Bewegung | `0x500` Dodge-Richtung | `Sync/MovementState.h` |
-| `0x600` Entwickler | `0x600` Anfrage; Aktionen 8 bis 18 (Airdrop-Aufnahme, Spielerwerte) seit `ModVersion` 30 ([Dev-Schalter](#dev-schalter-airdrop-aufnahme-und-spielerwerte-mod-kompatibilität-30)) | `Sync/DevState.h` |
+| `0x600` Entwickler | `0x600` Anfrage; Aktionen 8 (Airdrop-Aufnahme) und 9 (Spielerwert setzen) seit `ModVersion` 30 ([Dev-Schalter](#dev-schalter-airdrop-aufnahme-und-spielerwerte-mod-kompatibilität-30)) | `Sync/DevState.h` |
 | `0x700` Pause | `0x700` Pausemenü | `Sync/Players/PauseState.h` |
 | `0x800` Figur | `0x800` Charakterwahl als Liste (Spielerkennung, Name), seit `ModVersion` 17 | `Sync/Players/CharacterState.h` |
 | `0x900` Warnanzeigen | `0x900` Anzeige, Arten 5 bis 7 für Anzeigen aus der Niagara-Bibliothek (seit `ModVersion` 24) | `Sync/Enemies/TelegraphState.h` |
@@ -458,12 +458,13 @@ Ort. Es entscheidet der Host. Ein verlorenes Paket kostet Blut, keine Wiederholu
 ## Dev-Schalter Airdrop-Aufnahme und Spielerwerte (Mod-Kompatibilität 30)
 
 Entwicklerwerkzeug im Dev- und Stats-Tab, Code in `src/Game/DevAdapter.cpp`, `src/Game/AirdropPatches.cpp` und `src/Sync/DevState.h`.
-Keine neue Nachricht: `0x600` nimmt vom Client zusätzlich die Aktionen 8 (`ToggleAirdropPickup`) und 9 bis 18 (Spielerwerte hoch und
-runter, `DevPolicy::StatOf`) an, je ein Byte ohne Ziel. Die Aktionen 6 und 7 (Bedrohung) lehnt der Host weiter ab. Ein Host mit
-Version 29 lehnt 8 bis 18 ab, deshalb steigt die Version.
+Keine neue Nachricht: `0x600` nimmt vom Client zusätzlich die Aktion 8 (`ToggleAirdropPickup`, ein Byte) und die Aktion 9
+(`SetStat`, 6 Byte) an. `SetStat` trägt nach dem Aktionsbyte die Nummer des Werts (1 Byte, 0 bis 13 wie `DevPolicy::Stat`) und den
+neuen Wert (float, 4 Byte). Der Host prüft mit `DevPolicy::ValidStatValue`: endlich, 0 bis 1 000 000, Projektile ganzzahlig 1 bis 64.
+Die Aktionen 6 und 7 (Bedrohung) lehnt der Host weiter ab. Ein Host mit Version 29 lehnt 8 und 9 ab, deshalb steigt die Version.
 
-Die Spielerwerte schreibt der Host an der Figur des Anfragenden: Attribute am PlayerState roh (Basis- und aktueller Wert), die zum
-Client replizieren, und die Projektilanzahl im Waffendaten-Asset der Fernwaffen, das alle mit derselben Waffe teilen. Keine Antwort; die
+Den Wert schreibt der Host an der Figur des Anfragenden: Attribute am PlayerState roh (Basis- und aktueller Wert), die zum Client
+replizieren, und die Projektilanzahl im Waffendaten-Asset der Fernwaffen, das alle mit derselben Waffe teilen. Keine Antwort; die
 Anzeige liest jede Seite selbst.
 
 Der Host führt je Figur eine Sperre (Adresse und Platz mit Serial im Objekt-Array, eine neue Figur nach der Reise beginnt ohne).

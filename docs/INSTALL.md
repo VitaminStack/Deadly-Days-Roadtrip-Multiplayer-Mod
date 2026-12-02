@@ -50,7 +50,7 @@ borderless mode, exclusive fullscreen hides the window.
 - Or start the game, press `F8`, paste the lobby ID into the field and click **Join**.
 
 **Leave** ends the session. Only Steam friends of the host can join, and only with the same mod version.
-Do not use the **Dev** tab in a real run: its buttons and the keys Numpad 1 to 8 (NumLock on) spawn XP, items and zombies and switch godmode and airdrop pickup. The **Stats** tab changes fire rate, damage, projectiles, XP gain and loot radius.
+Do not use the **Dev** tab in a real run: its buttons and the keys Numpad 1 to 8 (NumLock on) spawn XP, items and zombies and switch godmode and airdrop pickup. The **Stats** tab sets player values such as fire rate, damage, projectiles, XP gain and loot radius.
 
 ## Known issues in 1.0.1
 

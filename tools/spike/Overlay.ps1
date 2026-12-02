@@ -7,14 +7,15 @@
 #   Overlay.ps1 Host invite           Freundesliste im Steam-Overlay oeffnen
 #   Overlay.ps1 Host mode -Mode Shared  Koop-Modus fuer die naechste Lobby (nur ohne Sitzung, ausserhalb eines Runs), ueber den Testkanal
 #   Overlay.ps1 Host dev -Button Pickup Knopf im Dev-Tab (Xp, Tank, Godmode, Zombies, Item, ThreatUp, ThreatDown, Pickup)
-#                                       oder im Stats-Tab (FireRateUp, FireRateDown, ... LootRadiusDown)
+#   Overlay.ps1 Host stat -Stat 2 -Value 5  Spielerwert im Stats-Tab setzen (Nummer wie UI::DevStatNames, 0 Fire rate, 2 Projectiles)
 param(
     [Parameter(Mandatory)][ValidateSet('Host', 'Client')][string]$Role,
-    [Parameter(Mandatory)][ValidateSet('status', 'create', 'join', 'leave', 'invite', 'mode', 'dev')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('status', 'create', 'join', 'leave', 'invite', 'mode', 'dev', 'stat')][string]$Action,
     [string]$LobbyId,
     [ValidateSet('Own', 'Shared')][string]$Mode,
-    [ValidateSet('Xp', 'Tank', 'Godmode', 'Zombies', 'Item', 'ThreatUp', 'ThreatDown', 'Pickup',
-        'FireRateUp', 'FireRateDown', 'DamageUp', 'DamageDown', 'ProjectilesUp', 'ProjectilesDown', 'XpGainUp', 'XpGainDown', 'LootRadiusUp', 'LootRadiusDown')][string]$Button,
+    [ValidateSet('Xp', 'Tank', 'Godmode', 'Zombies', 'Item', 'ThreatUp', 'ThreatDown', 'Pickup')][string]$Button,
+    [ValidateRange(0, 13)][int]$Stat = -1,
+    [string]$Value,
     [switch]$Json
 )
 $ErrorActionPreference = 'Stop'
@@ -38,11 +39,16 @@ switch ($Action) {
     'dev' {
         if (-not $Button) { throw 'dev braucht -Button.' }
         # Ids wie in src/UI/UI.cpp. Wie ein Klick, ohne Maus; das Ergebnis steht im Log ("Dev: ...").
-        $Ids = @{ Xp = 110; Tank = 111; Godmode = 112; Zombies = 113; Item = 114; ThreatUp = 115; ThreatDown = 116; Pickup = 118
-            FireRateUp = 120; FireRateDown = 121; DamageUp = 122; DamageDown = 123; ProjectilesUp = 124; ProjectilesDown = 125
-            XpGainUp = 126; XpGainDown = 127; LootRadiusUp = 128; LootRadiusDown = 129 }
+        $Ids = @{ Xp = 110; Tank = 111; Godmode = 112; Zombies = 113; Item = 114; ThreatUp = 115; ThreatDown = 116; Pickup = 118 }
         [DDCoopOverlay]::Click((Get-OverlayWindow $ProcessId 5), $Ids[$Button])
         "Dev-Knopf $Button ausgeloest"
+    }
+    'stat' {
+        if ($Stat -lt 0 -or -not $Value) { throw 'stat braucht -Stat und -Value.' }
+        # Eingabefeld 160 + Nummer und Knopf Set 120 + Nummer wie in src/UI/UI.cpp; das Ergebnis steht im Log ("Dev: ...").
+        $Window = Get-OverlayWindow $ProcessId 5
+        [DDCoopOverlay]::SetText($Window, 160 + $Stat, $Value)
+        [DDCoopOverlay]::Click($Window, 120 + $Stat)
     }
     'mode' {
         if (-not $Mode) { throw 'mode braucht -Mode Own oder Shared.' }

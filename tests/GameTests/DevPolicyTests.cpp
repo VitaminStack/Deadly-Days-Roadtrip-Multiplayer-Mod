@@ -1,5 +1,7 @@
 #include <doctest.h>
 
+#include <limits>
+
 #include "Game/DevPolicy.h"
 
 using Game::DevAction;
@@ -61,38 +63,26 @@ TEST_CASE("Dev airdrop pickup block holds per figure and ends with a new figure 
     CHECK_FALSE(Blocked.Contains(0, 0));
 }
 
-TEST_CASE("Dev stat actions map to a stat and a direction")
+TEST_CASE("Dev stat values stay finite and in range")
 {
-    CHECK_FALSE(DevPolicy::StatOf(DevAction::ToggleAirdropPickup));
-    const auto First = DevPolicy::StatOf(DevAction::FireRateUp);
-    REQUIRE(First);
-    CHECK(First->Which == DevPolicy::Stat::FireRate);
-    CHECK(First->Up);
-    const auto Projectiles = DevPolicy::StatOf(DevAction::ProjectilesDown);
-    REQUIRE(Projectiles);
-    CHECK(Projectiles->Which == DevPolicy::Stat::Projectiles);
-    CHECK_FALSE(Projectiles->Up);
-    const auto Last = DevPolicy::StatOf(DevAction::LootRadiusDown);
-    REQUIRE(Last);
-    CHECK(Last->Which == DevPolicy::Stat::LootRadius);
-    CHECK_FALSE(DevPolicy::StatOf(static_cast<DevAction>(19)));
+    using DevPolicy::Stat;
+    const auto Id = [](Stat Which) { return static_cast<uint8_t>(Which); };
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::FireRate), 2.5f));
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::CritChance), 0.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Damage), -1.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Damage), std::numeric_limits<float>::infinity()));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Damage), std::numeric_limits<float>::quiet_NaN()));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::LootRadius), DevPolicy::MaxStatValue * 2));
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::Projectiles), 5.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Projectiles), 0.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Projectiles), 2.5f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Projectiles), 65.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(DevPolicy::StatCount, 1.f));
 }
 
-TEST_CASE("Dev stat values double or halve within bounds")
+TEST_CASE("Dev stat text marks unreadable values")
 {
-    CHECK(DevPolicy::NextStatValue(1.f, true) == 2.f);
-    CHECK(DevPolicy::NextStatValue(450.f, false) == 225.f);
-    CHECK_FALSE(DevPolicy::NextStatValue(0.f, true));
-    CHECK_FALSE(DevPolicy::NextStatValue(DevPolicy::MinStatFactor, false));
-    CHECK_FALSE(DevPolicy::NextStatValue(DevPolicy::MaxStatValue, true));
-    CHECK(DevPolicy::NextProjectileCount(1, true) == 2);
-    CHECK_FALSE(DevPolicy::NextProjectileCount(1, false));
-    CHECK_FALSE(DevPolicy::NextProjectileCount(DevPolicy::MaxProjectiles, true));
-    CHECK_FALSE(DevPolicy::NextProjectileCount(0, true));
-}
-
-TEST_CASE("Dev stats text marks unreadable values")
-{
-    CHECK(DevPolicy::StatsText(2.f, 1.f, std::nullopt, 0.5f, 450.f) ==
-          "Fire rate x2, damage x1, projectiles ?, XP x0.5, loot radius 450");
+    CHECK(DevPolicy::StatText(2.f) == "2");
+    CHECK(DevPolicy::StatText(0.25f) == "0.25");
+    CHECK(DevPolicy::StatText(std::nullopt) == "?");
 }

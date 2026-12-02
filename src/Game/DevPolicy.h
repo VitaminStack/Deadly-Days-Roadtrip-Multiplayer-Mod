@@ -85,49 +85,29 @@ struct BlockedPawns
     }
 };
 
-// Spielerwerte des Tabs "Stats". Die Attribute verdoppeln oder halbieren sich je Knopf, die Projektilanzahl steigt oder sinkt um 1.
-enum class Stat : uint8_t { FireRate, Damage, Projectiles, XpGain, LootRadius };
-struct StatStep
+// Spielerwerte des Tabs "Stats": je Wert ein absoluter neuer Wert (Aktion SetStat). Reihenfolge wie UI::DevStatNames.
+enum class Stat : uint8_t
 {
-    Stat Which;
-    bool Up;
+    FireRate, Damage, Projectiles, CritChance, CritDamage, ReloadTime, MeleeDamage, MeleeSpeed, XpGain, LootRadius,
+    AttractionSpeed, ScrapGain, Luck, PowerupCooldown
 };
-
-// Aktionen 9..18: je Wert erst hoch, dann runter, in der Reihenfolge von Stat.
-constexpr std::optional<StatStep> StatOf(DevAction Action)
-{
-    const int Id = static_cast<int>(Action) - static_cast<int>(DevAction::FireRateUp);
-    if (Id < 0 || Id >= 10)
-        return std::nullopt;
-    return StatStep{static_cast<Stat>(Id / 2), Id % 2 == 0};
-}
-
-inline constexpr float MinStatFactor = 1.f / 1024, MaxStatValue = 1000000.f;
+inline constexpr uint8_t StatCount = 14;
+inline constexpr float MaxStatValue = 1000000.f;
 inline constexpr int32_t MaxProjectiles = 64;
 
-// Neuer Wert eines Attributs, leer wenn er die Grenzen verlassen würde (oder der alte Wert unbrauchbar ist).
-constexpr std::optional<float> NextStatValue(float Current, bool Up)
+// Wert, den der Host für Which übernimmt: endlich, 0 bis MaxStatValue; Projektile ganzzahlig 1 bis MaxProjectiles.
+constexpr bool ValidStatValue(uint8_t Which, float Value)
 {
-    const float Next = Up ? Current * 2 : Current / 2;
-    if (!(Current > 0) || !(Next >= MinStatFactor) || !(Next <= MaxStatValue))
-        return std::nullopt;
-    return Next;
+    if (Which >= StatCount || !(Value >= 0) || !(Value <= MaxStatValue))
+        return false;
+    if (static_cast<Stat>(Which) != Stat::Projectiles)
+        return true;
+    return Value >= 1 && Value <= MaxProjectiles && static_cast<float>(static_cast<int32_t>(Value)) == Value;
 }
 
-constexpr std::optional<int32_t> NextProjectileCount(int32_t Current, bool Up)
+// Anzeige eines gelesenen Werts, "?" wenn er nicht lesbar ist.
+inline std::string StatText(std::optional<float> Value)
 {
-    const int32_t Next = Current + (Up ? 1 : -1);
-    if (Current < 1 || Next < 1 || Next > MaxProjectiles)
-        return std::nullopt;
-    return Next;
-}
-
-// Anzeige im Tab "Stats", "?" für einen nicht lesbaren Wert.
-inline std::string StatsText(std::optional<float> FireRate, std::optional<float> Damage, std::optional<int32_t> Projectiles,
-                             std::optional<float> XpGain, std::optional<float> LootRadius)
-{
-    const auto Value = [](std::optional<float> V) { return V ? std::format("{:g}", *V) : std::string("?"); };
-    return std::format("Fire rate x{}, damage x{}, projectiles {}, XP x{}, loot radius {}", Value(FireRate), Value(Damage),
-                       Projectiles ? std::to_string(*Projectiles) : std::string("?"), Value(XpGain), Value(LootRadius));
+    return Value ? std::format("{:g}", *Value) : std::string("?");
 }
 }
