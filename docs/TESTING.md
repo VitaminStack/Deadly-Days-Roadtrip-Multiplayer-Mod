@@ -215,7 +215,10 @@ ab und nach so vielen Millisekunden wieder ein, wie bei einem Boden, der spät k
 Testschalter …`. Die Mod hält die eigene Figur dann am Busort, bis Boden da ist, höchstens 5 s laufende Weltzeit. `DDCOOP_TEST_CLIENT_BUS_HOLD_OFF=1`
 schaltet das Halten für den Gegentest ab; mit 1500 ms fällt die Figur dann durch die Karte. Der Host ignoriert beide Schalter. Die
 Zeilen `Busboden: …` zeigen bei Host und Client in jeder Zone Boden, Ort, Modus, Fallgeschwindigkeit und Weltzeit am Busplatz und in
-den Frames danach.
+den Frames danach. `Busplatz: geschont … bei (…), Kugel Radius …` nennt je geschontem Actor Ort und Kugel, um die die Freiräumung
+räumt, `Freiräumung zerstörte N von M Actors` was sie zerstört hat, `Spielerfigur bei (…) fern vom Bus, nicht auf der Schonliste` eine
+Figur, die die Mod deshalb nicht schont. `DDCOOP_TEST_BUS_ALL_FIGURES=1` schont wie früher alle Spielerfiguren, bei Host und Client,
+für den Gegentest.
 
 Der Client beginnt seine Kartenerzeugung erst, wenn seine eigene Figur in der PlayerArray steht, höchstens 10 s nach dem Aufruf des
 Spiels (`busplatz-vor-figur`). Log: `Karte: Client wartet auf seine eigene Figur …`, dann `Karte: eigene Figur nach … ms da`. Beim

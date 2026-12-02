@@ -363,7 +363,8 @@ void AcceptClientPositions()
 }
 
 // Busplatz: Die Freiräumung schont nur die übergebene Liste. Die Remote-Figur steht auf der Host-Figur und wurde
-// zerstört, also kommen alle Spielerfiguren dazu, dazu der Actor des Bodens am Bus (busplatz-ohne-boden).
+// zerstört, also kommen die Spielerfiguren am Bus dazu. Ferne Figuren nicht: Die Freiräumung räumt auch um jeden geschonten
+// Actor; mit der Figur am Startpunkt nahm sie im Labyrinth den Eingang samt Boden am Bus mit (busplatz-ohne-boden).
 void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
 {
     const uintptr_t World = CurrentWorld();
@@ -374,7 +375,7 @@ void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
         OriginalClearSpawnArea(Keep, Context);
         return;
     }
-    // Boden am Bus vor der Freiräumung prüfen; sein Actor kommt mit auf die Schonliste.
+    // Boden am Bus vor der Freiräumung prüfen.
     NoteBusPlacement();
     NoteBusFloor(false);
     std::array<uintptr_t, 17> Pawns{};
@@ -383,18 +384,17 @@ void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
     const int32_t Count = Memory::Read<int32_t>(GameState + Offsets::AGameStateBase::PlayerArray + 8).value_or(0);
     for (int32_t i = 0; States && i < Count && PawnCount < Pawns.size() - 1; ++i)
         if (const auto State = Memory::ReadPointer(States + 8 * i))
-            Pawns[PawnCount++] = Memory::ReadPointer(*State + PlayerStatePawn).value_or(0);
-    const uintptr_t Floor = BusFloorActor();
-    if (Floor)
-        Pawns[PawnCount++] = Floor;
+            if (const uintptr_t Pawn = Memory::ReadPointer(*State + PlayerStatePawn).value_or(0); Pawn && FigureNearBusKeep(Pawn, Keep->Data, Keep->Num))
+                Pawns[PawnCount++] = Pawn;
     // Nur lesend benutzt, ein eigener Puffer für die Dauer des Aufrufs reicht.
     std::array<uintptr_t, 64> Buffer{};
     size_t Added = 0;
     const size_t Merged = MergeKeepList(Keep->Data, static_cast<size_t>(Keep->Num), Pawns.data(), PawnCount, Buffer.data(), Buffer.size(), Added);
     const ActorArray Extended{Buffer.data(), static_cast<int32_t>(Merged), static_cast<int32_t>(Buffer.size())};
-    Core::Log::Info("Busplatz: {} geschont, {} ergänzt, davon Boden {} ({})", Keep->Num, Added, Floor ? Memory::NameOf(Floor) : std::string("-"),
-                    CurrentRole() == NetRole::Client ? "Client" : "Host");
+    Core::Log::Info("Busplatz: {} geschont, {} ergänzt ({})", Keep->Num, Added, CurrentRole() == NetRole::Client ? "Client" : "Host");
+    NoteBusClearStart(Buffer.data(), Merged);
     OriginalClearSpawnArea(&Extended, Context);
+    NoteBusClearEnd();
     NoteBusFloor(true);
 }
 
