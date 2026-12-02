@@ -15,6 +15,7 @@ struct OverlayModel::SharedState
     uint64_t Ticket = 0;
     bool Pending = false;
     uint32_t DevMask = 0;
+    std::vector<DevStatRequest> StatRequests;
     std::string Diagnostics = "Desync: waiting for control channel/mission world";
     std::string Notice;
     DevView Dev;
@@ -58,6 +59,9 @@ void OverlayModel::PublishDev(DevView View)
 {
     const std::lock_guard Lock(State->Mutex);
     View.Last = View.Last.substr(0, 128);
+    View.StatValues.resize(DevStatCount, "?");
+    for (auto& Value : View.StatValues)
+        Value = Value.substr(0, 16);
     State->Dev = std::move(View);
 }
 
@@ -108,6 +112,22 @@ bool OverlayModel::RequestDev(DevButton Button)
         return false;
     State->DevMask |= 1u << static_cast<uint8_t>(Button);
     return true;
+}
+
+bool OverlayModel::RequestStat(DevStatRequest Request)
+{
+    const std::lock_guard Lock(State->Mutex);
+    if (Request.Stat >= DevStatCount || State->StatRequests.size() >= 32 ||
+        !CanDev({ State->Status, static_cast<bool>(State->Handler), State->Pending }))
+        return false;
+    State->StatRequests.push_back(Request);
+    return true;
+}
+
+std::vector<DevStatRequest> OverlayModel::TakeStatRequests()
+{
+    const std::lock_guard Lock(State->Mutex);
+    return std::exchange(State->StatRequests, {});
 }
 
 uint32_t OverlayModel::TakeDevRequests()

@@ -182,7 +182,7 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 
 | Funktion oder Feld | RVA oder Offset | Hinweis |
 |---|---|---|
-| `RewardChest.OpenAirdropChoices` | `0x5A42F50` | Hook in `AirdropPatches.cpp` |
+| `RewardChest.OpenAirdropChoices` | `0x5A49F40` | Hook in `AirdropPatches.cpp` |
 | `InventoryComponent::SetRewardItems` | `0x5979B30` | `(this, TArray*, Level)`, öffnet das Panel |
 | `InventoryPanel.HandleConfirmButton` | `0x5A6CB20` | liest `+0x7A0`, dann `+0x3E0`; bricht bei `IsDragging` (`+0x790`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
@@ -459,7 +459,7 @@ bleibt lokal. Die Weltzuordnung im Snapshot verwendet die originale GameState-
 NetGUID aus dem unten beschriebenen Cache; vor dessen Verfügbarkeit kein Apply.
 Die neuen SDK-Felder haben optionale `static_assert`s in `ProgressAdapter.cpp`.
 
-Airdrop-Anbindung, Build `26187885`, 05.11.2026: lokale SDK-Deklarationen und
+Airdrop-Anbindung, RVAs auf `26786272`, 05.11.2026: lokale SDK-Deklarationen und
 begrenzte Laufzeitprüfung der nativen Einstiegspunkte; keine generierten Körper
 übernommen. `AirdropAdapter.cpp` prüft die SDK-Felder optional beim Bauen.
 
@@ -468,8 +468,8 @@ begrenzte Laufzeitprüfung der nativen Einstiegspunkte; keine generierten Körpe
 | `ACrate` | bIsOpened, bMapLootDistributionReady | `0x2A8`, `0x2A9` |
 | `ARewardChest` | CanBeOpened | `0x2E1` |
 | `BP_Airdrop_Lootable_C` | SK_AirDropAnimMerged, LootableReady | `0x358`, `0x360` |
-| `ARewardChest` | OpenCrate, nativer virtueller Einstieg | `0x5A43400` |
-| `ARewardChest` | OpenAirdropChoices, nativer Einstieg | `0x5A42F50` |
+| `ARewardChest` | OpenCrate, nativer virtueller Einstieg, auch Dev-Sperre der Aufnahme | `0x5A4A3D0` |
+| `ARewardChest` | OpenAirdropChoices, nativer Einstieg | `0x5A49F40` |
 | `AActor` | `ParentComponent` (`TWeakObjectPtr`, gesetzt bei Child Actors; `objects.py --list`) | `0x1E0` |
 | `AMapLootSpawner` | `LootTable`, `MinLootCount`, `MaxLootCount` (`BP_MapCratesSpawner_C`: `MapCratesTable`, 1 bis 3) | `0x2C0`, `0x2C8`, `0x2CC` |
 

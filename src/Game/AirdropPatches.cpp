@@ -3,6 +3,7 @@
 #include "Core/Log.h"
 #include "Game/Memory.h"
 #include "Game/AirdropPolicy.h"
+#include "Game/DevAdapter.h"
 #include <atomic>
 
 namespace Game::Patches
@@ -13,7 +14,7 @@ constexpr uintptr_t OpenCrate = 0x5A4A3D0;
 constexpr uintptr_t OpenChoices = 0x5A49F40;
 using OpenFn = void(__fastcall*)(uintptr_t, uintptr_t);
 OpenFn OriginalCrate = nullptr, OriginalChoices = nullptr;
-std::atomic<unsigned> LocalOpenAttempts = 0, LocalChoiceAttempts = 0;
+std::atomic<unsigned> LocalOpenAttempts = 0, LocalChoiceAttempts = 0, DevBlockedOpens = 0;
 
 bool ClientAirdrop(uintptr_t Actor)
 {
@@ -22,6 +23,13 @@ bool ClientAirdrop(uintptr_t Actor)
 }
 void __fastcall CrateHook(uintptr_t Actor, uintptr_t Character)
 {
+    // Dev-Schalter je Figur: Die Figur läuft durch den Airdrop, ohne Auswahl. Erst neues Betreten öffnet ihn wieder.
+    if (Actor && AirdropPickupBlocked(Character) && IsA(Actor, "BP_Airdrop_Lootable_C"))
+    {
+        if (DevBlockedOpens.fetch_add(1) < 3)
+            Core::Log::Info("Airdrop: Oeffnen per Dev-Schalter gesperrt");
+        return;
+    }
     if (!ClientAirdrop(Actor))
         OriginalCrate(Actor, Character);
     else if (LocalOpenAttempts.fetch_add(1) < 3)

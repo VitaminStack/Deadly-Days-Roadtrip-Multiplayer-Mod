@@ -1,4 +1,5 @@
 #pragma once
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -17,6 +18,9 @@ struct AirdropView
     uint32_t Rarity = 0;
     bool operator==(const AirdropView&) const = default;
 };
+// Höchstzahl der Kisten (Airdrops und Kartenkisten) in einem Fortschrittsbild 0x101, ein Zählbyte. 64 reichten nicht: Im Lasttest
+// vom 02.12.2026 waren nach 20 Minuten über 64 Kisten auf der Karte, danach sah der Client keine neuen Airdrops mehr.
+inline constexpr size_t MaxAirdropViews = 255;
 // Nur Game Thread und nur mit aktiven Schutzpatches. Keine Reward-Ausfuehrung im Client.
 void PrepareAirdropReplication();
 std::optional<std::vector<AirdropView>> ReadAirdropViews();
