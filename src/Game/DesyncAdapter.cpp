@@ -142,10 +142,6 @@ std::optional<DesyncCapture> ReadDesyncCapture()
     const uintptr_t State = Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0);
     const uintptr_t Level = Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel).value_or(0);
     if (!State || !Level) return std::nullopt;
-    const auto Network = ReadNetworkObjects();
-    if (!Network) return std::nullopt;
-    std::map<uintptr_t, uint64_t> Guids;
-    for (const auto& Entry : *Network) Guids.emplace(Entry.Object, Entry.Guid);
     DesyncCapture Result{*Context};
     // opt-desync-bearbeitung: Der Client kennt seine Bearbeitung selbst, der Host erfährt sie über das fehlende Stabil-Bit der Probe.
     if (Context->Role == NetRole::Client)
@@ -171,8 +167,8 @@ std::optional<DesyncCapture> ReadDesyncCapture()
         std::vector<uint64_t> HealthRecords, InventoryRecords;
         for (const auto Player : *Players)
         {
-            if (!Live(Player) || !Objects::IsA(Player, "DDPlayerState") || !Guids.contains(Player) ||
-                !Seen.insert(Player).second) { RosterKnown = false; break; }
+            const uint64_t Guid = Live(Player) && Objects::IsA(Player, "DDPlayerState") ? NetworkGuidFor(Player) : 0;
+            if (!Guid || !Seen.insert(Player).second) { RosterKnown = false; break; }
             const auto Attributes = Memory::ReadPointer(Player + 0x380);
             const auto HP = Attributes ? Memory::Read<float>(*Attributes + 0xAC) : std::nullopt;
             const auto MaxHP = Attributes ? Memory::Read<float>(*Attributes + 0x3C) : std::nullopt;
@@ -180,7 +176,7 @@ std::optional<DesyncCapture> ReadDesyncCapture()
                 std::abs(*HP) < 1e8 && *MaxHP >= 0 && *MaxHP < 1e8)
             {
                 Desync::Hash Hash;
-                Hash.Number(Guids.at(Player));
+                Hash.Number(Guid);
                 Hash.Number(static_cast<uint64_t>(std::llround(*HP * 10.0)));
                 Hash.Number(static_cast<uint64_t>(std::llround(*MaxHP * 10.0)));
                 HealthRecords.push_back(Hash.Value());
@@ -189,7 +185,7 @@ std::optional<DesyncCapture> ReadDesyncCapture()
             if (const auto Inventory = InventoryHash(Player))
             {
                 Desync::Hash Hash;
-                Hash.Number(Guids.at(Player));
+                Hash.Number(Guid);
                 Hash.Number(*Inventory);
                 InventoryRecords.push_back(Hash.Value());
             }

@@ -263,16 +263,12 @@ std::vector<DamageNumberHit> TakeDamageNumberHits()
         RingCount = 0;
     if (RingCount)
     {
-        // Die NetGUID-Tabelle einmal je Takt lesen, nie im Hook.
-        std::unordered_map<uintptr_t, uint64_t> Guids;
-        if (const auto Entries = ReadNetworkObjects())
-            for (const auto& Entry : *Entries)
-                Guids.emplace(Entry.Object, Entry.Guid);
+        // Die NetGUID je Treffer im Takt nachschlagen, nie im Hook.
         for (size_t i = 0; i < RingCount; ++i)
         {
             const Pending& Entry = Ring[i];
-            const auto Guid = ResolveWeak(Entry.Index, Entry.Serial) == Entry.Object ? Guids.find(Entry.Object) : Guids.end();
-            if (Guid == Guids.end())
+            const uint64_t Guid = ResolveWeak(Entry.Index, Entry.Serial) == Entry.Object ? NetworkGuidFor(Entry.Object) : 0;
+            if (!Guid)
             {
                 ++Count.NoGuid;
                 continue;
@@ -283,7 +279,7 @@ std::vector<DamageNumberHit> TakeDamageNumberHits()
                 continue;
             }
             const uint8_t Extra = static_cast<uint8_t>((Entry.ImpactCauser ? DamageHitImpactSound : 0) | (Entry.Blood ? DamageHitBlood : 0));
-            Hits.push_back({Guid->second, Entry.Damage, Entry.Flags, Entry.X, Entry.Y, Entry.Z, Extra, Entry.Blood ? Entry.BloodScale : 1.f});
+            Hits.push_back({Guid, Entry.Damage, Entry.Flags, Entry.X, Entry.Y, Entry.Z, Extra, Entry.Blood ? Entry.BloodScale : 1.f});
             if (Entry.Blood)
                 ++Count.BloodTaken;
         }
@@ -350,25 +346,21 @@ void ShowDamageNumbers(std::span<const DamageNumberHit> Hits, bool Bundled)
         Count.NoController += Hits.size();
     if (!Hits.empty())
     {
-        std::unordered_map<uint64_t, uintptr_t> Objects;
-        if (const auto Entries = ReadNetworkObjects())
-            for (const auto& Entry : *Entries)
-                Objects.emplace(Entry.Guid, Entry.Object);
         for (const auto& Hit : Hits)
         {
-            const auto Found = Objects.find(Hit.Guid);
+            const uintptr_t Target = NetworkObjectFor(Hit.Guid);
             int32_t Index = -1, Serial = 0;
-            const bool Known = Found != Objects.end();
-            const bool Alive = Known && Usable(Found->second, Index, Serial);
+            const bool Known = Target != 0;
+            const bool Alive = Known && Usable(Target, Index, Serial);
             // opt-gegner-sound: Der Sound hängt nicht an der Zahl; ohne Ziel spielt er am gemeldeten Ort des Hosts.
             if (Hit.Extra & DamageHitImpactSound)
-                PlayEnemyImpactSound(Alive ? Found->second : 0, Controller ? Controller : Patches::CurrentWorld(), Hit.X, Hit.Y,
+                PlayEnemyImpactSound(Alive ? Target : 0, Controller ? Controller : Patches::CurrentWorld(), Hit.X, Hit.Y,
                                      Hit.Z);
             // client-treffer-blut: Blut hängt wie der Sound nicht an der Zahl, braucht aber das lebende Ziel.
             if (Hit.Extra & DamageHitBlood)
             {
                 ++Count.BloodReceived;
-                PlayHitBlood(Alive ? Found->second : 0, Hit.BloodScale);
+                PlayHitBlood(Alive ? Target : 0, Hit.BloodScale);
             }
             if (!Controller)
                 continue;

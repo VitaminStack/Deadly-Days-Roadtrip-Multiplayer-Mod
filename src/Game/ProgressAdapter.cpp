@@ -9,6 +9,7 @@
 #include "Core/Log.h"
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
+#include "Game/NetworkObjectsPolicy.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
@@ -121,7 +122,15 @@ std::optional<ProgressContext> ReadProgressContext()
     const uint64_t WorldLife = Lifetime(World), StateLife = Lifetime(State);
     if (!WorldLife || !StateLife || !Day || *Day < 0 || *Day > 100000)
         return Miss("Welt oder Tag unlesbar");
-    const uint64_t Guid = NetworkGuidFor(State);
+    // Die NetGUID des GameState je Cache und Zustand einmal suchen und merken, nicht in jedem Takt.
+    static NetworkObjectsPolicy::GuidMemo StateGuid;
+    const uintptr_t Cache = NetworkGuidCache();
+    uint64_t Guid = StateGuid.Get(Cache, StateLife);
+    if (!Guid)
+    {
+        Guid = NetworkGuidFor(State);
+        StateGuid.Put(Cache, StateLife, Guid);
+    }
     if (!Guid)
         return Miss("GameState ohne Netz-GUID"); // Erst nach UE-Replikationsidentitaet an diese Welt binden.
     Miss(nullptr);
