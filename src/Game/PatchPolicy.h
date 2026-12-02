@@ -779,6 +779,14 @@ constexpr bool PanelMayRebuild(uintptr_t Panel, uintptr_t Inventory)
     return Panel != 0 && Inventory != 0;
 }
 
+// airdrop-rucksack-absturz: InventoryPanel.SnapRepresentationToTile (0x5A9AB50) castet den Slot der Anzeige auf CanvasPanelSlot
+// und schreibt ohne Prüfung hinein; hängt die Anzeige in einem Slot einer anderen Klasse (etwa der Reserve, VerticalBox), liest es bei
+// 0x80. Die Mod richtet darum nur Anzeigen aus, deren Slot im Rucksack-Container (GetBackpackContainer) hängt.
+constexpr bool SnapsIntoContainer(uintptr_t SlotParent, uintptr_t Container)
+{
+    return Container != 0 && SlotParent == Container;
+}
+
 // airdrop-auswahl-absturz: Die native Init des Inventar-Panels holt das Inventar einmal aus dem PlayerState des lokalen
 // Controllers und markiert das Panel danach als initialisiert, auch wenn es fehlte. Beim Client kann sie laufen, bevor PlayerState
 // und Inventar repliziert sind; das Panel bliebe ohne Inventar, bis das Spiel es abbaut. Darum wartet die Init beim Client, bis

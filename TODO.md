@@ -14,6 +14,7 @@ Diese Liste erzeugt `py tools/task_status.py update` aus den Tabellen. Die obers
 <!-- frei:start -->
 | Kennung | Prio | Phase | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
+| `airdrop-rucksack-absturz` | P0 | [Problem](#probleme) | parallel | wenig |
 | `wiedereintritt-airdrop-pause` | P1 | [Problem](#probleme) | parallel | wenig |
 | `coop-inventar-konzept` | P1 | [Verbesserung](#verbesserungen) | zentral | mittel |
 | `coop-inventar-zwei` | P1 | [Verbesserung](#verbesserungen) | zentral | viel |
@@ -48,6 +49,7 @@ Fehler im Spiel oder in den Werkzeugen. Jede Zeile nennt ihre Abnahme („Fertig
 
 | Kennung | Prio | Aufgabe | Bearbeitung | Spielzeit |
 |---|---|---|---|---|
+| `airdrop-rucksack-absturz` | P0 | Der Client stürzte im Live-Test vom 02.12.2026 ab, als er in der Airdrop-Auswahl einen gewählten Rucksack an den eigenen Rucksack legte (Zugriffsfehler bei 0x80 im nativen Snap einer Item-Anzeige). **Fertig, wenn** der Client in der Airdrop-Auswahl einen Rucksack ohne Absturz anlegt, auf einem PC mit zwei Instanzen nachgestellt. **Einstieg** [Fallakte](docs/faelle/airdrop-rucksack-absturz.md) | parallel | wenig |
 | `wiedereintritt-airdrop-pause` | P1 | Tritt der Client wieder bei, während der Host in einer Airdrop-Auswahl steht (Pause), bleibt er oft ohne GameState (0 Spieler); bestätigt der Host dann, wartet er auf diesen Client und die Pause endet nie. Bestand schon auf `main`. **Fertig, wenn** der Client nach dem Ende der Auswahl ohne Absturz in die Welt kommt und der Host nicht verklemmt, auf einem PC mit zwei Instanzen über mehrere Wiedereinstiege belegt. **Einstieg** [Fallakte](docs/faelle/wiedereintritt-airdrop-pause.md) | parallel | wenig |
 | `opt-highway-ziel` | P2 | Im Event „Räume den Highway!“ erschien kein Benzin, das Ziel verlangte einen Abschluss (2/10). **Fertig, wenn** im Vergleich ohne Mod belegt ist, ob das natives Verhalten ist, und mit Mod das Ziel bei Host und Client gleich zählt und die Runde regulär endet. **Einstieg** [Live-Test 13.11.](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-13112026-livetest-1311) | parallel | wenig |
 | `opt-dash-ruecksprung-host` | P2 | Dasht der Client, springt die Kopie seiner Figur beim Host nach dem Dodge um 30 bis 250 Einheiten zurück (Live 28.11.2026: 3120 Rücksprünge in 63 min); die gemeinsame Kamera des Hosts kann dabei rucken. Abgespalten aus `opt-kamera-ruck`. **Fertig, wenn** die Kopie bei Dodge-Ketten ohne Rücksprung über 50 Einheiten folgt und der Mensch beim Dash keinen Ruck sieht. **Einstieg** [Fallakte](docs/faelle/opt-dash-ruecksprung-host.md) | parallel | wenig |

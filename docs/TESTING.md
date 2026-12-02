@@ -309,6 +309,8 @@ Pivot (x, y), mit Drehung n um n mal 90 Grad gedreht; `!shop take <ItemData>` ni
 Client, dann beim Host. `!shop hands` schreibt je Inventar die belegten Hände, den Abzug je Feld, die freien Felder, die Selektorfelder je Item,
 je Waffe `GetHandsRequiredForItem` (normal, ohne Feld-Abzug, ohne Buff), die ungesenkten Hände, den Buff „Hände ignorieren“ und außerhalb des
 Rucksacks die Form der Items. Beim Host frischt `DD_CheatAddExperience <n>` (Levelaufstieg) die Itemwirkungen auf, `!shop place` allein nicht.
+`DDCOOP_TEST_SNAP_RESERVE=1` hängt beim Client nach dem ersten `SetupInventory` die Anzeige des ersten Rucksack-Items in die Reserve;
+die Mod muss sie beim Ausrichten auslassen (`airdrop-rucksack-absturz`, Log „nicht ausgerichtet“).
 Der Start-Rucksack hat 8 Felder; eine Zwei-Hand-Waffe auf ein Feld der Hantel passt nur gedreht (`!shop place ItemData_Shotgun 0 0 1`, Hantel `1 1`).
 
 **Kopierladen ohne Eingaben** (gemessen am 26.11.2026 auf `26786272`, `opt-kopierladen`): Profil

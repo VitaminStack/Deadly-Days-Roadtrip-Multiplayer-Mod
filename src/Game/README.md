@@ -195,13 +195,10 @@ das Pivot-Feld und repariert den Cache entgegen der ersten Annahme nicht.
 Der Client-Hook nach `SetupInventory` richtet deshalb echte ausgerüstete Items mit vorhandener
 Repräsentation über das native `SnapRepresentationToTile` aus ihren replizierten Pivot-Feldern aus.
 Das setzt UI und Cache gemeinsam, ohne Slots, Itembesitz, Effekte oder Host-Inventar zu verändern.
-Lokale Reward-Choices, fremde Inventare und laufende Drags bleiben unberührt. Sichtbare Gegenprobe
+Reward-Choices, fremde Inventare, Drags und Anzeigen außerhalb des Rucksack-Containers bleiben unberührt (`airdrop-rucksack-absturz`).
+Sichtbare Gegenprobe
 dieses zusätzlichen UI-Fixes steht noch aus. Der erste geführte Test wurde mit der gemeldeten
 Abweichung beendet, nicht als bestanden gewertet.
-
-Build und automatisierte Tests nach dem zusätzlichen UI-Hook bestanden: Core 36, UI 15,
-Game 28, Net 62 und Python 124; auch Diff- und Aufgabenstatus-Prüfung sind sauber.
-Das belegt noch nicht die native Anzeige im erneut geöffneten Airdrop-Panel.
 
 **Dritte Gegenprobe:** Der Nutzer bestätigt den jetzt sichtbaren Revolver beim zweiten Airdrop,
 meldet aber fehlende Nutzung im Kampf sowie abweichende/neue Equipmentfelder. Lesende Messung
