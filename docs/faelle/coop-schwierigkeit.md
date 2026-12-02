@@ -63,8 +63,9 @@ N ist die Zahl der Spieler mit eigener Figur in der laufenden Mission, Host eing
 - Benötigte XP: ×2 ab N = 2, unabhängig von der Spielerzahl (lokaler Koop: ×N). XP-Gewinn bleibt unverändert.
 - Loot-Auswahl (`CoopPlayerCount`) und Inventarraster bleiben bei 1. `GetSharedPlayerCount` selbst wird nicht geändert, nur die
   Stellen der Gefahrstufe und der XP-Schwelle.
-- Nur der Host rechnet und bucht. Tritt ein Spieler bei, zählt er ab seiner Figur. Verlässt er das Spiel, sinkt N erst nach 60 s ohne
-  Wiederbeitritt. Bei N = 1 ist alles wie heute.
+- Nur der Host rechnet und bucht. Tritt ein Spieler bei, zählt er ab seiner Figur. Verlässt er das Spiel, sinkt N nach 10 s ohne
+  Wiederbeitritt. Bei N = 1 ist alles wie heute, auch die XP-Schwelle (×1).
+- Der Client wendet die XP-Schwelle für seine Anzeige lokal genauso an, gebucht wird das Level beim Host.
 
 ## Nächster Schritt
 
