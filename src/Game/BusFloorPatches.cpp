@@ -205,7 +205,44 @@ std::string FloorText(const Floor& F)
     return std::format("Boden bei Z {:.0f} ({})", F.ImpactZ, OwnerText(F.Component));
 }
 
+// ---- Überlappungen vor der Freiräumung ----
+
+constexpr uintptr_t MemoryFree = 0x12F85E0; // FMemory::Free, für die Liste aus GetOverlappingActors (wie ClientPatches.cpp)
+
+// Actors, die ein geschonter Actor gerade überlappt. Die Freiräumung zerstört sie (ClearSpawnArea, erster Weg), soweit sie
+// nicht selbst geschont sind. Klassennamen, höchstens acht.
+std::string OverlapText(uintptr_t Actor)
+{
+    static const uintptr_t Function = Objects::FindObject("GetOverlappingActors", "Actor");
+    static const auto Out = Function ? Reflection::Parameter(Function, {"", "", "OverlappingActors", "ArrayProperty", 16}) : std::nullopt;
+    if (!Actor || !Out || ParamsSize(Function) > static_cast<int32_t>(ParamsCapacity))
+        return "nicht lesbar";
+    Params P; // ClassFilter leer: alle Klassen
+    Objects::ProcessEvent(Actor, Function, P.Bytes.data());
+    const uintptr_t Data = P.Get<uintptr_t>(Out->Offset);
+    const int32_t Num = P.Get<int32_t>(Out->Offset + 8);
+    std::string Text = std::format("{}", Num);
+    for (int32_t Index = 0; Data && Index < std::min(Num, 8); ++Index)
+        Text += std::format("{}{}", Index ? ", " : ": ",
+                            Memory::NameOf(Memory::ReadPointer(Memory::ReadPointer(Data + 8 * Index).value_or(0) + ObjectClass).value_or(0)));
+    if (Data)
+        reinterpret_cast<void(__fastcall*)(void*)>(At(MemoryFree))(reinterpret_cast<void*>(Data));
+    return Text;
+}
+
 // ---- Testschalter ----
+
+// DDCOOP_TEST_BUS_FLOOR_KEEP_OFF=1: den Boden am Bus nicht auf die Schonliste der Freiräumung setzen, wie vor dem Schonen.
+// Für den Gegentest, gilt bei Host und Client.
+bool TestFloorKeepOff()
+{
+    static const bool Off = []
+    {
+        char Value[4]{};
+        return GetEnvironmentVariableA("DDCOOP_TEST_BUS_FLOOR_KEEP_OFF", Value, sizeof(Value)) == 1 && Value[0] == '1';
+    }();
+    return Off;
+}
 
 // DDCOOP_TEST_CLIENT_FLOOR_DELAY_MS=<ms>: Beim Busplatz des Clients schaltet die Mod die Kollision der Komponenten unter dem
 // Busort ab und nach so vielen Millisekunden wieder ein, wie bei einem Boden, der spät kommt. Ohne die Variable 0.
@@ -540,7 +577,20 @@ void NoteBusFloor(bool AfterClear)
 
 uintptr_t BusFloorActor()
 {
-    return Bus.World == CurrentWorld() && Objects::IsLive(Bus.FloorOwnerBefore) ? Bus.FloorOwnerBefore.Object : 0;
+    const uintptr_t Floor = Bus.World == CurrentWorld() && Objects::IsLive(Bus.FloorOwnerBefore) ? Bus.FloorOwnerBefore.Object : 0;
+    if (Floor && TestFloorKeepOff())
+    {
+        Core::Log::Warn("Busboden: Testschalter DDCOOP_TEST_BUS_FLOOR_KEEP_OFF, Boden {} wird nicht geschont", Memory::NameOf(Floor));
+        return 0;
+    }
+    return Floor;
+}
+
+void NoteBusOverlaps(const uintptr_t* Keep, size_t Num)
+{
+    for (size_t Index = 0; Keep && Index < std::min<size_t>(Num, 4); ++Index)
+        Core::Log::Info("Busplatz: {} überlappt vor der Freiräumung {}", Memory::NameOf(Memory::ReadPointer(Keep[Index] + ObjectClass).value_or(0)),
+                        OverlapText(Keep[Index]));
 }
 
 void TickBusFloor(NetRole Role)

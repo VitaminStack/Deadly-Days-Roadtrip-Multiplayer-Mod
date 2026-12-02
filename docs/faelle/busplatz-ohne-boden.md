@@ -78,7 +78,15 @@ hält die Mod die Figur nicht, dann fällt sie durch.
   Weltzeit bei Z 90 losgelassen. Client stand wie vorher.
 - [Vermutung, offen] Warum die Freiräumung die Kachel nur beim Host und erst seit der Pause wegnimmt, ist nicht geklärt; vermutlich
   steht der Eingang des Labyrinths beim Busplatz in der Pause schon, ohne Pause erst danach.
-- [Vermutung, offen] Warum live auch die Client-Figur fiel: Ihr Client-Log vom 01.12. liegt nicht vor.
+- [Belegt, Client-Log des Live-Tests 01.12., Stand vor dem Schonen] Auch der Client verlor seine Kachel durch die eigene
+  Freiräumung, bei laufender Weltzeit (läuft wieder 13:42:32.888). 33.110 `Nacht begonnen` (Host Phase 2, Start in der Nacht),
+  33.121 Busplatz mit Schonliste nur der eigenen Figur: vorher `Boden bei Z 0 (Road_tile_24x24_base27 von BP_Labyrinth_Entrance_C)`,
+  direkt danach `kein Boden`. Die Figur hing bei Z 50 mit Tempo Z −238 und fiel ab Frame 3 (Z 17, −83 nach 328 ms, −97802 nach 26 s).
+  Die Kacheln waren 2,1 s vor dem Busplatz entstanden (`Client übernimmt … nach 562 ms` um 31.043, `50 Kacheln vorab statisch gemacht`
+  um 31.210).
+- [Belegt, Client-Logs] Gleicher Busort `(-250, 9350, 50)`, gleiche Kachel, Boden blieb: Labyrinth am 28.11. (Busplatz 0,6 s nach dem
+  Profil, noch ohne Nacht im Coop) und der Wiederbeitritt am 01.12. um 13:44:06 (Busplatz 0,3 s nach der Übernahme, mit Freiräumung).
+  Die Zeile `Seeds für 0 ISM-Komponenten` steht auch im Lauf vom 28.11., sie hängt nicht mit dem Fall zusammen.
 
 ## Nächster Schritt
 

@@ -394,6 +394,7 @@ void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
     const ActorArray Extended{Buffer.data(), static_cast<int32_t>(Merged), static_cast<int32_t>(Buffer.size())};
     Core::Log::Info("Busplatz: {} geschont, {} ergänzt, davon Boden {} ({})", Keep->Num, Added, Floor ? Memory::NameOf(Floor) : std::string("-"),
                     CurrentRole() == NetRole::Client ? "Client" : "Host");
+    NoteBusOverlaps(Buffer.data(), Merged);
     OriginalClearSpawnArea(&Extended, Context);
     NoteBusFloor(true);
 }
