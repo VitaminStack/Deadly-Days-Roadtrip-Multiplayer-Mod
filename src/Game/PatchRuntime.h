@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -153,6 +154,18 @@ void NoteBusKeep(const uintptr_t* Keep, int32_t Num, bool GameState);
 // busplatz-ohne-boden, Host und Client, jeden Frame: Messung, Halten, Loslassen und Auffangen nach dem Busplatz; beim Client
 // auch die Testschalter für späten Boden.
 void TickBusFloor(NetRole Role);
+// hotjoin-spawn-host, Host, aus MapPatches.cpp: Alter der eigenen Karte in der aktuellen Welt, nullopt ohne.
+std::optional<uint64_t> HostMapAgeMs();
+// hotjoin-spawn-host, Client, aus MapPatches.cpp: Id der Host-Karte, die der Client in dieser Welt übernommen hat (0 ohne), und ob
+// seine Kartenerzeugung in dieser Welt fertig ist.
+uint64_t ClientUsedMapId();
+bool ClientMapReady();
+// hotjoin-spawn-host, Host, aus der Controller-Registrierung (PlayerPatches.cpp): ein Remote-Controller kam dazu. Nach der eigenen
+// Karte ist das ein Beitritt in die laufende Mission, dann sucht der Host einen Platz neben seiner Figur (BusFloorPatches.cpp).
+void NoteRemoteRegistration(uintptr_t Controller);
+// hotjoin-spawn-host, Client, aus der Freiräumung am Busplatz: wahr, wenn ein Platz des Hosts für diese Karte wartet. Dann räumt der
+// Client am Bus nicht frei, die Figur kommt nach der Erzeugung neben den Host.
+bool SkipBusClearForJoin();
 void TickCharacters(NetRole Role, bool Second);
 // opt-gegner-indikatoren, Client: Striche ohne Nachricht und abgelaufene Kreise ausblenden.
 void TickEnemyTelegraphs(NetRole Role);

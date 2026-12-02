@@ -201,3 +201,27 @@ TEST_CASE("Rundenwerte: die größte erlaubte Nachricht passt in den Kontrollkan
     Image.Values.Entries.push_back({999, 0, 0, Game::RoundStats::GlobalPlayer, 1});
     CHECK(EncodeRoundStats(Image).empty());
 }
+TEST_CASE("Beitritt: Platz neben der Host-Figur kommt unverändert an, auch mit negativen Koordinaten")
+{
+    const Game::Map::JoinSpot Spot{0x1111222233334444ull, 0x5555666677778888ull, -32600, 16750, 90};
+    const auto Bytes = EncodeJoinSpot(Spot);
+    REQUIRE(Bytes.size() == JoinSpotSize);
+    const auto Back = DecodeJoinSpot(Bytes);
+    REQUIRE(Back);
+    CHECK(*Back == Spot);
+}
+
+TEST_CASE("Beitritt: Platz ohne Ids, falsche Länge und kaputte Nachrichten werden abgelehnt")
+{
+    CHECK(EncodeJoinSpot({0, 1, 0, 0, 0}).empty());
+    CHECK(EncodeJoinSpot({1, 0, 0, 0, 0}).empty());
+    auto Bytes = EncodeJoinSpot({1, 2, 3, 4, 5});
+    REQUIRE(Bytes.size() == JoinSpotSize);
+    auto Long = Bytes;
+    Long.push_back(0);
+    CHECK_FALSE(DecodeJoinSpot(Long));
+    CHECK_FALSE(DecodeJoinSpot(std::span(Bytes).first(JoinSpotSize - 1)));
+    std::vector<uint8_t> NoId(JoinSpotSize, 0);
+    NoId[8] = 1; // nur Karten-Id
+    CHECK_FALSE(DecodeJoinSpot(NoId));
+}
