@@ -111,10 +111,11 @@ constexpr Reflection::FieldSpec CharacterSet{"/Script/DDSurvivors", "DDPlayerSta
 constexpr Reflection::FieldSpec Equipped{"/Script/DDSurvivors", "DDCharacter", "EquippedWeapons", "ArrayProperty", 16};
 constexpr Reflection::FieldSpec WeaponDataOf{"/Script/DDSurvivors", "WeaponInstanceBase", "WeaponData", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec ProjectileCount{"/Script/DDSurvivors", "WeaponData", "ProjectileCount", "IntProperty", 4};
+constexpr Reflection::FieldSpec ClipSize{"/Script/DDSurvivors", "WeaponData", "ClipSize", "IntProperty", 4};
 // FGameplayAttributeData: BaseValue +0x8, CurrentValue +0xC (hinter der vtable).
 constexpr uintptr_t AttributeBase = 0x8, AttributeCurrent = 0xC;
 
-// Attribut je DevPolicy::Stat (Projectiles ist keins); nur AttackSpeedBuff liegt im CommonAttributeSet.
+// Attribut je DevPolicy::Stat (Projektile und Magazin sind keins); nur AttackSpeedBuff liegt im CommonAttributeSet.
 constexpr Reflection::FieldSpec Character(std::string_view Name)
 {
     return {"/Script/DDSurvivors", "DDCharacterAttributeSet", Name, "StructProperty", 16};
@@ -124,13 +125,13 @@ constexpr Reflection::FieldSpec StatFields[DevPolicy::StatCount] = {
     Character("RangedDamageMultiplier"), {}, Character("CritDamageChance"), Character("CritDamageMultiplier"),
     Character("ReloadDurationBuff"), Character("MeleeDamageMultiplier"), Character("MeleeAttackSpeedBuff"),
     Character("ExperienceGainMultiplier"), Character("LootRadius"), Character("AdditionalAttractionSpeed"),
-    Character("ScrapGainMultiplier"), Character("Luck"), Character("PowerupCooldownSpeed")};
+    Character("ScrapGainMultiplier"), Character("Luck"), Character("PowerupCooldownSpeed"), {}, Character("ExtraHands")};
 
 // Adresse des Attributs der Figur, 0 wenn ein Glied fehlt.
 uintptr_t AttributeOf(uintptr_t Pawn, DevPolicy::Stat Which)
 {
     const auto Index = static_cast<size_t>(Which);
-    if (Which == DevPolicy::Stat::Projectiles || Index >= DevPolicy::StatCount)
+    if (DevPolicy::WeaponStat(Which) || Index >= DevPolicy::StatCount)
         return 0;
     const bool Common = Which == DevPolicy::Stat::FireRate;
     const auto State = Reflection::Property(PawnState);
@@ -167,16 +168,18 @@ bool SetStat(uintptr_t Player, std::optional<DevStatValue> Value)
         return false;
     const uintptr_t Pawn = PlayerPawn(Player);
     const auto Which = static_cast<DevPolicy::Stat>(Value->Stat);
-    if (Which == DevPolicy::Stat::Projectiles)
+    if (DevPolicy::WeaponStat(Which))
     {
-        const auto Field = Reflection::Property(ProjectileCount);
+        // Ein neues Magazin greift erst beim naechsten Nachladen.
+        const bool Projectiles = Which == DevPolicy::Stat::Projectiles;
+        const auto Field = Reflection::Property(Projectiles ? ProjectileCount : ClipSize);
         const int32_t Count = static_cast<int32_t>(Value->Value);
         int Changed = 0;
         for (const uintptr_t Asset : Field ? RangedWeaponData(Pawn) : std::vector<uintptr_t>{})
             if (Memory::WriteBytes(Asset + Field->Offset, &Count, sizeof(Count)))
             {
                 ++Changed;
-                Core::Log::Info("Dev: {} schiesst {} Projektile", Memory::NameOf(Asset), Count);
+                Core::Log::Info("Dev: {} {} {}", Memory::NameOf(Asset), Projectiles ? "Projektile" : "Magazin", Count);
             }
         return Changed > 0;
     }
@@ -395,10 +398,13 @@ std::vector<std::optional<float>> ReadOwnStats()
     for (uint8_t Index = 0; Pawn && Index < DevPolicy::StatCount; ++Index)
         if (const uintptr_t Attribute = AttributeOf(Pawn, static_cast<DevPolicy::Stat>(Index)))
             Out[Index] = Memory::Read<float>(Attribute + AttributeCurrent);
-    const auto Field = Reflection::Property(ProjectileCount);
-    const auto Weapons = Field ? RangedWeaponData(Pawn) : std::vector<uintptr_t>{};
-    if (const auto Count = Weapons.empty() ? std::nullopt : Memory::Read<int32_t>(Weapons.front() + Field->Offset))
-        Out[static_cast<size_t>(DevPolicy::Stat::Projectiles)] = static_cast<float>(*Count);
+    const auto Weapons = RangedWeaponData(Pawn);
+    for (const auto Which : {DevPolicy::Stat::Projectiles, DevPolicy::Stat::ClipSize})
+    {
+        const auto Field = Reflection::Property(Which == DevPolicy::Stat::Projectiles ? ProjectileCount : ClipSize);
+        if (const auto Count = Weapons.empty() || !Field ? std::nullopt : Memory::Read<int32_t>(Weapons.front() + Field->Offset))
+            Out[static_cast<size_t>(Which)] = static_cast<float>(*Count);
+    }
     return Out;
 }
 

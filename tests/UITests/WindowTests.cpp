@@ -117,7 +117,7 @@ TEST_CASE("Native overlay lifecycle works without game SDK, Steam, focus changes
     CHECK(Texts[4] == L"Desync: test diagnostics");
     CHECK(Texts[5].find(L"Godmode: off") == 0); // Dev-Status
     CHECK(Texts[6] == L"Fire rate: ?"); // Stats-Tab, zuletzt angelegt, ohne Mission keine Werte
-    CHECK(Texts[6 + UI::DevStatCount - 1] == L"Powerup cooldown: ?");
+    CHECK(Texts[6 + UI::DevStatCount - 1] == L"Extra weapon slots: ?");
     CHECK(IsWindowEnabled(GetDlgItem(Window, 101)));
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 106))); // Nothing to copy without a lobby.
     CHECK_FALSE(IsWindowEnabled(GetDlgItem(Window, 102)));

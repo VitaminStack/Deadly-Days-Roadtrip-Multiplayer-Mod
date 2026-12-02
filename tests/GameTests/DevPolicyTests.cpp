@@ -77,6 +77,12 @@ TEST_CASE("Dev stat values stay finite and in range")
     CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Projectiles), 0.f));
     CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Projectiles), 2.5f));
     CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::Projectiles), 65.f));
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::ClipSize), 300.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::ClipSize), 0.f));
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::WeaponSlots), 0.f));
+    CHECK(DevPolicy::ValidStatValue(Id(Stat::WeaponSlots), 5.f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::WeaponSlots), 1.5f));
+    CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::WeaponSlots), 17.f));
     CHECK_FALSE(DevPolicy::ValidStatValue(DevPolicy::StatCount, 1.f));
 }
 

@@ -89,20 +89,30 @@ struct BlockedPawns
 enum class Stat : uint8_t
 {
     FireRate, Damage, Projectiles, CritChance, CritDamage, ReloadTime, MeleeDamage, MeleeSpeed, XpGain, LootRadius,
-    AttractionSpeed, ScrapGain, Luck, PowerupCooldown
+    AttractionSpeed, ScrapGain, Luck, PowerupCooldown, ClipSize, WeaponSlots
 };
-inline constexpr uint8_t StatCount = 14;
+inline constexpr uint8_t StatCount = 16;
 inline constexpr float MaxStatValue = 1000000.f;
-inline constexpr int32_t MaxProjectiles = 64;
+inline constexpr int32_t MaxProjectiles = 64, MaxClipSize = 10000, MaxWeaponSlots = 16;
 
-// Wert, den der Host für Which übernimmt: endlich, 0 bis MaxStatValue; Projektile ganzzahlig 1 bis MaxProjectiles.
+// Projektile und Magazin stehen im Waffendaten-Asset, nicht in einem Attribut.
+constexpr bool WeaponStat(Stat Which)
+{
+    return Which == Stat::Projectiles || Which == Stat::ClipSize;
+}
+
+// Wert, den der Host für Which übernimmt: endlich, 0 bis MaxStatValue. Ganzzahlig: Projektile 1 bis MaxProjectiles, Magazin
+// 1 bis MaxClipSize, zusätzliche Waffenslots (ExtraHands) 0 bis MaxWeaponSlots.
 constexpr bool ValidStatValue(uint8_t Which, float Value)
 {
     if (Which >= StatCount || !(Value >= 0) || !(Value <= MaxStatValue))
         return false;
-    if (static_cast<Stat>(Which) != Stat::Projectiles)
+    const auto Kind = static_cast<Stat>(Which);
+    const int32_t Min = Kind == Stat::WeaponSlots ? 0 : 1;
+    const int32_t Max = Kind == Stat::Projectiles ? MaxProjectiles : Kind == Stat::ClipSize ? MaxClipSize : MaxWeaponSlots;
+    if (!WeaponStat(Kind) && Kind != Stat::WeaponSlots)
         return true;
-    return Value >= 1 && Value <= MaxProjectiles && static_cast<float>(static_cast<int32_t>(Value)) == Value;
+    return Value >= Min && Value <= Max && static_cast<float>(static_cast<int32_t>(Value)) == Value;
 }
 
 // Anzeige eines gelesenen Werts, "?" wenn er nicht lesbar ist.

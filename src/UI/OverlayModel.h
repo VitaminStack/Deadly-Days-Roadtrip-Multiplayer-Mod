@@ -26,7 +26,7 @@ inline constexpr uint8_t LastDevButton = static_cast<uint8_t>(DevButton::ToggleA
 // Tab "Stats": Namen der Spielerwerte, Index wie Game::DevPolicy::Stat (dort geprüft, siehe DevStatusSink in Mod.cpp).
 inline constexpr const char* DevStatNames[] = { "Fire rate", "Ranged damage", "Projectiles", "Crit chance", "Crit damage",
     "Reload time", "Melee damage", "Melee speed", "XP gain", "Loot radius", "Attraction speed", "Scrap gain", "Luck",
-    "Powerup cooldown" };
+    "Powerup cooldown", "Clip size", "Extra weapon slots" };
 inline constexpr uint8_t DevStatCount = static_cast<uint8_t>(std::size(DevStatNames));
 struct DevStatRequest
 {

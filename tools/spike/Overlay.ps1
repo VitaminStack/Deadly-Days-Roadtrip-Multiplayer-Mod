@@ -7,14 +7,14 @@
 #   Overlay.ps1 Host invite           Freundesliste im Steam-Overlay oeffnen
 #   Overlay.ps1 Host mode -Mode Shared  Koop-Modus fuer die naechste Lobby (nur ohne Sitzung, ausserhalb eines Runs), ueber den Testkanal
 #   Overlay.ps1 Host dev -Button Pickup Knopf im Dev-Tab (Xp, Tank, Godmode, Zombies, Item, ThreatUp, ThreatDown, Pickup)
-#   Overlay.ps1 Host stat -Stat 2 -Value 5  Spielerwert im Stats-Tab setzen (Nummer wie UI::DevStatNames, 0 Fire rate, 2 Projectiles)
+#   Overlay.ps1 Host stat -Stat 2 -Value 5  Spielerwert im Stats-Tab setzen (Nummer wie UI::DevStatNames, 0 Fire rate, 2 Projectiles, 14 Clip size, 15 Extra weapon slots)
 param(
     [Parameter(Mandatory)][ValidateSet('Host', 'Client')][string]$Role,
     [Parameter(Mandatory)][ValidateSet('status', 'create', 'join', 'leave', 'invite', 'mode', 'dev', 'stat')][string]$Action,
     [string]$LobbyId,
     [ValidateSet('Own', 'Shared')][string]$Mode,
     [ValidateSet('Xp', 'Tank', 'Godmode', 'Zombies', 'Item', 'ThreatUp', 'ThreatDown', 'Pickup')][string]$Button,
-    [ValidateRange(0, 13)][int]$Stat = -1,
+    [ValidateRange(0, 15)][int]$Stat = -1,
     [string]$Value,
     [switch]$Json
 )

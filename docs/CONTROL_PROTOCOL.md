@@ -459,12 +459,13 @@ Ort. Es entscheidet der Host. Ein verlorenes Paket kostet Blut, keine Wiederholu
 
 Entwicklerwerkzeug im Dev- und Stats-Tab, Code in `src/Game/DevAdapter.cpp`, `src/Game/AirdropPatches.cpp` und `src/Sync/DevState.h`.
 Keine neue Nachricht: `0x600` nimmt vom Client zusätzlich die Aktion 8 (`ToggleAirdropPickup`, ein Byte) und die Aktion 9
-(`SetStat`, 6 Byte) an. `SetStat` trägt nach dem Aktionsbyte die Nummer des Werts (1 Byte, 0 bis 13 wie `DevPolicy::Stat`) und den
-neuen Wert (float, 4 Byte). Der Host prüft mit `DevPolicy::ValidStatValue`: endlich, 0 bis 1 000 000, Projektile ganzzahlig 1 bis 64.
+(`SetStat`, 6 Byte) an. `SetStat` trägt nach dem Aktionsbyte die Nummer des Werts (1 Byte, 0 bis 15 wie `DevPolicy::Stat`) und den
+neuen Wert (float, 4 Byte). Der Host prüft mit `DevPolicy::ValidStatValue`: endlich, 0 bis 1 000 000; ganzzahlig Projektile 1 bis 64,
+Magazin 1 bis 10 000 und zusätzliche Waffenslots 0 bis 16.
 Die Aktionen 6 und 7 (Bedrohung) lehnt der Host weiter ab. Ein Host mit Version 29 lehnt 8 und 9 ab, deshalb steigt die Version.
 
 Den Wert schreibt der Host an der Figur des Anfragenden: Attribute am PlayerState roh (Basis- und aktueller Wert), die zum Client
-replizieren, und die Projektilanzahl im Waffendaten-Asset der Fernwaffen, das alle mit derselben Waffe teilen. Keine Antwort; die
+replizieren, und Projektilanzahl und Magazin im Waffendaten-Asset der Fernwaffen, das alle mit derselben Waffe teilen. Keine Antwort; die
 Anzeige liest jede Seite selbst.
 
 Der Host führt je Figur eine Sperre (Adresse und Platz mit Serial im Objekt-Array, eine neue Figur nach der Reise beginnt ohne).

@@ -40,7 +40,7 @@ TEST_CASE("Dev requests carry a cursor target only for SpawnZombies")
     CHECK(Stat->Value->Value == 5.f);
     CHECK_FALSE(Sync::Dev::Decode(std::vector<uint8_t>{9}));
     CHECK_FALSE(Sync::Dev::Decode(Sync::Dev::Encode({DevAction::SetStat, std::nullopt, Game::DevStatValue{2, 2.5f}})));
-    CHECK_FALSE(Sync::Dev::Decode(Sync::Dev::Encode({DevAction::SetStat, std::nullopt, Game::DevStatValue{14, 1.f}})));
+    CHECK_FALSE(Sync::Dev::Decode(Sync::Dev::Encode({DevAction::SetStat, std::nullopt, Game::DevStatValue{16, 1.f}})));
     CHECK_FALSE(Sync::Dev::Decode(Sync::Dev::Encode({DevAction::SetStat, std::nullopt,
         Game::DevStatValue{0, std::numeric_limits<float>::quiet_NaN()}})));
     CHECK_FALSE(Sync::Dev::Decode(std::vector<uint8_t>{}));

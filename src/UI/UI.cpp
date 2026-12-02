@@ -155,10 +155,10 @@ void Layout(WindowState& State, HWND Window, int Dpi)
     Place(State.DevInfo, 12, 318, 416, 64);
     for (int Index = 0; Index < DevStatCount; ++Index)
     {
-        const int Y = 6 + 27 * Index;
-        Place(State.DevStatLabel[Index], 12, Y + 3, 230, 20);
-        Place(State.DevStatEdit[Index], 248, Y, 106, 24);
-        Place(State.DevStatSet[Index], 360, Y, 68, 24);
+        const int Y = 6 + 26 * Index;
+        Place(State.DevStatLabel[Index], 12, Y + 2, 230, 20);
+        Place(State.DevStatEdit[Index], 248, Y, 106, 23);
+        Place(State.DevStatSet[Index], 360, Y, 68, 23);
     }
     Place(State.Status, 12, 10, 416, 24);
     Place(State.Message, 12, 36, 416, 46);
