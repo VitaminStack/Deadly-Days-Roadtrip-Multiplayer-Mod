@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstring>
 #include <format>
 #include <optional>
@@ -228,6 +229,43 @@ std::string OverlapText(uintptr_t Actor)
     if (Data)
         reinterpret_cast<void(__fastcall*)(void*)>(At(MemoryFree))(reinterpret_cast<void*>(Data));
     return Text;
+}
+
+// Zweiter Weg der Freiräumung: Kugel auf dem Kanal Visibility um jeden geschonten Actor, Radius |BoxExtent| der kollidierenden
+// Bounds mal einem Faktor, Mitte um den Radius über dem Ort. Ort, Radius und Unterkante der Kugel ins Log.
+constexpr uintptr_t ClearRadiusFactor = 0x82C5480; // double, in ClearSpawnArea (0x5998BC0) geladen
+std::string SphereText(uintptr_t Actor)
+{
+    static const uintptr_t Function = Objects::FindObject("GetActorBounds", "Actor");
+    static const auto Only = Function ? Reflection::Parameter(Function, {"", "", "bOnlyCollidingComponents", "BoolProperty", 1}) : std::nullopt;
+    static const auto Extent = Function ? Reflection::Parameter(Function, {"", "", "BoxExtent", "StructProperty", 24}) : std::nullopt;
+    const auto At_ = ActorLocation(Actor);
+    if (!Function || !Only || !Extent || !At_ || ParamsSize(Function) > static_cast<int32_t>(ParamsCapacity))
+        return "Kugel nicht lesbar";
+    Params P;
+    P.Set<uint8_t>(Only->Offset, 1);
+    Objects::ProcessEvent(Actor, Function, P.Bytes.data());
+    const Vector E = P.Get<Vector>(Extent->Offset);
+    const double Factor = Memory::Read<double>(At(ClearRadiusFactor)).value_or(0);
+    const double Radius = std::sqrt(E.X * E.X + E.Y * E.Y + E.Z * E.Z) * Factor;
+    return std::format("bei ({:.0f}, {:.0f}, {:.0f}), Kugel Radius {:.0f} (Faktor {:.2f}), Unterkante Z {:.0f}", At_->X, At_->Y, At_->Z, Radius, Factor,
+                       At_->Z);
+}
+
+std::string BoundsText(uintptr_t Actor)
+{
+    static const uintptr_t Function = Objects::FindObject("GetActorBounds", "Actor");
+    static const auto Only = Function ? Reflection::Parameter(Function, {"", "", "bOnlyCollidingComponents", "BoolProperty", 1}) : std::nullopt;
+    static const auto Origin = Function ? Reflection::Parameter(Function, {"", "", "Origin", "StructProperty", 24}) : std::nullopt;
+    static const auto Extent = Function ? Reflection::Parameter(Function, {"", "", "BoxExtent", "StructProperty", 24}) : std::nullopt;
+    if (!Actor || !Function || !Only || !Origin || !Extent || ParamsSize(Function) > static_cast<int32_t>(ParamsCapacity))
+        return "nicht lesbar";
+    Params P;
+    P.Set<uint8_t>(Only->Offset, 1);
+    Objects::ProcessEvent(Actor, Function, P.Bytes.data());
+    const Vector O = P.Get<Vector>(Origin->Offset), E = P.Get<Vector>(Extent->Offset);
+    return std::format("X {:.0f} bis {:.0f}, Y {:.0f} bis {:.0f}, Z {:.0f} bis {:.0f}", O.X - E.X, O.X + E.X, O.Y - E.Y, O.Y + E.Y, O.Z - E.Z,
+                       O.Z + E.Z);
 }
 
 // ---- Testschalter ----
@@ -586,11 +624,30 @@ uintptr_t BusFloorActor()
     return Floor;
 }
 
+bool FigureNearBusKeep(uintptr_t Figure, const uintptr_t* Keep, int32_t Num)
+{
+    const auto At_ = ActorLocation(Figure);
+    if (!At_)
+        return true; // Ort nicht lesbar: schonen wie bisher
+    for (int32_t Index = 0; Index < Num; ++Index)
+    {
+        if (Keep[Index] == Figure)
+            return true;
+        if (const auto Other = ActorLocation(Keep[Index]); Other && KeepFigureAtBus(At_->X - Other->X, At_->Y - Other->Y, At_->Z - Other->Z))
+            return true;
+    }
+    Core::Log::Info("Busplatz: Spielerfigur bei ({:.0f}, {:.0f}, {:.0f}) fern vom Bus, nicht auf der Schonliste", At_->X, At_->Y, At_->Z);
+    return false;
+}
+
 void NoteBusOverlaps(const uintptr_t* Keep, size_t Num)
 {
+    if (Bus.World == CurrentWorld() && Objects::IsLive(Bus.FloorOwnerBefore))
+        Core::Log::Info("Busplatz: Boden-Actor {}, kollidierende Bounds {}", Memory::NameOf(Bus.FloorOwnerBefore.Object),
+                        BoundsText(Bus.FloorOwnerBefore.Object));
     for (size_t Index = 0; Keep && Index < std::min<size_t>(Num, 4); ++Index)
-        Core::Log::Info("Busplatz: {} überlappt vor der Freiräumung {}", Memory::NameOf(Memory::ReadPointer(Keep[Index] + ObjectClass).value_or(0)),
-                        OverlapText(Keep[Index]));
+        Core::Log::Info("Busplatz: {} {}, überlappt vor der Freiräumung {}", Memory::NameOf(Memory::ReadPointer(Keep[Index] + ObjectClass).value_or(0)),
+                        SphereText(Keep[Index]), OverlapText(Keep[Index]));
 }
 
 void TickBusFloor(NetRole Role)

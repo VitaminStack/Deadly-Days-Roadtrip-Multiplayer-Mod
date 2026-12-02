@@ -363,7 +363,8 @@ void AcceptClientPositions()
 }
 
 // Busplatz: Die Freiräumung schont nur die übergebene Liste. Die Remote-Figur steht auf der Host-Figur und wurde
-// zerstört, also kommen alle Spielerfiguren dazu, dazu der Actor des Bodens am Bus (busplatz-ohne-boden).
+// zerstört, also kommen die Spielerfiguren am Bus dazu, dazu der Actor des Bodens am Bus. Ferne Figuren nicht: Die Freiräumung
+// räumt auch um sie, im Labyrinth nahm das vom Startpunkt aus den Eingang samt Boden am Bus mit (busplatz-ohne-boden).
 void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
 {
     const uintptr_t World = CurrentWorld();
@@ -383,7 +384,8 @@ void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
     const int32_t Count = Memory::Read<int32_t>(GameState + Offsets::AGameStateBase::PlayerArray + 8).value_or(0);
     for (int32_t i = 0; States && i < Count && PawnCount < Pawns.size() - 1; ++i)
         if (const auto State = Memory::ReadPointer(States + 8 * i))
-            Pawns[PawnCount++] = Memory::ReadPointer(*State + PlayerStatePawn).value_or(0);
+            if (const uintptr_t Pawn = Memory::ReadPointer(*State + PlayerStatePawn).value_or(0); Pawn && FigureNearBusKeep(Pawn, Keep->Data, Keep->Num))
+                Pawns[PawnCount++] = Pawn;
     const uintptr_t Floor = BusFloorActor();
     if (Floor)
         Pawns[PawnCount++] = Floor;

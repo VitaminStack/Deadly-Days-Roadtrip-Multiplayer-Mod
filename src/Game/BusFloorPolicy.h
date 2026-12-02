@@ -16,6 +16,16 @@ constexpr int BusFloorMaxCatches = 3;          // so oft höchstens nach dem Los
 constexpr uint64_t BusFloorTraceMs = 3000;     // Messzeilen je Frame höchstens so lange nach dem Busplatz
 constexpr int BusFloorSteadyFrames = 3;        // Messung endet, wenn die Figur so viele Frames auf Boden geht
 
+// Die Freiräumung räumt um jeden geschonten Actor (Kugel um seine Bounds, Tag-Suche im Umkreis 1000). Eine Spielerfigur kommt
+// darum nur auf die Schonliste, wenn sie so nahe an einem Actor der Liste des Spiels steht, dass die Freiräumung sie treffen
+// könnte. Eine ferne Figur, etwa noch am Startpunkt, räumte sonst dort; im Labyrinth nahm das den Eingang samt Boden am Bus mit.
+constexpr double BusKeepFigureRange = 2000;
+
+inline bool KeepFigureAtBus(double Dx, double Dy, double Dz)
+{
+    return Dx * Dx + Dy * Dy + Dz * Dz <= BusKeepFigureRange * BusKeepFigureRange;
+}
+
 // Boden am Bus: ein Treffer nicht weit unter dem Busort.
 inline bool FloorAtBus(bool Hit, double BusZ, double ImpactZ)
 {

@@ -141,6 +141,9 @@ uintptr_t BusFloorActor();
 // busplatz-ohne-boden, aus der Freiräumung vor dem Original: was die geschonten Actors überlappen, ins Log. Die Freiräumung
 // zerstört diese Actors, soweit sie nicht selbst geschont sind.
 void NoteBusOverlaps(const uintptr_t* Keep, size_t Num);
+// busplatz-ohne-boden: Spielerfigur nahe an einem Actor der Schonliste des Spiels (KeepFigureAtBus). Ferne Figuren schont die Mod
+// nicht, sonst räumt die Freiräumung auch um sie herum.
+bool FigureNearBusKeep(uintptr_t Figure, const uintptr_t* Keep, int32_t Num);
 // busplatz-vor-figur, Client, aus der Freiräumung am Busplatz vor jeder Prüfung: Schonliste und Bus ins Log. Num -1 ohne Liste.
 void NoteBusKeep(const uintptr_t* Keep, int32_t Num, bool GameState);
 // busplatz-ohne-boden, Host und Client, jeden Frame: Messung, Halten, Loslassen und Auffangen nach dem Busplatz; beim Client
