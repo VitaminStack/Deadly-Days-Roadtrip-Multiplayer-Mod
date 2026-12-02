@@ -366,7 +366,7 @@ TEST_CASE("lager-handel-client: Reparatur steht im Edit, Plan repariert vor dem 
     CHECK(Back[1] == Step{StepKind::Break, 0});
 }
 
-TEST_CASE("lager-handel-client: Verkauf nur für Ausgangs-Items, nicht für Wahl oder Aufwertung")
+TEST_CASE("lager-handel-client: Verkauf nicht für die Wahl und nicht für eine verbrauchte Eingabe")
 {
     Edit Sold;
     Sold.Items = {Gone(Placed(0, {{0, 0}}), SoldForScrap)};
@@ -395,9 +395,54 @@ TEST_CASE("lager-handel-client: Verkauf nur für Ausgangs-Items, nicht für Wahl
     Edit SoldInput = MergeEdit();
     SoldInput.Items[1].RemoveContext = SoldForScrap; // verkauft und zugleich aufgewertet
     CHECK_FALSE(WellFormed(SoldInput));
-    Edit SoldOutput = MergeEdit();
-    SoldOutput.Upgrades[0].Output = Gone(SoldOutput.Upgrades[0].Output, SoldForScrap);
-    CHECK_FALSE(WellFormed(SoldOutput));
+}
+
+TEST_CASE("aufwertung-verkauf: Ausgabe einer Aufwertung im selben Edit verkauft")
+{
+    // Live-Test am 02.12.2026: drei Aufwertungen (Pistole, SMG, Pistole), danach eine Ausgabe verkauft. Der Client verwarf die ganze
+    // Bearbeitung („Aufwertung: Ausgabe verkauft“). Das Spiel erlaubt den Verkauf, der Edit trägt ihn jetzt.
+    Edit Value;
+    Value.Id = 1;
+    for (uint16_t i = 0; i < 6; ++i)
+        Value.Items.push_back(Gone(Stored(i)));
+    const auto Add = [&](std::vector<uint16_t> Inputs, const char* Data, const char* Rarity, ItemState Output)
+    {
+        Upgrade Next;
+        Next.Inputs = std::move(Inputs);
+        Next.Data = Data;
+        Next.Rarity = Rarity;
+        Next.Output = std::move(Output);
+        Next.Output.Source = UpgradeSource(Value.Upgrades.size());
+        Next.Output.DataHash = NameHash(Data);
+        Value.Upgrades.push_back(std::move(Next));
+    };
+    Add({0, 1}, "ItemData_Pistol", "Rarity_1_Uncommon", Placed(0, {{0, 0}}));
+    Add({2, 3}, "ItemData_SMG", "Rarity_2_Rare", Gone(Stored(0), SoldForScrap));
+    Add({4, 5}, "ItemData_Pistol", "Rarity_1_Uncommon", Placed(0, {{1, 0}}));
+    CHECK(Malformed(Value) == nullptr);
+    CHECK(SoldCreated(Value) == std::vector<uint16_t>{UpgradeSource(1)});
+    CHECK(ConsumedSources(Value) == std::set<uint16_t>{0, 1, 2, 3, 4, 5});
+    CHECK(Fits(Value, {{0, 0}, {1, 0}}, {}));
+
+    // Host: Die Ausgabe ist nach UpgradeItems vorhanden, der Plan nimmt sie heraus und entfernt sie (mit SoldForScrap).
+    const ItemState Made = Placed(UpgradeSource(1), {{2, 0}});
+    const auto Steps = Plan({Made}, {Value.Upgrades[1].Output}, false, false);
+    REQUIRE(Steps.size() == 2);
+    CHECK(Steps[0] == Step{StepKind::Unplace, 0});
+    CHECK(Steps[1] == Step{StepKind::Remove, 0});
+
+    // Verkauft und zugleich Eingabe einer späteren Aufwertung geht nicht.
+    auto SoldThenUsed = Value;
+    SoldThenUsed.Upgrades[2].Inputs = {4, UpgradeSource(1)};
+    SoldThenUsed.Items[5] = Stored(5);
+    CHECK(std::string(Malformed(SoldThenUsed)) == "Aufwertung: Eingabe verkauft");
+    // Der Entfernen-Kontext der Ausgabe wird jetzt geprüft wie bei jedem Item.
+    auto UnknownContext = Value;
+    UnknownContext.Upgrades[1].Output.RemoveContext = MaxRemoveContext + 1;
+    CHECK(std::string(Malformed(UnknownContext)) == "Aufwertung: Entfernen-Kontext der Ausgabe ungültig");
+    auto PresentWithContext = Value;
+    PresentWithContext.Upgrades[0].Output.RemoveContext = SoldForScrap;
+    CHECK(std::string(Malformed(PresentWithContext)) == "Aufwertung: Entfernen-Kontext der Ausgabe ungültig");
 }
 
 TEST_CASE("lager-handel-client: Schrott erst aus Verkäufen, dann für Reparaturen")
@@ -459,10 +504,12 @@ TEST_CASE("opt-haendler-client: Kauf im Edit mit eigener Quelle, im Lager oder i
     CHECK_FALSE(WellFormed(Broken));
     auto Vanished = Value;
     Vanished.Purchases[0].Output = Gone(Vanished.Purchases[0].Output, 0);
-    CHECK_FALSE(WellFormed(Vanished)); // gekauft und weg, ohne Aufwertung
+    CHECK_FALSE(WellFormed(Vanished)); // gekauft und weg, ohne Aufwertung oder Verkauf
+    // aufwertung-verkauf: gekauft und im selben Edit wieder verkauft, wie es das Spiel erlaubt.
     auto Sold = Value;
     Sold.Purchases[0].Output = Gone(Sold.Purchases[0].Output, SoldForScrap);
-    CHECK_FALSE(WellFormed(Sold));
+    CHECK(WellFormed(Sold));
+    CHECK(SoldCreated(Sold) == std::vector<uint16_t>{PurchaseSource(0)});
     auto Overlap = Value;
     Overlap.Items.push_back(Placed(0, {{0, 0}}));
     CHECK_FALSE(WellFormed(Overlap));
@@ -502,6 +549,9 @@ TEST_CASE("opt-haendler-client: gekauftes Item als Eingabe einer Aufwertung")
     auto Unknown = Value;
     Unknown.Upgrades[0].Inputs = {0, PurchaseSource(1)};
     CHECK_FALSE(WellFormed(Unknown));
+    auto SoldAndUsed = Value;
+    SoldAndUsed.Purchases[0].Output.RemoveContext = SoldForScrap;
+    CHECK(std::string(Malformed(SoldAndUsed)) == "Aufwertung: Eingabe verkauft");
 }
 
 TEST_CASE("opt-haendler-client: Käufe kosten nach den Verkäufen, zusammen mit Reparaturen")
@@ -583,10 +633,12 @@ TEST_CASE("opt-kopierladen: Kopie im Edit mit eigener Quelle, kaputt erlaubt, Or
     CHECK_FALSE(WellFormed(TooDear));
     auto Vanished = Value;
     Vanished.Copies[0].Output = Gone(Vanished.Copies[0].Output, 0);
-    CHECK_FALSE(WellFormed(Vanished)); // kopiert und weg, ohne Aufwertung
+    CHECK_FALSE(WellFormed(Vanished)); // kopiert und weg, ohne Aufwertung oder Verkauf
+    // aufwertung-verkauf: kopiert und im selben Edit verkauft.
     auto Sold = Value;
     Sold.Copies[0].Output = Gone(Sold.Copies[0].Output, SoldForScrap);
-    CHECK_FALSE(WellFormed(Sold));
+    CHECK(WellFormed(Sold));
+    CHECK(SoldCreated(Sold) == std::vector<uint16_t>{CopySource(0)});
     auto ItemWithCopySource = Value;
     ItemWithCopySource.Items.push_back(Stored(CopySource(0)));
     CHECK_FALSE(WellFormed(ItemWithCopySource));
@@ -620,6 +672,9 @@ TEST_CASE("opt-kopierladen: Original und Kopie zusammen aufgewertet")
     auto Unknown = Value;
     Unknown.Upgrades[0].Inputs = {2, CopySource(1)};
     CHECK_FALSE(WellFormed(Unknown));
+    auto SoldAndUsed = Value;
+    SoldAndUsed.Copies[0].Output.RemoveContext = SoldForScrap;
+    CHECK(std::string(Malformed(SoldAndUsed)) == "Aufwertung: Eingabe verkauft");
 }
 
 TEST_CASE("opt-haendler-client: Untergrenze des Kaufpreises lässt Rabatte bis 75 % zu")
