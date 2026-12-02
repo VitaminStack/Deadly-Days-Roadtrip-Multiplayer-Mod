@@ -380,6 +380,59 @@ TEST_CASE("lager-handel-client: Schrott round-trips und lehnt ungültige Stände
     CHECK_FALSE(DecodeScrap(Longer));
 }
 
+TEST_CASE("aufwertung-verkauf: Edit mit verkaufter Ausgabe, verkauftem Kauf und verkaufter Kopie round-trips")
+{
+    using namespace Game::InventoryEdit;
+    Edit Value;
+    Value.Id = 13;
+    ItemState First{0, NameHash("DA_SMG"), false, 3, false, false, 0, {}, {}};
+    ItemState Second{1, NameHash("DA_SMG"), false, 3, false, false, 0, {}, {}};
+    Value.Items = {First, Second};
+    Upgrade Next;
+    Next.Inputs = {0, 1};
+    Next.Data = "DA_SMG";
+    Next.Rarity = "Rarity_2_Rare";
+    Next.Output = {UpgradeSource(0), NameHash("DA_SMG"), false, SoldForScrap, false, false, 0, {}, {}};
+    Value.Upgrades = {Next};
+    Purchase Bought;
+    Bought.Data = "DA_Knife";
+    Bought.Cost = 20;
+    Bought.Output = {PurchaseSource(0), NameHash("DA_Knife"), false, SoldForScrap, false, false, 0, {}, {}};
+    Value.Purchases = {Bought};
+    Copy Copied;
+    Copied.Original = 2;
+    Copied.Cost = 15;
+    Copied.Output = {CopySource(0), NameHash("DA_Pistol"), false, SoldForScrap, false, false, 0, {}, {}};
+    Value.Copies = {Copied};
+    const auto Bytes = Encode(Value);
+    REQUIRE_FALSE(Bytes.empty());
+    const auto Back = DecodeEdit(Bytes);
+    REQUIRE(Back);
+    CHECK(*Back == Value);
+    CHECK(SoldCreated(*Back) == std::vector<uint16_t>{UpgradeSource(0), PurchaseSource(0), CopySource(0)});
+}
+
+TEST_CASE("lager-handel-client: Schrott round-trips und lehnt ungültige Stände ab")
+{
+    for (const int32_t Amount : {0, 1, 1234, MaxScrap})
+    {
+        const auto Bytes = Encode(Scrap{Amount});
+        REQUIRE(Bytes.size() == 4);
+        const auto Back = DecodeScrap(Bytes);
+        REQUIRE(Back);
+        CHECK(Back->Amount == Amount);
+    }
+    CHECK(Encode(Scrap{-1}).empty());
+    CHECK(Encode(Scrap{MaxScrap + 1}).empty());
+    const std::vector<uint8_t> Negative{0xFF, 0xFF, 0xFF, 0xFF};
+    CHECK_FALSE(DecodeScrap(Negative));
+    const auto Bytes = Encode(Scrap{5});
+    CHECK_FALSE(DecodeScrap(std::span(Bytes).first(3)));
+    auto Longer = Bytes;
+    Longer.push_back(0);
+    CHECK_FALSE(DecodeScrap(Longer));
+}
+
 TEST_CASE("Inventory edit carries purchases with names, cost and output")
 {
     using namespace Game::InventoryEdit;
