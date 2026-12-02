@@ -381,6 +381,7 @@ void ScrapCommand(const std::wstring& Args)
 //   !shop recipes      alle Rezepttabellen mit Zeilen; "!shop craft <ItemData>" fuehrt das Rezept mit dieser Ausgabe aus (lager-rezepte-client)
 //   !shop bench <n> <ItemData>   Werkbank des Spiels am Inventar-Panel n: Rezept anzeigen, automatisch fuellen, fertigen
 //   !shop repair      erstes kaputtes Item des eigenen Inventars wie der Reparieren-Knopf (Preis lokal abziehen, RepairItem)
+//   !shop sell <n>    n-tes Item aus "!shop list" wie der Verkaufen-Knopf, negativ von hinten, ohne Zahl das letzte (aufwertung-verkauf)
 //   !shop place <ItemData>   eigenes Item mit den Aufrufen des Panels in den Rucksack legen, "take" nimmt es heraus
 //   !shop choose <n>   n-te Belohnung der offenen Auswahl annehmen
 //   !shop copy <ItemData>   im offenen Kopierladen-Panel ein eigenes Item auswaehlen und kopieren (zweimal senden, siehe unten)
@@ -918,6 +919,34 @@ void ShopCommand(const std::wstring& Args)
         }
         Log("Shop: kein kaputtes Item im eigenen Inventar");
     }
+    else if (Action == "sell")
+    {
+        // Testhilfe (aufwertung-verkauf): wie ItemRepresentation.ConfirmSell. "!shop sell <n>" verkauft das n-te Item der Liste aus
+        // "!shop list", negativ von hinten (-1 = zuletzt hinzugekommen, etwa die Ausgabe einer Aufwertung). Preis aus GetDynamicSellPrice,
+        // AddAmount(+Preis) lokal, dann UInventoryComponent::HandleItemSold (nur Build 26786272: 0x596E480); beim Client faengt die Mod es ab.
+        const uintptr_t Inventory = LocalInventory();
+        const uintptr_t World = Read<uintptr_t>(Base + kGWorld);
+        const uintptr_t State = World ? Read<uintptr_t>(World + kWorldGameState) : 0;
+        const uintptr_t Wallet = State ? Read<uintptr_t>(State + 0x3C0) : 0;
+        const uintptr_t Price = FindObject("GetDynamicSellPrice", "InventoryItemInstance"), Add = FindObject("AddAmount", "AbstractCurrency");
+        const std::vector<uintptr_t> Items = ItemsOf(Inventory);
+        const int Count = static_cast<int>(Items.size());
+        const int At = Index < 0 ? Count + Index : Index;
+        if (!Inventory || !Wallet || !Price || !Add || At < 0 || At >= Count)
+        {
+            Log("Shop: Verkauf nicht moeglich (Inventar, Konto, Funktion oder Platz fehlt)");
+            return;
+        }
+        const uintptr_t Item = Items[At];
+        const std::string Name = ItemText(Item);
+        int32_t Sell = -1;
+        Call(Item, Price, &Sell);
+        if (Sell > 0)
+            Call(Wallet, Add, &Sell);
+        reinterpret_cast<void(__fastcall*)(uintptr_t, uintptr_t)>(Base + 0x596E480)(Inventory, Item);
+        Log("Shop: " + Name + " (Platz " + std::to_string(At) + ") verkauft fuer " + std::to_string(Sell) + ", Schrott " +
+            std::to_string(Read<int32_t>(Wallet + 0x100)));
+    }
     else if (Action == "panels" || Action == "confirm")
     {
         // Inventar-Panels zum eigenen Inventar (UInventoryPanel.Inventory +0x370). "confirm <n>" ruft HandleConfirmButton nur an
@@ -934,7 +963,12 @@ void ShopCommand(const std::wstring& Args)
                 char Address[32];
                 sprintf_s(Address, "%llx", static_cast<unsigned long long>(Panels[i]));
                 const uintptr_t Container = Read<uintptr_t>(Panels[i] + 0x330);
-                Log("Shop: Panel " + std::to_string(i) + " " + Address + " " + NameOf(Read<uintptr_t>(Panels[i] + 0x20)) + ", Container " +
+                // aufwertung-verkauf: die ganze Outer-Kette (UObject.Outer +0x20), damit das Panel im Lager (WI_BusScreen_C) oder beim
+                // Haendler (WI_MerchantPanel_C) ohne Speicherlesen von aussen zu erkennen ist.
+                std::string Chain;
+                for (uintptr_t Outer = Read<uintptr_t>(Panels[i] + 0x20), Depth = 0; Outer && Depth < 6; Outer = Read<uintptr_t>(Outer + 0x20), ++Depth)
+                    Chain += (Chain.empty() ? "" : " < ") + NameOf(Outer);
+                Log("Shop: Panel " + std::to_string(i) + " " + Address + " " + Chain + ", Container " +
                     (Container ? (Read<uint8_t>(Container + 0x328) ? "offen" : "zu") : "fehlt") + ", Drag " +
                     std::to_string(Read<uint8_t>(Panels[i] + 0x788)));
             }
