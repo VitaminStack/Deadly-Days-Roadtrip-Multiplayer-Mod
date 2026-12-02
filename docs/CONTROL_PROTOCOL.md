@@ -468,7 +468,8 @@ Den Wert schreibt der Host an der Figur des Anfragenden: Attribute am PlayerStat
 replizieren, und Projektilanzahl und Magazin im Waffendaten-Asset der Fernwaffen, das alle mit derselben Waffe teilen. Keine Antwort; die
 Anzeige liest jede Seite selbst.
 
-Der Host führt je Figur eine Sperre (Adresse und Platz mit Serial im Objekt-Array, eine neue Figur nach der Reise beginnt ohne).
+Der Host führt je Figur eine Sperre (Adresse und Platz mit Serial im Objekt-Array). Für eine neue Figur nach der Reise sendet die Seite
+den Schalter erneut, wie beim Godmode.
 Der Hook auf `RewardChest.OpenCrate` lässt den Aufruf für `BP_Airdrop_Lootable_C` aus, wenn die öffnende Figur gesperrt ist. Die Figur
 läuft durch den Airdrop, ohne Auswahl und ohne Pause. Die andere Figur öffnet ihn weiter. Nach dem Entsperren öffnet erst ein neues
 Betreten. Den angezeigten Stand führt jede Seite selbst als angeforderten Stand, wie beim Godmode.

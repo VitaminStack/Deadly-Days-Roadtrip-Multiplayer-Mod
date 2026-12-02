@@ -25,6 +25,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Sync
@@ -82,8 +83,10 @@ void TickDev(Net::Transport* Transport)
             PickupOff.Toggle();
     };
     static auto NextStatus = std::chrono::steady_clock::time_point{};
+    // Schalter, die fuer eine neue eigene Figur erneut auszuloesen sind (Godmode und Airdrop-Sperre gelten ueber Runden).
+    static uint32_t Reapply = 0;
     DevStatus Status = Shown;
-    const uint32_t Pressed = DevSource ? DevSource() : 0;
+    const uint32_t Pressed = (DevSource ? DevSource() : 0) | std::exchange(Reapply, 0);
     if (Transport && Transport->Stats().IsHost)
     {
         for (const auto& Message : Transport->TakeControlMessages(Dev::Request))
@@ -151,8 +154,10 @@ void TickDev(Net::Transport* Transport)
     {
         NextStatus = Now + std::chrono::milliseconds(250);
         const uintptr_t Pawn = Game::OwnPawn();
-        Godmode.Observe(Pawn);
-        PickupOff.Observe(Pawn);
+        if (Godmode.Observe(Pawn))
+            Reapply |= 1u << static_cast<uint8_t>(Game::DevAction::ToggleGodmode);
+        if (PickupOff.Observe(Pawn))
+            Reapply |= 1u << static_cast<uint8_t>(Game::DevAction::ToggleAirdropPickup);
         Status.Godmode = Godmode.On;
         Status.AirdropPickupOff = PickupOff.On;
         Status.Threat = Role == Game::NetRole::Client ? -1 : Game::ReadHostThreatLevel().value_or(-1);

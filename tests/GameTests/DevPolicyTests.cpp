@@ -26,22 +26,24 @@ TEST_CASE("Dev threat actions run only on the host")
     CHECK_FALSE(DevPolicy::HostOnly(DevAction::ToggleAirdropPickup));
 }
 
-TEST_CASE("Dev godmode mark follows own toggles and resets with a new figure")
+TEST_CASE("Dev godmode mark follows own toggles and asks to re-apply it for a new figure")
 {
     DevPolicy::ToggleMark Mark;
     Mark.Toggle();
     CHECK_FALSE(Mark.On); // ohne Figur nichts zu schalten
-    Mark.Observe(0x1000);
+    CHECK_FALSE(Mark.Observe(0x1000));
     Mark.Toggle();
     CHECK(Mark.On);
-    Mark.Observe(0x1000);
+    CHECK_FALSE(Mark.Observe(0x1000));
+    CHECK(Mark.On);
+    CHECK_FALSE(Mark.Observe(0)); // Weltwechsel ohne Figur: Stand bleibt
+    CHECK(Mark.On);
+    CHECK(Mark.Observe(0x2000)); // neue Runde: neue Figur ohne Unverwundbarkeit, erneut ausloesen
+    CHECK_FALSE(Mark.On);
+    Mark.Toggle();
     CHECK(Mark.On);
     Mark.Toggle();
-    CHECK_FALSE(Mark.On);
-    Mark.Toggle();
-    Mark.Observe(0x2000); // Reise: neue Figur ohne Unverwundbarkeit
-    CHECK_FALSE(Mark.On);
-    Mark.Observe(0);
+    CHECK_FALSE(Mark.Observe(0x3000)); // aus bleibt aus
     CHECK_FALSE(Mark.On);
 }
 

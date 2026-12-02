@@ -32,19 +32,23 @@ constexpr bool HostOnly(DevAction Action)
 
 // Stand eines Schalters der eigenen Figur (Godmode, Airdrop-Aufnahme), wie ihn diese Seite ausgelöst hat. Das Spiel meldet ihn
 // nicht zurück, und eine neue Figur (nach jeder Reise) beginnt ohne. Der Stand ist darum „angefordert“, nicht gelesen.
+// Er gilt über Runden: Für eine neue Figur meldet Observe, dass der Schalter erneut auszulösen ist.
 struct ToggleMark
 {
     uintptr_t Pawn = 0;
     bool On = false;
 
-    // Jeden Takt mit der eigenen Figur (0 ohne). Eine andere Figur setzt den Stand zurück.
-    void Observe(uintptr_t Current)
+    // Jeden Takt mit der eigenen Figur (0 ohne). true: neue Figur bei eingeschaltetem Stand, der Aufrufer löst den Schalter für
+    // sie erneut aus. Bis dahin ist der Stand aus, das erneute Toggle setzt ihn wieder.
+    bool Observe(uintptr_t Current)
     {
-        if (Current != Pawn)
-        {
-            Pawn = Current;
-            On = false;
-        }
+        if (Current == Pawn)
+            return false;
+        Pawn = Current;
+        if (!Current || !On)
+            return false;
+        On = false;
+        return true;
     }
 
     // Nach einem ausgeführten (Host) oder gesendeten (Client) Umschalten der eigenen Figur.
