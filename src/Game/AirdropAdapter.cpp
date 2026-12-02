@@ -56,6 +56,11 @@ bool MapCrate(uintptr_t Actor)
     return Level && Flags && !(*Flags & 0x30) && !(*Flags & 0x18000) && Memory::ReadPointer(Actor + Offsets::UObject::Outer) == Level &&
            Objects::IsA(Actor, "Crate") && !Objects::IsA(Actor, "RewardChest");
 }
+// Teilmenge der Netzobjekte für beide Seiten: nur nach Klasse, den Zustand prüfen Airdrop und MapCrate bei jedem Abgleich.
+bool AnyCrate(uintptr_t Object)
+{
+    return Objects::IsA(Object, "Crate") || Objects::IsA(Object, "BP_Airdrop_Lootable_C");
+}
 bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params = nullptr);
 
 // client-truhe-fehlt: Felder der Kartenkisten per Reflexion.
@@ -207,7 +212,7 @@ std::optional<std::vector<AirdropView>> ReadAirdropViews()
 {
     if (!Ready(NetRole::Host))
         return std::nullopt;
-    const auto Entries = ReadNetworkObjects();
+    const auto Entries = WatchNetworkObjects(AnyCrate);
     if (!Entries)
         return std::nullopt;
     std::vector<AirdropView> Values;
@@ -424,7 +429,7 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
 {
     if (!Ready(NetRole::Client) || Values.size() > MaxAirdropViews || !LocalGeneration)
         return 0;
-    const auto Entries = ReadNetworkObjects();
+    const auto Entries = WatchNetworkObjects(AnyCrate);
     if (!Entries)
         return 0;
     static uint64_t Generation = 0;
@@ -453,7 +458,7 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
             Call(Entry.Object, "Actor", "SetActorHiddenInGame", &Hidden);
             Call(Entry.Object, "Actor", "SetActorEnableCollision", &Collision);
         }
-    // Bis zu 255 Kisten gegen tausende Netzobjekte: einmal nach GUID ordnen statt je Kiste alle Eintraege zu durchlaufen.
+    // Bis zu 255 Kisten: einmal nach GUID ordnen statt je Kiste alle Kisten zu durchlaufen.
     std::unordered_multimap<uint64_t, uintptr_t> ObjectsByGuid;
     ObjectsByGuid.reserve(Values.size() * 2);
     for (const auto& Entry : *Entries)

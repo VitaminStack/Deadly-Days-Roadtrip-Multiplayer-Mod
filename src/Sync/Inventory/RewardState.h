@@ -144,14 +144,17 @@ inline Game::InventoryEdit::Tile GetTile(std::span<const uint8_t> In, size_t At)
 {
     return {static_cast<int32_t>(Get(In, At, 4)), static_cast<int32_t>(Get(In, At + 4, 4))};
 }
-// Ein Item: 21 Byte plus 8 je belegtem Feld. Flags: Bit 0 vorhanden, 1 im Rucksack, 2 Papierkorb, 3 Rucksackwirkung, seit Mod-Version 9
-// (lager-handel-client) Bit 4 kaputt. Verkauft heißt nicht vorhanden mit RemoveContext SoldForScrap (2).
+// Ein Item: 25 Byte plus 8 je belegtem Feld. Flags: Bit 0 vorhanden, 1 im Rucksack, 2 Papierkorb, 3 Rucksackwirkung, seit Mod-Version 9
+// (lager-handel-client) Bit 4 kaputt. Verkauft heißt nicht vorhanden mit RemoveContext SoldForScrap (2). Seit Mod-Version 31
+// (lager-rezepte-client) folgt auf die Prüfsumme der Daten die der Seltenheit zu Beginn der Bearbeitung, Bit 5 heißt zu Beginn kaputt.
+inline constexpr size_t ItemHead = 25;
 inline void PutItem(std::vector<uint8_t>& Out, const Game::InventoryEdit::ItemState& Item)
 {
     Put(Out, Item.Source, 2);
     Put(Out, Item.DataHash, 4);
+    Put(Out, Item.BaseRarity, 4);
     Out.push_back(static_cast<uint8_t>((Item.Present ? 1 : 0) | (Item.InBackpack ? 2 : 0) | (Item.Trash ? 4 : 0) | (Item.AddEffect ? 8 : 0) |
-                                       (Item.Broken ? 16 : 0)));
+                                       (Item.Broken ? 16 : 0) | (Item.BaseBroken ? 32 : 0)));
     Out.push_back(Item.RemoveContext);
     Put(Out, static_cast<uint32_t>(Item.Turns), 4);
     PutTile(Out, Item.Pivot);
@@ -162,21 +165,23 @@ inline void PutItem(std::vector<uint8_t>& Out, const Game::InventoryEdit::ItemSt
 inline std::optional<Game::InventoryEdit::ItemState> GetItem(std::span<const uint8_t> In, size_t& At)
 {
     using namespace Game::InventoryEdit;
-    if (At + 21 > In.size() || In[At + 6] > 31 || In[At + 20] > MaxItemTiles || At + 21 + 8 * size_t(In[At + 20]) > In.size())
+    if (At + ItemHead > In.size() || In[At + 10] > 63 || In[At + 24] > MaxItemTiles || At + ItemHead + 8 * size_t(In[At + 24]) > In.size())
         return std::nullopt;
     ItemState Item;
     Item.Source = static_cast<uint16_t>(Get(In, At, 2));
     Item.DataHash = static_cast<uint32_t>(Get(In, At + 2, 4));
-    Item.Present = In[At + 6] & 1;
-    Item.InBackpack = In[At + 6] & 2;
-    Item.Trash = In[At + 6] & 4;
-    Item.AddEffect = In[At + 6] & 8;
-    Item.Broken = In[At + 6] & 16;
-    Item.RemoveContext = In[At + 7];
-    Item.Turns = static_cast<int32_t>(Get(In, At + 8, 4));
-    Item.Pivot = GetTile(In, At + 12);
-    const uint8_t Tiles = In[At + 20];
-    At += 21;
+    Item.BaseRarity = static_cast<uint32_t>(Get(In, At + 6, 4));
+    Item.Present = In[At + 10] & 1;
+    Item.InBackpack = In[At + 10] & 2;
+    Item.Trash = In[At + 10] & 4;
+    Item.AddEffect = In[At + 10] & 8;
+    Item.Broken = In[At + 10] & 16;
+    Item.BaseBroken = In[At + 10] & 32;
+    Item.RemoveContext = In[At + 11];
+    Item.Turns = static_cast<int32_t>(Get(In, At + 12, 4));
+    Item.Pivot = GetTile(In, At + 16);
+    const uint8_t Tiles = In[At + 24];
+    At += ItemHead;
     for (uint8_t t = 0; t < Tiles; ++t, At += 8)
         Item.Tiles.push_back(GetTile(In, At));
     return Item;
@@ -197,7 +202,7 @@ inline std::optional<std::string> GetName(std::span<const uint8_t> In, size_t& A
 }
 
 // Edit, Client an Host: Kopf 26 Byte (Id 8, Sitzung 8, Revision 8, Wahl 1 mit 0xFF = keine, Anzahl neuer Felder 1), je neues
-// Feld 8 Byte, dann Anzahl Items (1) und je Item 21 Byte plus 8 je belegtem Feld. Seit Mod-Version 7 (werkbank-client) danach
+// Feld 8 Byte, dann Anzahl Items (1) und je Item 25 Byte plus 8 je belegtem Feld (PutItem). Seit Mod-Version 7 (werkbank-client) danach
 // Anzahl Aufwertungen (1), je Aufwertung Anzahl Eingaben (1), je Eingabe 2 Byte, Name der Ausgabedaten und der Seltenheit
 // (Länge 1, UTF-8) und die Ausgabe als Item. Seit Mod-Version 13 (opt-haendler-client) danach Anzahl Käufe (1), je Kauf Name der
 // Daten und der Seltenheit, Preis (4) und das gekaufte Item. Seit Mod-Version 18 (opt-kopierladen) danach Anzahl Kopien (1), je Kopie

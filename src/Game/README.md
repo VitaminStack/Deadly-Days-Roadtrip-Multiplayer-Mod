@@ -477,41 +477,41 @@ beiden Pistolen. Der Host wertete im selben Lauf seine eigenen Pistolen ohne Feh
   frühere Ausgabe), Objektnamen von Ausgabe-`ItemData` und Seltenheit und der Endstand der Ausgabe. Dazu schickt der Host jede Sekunde bei
   Änderung (sonst alle 5 s) die Seltenheiten des Clientinventars (`0x308`); der Client setzt damit nur `ItemRarity` seiner replizierten
   Items, nicht während einer Bearbeitung.
-- **Entscheidet:** Der Host. Er prüft jede Aufwertung, bevor sich etwas ändert: Ablegen nur mit zwei Eingaben gleicher Daten, Ausgabe mit
-  denselben Daten in `URarity.NextUpgradableRarity` (`+0x58`) einer Eingabe, und nativ `CanItemsBeUpgradedTogether`. Sonst muss sie zu
-  einem Rezept aus `DT_RecipeTable` passen (Zutaten nach Daten und, falls vorgegeben, Seltenheit; Ausgabe mit Vorgabe
-  oder leer, [Fall](../../docs/faelle/lager-rezepte-client.md)). Dann ruft er `UpgradeItems` am
-  Clientinventar auf und setzt die Ausgaben wie jedes andere Item des Edits.
+- **Entscheidet:** Der Host. Er ordnet jedes Item des Edits einer eigenen Instanz zu (`ResolveSources`: Platz, Daten, Seltenheit und
+  Zustand zu Beginn) und prüft jede Aufwertung, bevor sich etwas ändert: Ablegen nur mit zwei Eingaben
+  gleicher Daten, Ausgabe in `URarity.NextUpgradableRarity` (`+0x58`) einer Eingabe, und nativ `CanItemsBeUpgradedTogether`. Sonst muss sie
+  zu einem Rezept aus `DT_RecipeTable` passen; eine Zutat passt wie an der Werkbank (`IsIngredient`): gleiche Daten, nicht kaputt,
+  mindestens die Seltenheit des Rezepts (`RarityValue`). Die Ausgabe trägt die Vorgabe oder keine Seltenheit
+  ([Fall](../../docs/faelle/lager-rezepte-client.md)). Dann ruft er `UpgradeItems` am Clientinventar auf und setzt die Ausgaben wie jedes
+  andere Item des Edits. Eine Reparatur bucht er nur, wenn der Client sie meldet (`ClaimsRepair`).
   Die Eingaben entfernt `UpgradeItems`, nicht der Plan. Liegt eine Eingabe beim Host noch im Rucksack, nimmt er sie vorher nativ heraus
   (`opt-schuss-animation`): Sonst blieb ihre Waffe als Geisterwaffe an den Händen der Client-Figur, siehe
   [Befund](../../docs/archive/GAME_ANALYSIS.md#schuss-animation-und-geisterwaffen-opt-schuss-animation). Im Spiel noch nicht bestätigt.
-- **Ablehnung und Abbruch:** Wie beim Edit: Der Client rollt zurück, die lokalen Ausgaben kommen wieder heraus. Verlässt der Client das
+- **Ablehnung und Abbruch:** Wie beim Edit: Der Client rollt zurück, die lokalen Ausgaben kommen wieder heraus, und `MyItems` bekommt
+  wieder die Reihenfolge vom Beginn (`RestoredOrder`, Quellen und `0x308` nennen Plätze). Verlässt der Client das
   Lager ohne Bestätigen (neues Rundenende), rollt er ebenso zurück. Bis zur Antwort bleibt sein Bestätigen im Lager zurückgehalten, und er
   meldet sich erst danach bereit, damit der Host nicht vor der Übernahme reist.
 - **Freischaltung:** `OnetimeUnlock_Workbench` ist eine Meta-Freischaltung des eigenen Spielstands. Ob der Client die Werkbank sieht,
   entscheidet sein Spielstand, wie bei Figuren. Der Host prüft nur die Aufwertung selbst.
 - **Diagnose:** Logzeilen `Aufwertung beim Client …` (mit Aufrufer-RVA), `Inventar lokal: Aufwertung …`, `Lager: …`, `Seltenheiten: …`.
+  Beide nennen je Quelle des Edits Daten, Seltenheit und Zustand, der Host dazu Platz, Reparaturen und bei einer Ablehnung Eingaben und
+  Rezept. Der Client loggt 200 Züge je Bearbeitung, Reparaturen immer.
   Aufwertungen beim Client außerhalb einer Bearbeitung laufen nativ weiter und stehen als Warnung im Log.
 
 **Geprüft** (06.11.2026, Build `26187885`, ein PC, Lobby, Godmode, Items über die Spike-Testhilfe `!give`, Werkbank über
 `DD_SetMetaUpgrade OnetimeUnlock_Workbench 1`):
 
-- Lager Tag 1, Ablegen: Der Client legte eine Pistole (Gewöhnlich) auf die zweite, das Panel zeigte „Ungewöhnlich“. Der Host prüfte
-  („Ablegen“), wertete nativ auf und übernahm vollständig. `inventory.py`: eine Pistole (Ungewöhnlich), vollständig und gleich. Beide
-  bestätigten, Routenkarte, `Get-Status -Inventory` gleich.
+- Lager Tag 1, Ablegen: Der Client legte eine Pistole (Gewöhnlich) auf die zweite. Der Host prüfte („Ablegen“), wertete nativ auf und
+  übernahm vollständig; `inventory.py`: eine Pistole (Ungewöhnlich), vollständig und gleich, auch nach dem Bestätigen beider.
 - Lager Tag 2, Werkbank und Ablegen in einer Bearbeitung: Abgesägte Schrotflinte aus Schrotflinte und Messer (Ungewöhnlich), danach zwei
   Pistolen zu einer. Ein Edit mit 2 Aufwertungen, der Host prüfte „Rezept“ und „Ablegen“ und übernahm vollständig. Solange Lager und
   Routenkarte offen waren, zeigte der Client seine lokalen Ausgaben, die Ausgaben des Hosts kamen nicht an (dieselbe Grenze wie
   `rundenende-client`: im Lager repliziert das Inventar sichtbar erst nach der Reise). Nach der Reise auf Tag 3 hatte der Client die
-  replizierten Objekte des Hosts in derselben Reihenfolge, Seltenheiten gesetzt, `inventory.py` gleich, nichts doppelt, nichts fehlte.
-- Gegenproben: Airdrop an Tag 3 (Wahl übernommen, Bestätigen des Hosts nachgeholt) und Lager an Tag 3 ohne Aufwertung (Host zuerst) wie
-  bisher, kein Absturz, keine Aufwertung außerhalb einer Bearbeitung. Danach meldete `Get-Status -Inventory` nur die bekannte
-  Rasterposition einer ins Lager gelegten Pistole (`opt-desync-pivot`), sonst gleich.
+  Objekte des Hosts in derselben Reihenfolge, Seltenheiten gesetzt, `inventory.py` gleich.
 
-**Nicht live geprüft:** Aufwerten mit einer Airdrop-Belohnung als Eingabe (das Angebot hatte kein passendes Item; im Airdrop-Panel lassen
-sich Lager-Items nicht aufeinanderlegen), verkettete Aufwertungen, eine Ablehnung durch den Host und Aufwertungen am Tagesende
-(`EndOfDayUpgradeManager`). Diese Fälle decken die Unit-Tests ab. Das Tagesende läuft beim Host nativ am replizierten Inventar; beim
-Client gab es in allen Läufen keinen Aufruf von `UpgradeItems` außerhalb einer Bearbeitung.
+**Nicht live geprüft:** Aufwertungen am Tagesende (`EndOfDayUpgradeManager`). Das Tagesende läuft beim Host nativ am replizierten
+Inventar; beim Client gab es in allen Läufen keinen Aufruf von `UpgradeItems` außerhalb einer Bearbeitung. Verkettete Aufwertungen,
+Ablehnung und Rezepte mit selteneren Zutaten: [Fall](../../docs/faelle/lager-rezepte-client.md).
 
 ### Verkaufen und Reparieren beim Client
 
