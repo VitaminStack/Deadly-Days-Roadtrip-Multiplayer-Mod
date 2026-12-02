@@ -5,6 +5,7 @@
 #include <map>
 #include <random>
 #include <string>
+#include <utility>
 #include "Core/Log.h"
 #include "Game/GameThread.h"
 #include "Game/ExpAdapter.h"
@@ -105,13 +106,33 @@ void TickProgress(std::span<const Net::ControlMessage> Messages)
                     Image.AirdropsKnown = true;
                     Image.Airdrops = *Crates;
                 }
-                const auto Payload = Progress::Encode(Image);
+                auto Payload = Progress::Encode(Image);
+                // Ein ungueltiges Kistenbild kostet nur die Airdrops, nie Level und XP: Der Snapshot geht ohne Kisten raus, der
+                // Client behaelt seine letzte Kistenanzeige.
+                const bool CratesDropped = Payload.empty() && Image.AirdropsKnown;
+                if (CratesDropped)
+                {
+                    const int Bad = Progress::InvalidCrate(Image.Airdrops);
+                    static uint64_t LastBad = 0; // nur bei Wechsel der ungueltigen Kiste loggen
+                    if (Bad >= 0 && Bad < static_cast<int>(Image.Airdrops.size()) && std::exchange(LastBad, Image.Airdrops[Bad].Guid + 1) !=
+                        Image.Airdrops[Bad].Guid + 1)
+                    {
+                        const auto& Crate = Image.Airdrops[Bad];
+                        Core::Log::Warn("Fortschritt Host: Kiste {} von {} ungueltig (NetGUID {}, Kartenkiste {}, bereit {}, Animation {}, "
+                                        "verborgen {}, Seltenheit {}, Position {})", Bad + 1, Image.Airdrops.size(), Crate.Guid,
+                                        Crate.MapCrate, Crate.Ready, Crate.HasAnimation, Crate.Hidden, Crate.Rarity, Crate.Position);
+                    }
+                    Image.AirdropsKnown = false;
+                    Image.Airdrops.clear();
+                    Payload = Progress::Encode(Image);
+                }
                 if (Payload.empty())
-                    ReportSnapshot("Host", Crates ? "Snapshot ausgesetzt, Encode verworfen (Kistenbild ungueltig)" : "Snapshot ausgesetzt, Encode verworfen");
+                    ReportSnapshot("Host", "Snapshot ausgesetzt, Encode verworfen");
                 else if (!Transport->SendControl(ClientPeer, {Run, Epoch, ++Revision, Progress::Snapshot, Payload}))
                     ReportSnapshot("Host", "Snapshot ausgesetzt, Senden abgelehnt (Warteschlange voll)");
                 else
-                    ReportSnapshot("Host", Crates ? "Snapshot gesendet" : "Snapshot gesendet, ohne Airdrops (Kisten nicht lesbar oder ueber 64)");
+                    ReportSnapshot("Host", CratesDropped ? "Snapshot gesendet, ohne Airdrops (Kistenbild ungueltig)"
+                                           : Crates ? "Snapshot gesendet" : "Snapshot gesendet, ohne Airdrops (Kisten nicht lesbar oder ueber 64)");
                 // Ein fehlgeschlagener Send verliert keinen Gewinn: naechster Tick liefert wieder das Vollbild.
             }
         }
