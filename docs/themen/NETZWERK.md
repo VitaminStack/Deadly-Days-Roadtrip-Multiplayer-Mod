@@ -51,6 +51,7 @@ Sie steht in `ObjectLookup` im GUID-Cache des NetDrivers, Layout in [OFFSETS](..
 - Je 65 536 Slots und wenn der Stand fällt (neue Verbindung) steht `Netz-GUIDs: Slots im Cache …` im Log.
 - Testschalter: `DDCOOP_TEST_GUID_TIMING=1` schreibt alle 10 s `Netz-GUIDs: Messung, Slots … von …, Einträge …` mit Abfragen, Durchläufen und deren Dauer. `DDCOOP_TEST_GUID_SLOT_LIMIT=<n>` senkt die Grenze, um die Meldung ohne kaputten Cache zu prüfen.
 - Nur lesend von außen: `py tools/spike/guidcache.py <pid>` zeigt Einträge und Slots.
+- Gemessen im Lasttest auf einem PC (02.12.2026, Host bis 82 278 Slots): ein Durchlauf im Mittel 0,06 ms unter 10 000 Slots und 0,64 ms bei 80 000, rund vier Durchläufe je Sekunde; bis zu 1800 Abfragen in 10 s ohne eigenen Durchlauf. Einzelne Durchläufe dauerten bis 24 ms, wenn der Cache gerade gewachsen war.
 
 ## Code
 
