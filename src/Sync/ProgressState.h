@@ -36,18 +36,30 @@ inline uint64_t Get(std::span<const uint8_t> In, size_t At, unsigned Bytes)
         Value |= uint64_t(In[At + i]) << (8 * i);
     return Value;
 }
+inline bool ValidCrate(const Game::AirdropView& Crate)
+{
+    return Crate.Guid && Crate.Guid <= 0x3FFFFFFFFFFFFFull && std::isfinite(Crate.Position) && Crate.Position >= 0 &&
+           Crate.Position < 36000 && (Crate.HasAnimation || (Crate.Position == 0 && !Crate.Playing)) &&
+           // client-truhe-fehlt: Kartenkisten nur mit Öffnung und Seltenheit, die Seltenheit gibt es nur an ihnen.
+           (Crate.MapCrate ? !(Crate.Ready || Crate.HasAnimation || Crate.Hidden) : Crate.Rarity == 0);
+}
+
+// Erste Kiste, die das Bild ungültig macht (Grenze überschritten zählt als Platz MaxAirdropViews), sonst -1. Für die Diagnose beim Host.
+inline int InvalidCrate(const std::vector<Game::AirdropView>& Crates)
+{
+    if (Crates.size() > Game::MaxAirdropViews)
+        return static_cast<int>(Game::MaxAirdropViews);
+    std::set<uint64_t> Guids;
+    for (size_t Index = 0; Index < Crates.size(); ++Index)
+        if (!ValidCrate(Crates[Index]) || !Guids.insert(Crates[Index].Guid).second)
+            return static_cast<int>(Index);
+    return -1;
+}
+
 inline bool Valid(const State& Value)
 {
-    if (Value.Airdrops.size() > 64 || (!Value.AirdropsKnown && !Value.Airdrops.empty()))
+    if ((!Value.AirdropsKnown && !Value.Airdrops.empty()) || InvalidCrate(Value.Airdrops) >= 0)
         return false;
-    std::set<uint64_t> Guids;
-    for (const auto& Crate : Value.Airdrops)
-        if (!Crate.Guid || Crate.Guid > 0x3FFFFFFFFFFFFFull || !Guids.insert(Crate.Guid).second ||
-            !std::isfinite(Crate.Position) || Crate.Position < 0 || Crate.Position >= 36000 ||
-            (!Crate.HasAnimation && (Crate.Position != 0 || Crate.Playing)) ||
-            // client-truhe-fehlt: Kartenkisten nur mit Öffnung und Seltenheit, die Seltenheit gibt es nur an ihnen.
-            (Crate.MapCrate ? (Crate.Ready || Crate.HasAnimation || Crate.Hidden) : Crate.Rarity != 0))
-            return false;
     return Value.ClientRun && Value.Nonce && Value.StateGuid && Value.Day >= 0 && Value.Day <= 100000 && Value.Level >= 1 && Value.Level <= 100000 &&
            std::isfinite(Value.Fraction) && Value.Fraction >= 0 && Value.Fraction <= 1 && !Value.Map.empty() && Value.Map.size() <= 128 &&
            Value.Map.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") == std::string::npos;
@@ -81,7 +93,7 @@ inline std::optional<State> Decode(std::span<const uint8_t> In)
     if (In.size() < 40 || In.size() < size_t(39) + In[36])
         return std::nullopt;
     const size_t Tail = size_t(37) + In[36];
-    if (In[Tail] > 1 || In[Tail + 1] > 64 || In.size() != Tail + 2 + size_t(In[Tail + 1]) * 13)
+    if (In[Tail] > 1 || In[Tail + 1] > Game::MaxAirdropViews || In.size() != Tail + 2 + size_t(In[Tail + 1]) * 13)
         return std::nullopt;
     State Value{Get(In, 0, 8), Get(In, 8, 8), static_cast<int32_t>(Get(In, 16, 4)),
         static_cast<int32_t>(Get(In, 20, 4)), std::bit_cast<float>(static_cast<uint32_t>(Get(In, 24, 4))),

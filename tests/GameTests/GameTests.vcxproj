@@ -26,6 +26,7 @@
     <ClCompile Include="StallPolicyTests.cpp" />
     <ClCompile Include="ProgressPolicyTests.cpp" />
     <ClCompile Include="DevPolicyTests.cpp" />
+    <ClCompile Include="NetworkObjectsPolicyTests.cpp" />
     <ClCompile Include="NetRatePolicyTests.cpp" />
     <ClCompile Include="WalkVelocityPolicyTests.cpp" />
     <ClCompile Include="ProjectileVelocityPolicyTests.cpp" />

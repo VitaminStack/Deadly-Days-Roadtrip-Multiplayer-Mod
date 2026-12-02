@@ -182,7 +182,7 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 
 | Funktion oder Feld | RVA oder Offset | Hinweis |
 |---|---|---|
-| `RewardChest.OpenAirdropChoices` | `0x5A42F50` | Hook in `AirdropPatches.cpp` |
+| `RewardChest.OpenAirdropChoices` | `0x5A49F40` | Hook in `AirdropPatches.cpp` |
 | `InventoryComponent::SetRewardItems` | `0x5979B30` | `(this, TArray*, Level)`, öffnet das Panel |
 | `InventoryPanel.HandleConfirmButton` | `0x5A6CB20` | liest `+0x7A0`, dann `+0x3E0`; bricht bei `IsDragging` (`+0x790`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
@@ -459,7 +459,7 @@ bleibt lokal. Die Weltzuordnung im Snapshot verwendet die originale GameState-
 NetGUID aus dem unten beschriebenen Cache; vor dessen Verfügbarkeit kein Apply.
 Die neuen SDK-Felder haben optionale `static_assert`s in `ProgressAdapter.cpp`.
 
-Airdrop-Anbindung, Build `26187885`, 05.11.2026: lokale SDK-Deklarationen und
+Airdrop-Anbindung, RVAs auf `26786272`, 05.11.2026: lokale SDK-Deklarationen und
 begrenzte Laufzeitprüfung der nativen Einstiegspunkte; keine generierten Körper
 übernommen. `AirdropAdapter.cpp` prüft die SDK-Felder optional beim Bauen.
 
@@ -468,8 +468,8 @@ begrenzte Laufzeitprüfung der nativen Einstiegspunkte; keine generierten Körpe
 | `ACrate` | bIsOpened, bMapLootDistributionReady | `0x2A8`, `0x2A9` |
 | `ARewardChest` | CanBeOpened | `0x2E1` |
 | `BP_Airdrop_Lootable_C` | SK_AirDropAnimMerged, LootableReady | `0x358`, `0x360` |
-| `ARewardChest` | OpenCrate, nativer virtueller Einstieg | `0x5A43400` |
-| `ARewardChest` | OpenAirdropChoices, nativer Einstieg | `0x5A42F50` |
+| `ARewardChest` | OpenCrate, nativer virtueller Einstieg, auch Dev-Sperre der Aufnahme | `0x5A4A3D0` |
+| `ARewardChest` | OpenAirdropChoices, nativer Einstieg | `0x5A49F40` |
 | `AActor` | `ParentComponent` (`TWeakObjectPtr`, gesetzt bei Child Actors; `objects.py --list`) | `0x1E0` |
 | `AMapLootSpawner` | `LootTable`, `MinLootCount`, `MaxLootCount` (`BP_MapCratesSpawner_C`: `MapCratesTable`, 1 bis 3) | `0x2C0`, `0x2C8`, `0x2CC` |
 
@@ -1057,16 +1057,17 @@ Reflexion und Disassembly am 26.11.2026, [Fallakte](faelle/opt-routenkarte.md). 
 
 ## Werte der Rundenübersicht (`opt-ergebnis-werte`)
 
-Disassembly und Speicherlesen, Ablauf in der [Fallakte](faelle/opt-ergebnis-werte.md). Die Mod rechnet die Container über `CurrentGameData` (`0xD0`, `0xC8` Byte, zuerst `TimeIdentifier`).
+Ablauf in der [Fallakte](faelle/opt-ergebnis-werte.md). Die Mod rechnet die Container über `CurrentGameData` (`0xD0`, `0xC8` Byte, zuerst `TimeIdentifier`).
 
 | Stelle | RVA oder Offset | Hinweis |
 |---|---|---|
 | Gesamtwerte im `UDDGameStatsSubsystem` | `0x198` | `TMultiMap<FMissionTimeIdentifier, FGameStat>`, Element `0x20`: Tag, Teilmission, Typ `+8`, Wert `+0x10` |
 | Werte je Spieler | `0x1E8` | `TMap<int32, Container>`, Element `0x60`, Container `+8` |
 | Suchen, Erhöhen (Typ 0 und 4: Maximum), Spieler-Container | `0x58EBFD0`, `0x58F45A0`, `0x58D56F0` | `(Container, Typ, Tag)`, `(Container, Typ, Tag, Erhöhung)`, `(Map, Index, Index*)` |
-| `GetGameStat`, `IncrementGameStat`, dessen Teil je Spieler | `0x58EF260`, `0x58F4420`, `0x58F4520` | Increment meldet danach über `0x58FD520` (Vermutung: `ExecuteStatNotification`) |
+| `GetGameStat`, `IncrementGameStat`, dessen Teil je Spieler | `0x58EF260`, `0x58F4420`, `0x58F4520` | meldet danach über `0x58FD520` |
 | `OnRoundChanged`, `StopTracking`, `StartNewDay`, `OnRunStarted` | `0x58FC4B0`, `0x5909010`, `0x5907E70`, `0x5900A00` | Tagesend-Buchung; Tag `+0xD0` hochzählen; alles leeren |
 | `GenerateStats`, Aufruf von `WasFinalMission` (`0x590D930`) darin | `0x5AE3510`, `0x5AE367D` | Summen aller Tage bei letzter Mission oder allen Figuren tot |
+| `werte-je-spieler` | `0x58F4553`, `0x58FABC0`; `0x58ECDB0`, `0x58ECF80`, `0x58EF9B0`, `0x58ED230`, `0x58ED2F0` | |
 | Stempel in `GenerateStats`: Merker alle tot, Routenvergleich (`opt-rundenstempel`) | `0x5AE3676` (`[rsp+41h]`), `0x5AE3D84` | Current ≠ Cached: Event-Stempel (`0x5AD6CD0`) statt `SetupDayStamp` (`0x5AFE0E0`, Tag 0-basiert) |
 | `TriggerEndRound`, Ende | `0x5909FE0`, `0x590A1E4` | Cached = Current, Current = clamp(Current+1, 0, Kette-1). GI: Current `0x2C0`, Cached `0x2C4` |
 | `WP_Round_Stats_C` Day8Stamp…Day1Stamp; `URoundEndSticker` Sticker, Event, Restbilder | `0x4D8`…`0x510`; `0x328`, `0x330`, `0x360` | Bilder aus Figur 0 des `CharacterSelectionManager` (`+0x120` der Definition) |

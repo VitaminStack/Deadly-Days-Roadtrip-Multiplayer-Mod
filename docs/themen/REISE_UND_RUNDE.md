@@ -20,6 +20,10 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Das Inventar des Clients beginnt dabei mit der Startausrüstung, weil der Host einen neuen PlayerState anlegt ([wiedereintritt-inventar](../faelle/wiedereintritt-inventar.md)).
 - Rundenende, Busabfahrt, Tank und Tagesablauf entscheidet der Host. Der Client zeigt Rundenübersicht, Lager und Routenkarte des Hosts mit Eingabesperre.
   Die Werte der Rundenübersicht und der Wertung bucht nur der Host. Der Client übernimmt sie vor dem Öffnen der Übersicht (`0x402`, [opt-ergebnis-werte](../faelle/opt-ergebnis-werte.md)). Die Tagesstempel setzt er wie der Host: Tag statt Event, Fehlschlag genau bei Niederlage des Hosts ([opt-rundenstempel](../faelle/opt-rundenstempel.md)).
+  Zu zweit bucht der Host Kills, Schaden, DPS, Items und Leben auch je Spieler (Host 0, Client 1), obwohl der Koop-Modus aus bleibt:
+  Die Mod öffnet nur die beiden Koop-Sperren vor dem Buchen. Die Übersicht zeigt jedem in der Ansicht für einen Spieler seine
+  eigenen Werte, Gefahr, Dauer, Level-ups und Nacht bleiben gemeinsam (`werte-je-spieler`, Regeln in `RoundStatsPolicy.h`). Bei drei
+  oder vier Spielern zeigt sie die Gesamtwerte, weil das Spiel nur die Spieler 0 und 1 kennt.
 - Die Routenkarte des Clients zeigt dieselben Knoten, Biome, Linien, Bus und Tag wie die des Hosts; wählen kann nur der Host. Die
   Run-Info der GameInstance repliziert nicht. Der Host meldet Seed, Wahl und Fortschritt seiner Route (`0x403`), der Client baut die
   Missionsstruktur daraus selbst und setzt die Route direkt vor dem Nachziehen des Tagesendes. Nach dem Weltwechsel steht wieder seine
@@ -37,7 +41,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 | `src/Game/MapPatches.cpp`, `src/Game/MapPolicy.h`, `src/Sync/World/MapSync.cpp` | Gleiche Karte und Vegetation bei Host und Client, Wiederbeitritt | `tests/NetTests/MapTests.cpp`, `tests/GameTests/PatchTests.cpp` |
 | `src/Game/PauseAdapter.cpp`, `src/Sync/Players/PauseSync.cpp` | Pausen und Pausemenü | `tests/NetTests/PauseTests.cpp` |
 | `src/Game/ProgressAdapter.cpp`, `src/Sync/ProgressSync.cpp`, `src/Game/DayView.cpp` | Rundenphase, Tag und Fortschritt beim Client | `tests/NetTests/ProgressTests.cpp` |
-| `src/Game/RoundStatsPatches.cpp`, `src/Game/RoundStatsPolicy.h`, `src/Sync/World/MapSync.cpp` | Werte der Rundenübersicht: Host liest, Client übernimmt sie vor dem Rundenende; Tagesstempel des Clients | `tests/GameTests/RoundStatsTests.cpp`, `tests/NetTests/MapTests.cpp` |
+| `src/Game/RoundStatsPatches.cpp`, `src/Game/RoundStatsPolicy.h`, `src/Sync/World/MapSync.cpp` | Werte der Rundenübersicht: Host liest, Client übernimmt sie vor dem Rundenende; Tagesstempel des Clients; eigene Werte je Spieler | `tests/GameTests/RoundStatsTests.cpp`, `tests/NetTests/MapTests.cpp` |
 | `src/Game/RouteMapPatches.cpp`, `src/Game/RouteMapPolicy.h`, `src/Sync/World/RouteSync.cpp` | Routenkarte des Hosts beim Client, Knotenwahl beim Client gesperrt | `tests/GameTests/RouteMapTests.cpp`, `tests/NetTests/RouteTests.cpp` |
 | `src/Game/WidgetPatches.cpp` | Client: Haupt-UI und ihre Widgets warten auf den GameState | – |
 | `src/Game/WorldAdapter.cpp` | Zugriff auf Welt und GameState | `tests/GameTests/WorldAdapterTests.cpp` |

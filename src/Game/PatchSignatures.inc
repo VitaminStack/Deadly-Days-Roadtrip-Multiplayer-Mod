@@ -4,7 +4,7 @@
 {0x01272700, 0, "48 89 6C 24 18 48 89 74 24 20 57 41 54 41 56 48 83 EC 30 41 8B 30 4D 8B F0 0F B7 E9 4C 8B E2 8B C5 C1 ED 08", 0, "ArrayResizeGrow"}, // CameraPatches.cpp
 {0x012BC260, 0, "48 89 5C 24 08 57 48 83 EC 30 33 FF 48 8D 41 0C 48 8B D9 89 79 08 39 38 74 ?? 4C 8B C9 48 89 44 24 28 B9 14 00 00 00", 0, "DamageInfoMapDestruct"}, // DamageNumberPatches.cpp
 {0x012D6D80, 0, "40 53 48 8B 19 48 8B C1 4C 63 CA 45 85 C0 0F 84 ?? ?? ?? ?? 4D 8B D1 48 89 7C 24 10 41 8B C9 49 C1 E2 04 41 BB 01 00 00 00 41 D3 C3", 0, "ControllerSparseRemove"}, // PlayerPatches.cpp
-{0x012F85E0, 0, "48 85 C9 74 ?? 53 48 83 EC 20 48 8B D9 48 8B 0D ?? ?? ?? ??", 0, "FreeArray"}, // ClientPatches.cpp
+{0x012F85E0, 0, "48 85 C9 74 ?? 53 48 83 EC 20 48 8B D9 48 8B 0D ?? ?? ?? ??", 0, "StatsMemoryFree"}, // RoundStatsPatches.cpp
 {0x01304360, 0, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1 41 8B D8 48 8B 0D ?? ?? ?? ?? 48 8B FA", 0, "MemoryRealloc"}, // RouteMapPatches.cpp
 {0x01344650, 0, "45 85 C0 0F 84 ?? ?? ?? ?? 48 89 5C 24 10 57 48 8B 39 48 8B C1 4C 63 D2 41 BB 01 00 00 00 41 8B CA 48 89 74 24 10 41 D3 C3 41 8B D8 4B 8D 0C 92 4C 8D 04 8F 83 78 34 00 74 ??", 0, "MapSparseRemove"}, // RemoteP2Patches.cpp
 {0x01512430, 0, "48 8B 01 48 FF A0 F8 01 00 00 CC CC CC CC CC CC 40 53 48 83 EC 40 0F 10 02 33 C0", 0, "DefaultNetworkingSupport"}, // InventoryPatches.cpp
@@ -92,12 +92,23 @@
 {0x058E91A0, 0, "80 B9 88 01 00 00 00 74 ?? 41 8D 40 01", 0, "DraftAssignDevice"}, // LocalDevicePatches.cpp
 {0x058EBFD0, 0, "4C 89 44 24 18 53 48 83 EC 50 0F B6 DA", 0, "StatFind"}, // RoundStatsPatches.cpp
 {0x058EC080, 0, "48 89 5C 24 20 55 56 57 48 83 EC 30 80 B9 10 04 00 00 00", 0, "FinishMission"}, // ClientPatches.cpp
+{0x058ECDB0, 0, "4C 8B DC 4D 89 4B 20 4D 89 43 18 49 89 53 10 49 89 4B 08 53 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 38 49 8B D9 4C 8B EA", 0, "GetDayStats"}, // RoundStatsPatches.cpp
+{0x058ECF80, 0, "48 89 5C 24 08 48 89 54 24 10 56", 0, "GetAllDaysStats"}, // RoundStatsPatches.cpp
+{0x058ED230, 0, "4C 89 4C 24 20 48 89 54 24 10 53 48 83 EC 30", 0, "GetPlayerDayStats"}, // RoundStatsPatches.cpp
+{0x058ED2F0, 0, "48 89 5C 24 20 55 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 D9 48 81 EC E0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 17 48 8B FA 4C 8B C9 48 89 55 BF", 0, "GetPlayerAllDaysStats"}, // RoundStatsPatches.cpp
 {0x058EF260, 0, "48 83 EC 28 48 81 C1 98 01 00 00 E8 ?? ?? ?? ??", 0, "GetGameStatImpl"}, // RoundStatsPatches.cpp
+{0x058EF9B0, 0, "48 89 5C 24 08 48 89 6C 24 18 48 89 54 24 10 56 57 41 56 48 83 EC 40 4D 8B F0", 0, "GetMaxStats"}, // RoundStatsPatches.cpp
 {0x058EFD10, 0, "48 8B C4 48 89 58 20 48 89 50 10 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 88 FB FF FF 48 81 EC 40 05 00 00", 0, "GetMissionStructure"}, // RouteMapPatches.cpp
 {0x058F1F10, 0, "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 8B 81 08 01 00 00 48 8B D9", 0, "GetController"}, // LocalDevicePatches.cpp
 {0x058F4420, 0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B E9 49 8B F9 48 81 C1 98 01 00 00", 0, "IncrementImpl"}, // RoundStatsPatches.cpp
 {0x058F4520, 0, "85 D2 78 ?? 48 89 5C 24 08 48 89 74 24 18", 0, "IncrementPlayer"}, // RoundStatsPatches.cpp
+{0x058F4553, 0, "80 B8 80 01 00 00 00 74 ?? 8B 54 24 38", 0, "PlayerBookGate"}, // RoundStatsPatches.cpp
+{0x058F455C, 0, "8B 54 24 38 48 8D 8F E8 01 00 00 4C 8D 44 24 38", 0, "PlayerBookGateBook"}, // RoundStatsPatches.cpp
+{0x058F4585, 0, "48 8B 5C 24 30 48 8B 74 24 40 48 83 C4 20 5F C3 CC CC CC CC CC CC CC CC CC CC CC 4C 8B DC 49 89 5B 10 4D 89 43 18 55 56 57 48 83 EC 60 48 8B 05 ?? ?? ?? ??", 0, "PlayerBookGateSkip"}, // RoundStatsPatches.cpp
 {0x058F45A0, 0, "4C 8B DC 49 89 5B 10 4D 89 43 18 55 56 57 48 83 EC 60 48 8B 05 ?? ?? ?? ??", 0, "StatIncrement"}, // RoundStatsPatches.cpp
+{0x058FABC0, 0, "80 B8 80 01 00 00 00 74 ?? 48 8D 8F E8 01 00 00", 0, "KillBookGate"}, // RoundStatsPatches.cpp
+{0x058FABC9, 0, "48 8D 8F E8 01 00 00 4C 8D 84 24 98 00 00 00 8B 94 24 98 00 00 00", 0, "KillBookGateBook"}, // RoundStatsPatches.cpp
+{0x058FABF4, 0, "4D 85 F6 74 ?? 49 8D 4E 30", 0, "KillBookGateSkip"}, // RoundStatsPatches.cpp
 {0x058FC320, 0, "40 53 48 83 EC 20 F3 0F 10 81 F8 00 00 00", 0, "FuelMeterOnRepCurrentFuel"}, // ClientPatches.cpp
 {0x058FC4B0, 0, "48 89 5C 24 08 57 48 83 EC 20 0F B6 DA 48 8B F9 E8 ?? ?? ?? ?? 8D 43 FE 3C 01", 0, "RoundChanged"}, // RoundStatsPatches.cpp
 {0x058FF2E0, 0, "48 89 5C 24 18 48 89 74 24 20 57 48 83 EC 20 48 8B DA 48 8B F1 48 85 D2 74 ?? 33 C9 E8 ?? ?? ?? ?? 48 8B 53 10 4C 8D 40 30 48 63 40 38 3B 42 38 7F ?? 48 8B C8 48 8B 42 30 4C 39 04 C8 75 ?? 4C 8B D3 EB ?? 45 33 D2 48 B9 CD 8C 55 ED D7 AF 51 FF 4C 89 54 24 38", 0, "RegisterController"}, // PlayerPatches.cpp
@@ -162,6 +173,9 @@
 {0x05AE3510, 0, "48 8B C4 48 89 58 10 48 89 70 18 48 89 78 20 55 41 54 41 55 41 56 41 57 48 8D A8 B8 FE FF FF 48 81 EC 20 02 00 00 0F 29 70 C8 0F 29 78 B8 44 0F 29 40 A8 44 0F 29 48 98 4C 8B F1", 0, "GenerateStats"}, // RoundStatsPatches.cpp
 {0x05AE3676, 0, "88 5C 24 41 49 8B CD E8 ?? ?? ?? ??", 0, "StampAllDeadStore"}, // RoundStatsPatches.cpp
 {0x05AE367D, 0, "E8 ?? ?? ?? ?? 84 C0 75 ?? 84 DB 75 ?? 88 44 24 40", 0, "GenerateStatsFinalCall"}, // RoundStatsPatches.cpp
+{0x05AE36A2, 0, "E8 ?? ?? ?? ?? 48 8B C8 41 BF 02 00 00 00", 0, "PanelDayCall"}, // RoundStatsPatches.cpp
+{0x05AE36DC, 0, "E8 ?? ?? ?? ?? 48 8B C8 41 BF 01 00 00 00", 0, "PanelAllDaysCall"}, // RoundStatsPatches.cpp
+{0x05AE394B, 0, "E8 ?? ?? ?? ?? 48 8B C8 41 83 CF 10", 0, "PanelMaxCall"}, // RoundStatsPatches.cpp
 {0x05AE3D84, 0, "3B D1 41 0F 95 C4 49 8B CE", 0, "StampEventCompare"}, // RoundStatsPatches.cpp
 {0x05B0C050, 0, "4C 8B DC 55 53 56 57 41 56 49 8D 6B A8 48 81 EC 30 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 A0 4D 8B F1", 0, "LocalViewportCorners"}, // ExpPatches.cpp
 {0x05B11480, 0, "48 89 5C 24 18 48 89 74 24 20 55 57 41 54 41 56 41 57 48 8D 6C 24 F0 48 81 EC 10 01 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 00 48 8B DA 48 8B F1 48 89 4C 24 30 45 33 F6", 0, "GetPlayerCharacters"}, // ClientPatches.cpp

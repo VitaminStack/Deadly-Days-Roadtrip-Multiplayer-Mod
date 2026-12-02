@@ -16,7 +16,7 @@ Eine Familie je Thema, Typen innerhalb der Familie fortlaufend. Wer einen Typ od
 | `0x300` Inventar | `0x300` Angebot, `0x303` Edit, `0x304` Ergebnis, `0x305` Bereit, `0x306`/`0x307` Rundenende, `0x308` Seltenheit, `0x309` Schrott (`0x301`/`0x302` stillgelegt); `0x303` mit Kopien seit `ModVersion` 18, bis 120 Aufwertungen seit `ModVersion` 25 | `Sync/Inventory/RewardState.h` |
 | `0x400` Karte | `0x400` Karte, `0x401` Rundenende, `0x402` Rundenwerte (seit `ModVersion` 19), `0x403` Route (seit `ModVersion` 20) | `Sync/World/MapState.h`, `Sync/World/RouteState.h` |
 | `0x500` Bewegung | `0x500` Dodge-Richtung | `Sync/MovementState.h` |
-| `0x600` Entwickler | `0x600` Anfrage | `Sync/DevState.h` |
+| `0x600` Entwickler | `0x600` Anfrage; Aktionen 8 (Airdrop-Aufnahme) und 9 (Spielerwert setzen) seit `ModVersion` 30 ([Dev-Schalter](#dev-schalter-airdrop-aufnahme-und-spielerwerte-mod-kompatibilität-30)) | `Sync/DevState.h` |
 | `0x700` Pause | `0x700` Pausemenü | `Sync/Players/PauseState.h` |
 | `0x800` Figur | `0x800` Charakterwahl als Liste (Spielerkennung, Name), seit `ModVersion` 17 | `Sync/Players/CharacterState.h` |
 | `0x900` Warnanzeigen | `0x900` Anzeige, Arten 5 bis 7 für Anzeigen aus der Niagara-Bibliothek (seit `ModVersion` 24) | `Sync/Enemies/TelegraphState.h` |
@@ -35,6 +35,7 @@ siehe [Koop-Modus](#koop-modus-mod-kompatibilität-23). Ein neuer Schlüssel ode
 Aufgabe `client-truhe-fehlt`. Kartenkisten (`ACrate` ohne `ARewardChest`, etwa `BP_MAIN_lootbox2_C` und die `BP_INST_loot*`-Varianten)
 erzeugt nur der Host. Er schaltet ihre Actor-Replikation ein, der Ort kommt nativ beim Client an.
 Der Öffnungszustand `bIsOpened` repliziert nicht: Der Host trägt jede replizierte Kartenkiste in die Kistenliste von `0x101` ein.
+Die Liste fasst seit `ModVersion` 30 bis 255 Kisten (Zählbyte, vorher 64); mit mehr schickt der Host das Bild ohne Kisten.
 Ein Eintrag bleibt 13 Byte lang: NetGUID, Flagbyte mit dem neuen Flag `32` (Kartenkiste) und `1` (geöffnet), dann statt der
 Animationsposition 4 Byte Seltenheit des Inhalts: `NameHash` des Objektnamens der `URarity` am `ChestLootSpot` des Hosts, `0` für keine.
 Der Client färbt damit den Schimmer seiner geschlossenen Kopie (Niagara-Parameter `RarityColor` aus `URarity.RarityColor`).
@@ -454,6 +455,25 @@ am VFX-Spawner, Zuordnung zum jüngsten noch unmarkierten Treffer dieses Gegners
 `HitVfx` mit `HitVfxSettings` und dieser Skala am Ziel, wenn es bei ihm ein lebender `EnemyBase` mit `HitVfx` ist, höchstens 32 je Takt,
 und schreibt die Skala in das Feld, mit dem `ActivateDeathVFX` später die Todeseffekte skaliert, außer der Gegner ist eben gestorben. Lokal bleiben Spawner, Partikel und
 Ort. Es entscheidet der Host. Ein verlorenes Paket kostet Blut, keine Wiederholung, keine Antwort.
+
+## Dev-Schalter Airdrop-Aufnahme und Spielerwerte (Mod-Kompatibilität 30)
+
+Entwicklerwerkzeug im Dev- und Stats-Tab, Code in `src/Game/DevAdapter.cpp`, `src/Game/AirdropPatches.cpp` und `src/Sync/DevState.h`.
+Keine neue Nachricht: `0x600` nimmt vom Client zusätzlich die Aktion 8 (`ToggleAirdropPickup`, ein Byte) und die Aktion 9
+(`SetStat`, 6 Byte) an. `SetStat` trägt nach dem Aktionsbyte die Nummer des Werts (1 Byte, 0 bis 15 wie `DevPolicy::Stat`) und den
+neuen Wert (float, 4 Byte). Der Host prüft mit `DevPolicy::ValidStatValue`: endlich, 0 bis 1 000 000; ganzzahlig Projektile 1 bis 64,
+Magazin 1 bis 10 000 und zusätzliche Waffenslots 0 bis 16.
+Die Aktionen 6 und 7 (Bedrohung) lehnt der Host weiter ab. Ein Host mit Version 29 lehnt 8 und 9 ab, deshalb steigt die Version.
+
+Den Wert schreibt der Host an der Figur des Anfragenden: Attribute am PlayerState roh (Basis- und aktueller Wert), die zum Client
+replizieren, und Projektilanzahl und Magazin im Waffendaten-Asset der Fernwaffen, das alle mit derselben Waffe teilen. Keine Antwort; die
+Anzeige liest jede Seite selbst.
+
+Der Host führt je Figur eine Sperre (Adresse und Platz mit Serial im Objekt-Array). Für eine neue Figur nach der Reise sendet die Seite
+den Schalter erneut, wie beim Godmode.
+Der Hook auf `RewardChest.OpenCrate` lässt den Aufruf für `BP_Airdrop_Lootable_C` aus, wenn die öffnende Figur gesperrt ist. Die Figur
+läuft durch den Airdrop, ohne Auswahl und ohne Pause. Die andere Figur öffnet ihn weiter. Nach dem Entsperren öffnet erst ein neues
+Betreten. Den angezeigten Stand führt jede Seite selbst als angeforderten Stand, wie beim Godmode.
 
 ## Nachladesound (Mod-Kompatibilität 13)
 

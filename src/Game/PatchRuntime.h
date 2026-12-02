@@ -50,6 +50,10 @@ std::span<const Patch> MapPatches();
 Patch RoundStatsPatch();
 // opt-rundenstempel, ebenfalls in der Liste Map: Tagesstempel der Rundenübersicht beim Client wie beim Host (RoundStatsAdapter.h).
 Patch RoundStampsPatch();
+// werte-je-spieler, ebenfalls in der Liste Map: Host bucht zu zweit je Spieler, die Übersicht zeigt jedem seine eigenen Werte.
+Patch PlayerStatsPatch();
+// Host: Buchen je Spieler an, solange der Remote als P2 gebunden ist (RoundStatsPolicy.h, BookPerPlayer). Aus TickMap je Sekunde.
+void TickPlayerStats(NetRole Role);
 std::span<const uintptr_t> RoundStatsTickOptionalSites();
 std::span<const Patch> LocalDevicePatches();
 std::span<const Patch> CharacterPatches();

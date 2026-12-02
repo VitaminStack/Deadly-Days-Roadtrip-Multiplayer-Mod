@@ -781,6 +781,7 @@ const Patch List[] = {
     {"Gleiche Karte und Vegetation beim Client", &CheckMap, &ApplyMap, MapSites},
     RoundStatsPatch(),
     RoundStampsPatch(),
+    PlayerStatsPatch(),
 };
 }
 
@@ -940,6 +941,8 @@ void FollowRoundEnd()
 
 void TickMap(NetRole Role, bool Second)
 {
+    if (Second)
+        TickPlayerStats(Role); // werte-je-spieler
     // Merker des Run-Endes in jeder Rolle löschen, sobald die Welt wechselt: Eine neue Welt kann dieselbe Adresse bekommen.
     if (S.RunEndedWorld && (S.RunEndedWorld != CurrentWorld() || Role != NetRole::Client))
     {
