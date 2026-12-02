@@ -146,7 +146,8 @@ Aufgabe `airdrop-auswahl`, Code in `RewardPatches.cpp` und `src/Sync/Inventory/R
 normalen Einzelspieler-Panel.
 
 - **Host:** `RewardChest.OpenAirdropChoices` gibt eine vom Remote-Spieler geöffnete Kiste an die Figur des Hosts (`RewardCharacter`).
-  Der Hook auf `InventoryComponent.SetRewardItems` liest die Choices mit, `RewardSync` schickt sie als Sitzungsbild. Drückt der Host
+  Der Hook auf `InventoryComponent.SetRewardItems` liest die Choices mit, `RewardSync` schickt sie als Sitzungsbild, bei
+  Level-up-Kisten je Client eigene (`SeatFor`). Drückt der Host
   „Bestätigen“, hält der Hook auf `InventoryPanel.HandleConfirmButton` das Bestätigen zurück, bis jeder Client mit zugeordnetem Controller gewählt hat. Die Wahl eines
   Clients kommt seit `inventar-lokal` als Teil eines Inventar-Edits (`0x303`), siehe [Inventar lokal bearbeiten](#inventar-lokal-bearbeiten).
 - **Client:** Die Mod legt lokale Anzeige-Instanzen über den nativen `CreateItemInstance` an (die UFunction ist `BlueprintAuthorityOnly`,
@@ -179,8 +180,7 @@ Die Entfernung lief damit während eines noch aktiven Drags.
 Die automatische Bestätigung ist entfernt: Erst der echte Bestätigen-Klick veröffentlicht die
 Wahl. Während eines Drags wird auch die Mod-Bestätigung verworfen. Die Host-Ablage nutzt die
 nativen Setter für Drehung und Pivot statt direkter Feldschreibzugriffe. **Noch nicht live geprüft:**
-dieser zweite Fix, erneutes Umsortieren und die Wirkung des gewählten Items im Kampf. Die Abnahme
-bleibt offen; laufende Nutzerinstanzen wurden nicht ungefragt neu gestartet. Ein unabhängiger
+dieser zweite Fix, erneutes Umsortieren und die Wirkung des gewählten Items im Kampf. Ein unabhängiger
 Upstream-Sync der Pivot-/Drehungswerte bereits vorhandener Items ist hiermit nicht nachgewiesen.
 
 **Zweite Gegenprobe:** Der Nutzer bestätigte die Wirkung des Revolvers im Kampf. Nach dem ersten
