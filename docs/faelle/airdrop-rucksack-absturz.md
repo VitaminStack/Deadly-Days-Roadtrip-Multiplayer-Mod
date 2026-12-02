@@ -5,7 +5,10 @@
 - Live-Test 02.12.2026 abends, zwei PCs, Mod-Version 32, Build 26786272, Client. Sitzung 50 mit drei Belohnungen, gewählt
   `ItemData_Backpack_1Slot_1x1`, angelegt als ein neues Feld; 0,26 s danach `EXCEPTION_ACCESS_VIOLATION` beim Lesen von `0x80`.
 - Der natürliche Auslöser ist nicht nachgestellt. Nachgestellt ist der Zustand mit dem Testschalter `DDCOOP_TEST_SNAP_RESERVE=1`
-  (Anzeige eines Rucksack-Items nach `SetupInventory` in der Reserve), siehe PR.
+  (Anzeige eines Rucksack-Items nach `SetupInventory` in der Reserve), ein PC, zwei Instanzen, `DD_OpenAirdrop 1` beim Host.
+- [Belegt] Mit Schutz: Logzeile „ItemData_Pistol nicht ausgerichtet, Anzeige hängt in ReserveContainer (VerticalBox)“, Client läuft weiter.
+  Ohne Schutz (lokal abgeschaltet): Client stürzt ab, `EXCEPTION_ACCESS_VIOLATION` bei `0x80`, Stack `+3F5938D` ← `+5A9AD85` ← `+571CFE8`
+  wie im Live-Test.
 
 ## Belege
 
@@ -33,7 +36,7 @@
 
 ## Nächster Schritt
 
-Fix im PR: Die Mod richtet nur Anzeigen aus, deren Slot im Rucksack-Container hängt. Bestätigung zu zweit mit echtem Ablegen eines
+Fix im PR, auf Bestätigungstest gesetzt. Bestätigung zu zweit mit echtem Ablegen eines
 Rucksacks in der Airdrop-Auswahl beim Client, am besten nach einer Doppel-Aufwertung in der Auswahl davor.
 
 ## Abnahme
