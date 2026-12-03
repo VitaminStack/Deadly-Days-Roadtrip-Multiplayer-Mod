@@ -27,6 +27,7 @@
 #include "Game/Offsets.h"
 #include "Game/PatchPolicy.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
 #include "Game/WeaponSoundAdapter.h"
 
 #ifdef DDCOOP_WITH_SDK
@@ -99,6 +100,13 @@ struct PendingReload
 constexpr uintptr_t ReloadSoundEvent = 0x5708220;
 using ReloadSoundFn = void(__fastcall*)(uintptr_t Hands, uintptr_t Override);
 ReloadSoundFn OriginalReloadSound = nullptr;
+
+// wiedereintritt-airdrop-pause: AWeapon::TriggerWeaponShotFX_Implementation (Eintrag 231 der vtables von AWeapon und einer
+// Unterklasse), Ziel des Multicasts. Liest MuzzlePosition ohne Prüfung (WeaponShotFxMayRun). Prolog push rdi, sub rsp 0xA0.
+constexpr uintptr_t WeaponShotFx = 0x5B22250;
+using WeaponShotFxFn = void(__fastcall*)(uintptr_t Weapon);
+WeaponShotFxFn OriginalWeaponShotFx = nullptr;
+constexpr Reflection::FieldSpec WeaponMuzzlePosition{"/Script/DDSurvivors", "Weapon", "MuzzlePosition", "ObjectProperty", 8};
 
 // Alles nur auf dem Game Thread: ProcessEvent, Patches::Tick, der Sync-Takt und die Feuerschleife laufen dort.
 std::atomic<uintptr_t> ShotFunction = 0;     // Client
@@ -282,6 +290,32 @@ void __fastcall ReloadSoundHook(uintptr_t Hands, uintptr_t Override)
     OriginalReloadSound(Hands, Override);
 }
 
+// Nur Game Thread: Der Multicast kommt über ProcessEvent an.
+void __fastcall WeaponShotFxHook(uintptr_t Weapon)
+{
+    static const auto Field = Reflection::Property(WeaponMuzzlePosition);
+    static uint64_t Skipped = 0;
+    const uintptr_t Muzzle = Field && Weapon ? Memory::Read<uintptr_t>(Weapon + Field->Offset).value_or(0) : 0;
+    if (!Patches::WeaponShotFxMayRun(Field.has_value() && Weapon, Muzzle))
+    {
+        if (++Skipped == 1 || Skipped % 100 == 0)
+            Core::Log::Warn("Waffe: Mündungsfeuer ohne MuzzlePosition ausgelassen ({:#x} {}), bisher {}", Weapon, Memory::NameOf(Weapon), Skipped);
+        return;
+    }
+    OriginalWeaponShotFx(Weapon);
+}
+
+bool CheckWeaponShotFx()
+{
+    return Code::Expect(Patches::At(WeaponShotFx), {0x40, 0x57, 0x48, 0x81, 0xEC, 0xA0, 0x00, 0x00, 0x00, 0x48, 0x8B, 0xF9}, "Weapon.TriggerWeaponShotFX");
+}
+
+bool ApplyWeaponShotFx(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(Patches::At(WeaponShotFx)), reinterpret_cast<void*>(&WeaponShotFxHook),
+                                reinterpret_cast<void**>(&OriginalWeaponShotFx));
+}
+
 // Nach dem ursprünglichen ProcessEvent: Mündungsfeuer und Hülsen des Spiels sind dann schon gestartet.
 void Observe(uintptr_t Object, uintptr_t Function, void*)
 {
@@ -303,8 +337,10 @@ bool ApplyReloadSound(Code::Writer&)
 }
 
 constexpr uintptr_t ReloadSoundSites[] = {ReloadSoundEvent};
+constexpr uintptr_t WeaponShotFxSites[] = {WeaponShotFx};
 const Patches::Patch List[] = {
     {"Nachladesound des Hosts für den Client melden", &CheckReloadSound, &ApplyReloadSound, ReloadSoundSites},
+    {"Mündungsfeuer ohne MuzzlePosition auslassen", &CheckWeaponShotFx, &ApplyWeaponShotFx, WeaponShotFxSites},
 };
 
 void Summary(ULONGLONG Now, NetRole Role)

@@ -592,6 +592,14 @@ constexpr bool HostHoldsRoundEndConfirm(uint64_t End, uint64_t Done, bool Remote
     return End != 0 && End != Done && RemoteConnected && ClientIn == End && ClientReady != End;
 }
 
+// wiedereintritt-airdrop-pause: AWeapon::TriggerWeaponShotFX liest MuzzlePosition ohne Prüfung, sobald ein Mündungsfeuer-Effekt
+// läuft oder Hülsen gesetzt sind. Ein Client ohne GameState (Wiedereintritt in der Pause) bekommt den Multicast für Waffen-Actors,
+// deren BeginPlay noch nicht lief; MuzzlePosition ist dann leer (Absturz beim Lesen von 0x210). Nur Effekte, nichts Gebuchtes.
+constexpr bool WeaponShotFxMayRun(bool FieldKnown, uintptr_t MuzzlePosition)
+{
+    return !FieldKnown || MuzzlePosition != 0;
+}
+
 // Client: Sein Bestätigen wartet nur, wenn der Host gerade dasselbe Rundenende meldet. Ohne frischen Stand des Hosts läuft
 // es nativ wie bisher.
 constexpr bool ClientHoldsRoundEndConfirm(uint64_t End, uint64_t Done, uint64_t HostStatusId)

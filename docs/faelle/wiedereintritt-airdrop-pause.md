@@ -41,15 +41,37 @@ die Weltzeit steht (Zeitfaktor 0,0001, Pauser gesetzt, `pause_state.py`). Dann i
 - [Vermutung] Der Client trägt aus seiner Sitzung davor einen Zustand mit, der in der Pause nicht aufgelöst wird (etwa eine offene
   Auswahl oder Zeitanfrage). Prüfidee: Client-Logs der hängenden Versuche mit dem gelungenen vergleichen, `pause_state.py` beim Client
   im Hauptmenü vor dem Beitritt.
-- [Vermutung] Der Absturz nach dem Ende der Pause kommt aus der nachgeholten Replikation in einen Client ohne GameState. Prüfidee:
-  `0x5b223c8` einer UFunction zuordnen (Exec-Thunks im laufenden Spiel suchen) und mit `DDCOOP_TRACE_INVENTORY=1` wiederholen.
+- [Belegt, statisch] Der Absturz nach dem Ende der Pause liegt in `AWeapon::TriggerWeaponShotFX_Implementation` (`0x5B22250`,
+  vtable-Eintrag `+0x738` von zwei Klassen, Feldfolge gleich `AWeapon` im SDK). Läuft ein Mündungsfeuer-Effekt (`+0x338`) und sind
+  Hülsen gesetzt (`+0x320`), liest sie bei `0x5B223C8` `MuzzlePosition` (`+0x340`) ohne Prüfung, Lesen `0x210` passt zu `+0x210`
+  eines leeren Zeigers. Aufrufer `0x1527C28` ist der Weg über ProcessEvent, also der Multicast. [Vermutung] `MuzzlePosition` ist leer,
+  weil beim Client ohne GameState das BeginPlay des Waffen-Actors nicht lief. Prüfidee: im Spiel die Warnung unten beim
+  Wiedereinsteiger.
+
+## Umsetzung
+
+- [Belegt, Code] Gegen die Verklemmung: Der Host merkt sich je Client-Peer die Auswahl, die beim Verbinden offen war
+  (`SessionAtConnect`), und lässt ihn in genau dieser Auswahl nicht sitzen (`SeatInChoice` in `src/Game/AirdropPolicy.h`, Tests in
+  `tests/GameTests/AirdropTests.cpp`). `SeatedClients` in `src/Game/RewardPatches.cpp` nutzt die Regel, damit auch `MissingPicks`, das
+  Nachholen des zurückgehaltenen Bestätigens und `HostWaiting`. Host-Log: `Airdrop-Auswahl: Client verbindet während Sitzung …, Host
+  wartet nicht auf seine Wahl`.
+  - Level-up-Auswahlen laufen über denselben `SetRewardsHook` und dieselbe Sitzung, die Regel gilt dort auch.
+  - Der Peer ist ein Zähler je Verbindung (`Transport.cpp`). Folge: Auch ein Client, der nach einem kurzen Ausfall des
+    Kontrollkanals während der Auswahl neu verbindet, hält das Bestätigen des Hosts nicht mehr; seine Wahl zählt nur vor der des Hosts.
+  - Öffnet ein Remote-Spieler die Kiste, liegt die native Auswahl bei der Figur des Hosts (`RewardCharacter`). Die Zeitanfrage gehört
+    dem Panel des Hosts und endet mit seinem Bestätigen; stürzt der Client dabei ab, bleibt nichts Verwaistes. Im Test mit drei
+    Instanzen fehlte nur die echte Eingabe beim Host.
+- [Belegt, Code] Gegen den Absturz: Hook auf `TriggerWeaponShotFX_Implementation` in `src/Game/WeaponSoundPatches.cpp`, lässt den
+  Effekt aus, wenn `MuzzlePosition` leer ist (`WeaponShotFxMayRun` in `src/Game/PatchPolicy.h`, Test in
+  `tests/GameTests/PatchTests.cpp`). Nur Effekte, beim Host wie beim Client. Log: `Waffe: Mündungsfeuer ohne MuzzlePosition
+  ausgelassen`.
+- Nichts davon ist im Spiel gelaufen (keine Spielsitzungen seit 02.12.2026).
 
 ## Nächster Schritt
 
-Ursache des Hängens eingrenzen, dann entscheiden, ob der Vorschlag gegen die Verklemmung reicht. Vorschlag: Wer erst verbindet, während
-eine Airdrop-Sitzung offen ist, zählt nicht zu `SeatedClients` (Sitzungsnummer beim Verbinden merken, nur sitzen, wenn sie 0 oder nicht
-die offene ist; Regel als `SeatInChoice` in `AirdropPolicy.h` mit Test). Folge: Der Host wartet dann auch auf einen Spätankömmling nicht,
-der schon in der Welt ist; dessen Wahl käme nur, wenn er vor dem Host wählt.
+Im Spiel prüfen (Reproduktion oben, mehrere Wiedereinstiege, auch hart beendeter Client während der Auswahl): Der Host bestätigt, die
+Pause endet, kein `wartet auf 1 Client(s)` für den Wiedereinsteiger, kein Absturz danach. Offen bleibt, warum der Wiedereinsteiger in
+der Pause bei `0 Spieler` hängt; das ist erst nach dem Ende der Auswahl behoben, nicht während.
 
 ## Abnahme
 

@@ -55,6 +55,21 @@ constexpr bool MapCrateApplyRarity(uint32_t HostRarity, uint32_t AppliedRarity, 
     return HostRarity && HostRarity != AppliedRarity && !HostOpened;
 }
 
+// wiedereintritt-airdrop-pause: Sitzung der Airdrop-Auswahl, die offen war, als ein Client-Peer verband; 0 ohne offene Auswahl.
+// Der Peer am Kontrollkanal ist ein Zähler je Verbindung, ein Wiedereintritt ist also immer ein neuer Peer.
+constexpr uint64_t SessionAtConnect(bool SessionActive, uint64_t Session)
+{
+    return SessionActive ? Session : 0;
+}
+
+// Ein Client sitzt in der Auswahl, wenn er eine Figur hat und nicht erst während genau dieser Auswahl verbunden hat. Wer in der
+// Pause einer offenen Auswahl wieder eintritt, bekommt oft keinen GameState und kann nicht wählen; wartete der Host auf ihn,
+// endete die Pause nie. Seine Wahl zählt trotzdem, wenn er vor dem Host wählt.
+constexpr bool SeatInChoice(bool HasController, uint64_t JoinedInSession, uint64_t OpenSession)
+{
+    return HasController && (JoinedInSession == 0 || JoinedInSession != OpenSession);
+}
+
 // opt-airdrop-sound: Landesound der Kiste beim Client. Der Blueprint des Hosts spielt `PlaceAirdrop` 2,5 s nach dem Erscheinen
 // der Kiste (gemessen, 2,0 s bevor sie bereit ist), aus einer verzögerten Fortsetzung nach StartFallDown, die beim Client nie
 // läuft. Der Client leitet den Zeitpunkt aus dem ab, was er schon bekommt: der Position der Fallanimation des Hosts.
