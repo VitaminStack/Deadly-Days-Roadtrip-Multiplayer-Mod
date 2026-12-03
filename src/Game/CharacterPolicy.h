@@ -61,6 +61,16 @@ constexpr bool ChoiceWaitOver(uint64_t SinceMs, uint64_t NowMs)
     return NowMs >= SinceMs && NowMs - SinceMs >= ChoiceWaitMs;
 }
 
+// loopback-wiederbeitritt-offene-auswahl: Tritt ein Client in eine Pause des Hosts ein, steht der Zeitgeber des Ausrüstungsschritts auf
+// beiden Seiten. Erreicht die Pause den Client vor seinem eigenen Schritt, kommt auch dessen Anfrage nie. Dann führt der Host den Schritt
+// selbst aus, sonst bliebe der Rucksack bis zum Ende der Pause leer. Die Frist lässt der Anfrage des Clients den Vortritt.
+inline constexpr uint64_t PausedBackpackMs = 1000;
+
+constexpr bool EquipInPause(bool Host, bool Paused, bool HostStepDone, uint64_t SinceMs, uint64_t NowMs)
+{
+    return Host && Paused && !HostStepDone && NowMs >= SinceMs && NowMs - SinceMs >= PausedBackpackMs;
+}
+
 // Das Spiel wendet eine Definition über einen Zeitgeber im nächsten Bild an; in der Pause (Laden, Routenkarte) steht er.
 // Jedes erneute Anwenden bricht den wartenden Auftrag ab und stellt ihn neu. Darum nicht jede Sekunde neu anwenden, solange der
 // eigene Auftrag für diese Wahl noch aussteht: in der Pause gar nicht, sonst erst nach dieser Zeit (Auftrag ging verloren).

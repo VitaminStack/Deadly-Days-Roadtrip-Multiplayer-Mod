@@ -90,6 +90,13 @@ struct WaitingStep
     uint64_t Since = 0;
 };
 
+struct PausedFigure
+{
+    Objects::Ref Applier;
+    uint64_t Since = 0;
+    bool Checked = false;
+};
+
 struct
 {
     std::map<int32_t, std::string> Choices; // PlayerId der anderen Spieler, gewählter Name
@@ -106,6 +113,8 @@ struct
     std::vector<uintptr_t> Native;
     // Host: Applier von Client-Figuren, deren Rucksack der eigene Ausrüstungsschritt schon angelegt hat.
     std::vector<Objects::Ref> Equipped;
+    // Host in der Pause: Client-Figuren ohne eigenen Ausrüstungsschritt, seit wann gesehen.
+    std::vector<PausedFigure> Paused;
     uint64_t Skipped = 0;
 } C;
 
@@ -393,6 +402,40 @@ template <class VisitT> void ForEachRemoteFigure(VisitT Visit)
         });
 }
 
+// Rucksack dieser Figur fehlt noch. Sucht in GObjects, darum nur einmal je Figur und Pause aufrufen.
+bool BackpackMissing(uintptr_t Pawn)
+{
+    const auto Created = Reflection::Property(BackpackCreatedSpec);
+    for (int32_t i = 0, Count = Created ? Objects::Count() : 0; i < Count; ++i)
+        if (const uintptr_t Object = Objects::At(i); Object && Pointer(Object + ComponentOwner) == Pointer(Pawn + PawnPlayerState) &&
+                                                     Alive(Object) && Objects::IsA(Object, "InventoryComponent"))
+            return Memory::Read<uint8_t>(Object + Created->Offset).value_or(1) == 0;
+    return false;
+}
+
+// Host: Ausrüstungsschritt einer Client-Figur, die in eine Pause hinein beigetreten ist (Regel EquipInPause).
+void TickPausedFigure(uintptr_t Pawn, uintptr_t Applier, const std::string& Name, bool Paused, uint64_t Now)
+{
+    std::erase_if(C.Paused, [Paused](const PausedFigure& Held) { return !Paused || !Objects::IsLive(Held.Applier); });
+    if (!Paused)
+        return;
+    const auto Found = std::find_if(C.Paused.begin(), C.Paused.end(), [Applier](const PausedFigure& Held) { return Held.Applier.Object == Applier; });
+    if (Found == C.Paused.end())
+    {
+        if (const Objects::Ref Held = Objects::RefTo(Applier); Held.Object && C.Paused.size() < 32)
+            C.Paused.push_back({Held, Now});
+        return;
+    }
+    if (Found->Checked || !EquipInPause(CurrentRole() == NetRole::Host, Paused, HostEquipped(Applier), Found->Since, Now))
+        return;
+    Found->Checked = true;
+    const uintptr_t Wanted = BackpackMissing(Pawn) ? Definition(Name) : 0;
+    if (!Wanted)
+        return;
+    Core::Log::Info("Charakterwahl: Rucksack des Clients in der Pause aus {} angelegt, seine Anfrage blieb aus", Name);
+    RunEquipmentStep(Applier, Wanted);
+}
+
 bool CheckApplyInitial()
 {
     return Code::Expect(At(ApplyInitial), {0x40, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x80, 0xB9, 0x10, 0x01}, "ApplyInitialCharacterDefinition") &&
@@ -458,6 +501,7 @@ void TickCharacters(NetRole Role, bool Second)
         const uintptr_t Applier = Name ? ApplierOf(Pawn) : 0;
         if (!Applier)
             return;
+        TickPausedFigure(Pawn, Applier, *Name, Paused, Now);
         const std::string Applied = AppliedName(Applier);
         const auto Request = C.Requests.find(Applier);
         const bool RequestedThis = Request != C.Requests.end() && Request->second.Name == *Name;

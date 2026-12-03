@@ -1450,6 +1450,16 @@ TEST_CASE("Lager am Rundenende: Client wartet nur mit frischem Stand des Hosts u
     CHECK(ClientMayReleaseRoundEnd(7, 5, false, false));
 }
 
+TEST_CASE("Zielanzeige: Zeitgeber aus der pausierten Welt trifft im Hauptmenü das zerstörte Widget (loopback-wiederbeitritt-offene-auswahl)")
+{
+    // Den Verweis nimmt der Hook erst beim Feuern, die Serial sagt hier also nichts.
+    constexpr uintptr_t Widget = 0x1000;
+    CHECK(HeldObjectLive(Widget, Widget, 7, 7, 0, 0));
+    CHECK_FALSE(HeldObjectLive(0, 0, 0, 0, 0, 0));                        // Platz schon frei, RefTo liefert nichts
+    CHECK_FALSE(HeldObjectLive(Widget, Widget, 7, 7, 0x10000000, 0));     // mit der alten Welt unerreichbar
+    CHECK_FALSE(HeldObjectLive(Widget, Widget, 7, 7, 0, 0x8000 | 0x10000)); // abgebaut, Speicher noch nicht neu belegt
+}
+
 TEST_CASE("Lager: nachgeholtes Bestätigen nur mit lebendem Panel in derselben Welt (lager-bestaetigen-absturz)")
 {
     constexpr uintptr_t Panel = 0x1000, Other = 0x2000;

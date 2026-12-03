@@ -43,7 +43,14 @@ constexpr uintptr_t CurrencyDisplayDestruct = 0x5A7C250;  // NativeDestruct (VTa
 constexpr uintptr_t CurrencyDisplayGetCurrency = 0x4D8;   // VTable: Währung der Anzeige, aus GameState oder PlayerState
 constexpr uintptr_t CurrencyDisplayGetCurrencyCall = 0x4D; // Aufruf davon in NativeConstruct
 
+// UDDObjectiveWidget ordnet seine Markierungen im nächsten Tick an und merkt sich dafür nur einen rohen Zeiger auf sich.
+// In angehaltener Weltzeit läuft der Zeitgeber nicht und überlebt den Weltwechsel; im Hauptmenü las er das zerstörte Widget.
+// Argument: Adresse des gemerkten Zeigers.
+constexpr uintptr_t ObjectiveMarkersNextTick = 0x5A5D190;
+
 using WidgetFn = void(__fastcall*)(uintptr_t);
+using ObjectiveMarkersFn = void(__fastcall*)(const uintptr_t*);
+ObjectiveMarkersFn OriginalObjectiveMarkers = nullptr;
 using CurrencyFn = uintptr_t(__fastcall*)(uintptr_t);
 WidgetFn OriginalCurrencyConstruct = nullptr;
 WidgetFn OriginalCurrencyDestruct = nullptr;
@@ -177,6 +184,17 @@ void __fastcall ProcessEventHook(uintptr_t Object, uintptr_t Function, void* Par
     NotifyEventObservers(Object, Function, Params);
 }
 
+void __fastcall ObjectiveMarkersHook(const uintptr_t* Widget)
+{
+    const uintptr_t Object = Memory::ReadPointer(reinterpret_cast<uintptr_t>(Widget)).value_or(0);
+    if (!Objects::IsLive(Objects::RefTo(Object)) || !Objects::IsA(Object, "DDObjectiveWidget"))
+    {
+        Core::Log::Info("Zielanzeige: Markierungen eines zerstörten Widgets ausgelassen");
+        return;
+    }
+    OriginalObjectiveMarkers(Widget);
+}
+
 bool CheckProcessEvent()
 {
     return Code::Expect(At(Offsets::ProcessEvent), {0x40, 0x55, 0x56, 0x57, 0x41, 0x54}, "in ProcessEvent");
@@ -221,11 +239,26 @@ bool ApplyCurrencyDisplay(Code::Writer&)
                                 reinterpret_cast<void**>(&OriginalCurrencyDestruct));
 }
 
+bool CheckObjectiveMarkers()
+{
+    return Code::Expect(At(ObjectiveMarkersNextTick),
+                        {0x40, 0x53, 0x48, 0x83, 0xEC, 0x40, 0x48, 0x8B, 0x19, 0x48, 0x83, 0xBB, 0x48, 0x03, 0x00, 0x00, 0x00},
+                        "DDObjectiveWidget: Markierungen im nächsten Tick");
+}
+
+bool ApplyObjectiveMarkers(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(ObjectiveMarkersNextTick)), reinterpret_cast<void*>(&ObjectiveMarkersHook),
+                                reinterpret_cast<void**>(&OriginalObjectiveMarkers));
+}
+
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
 constexpr uintptr_t CurrencyDisplaySites[] = {CurrencyDisplayConstruct, CurrencyDisplayDestruct};
+constexpr uintptr_t ObjectiveMarkersSites[] = {ObjectiveMarkersNextTick};
 const Patch List[] = {
     {"HUD wartet auf den GameState", &CheckProcessEvent, &ApplyProcessEvent},
     {"Währungsanzeige wartet auf ihre Währung", &CheckCurrencyDisplay, &ApplyCurrencyDisplay, CurrencyDisplaySites},
+    {"Zielanzeige: Markierungen nur am lebenden Widget", &CheckObjectiveMarkers, &ApplyObjectiveMarkers, ObjectiveMarkersSites},
 };
 }
 

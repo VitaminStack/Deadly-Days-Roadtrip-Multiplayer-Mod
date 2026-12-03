@@ -57,3 +57,12 @@ TEST_CASE("client-raumanzug: der Abgleich wendet eine ausstehende Wahl nicht jed
     CHECK_FALSE(ApplyChoiceNow(false, true, false, true, 1000, 1000 + ReapplyAfterMs));  // in der Pause kann er nicht ankommen
     CHECK_FALSE(ApplyChoiceNow(true, true, false, false, 1000, 1000 + ReapplyAfterMs));
 }
+
+TEST_CASE("loopback-wiederbeitritt-offene-auswahl: Beitritt in die Pause, Host legt den Rucksack selbst an, wenn die Anfrage ausbleibt")
+{
+    CHECK(EquipInPause(true, true, false, 1000, 1000 + PausedBackpackMs));
+    CHECK_FALSE(EquipInPause(true, true, false, 1000, 999 + PausedBackpackMs)); // die Anfrage des Clients hat Vortritt
+    CHECK_FALSE(EquipInPause(true, false, false, 1000, 60000));                 // ohne Pause läuft der Zeitgeber des Spiels
+    CHECK_FALSE(EquipInPause(true, true, true, 1000, 60000));                   // der Schritt lief schon
+    CHECK_FALSE(EquipInPause(false, true, false, 1000, 60000));                 // nur der Host
+}

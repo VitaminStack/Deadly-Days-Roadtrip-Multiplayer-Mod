@@ -983,3 +983,30 @@ TEST_CASE("MissingBagTiles: nur Felder ohne Bild-Eintrag, jedes einmal")
     CHECK(MissingBagTiles({{0, 0}}, {{0, 0}}).empty());
     CHECK(MissingBagTiles({}, {{0, 0}}).empty());
 }
+
+TEST_CASE("loopback-wiederbeitritt-offene-auswahl: der Verbindungsaufbau geht auch während der Bearbeitung zum Host")
+{
+    CHECK(AlwaysToHost("ServerShortTimeout"));
+    CHECK(AlwaysToHost("ServerNotifyLoadedWorld"));
+    CHECK(AlwaysToHost("ServerAcknowledgePossession"));
+    CHECK(AlwaysToHost("ServerMovePacked"));
+    CHECK_FALSE(AlwaysToHost("ProxySetAutoFire"));
+    CHECK_FALSE(AlwaysToHost("RefreshAllItemsEffects"));
+}
+
+TEST_CASE("loopback-wiederbeitritt-offene-auswahl: eine Bearbeitung endet mit ihrer Welt")
+{
+    constexpr uintptr_t Mission = 0x1000, Menu = 0x2000;
+    CHECK_FALSE(OutlivedWorld(false, Mission, Mission));
+    CHECK(OutlivedWorld(false, Mission, Menu));
+    CHECK(OutlivedWorld(false, Mission, 0));
+    CHECK_FALSE(OutlivedWorld(true, Mission, Menu));
+}
+
+TEST_CASE("loopback-wiederbeitritt-offene-auswahl: die Auswahl wartet auf den eigenen Rucksack, aber nicht endlos")
+{
+    CHECK_FALSE(MayOpenChoice(0, 0));
+    CHECK_FALSE(MayOpenChoice(0, BackpackWaitMs - 1));
+    CHECK(MayOpenChoice(0, BackpackWaitMs));
+    CHECK(MayOpenChoice(8, 0));
+}

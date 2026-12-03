@@ -580,7 +580,6 @@ Route bis Tag 4, `tag3`, nur Build `26187885`:
 | Exp-Aggregation | `0x58B4160`, Figuren-Snapshot `0x5B07680`, Array freigeben `0x12F8400` | Ergebnis bei Handler `+0x314`; Aufrufer `0x58A6060` (BeginPlay), `0x58B0F6E` (Update) |
 | AbilitySystem-Suche | `0x4B68180`, Lesen `[rcx+0x1080]` bei `+0x15` | ohne Prüfung; `tageswechsel` prüft `rcx` am Einstieg |
 | Suche im Attribut-Tick | Call `0x59B7E17`, Ausgang `0x59B858A` | Client ohne PlayerState |
-| Suche nach `OnRep_DayNum` | Call `0x5847AE6`, Ausgang `0x5847AF2` | Tag 4, Client; Patch durch den Einstieg ersetzt |
 | Kartengenerator-Schritt | Funktion `0x59DFC70`, Lesen `+0xC8` bei `0x59DFD5A`, Ausgang `0x59DFE07` | `+0xC8` nur beim Host |
 | Dritter Aufrufer | Rücksprung `0x59A4B90` | Aufrufer von `0x4B68180` mit leerem Besitzer, Tag 4; durch den Einstieg gedeckt |
 
@@ -619,6 +618,7 @@ NetGUID-Cache und neue Actors, `tageswechsel`, nur Build `26187885`:
 |---|---|
 | `UCurrencyDisplay` | `NativeConstruct` `0x5A79750`, `NativeDestruct` `0x5A7C250`; Währung über VTable `+0x4D8` (`NativeConstruct+0x4D`) |
 | `ULoadingSubSystem` | `OnLoadingFinished` `0xF8`, Einträge `0x10` |
+| `UDDObjectiveWidget` | Markierungen im nächsten Tick `0x5A5D190(void** Widget)`, roher Zeiger |
 
 ## Ausdauerbalken (`opt-ausdauerbalken`)
 

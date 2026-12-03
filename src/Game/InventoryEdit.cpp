@@ -165,10 +165,7 @@ const Known& Classify(uintptr_t Fn)
         else if (Owner == "InventoryItemInstance" && std::find(std::begin(ItemNames), std::end(ItemNames), Value.Name) != std::end(ItemNames))
             Value.Type = Kind::ItemRpc;
         if (Owner != "InventoryComponent" && Owner != "InventoryItemInstance")
-            Value.Type = Value.Name.starts_with("ServerMove") || Value.Name == "ServerUpdateCamera" || Value.Name.starts_with("ServerUpdateLevelVisibility") ||
-                                 Value.Name == "ServerNotifyLoadedWorld" || Value.Name == "ServerAcknowledgePossession"
-                             ? Kind::Movement
-                             : Kind::Foreign;
+            Value.Type = AlwaysToHost(Value.Name) ? Kind::Movement : Kind::Foreign;
         Value.Name = Owner + "." + Value.Name;
     }
     return Cache.emplace(Fn, std::move(Value)).first->second;
@@ -185,6 +182,7 @@ enum class Phase : uint8_t
 struct
 {
     Phase State = Phase::Idle;
+    uintptr_t World = 0;            // Welt, in der die Bearbeitung begann
     uintptr_t Inventory = 0;
     std::vector<uintptr_t> Items;   // Ausgangsstand MyItems
     std::vector<ItemState> States;  // je Item, Source = Index
@@ -956,6 +954,7 @@ void BeginClient(uintptr_t Inventory, const std::vector<uintptr_t>& Choices, uin
     Session = {};
     Session.NextId = NextId;
     Session.State = Phase::Editing;
+    Session.World = Patches::CurrentWorld();
     Session.Inventory = Inventory;
     Session.Items = ItemsOf(Inventory);
     Session.Choices = Choices;
@@ -985,6 +984,11 @@ bool ClientEditing()
 bool ClientIdle()
 {
     return Session.State == Phase::Idle;
+}
+
+bool ClientOutlivedWorld()
+{
+    return OutlivedWorld(Session.State == Phase::Idle, Session.World, Patches::CurrentWorld());
 }
 
 bool ClientEditingInventory(uintptr_t Inventory)
@@ -1255,6 +1259,13 @@ void RevertClient(const char* Why)
 {
     if (Session.State == Phase::Idle)
         return;
+    if (ClientOutlivedWorld())
+    {
+        Core::Log::Info("Inventar lokal: Bearbeitung einer alten Welt beendet ({})", Why);
+        Session.State = Phase::Idle;
+        ForgetClient();
+        return;
+    }
     // inventar-client-abweichung: Während Apply weiter abfangen. Die nativen Inventarfunktionen rufen verschachtelt Server-RPCs
     // anderer Klassen (CharacterEffectManager), die lokale Aufwertungs-Ausgaben nennen; beim Host gab das einen Nullzeiger-Absturz.
     Session.State = Phase::Reverting;

@@ -75,6 +75,9 @@ void Tick();
 // Wirkung, wenn dieselbe Sitzung und Revision schon angezeigt wird oder schon gewählt wurde.
 bool ShowForClient(uint64_t Session, uint64_t Revision, int32_t Level, const std::vector<ChoiceItem>& Choices);
 
+// Client: Auswahl schon offen, oder der eigene Rucksack ist da (begrenztes Warten nach dem Beitritt).
+bool ClientMayOpenChoice();
+
 // Client: Anzeige schließen, lokale Instanzen aus dem Inventar nehmen.
 void CloseForClient();
 
