@@ -18,6 +18,17 @@ namespace Game::InventoryEdit
 {
 using Tile = std::pair<int32_t, int32_t>;
 
+// rucksack-platte-client: Felder ohne Bild-Eintrag (PlacedBagWrappers), jedes Feld einmal. Die Einträge legt nativ nur der Server an
+// (CreateDefaultBackpack), sie replizieren nicht; der Client trägt sie für seine eigenen Felder nach.
+inline std::vector<Tile> MissingBagTiles(const std::vector<Tile>& Slots, const std::vector<Tile>& Covered)
+{
+    std::vector<Tile> Missing;
+    for (const Tile& At : Slots)
+        if (std::find(Covered.begin(), Covered.end(), At) == Covered.end() && std::find(Missing.begin(), Missing.end(), At) == Missing.end())
+            Missing.push_back(At);
+    return Missing;
+}
+
 inline constexpr uint16_t ChoiceSource = 0xFFFF; // Source der gewählten Belohnung, kein Ausgangs-Item
 inline constexpr size_t MaxItems = 96, MaxItemTiles = 32, MaxNewSlots = 64;
 // werkbank-client: Ausgabe der k-ten Aufwertung hat Source UpgradeSourceBase + k. Ausgangs-Items liegen darunter.

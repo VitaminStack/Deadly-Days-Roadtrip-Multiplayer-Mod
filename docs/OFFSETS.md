@@ -203,7 +203,7 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `UInventoryItemInstance` `Broken`, `Rarity`, `ItemInstanceId` | `+0x110`, `+0x118`, `+0x120` | `ItemInstanceId` ist eine FGuid, nicht repliziert |
 | `UInventoryItemInstance` `IsInStash`, `IsTrash` | `+0x181`, `+0x184` | `IsInStash` nicht repliziert |
 | `UBackpackSlot` `Coordinates`, `Occupier` | `+0x28`, `+0x30` | |
-| `UInventoryComponent.PlacedBagWrappers` | `+0x150` | nicht repliziert |
+| `UInventoryComponent.PlacedBagWrappers` | `+0x150`, Element `0x48` | nicht repliziert; `+0x140` Bild, `+0x210` Delegate; bauen `0x5973280`, kopieren `0x59528C0` |
 | `UInventoryComponent` Feld-Delegate | `+0x110` | nativer Multicast-Delegate ohne SDK-Namen, an ihm hängen die Feld-Widgets des Panels |
 | `InventoryComponent.OnRep_Slots` | `0x596D970`, Exec-Thunk `0x5716370` | ruft nur `Broadcast` des Delegates `+0x110`; Parameter TArray OldValue, Größe `0x10` (`ausruestung-felder`) |
 | `InventoryComponent.Server_CreateSlotsFromBagItem` | Exec-Thunk `0x57192F0` | Implementierung über die Vtable `+0x510`; löst `OnRep_Slots` nicht aus |

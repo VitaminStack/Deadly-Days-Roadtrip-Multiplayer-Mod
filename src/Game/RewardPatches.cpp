@@ -59,6 +59,13 @@ constexpr uintptr_t PanelInitialized = 0x35D;
 // sie beim Client.
 constexpr uintptr_t CreateItemInstance = 0x595FB80;
 constexpr uintptr_t MemoryFree = 0x12F85E0;
+// rucksack-platte-client: Bild-Einträge des Rucksacks (PlacedBagWrappers), wie im nativen Aufbau nach CreateDefaultBackpack.
+constexpr uintptr_t BuildBagWrapper = 0x5973280;    // InventoryComponent: FPlacedBagData für ein Feld, Bild SingleBagTexture
+constexpr uintptr_t CopyBagWrapper = 0x59528C0;     // FPlacedBagData in den Platz des Arrays kopieren
+constexpr uintptr_t BagArrayResizeGrow = 0x1272700; // TArray::ResizeGrow, liefert den Index des neuen Elements
+constexpr uintptr_t BagsBroadcast = 0x24E95F0;      // Broadcast des nativen Delegates nach neuen Einträgen
+constexpr uintptr_t InventorySingleBag = 0x140, InventoryDefaultBackpack = 0x148, InventoryBagWrappers = 0x150, InventoryBagsChanged = 0x210;
+constexpr uintptr_t BagWrapperSize = 0x48, BagWrapperSlots = 0x8, BagWrapperReady = 0x44;
 // Generator der Airdrop-Choices, nativ (airdrop-auswahl-je-spieler): (Ergebnis, GameMode, Stufe, Reroll, BagTag, SeedModifier,
 // ForPlayer, Anzahl, 0). Der Seed hängt unter anderem an Stufe, Reroll und SeedModifier; gleiche Werte geben dieselben Items. Legt die
 // Instanzen an, öffnet aber keine Auswahl: Das tun die Aufrufer danach mit SetRewardItems (OpenAirdropWithLevelupChoices 0x5A4A230 und
@@ -1185,6 +1192,84 @@ void __fastcall FinalizeCopyHook(uintptr_t Panel)
         FinishStation("Kopie");
 }
 
+// rucksack-platte-client: Die Rucksack-Platte zeichnet das Panel aus PlacedBagWrappers, je Feld ein Eintrag mit Bild. Die Einträge legt
+// nur CreateDefaultBackpack auf dem Server an, sie replizieren nicht: Beim Client fehlte die Platte, das Panel zeigte nur die Felder
+// (gemessen 03.12.2026: Host 8 Einträge, Client 0 bei 8 Feldern). Der Client trägt für jedes eigene Feld ohne Eintrag einen nach, wie der
+// native Aufbau: Eintrag bauen, anhängen, Delegate auslösen. Notify nur, wenn das Panel schon steht.
+// shortcut: Felder aus einem Rucksack, den der Host angelegt hat, bekommen das Einzelfeld-Bild statt des Rucksackbilds; Rucksackbild
+// erst, wenn jemand die Zuordnung Feld zu Rucksack-Item braucht.
+bool BagWrappersChecked = false;
+bool CheckBagWrappers()
+{
+    // Prologe; BuildBagWrapper liest SingleBagTexture (+0x140) ungeprüft, darum der Test unten vor jedem Aufruf.
+    BagWrappersChecked =
+        Code::Expect(At(BuildBagWrapper), {0x4C, 0x89, 0x44, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24, 0x10, 0x53, 0x55, 0x56, 0x57}, "PlacedBagData bauen") &&
+        Code::Expect(At(BuildBagWrapper, 0x2F), {0x48, 0x8B, 0x81, 0x40, 0x01, 0x00, 0x00}, "PlacedBagData bauen, SingleBagTexture") &&
+        Code::Expect(At(CopyBagWrapper), {0x48, 0x89, 0x5C, 0x24, 0x18, 0x48, 0x89, 0x6C, 0x24, 0x20, 0x48, 0x89, 0x4C, 0x24, 0x08}, "PlacedBagData kopieren") &&
+        Code::Expect(At(BagArrayResizeGrow), {0x48, 0x89, 0x6C, 0x24, 0x18, 0x48, 0x89, 0x74, 0x24, 0x20, 0x57}, "TArray::ResizeGrow") &&
+        Code::Expect(At(BagsBroadcast), {0x4C, 0x8B, 0xDC, 0x53, 0x55, 0x56, 0x57, 0x41, 0x56}, "Broadcast") &&
+        Code::Expect(At(MemoryFree), {0x48, 0x85, 0xC9, 0x74, 0x2E}, "FMemory::Free");
+    return BagWrappersChecked;
+}
+
+void FillBagWrappers(uintptr_t Inventory, bool Notify)
+{
+    if (!BagWrappersChecked || !Alive(Inventory) || Memory::Read<uint8_t>(Inventory + InventoryDefaultBackpack).value_or(1) != 0 ||
+        !Alive(Pointer(Inventory + InventorySingleBag)))
+        return; // Server-Stand vorhanden oder ohne Bild würde der native Bau Null lesen
+    struct WrapperArray
+    {
+        uint8_t* Data;
+        int32_t Num, Max;
+    };
+    auto* Wrappers = reinterpret_cast<WrapperArray*>(Inventory + InventoryBagWrappers);
+    if (Wrappers->Num < 0 || Wrappers->Num > 1024 || (Wrappers->Num && !Wrappers->Data))
+        return;
+    std::vector<Game::InventoryEdit::Tile> Slots, Covered;
+    for (const auto& Slot : Game::InventoryEdit::SlotsOf(Inventory))
+        Slots.push_back(Slot.At);
+    for (int32_t i = 0; i < Wrappers->Num; ++i)
+    {
+        const uintptr_t Unlocked = reinterpret_cast<uintptr_t>(Wrappers->Data) + i * BagWrapperSize + BagWrapperSlots;
+        const uintptr_t Data = Pointer(Unlocked);
+        const int32_t Count = Memory::Read<int32_t>(Unlocked + 8).value_or(0);
+        for (int32_t k = 0; Data && k < Count && k < 64; ++k)
+            Covered.emplace_back(Memory::Read<int32_t>(Data + 8 * k).value_or(0), Memory::Read<int32_t>(Data + 8 * k + 4).value_or(0));
+    }
+    const std::vector<Game::InventoryEdit::Tile> Missing = Game::InventoryEdit::MissingBagTiles(Slots, Covered);
+    if (Missing.empty())
+        return;
+    using BuildFn = void*(__fastcall*)(uintptr_t, void*, uint64_t);
+    using CopyFn = void*(__fastcall*)(void*, const void*);
+    using ResizeGrowFn = int32_t(__fastcall*)(uint32_t, WrapperArray*, int32_t*);
+    using BroadcastFn = void(__fastcall*)(uintptr_t, void*);
+    using FreeFn = void(__fastcall*)(void*);
+    for (const auto& [X, Y] : Missing)
+    {
+        alignas(16) uint8_t Wrapper[BagWrapperSize]{};
+        reinterpret_cast<BuildFn>(At(BuildBagWrapper))(Inventory, Wrapper, static_cast<uint32_t>(X) | static_cast<uint64_t>(static_cast<uint32_t>(Y)) << 32);
+        Wrapper[BagWrapperReady] = 1;
+        const int32_t Index = Wrappers->Num == Wrappers->Max ? reinterpret_cast<ResizeGrowFn>(At(BagArrayResizeGrow))(0x848, Wrappers, &Wrappers->Max)
+                                                             : Wrappers->Num;
+        Wrappers->Num = Index + 1;
+        reinterpret_cast<CopyFn>(At(CopyBagWrapper))(Wrappers->Data + Index * BagWrapperSize, Wrapper);
+        reinterpret_cast<FreeFn>(At(MemoryFree))(*reinterpret_cast<void**>(Wrapper + BagWrapperSlots));
+    }
+    if (Notify)
+    {
+        // Wie der native Aufbau: Parameter ist die Liste der Felder.
+        struct
+        {
+            Game::InventoryEdit::Tile* Data;
+            int32_t Num, Max;
+        } Tiles{Slots.data(), static_cast<int32_t>(Slots.size()), static_cast<int32_t>(Slots.size())};
+        void* Params = &Tiles;
+        reinterpret_cast<BroadcastFn>(At(BagsBroadcast))(Inventory + InventoryBagsChanged, &Params);
+    }
+    Core::Log::Info("Rucksack-Platte: {} Bild-Einträge beim Client nachgetragen, jetzt {} bei {} Feldern{}", Missing.size(), Wrappers->Num,
+                    Slots.size(), Notify ? ", Panel benachrichtigt" : "");
+}
+
 // CachedBackpackLocalPosition (+0x150) ist NICHT repliziert. Die echte Instanz
 // aus dem Host-Inventar kommt daher mit (0, 0), obwohl ZeroPivotTile und Slots
 // korrekt replizieren. SetupInventory zeichnet sonst Revolver und Pistole
@@ -1301,6 +1386,10 @@ void __fastcall SetupInventoryHook(uintptr_t Panel)
 {
     if (!PanelReady(Panel, "SetupInventory", reinterpret_cast<uintptr_t>(_ReturnAddress())))
         return;
+    // rucksack-platte-client: Einträge vor dem Aufbau, damit das Panel die Platte gleich zeichnet.
+    if (CurrentRole() == NetRole::Client)
+        if (const uintptr_t Own = InventoryOfController(LocalController()); Own && Own == PanelInventoryOf(Panel))
+            FillBagWrappers(Own, false);
     OriginalSetupInventory(Panel);
     RestoreBackpackVisuals(Panel);
 }
@@ -1414,7 +1503,8 @@ bool ApplyConfirm(Code::Writer&)
 }
 bool CheckSetupInventory()
 {
-    return Code::Expect(At(PanelSetupInventory), {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18}, "InventoryPanel.SetupInventory");
+    return Code::Expect(At(PanelSetupInventory), {0x48, 0x89, 0x5C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18}, "InventoryPanel.SetupInventory") &&
+           CheckBagWrappers();
 }
 bool ApplySetupInventory(Code::Writer&)
 {
@@ -1505,7 +1595,7 @@ constexpr uintptr_t SoldSites[] = {HandleItemSold};
 constexpr uintptr_t TryBuySites[] = {TryBuyItem};
 constexpr uintptr_t FinalizeCopySites[] = {FinalizeCopyItem};
 constexpr uintptr_t ConfirmSites[] = {MemoryFree, CreateItemInstance, PanelConfirm};
-constexpr uintptr_t SetupInventorySites[] = {PanelSetupInventory};
+constexpr uintptr_t SetupInventorySites[] = {PanelSetupInventory, BuildBagWrapper, CopyBagWrapper, BagArrayResizeGrow, BagsBroadcast, MemoryFree};
 constexpr uintptr_t ForceUpdateSites[] = {PanelForceUpdate};
 constexpr uintptr_t PanelInitSites[] = {PanelInit};
 const Patch List[] = {
@@ -2717,7 +2807,16 @@ void Tick()
 {
     TickHeldPanelInits();
     if (CurrentRole() == NetRole::Client)
+    {
         TickStation();
+        // rucksack-platte-client: Felder, die nach dem Panel-Aufbau ankommen (Replikation, Wiedereintritt), bekommen ihre Einträge hier.
+        static ULONGLONG NextBagCheck = 0;
+        if (const ULONGLONG Now = GetTickCount64(); Now >= NextBagCheck && !Game::InventoryEdit::ClientEditing())
+        {
+            NextBagCheck = Now + 500;
+            FillBagWrappers(InventoryOfController(LocalController()), true);
+        }
+    }
     else if (Station.Active)
         Station = {};
     if (CurrentRole() != NetRole::Host)

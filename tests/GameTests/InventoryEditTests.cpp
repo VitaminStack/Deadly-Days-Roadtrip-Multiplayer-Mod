@@ -974,3 +974,12 @@ TEST_CASE("lager-rezepte-client: Reihenfolge von MyItems nach dem Zurückrollen"
     // Ein Item, das fehlt (nicht wiederhergestellt), wird nicht erfunden; Zahl und Inhalt bleiben wie in Now.
     CHECK(RestoredOrder(Base, std::vector<int>{2, 1, 3, 4, 6}) == std::vector<int>{1, 2, 3, 4, 6});
 }
+
+TEST_CASE("MissingBagTiles: nur Felder ohne Bild-Eintrag, jedes einmal")
+{
+    CHECK(MissingBagTiles({{0, 0}, {1, 0}, {0, 1}}, {}) == std::vector<Tile>{{0, 0}, {1, 0}, {0, 1}});
+    CHECK(MissingBagTiles({{0, 0}, {1, 0}, {0, 1}}, {{1, 0}}) == std::vector<Tile>{{0, 0}, {0, 1}});
+    CHECK(MissingBagTiles({{0, 0}, {0, 0}}, {}) == std::vector<Tile>{{0, 0}});
+    CHECK(MissingBagTiles({{0, 0}}, {{0, 0}}).empty());
+    CHECK(MissingBagTiles({}, {{0, 0}}).empty());
+}
