@@ -618,6 +618,7 @@ NetGUID-Cache und neue Actors, `tageswechsel`, nur Build `26187885`:
 |---|---|
 | `UCurrencyDisplay` | `NativeConstruct` `0x5A79750`, `NativeDestruct` `0x5A7C250`; Währung über VTable `+0x4D8` (`NativeConstruct+0x4D`) |
 | `ULoadingSubSystem` | `OnLoadingFinished` `0xF8`, Einträge `0x10` |
+| `UDDObjectiveWidget` | Markierungen im nächsten Tick `0x5A5D190(void** Widget)`, roher Zeiger |
 
 ## Ausdauerbalken (`opt-ausdauerbalken`)
 

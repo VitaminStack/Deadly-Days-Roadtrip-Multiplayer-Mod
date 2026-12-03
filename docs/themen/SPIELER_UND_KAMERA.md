@@ -28,6 +28,8 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   Host die Wahl (oder nach der Wartezeit die native Definition) ganz neu an, nicht nur den Schritt: Die Rüstung der Startausrüstung füllt
   das Spiel erst in den Schritten danach. Vorher bekam die Figur zuerst die Ausrüstung des Hosts. Im Log
   `Charakterwahl: Ausrüstungsschritt der Client-Figur wartet …`.
+- Tritt ein Client in eine Pause des Hosts ein, bleibt seine Rucksack-Anfrage manchmal aus, und auch der Schritt des Hosts steht.
+  Fehlt der Rucksack nach 1 s noch, führt der Host den Ausrüstungsschritt selbst aus (`EquipInPause`), im Log `Rucksack des Clients in der Pause aus … angelegt`.
 - Das Spiel wendet eine Definition über einen Zeitgeber im nächsten Bild an, der in der Pause (Laden, Routenkarte) steht. Der Abgleich
   wendet eine ausstehende Wahl darum nicht erneut an: in der Pause gar nicht, sonst frühestens nach 10 s. Regeln in `CharacterPolicy.h`.
 
