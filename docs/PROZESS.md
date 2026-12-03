@@ -1,18 +1,23 @@
 # Arbeitsprozess
 
-Ablauf einer Aufgabe bis zum Merge. Befehle und Status: [tools/README.md](../tools/README.md#taskspy).
+Ablauf einer Aufgabe bis zum Merge. Befehle: [tools/README.md](../tools/README.md#taskspy).
 
 ## Fokus
 
 Abschließen statt erweitern: Die Liste soll kleiner werden.
 
-- `TODO.md` ist flach: **Probleme** vor **Verbesserungen**, ohne Phasen ([E-13](ENTSCHEIDUNGEN.md#e-13-phasen-abgeschlossen-flache-aufgabenliste)).
-- Die Reihenfolge zeigen [Wo kann ich anfangen?](../TODO.md#wo-kann-ich-anfangen) und `py tools/tasks.py list --short`. Die oberste freie Zeile ist die nächste sinnvolle Aufgabe.
-- Bearbeitung: **parallel** neben anderen, **zentral** (gemeinsame Schnittstellen) mit einer Person, **zu zweit** auf zwei PCs mit je einer Rolle.
-- Aufgaben hängen nicht voneinander ab: Was eine Aufgabe braucht, baut sie selbst. Kein „nach X“ oder „wartet auf“ im Aufgabentext.
-- Erledigtes ist nur Info und blockiert nichts ([E-12](ENTSCHEIDUNGEN.md#e-12-bestätigungstests-sind-nur-info)).
-- Funde beim Arbeiten sofort auf dem eigenen Branch mitbeheben, auch wenn sie eine andere Ursache haben oder zu einer anderen offenen Zeile gehören ([E-14](ENTSCHEIDUNGEN.md#e-14-funde-sofort-mitbeheben)). Die PR-Beschreibung nennt sie; eine offene Zeile mit demselben Fehler wird dabei mit erledigt.
-- Neue Kennungen in `TODO.md` nur auf Anweisung des Nutzers.
+- Aufgaben sind [GitHub Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues), der Titel beginnt mit der Kennung: `<kennung>: <Symptom oder Ziel>`. Der Text nennt die Abnahme („**Fertig, wenn**“).
+- Labels: `problem` oder `verbesserung`, `P0` bis `P2`, `zentral` für gemeinsame Schnittstellen, `spieltest-offen` und `fund`.
+- `py tools/tasks.py list` zeigt die offenen Issues in Bearbeitungsreihenfolge: nach Prio, Probleme vor Verbesserungen, ohne Spieltest vor mit, parallel vor zentral. Die oberste freie Zeile ist die nächste sinnvolle Aufgabe.
+- Aufgaben hängen nicht voneinander ab: Was eine Aufgabe braucht, baut sie selbst.
+
+## Funde
+
+Was beim Arbeiten auffällt, geht nie verloren ([E-15](ENTSCHEIDUNGEN.md#e-15-aufgaben-als-issues-funde-als-issue)):
+
+- Standard: sofort auf dem eigenen Branch mitbeheben, auch mit anderer Ursache, und in der PR-Beschreibung nennen. Erledigt der PR damit ein anderes offenes Issue ganz, steht `Closes #<nr>` in der PR-Beschreibung.
+- `Spike.h`, `Main.cpp`, die öffentlichen Schnittstellen in `src/Core` und `src/Net` und das Protokoll ändert nur eine Aufgabe, die dafür da ist. Ein Fund dort wird ein Issue mit `--zentral`.
+- Kann der Fix nicht auf dem Branch landen (zu groß, anderes Thema mit eigenem Spieltest, zentrale Datei), sofort selbst ein Issue anlegen, ohne Rückfrage: `py tools/tasks.py fund <kennung> "<Titel>" "<Text mit **Fertig, wenn**>" [--problem] [--prio P1] [--spieltest] [--zentral]`.
 
 ## Nicht erneut machen
 
@@ -24,17 +29,15 @@ Abschließen statt erweitern: Die Liste soll kleiner werden.
 
 ## Vor dem Start
 
-1. `py tools/tasks.py show <kennung>` statt der ganzen `TODO.md` lesen. Nur `frei` nehmen.
-2. `py tools/tasks.py claim <kennung> <name>` legt Worktree `.worktrees/<kennung>`, Branch `task/<kennung>` und Draft-PR an. Lehnt es ab, eine andere wählen.
-3. Bei „zu zweit“ reserviert jede Person ihre Rolle `host` oder `client`, siehe [Test auf zwei PCs](TESTING.md#test-auf-zwei-pcs).
+1. `py tools/tasks.py show <nr|kennung>` lesen. Nur `frei` nehmen.
+2. `py tools/tasks.py claim <nr|kennung> <name>` legt Worktree `.worktrees/<kennung>`, Branch `task/<nr>-<kennung>` und Draft-PR an. Lehnt es ab, eine andere wählen.
 
-Nie von Hand reservieren, nur im eigenen Worktree arbeiten. Aufgeben: `py tools/tasks.py release <kennung>`.
+Nie von Hand reservieren, nur im eigenen Worktree arbeiten. Aufgeben: `py tools/tasks.py release <nr|kennung>`.
 
 ## Beim Arbeiten
 
 - Es gelten die harten Regeln aus [CLAUDE.md](../CLAUDE.md#harte-regeln), für Spieltests zusätzlich [Spielzeit sparen](TESTING.md#spielzeit-sparen).
 - Im Spike nur die Datei des eigenen Themas ändern, siehe [Spike-README](../research/spikes/a-connect/README.md#dateien).
-- `Spike.h`, `Main.cpp`, die öffentlichen Schnittstellen in `src/Core` und `src/Net` und das Protokoll ändern sich nur in kurzen eigenen PRs.
 - Ist `ModVersion` auf `main` seit dem Abzweig gestiegen, vor dem Merge darüber erhöhen.
 - Breite Suchen macht ein Explore-Subagent.
 - Bei seltsamem Laden zuerst `Run-Route.ps1` und `check_round.py` prüfen.
@@ -42,19 +45,18 @@ Nie von Hand reservieren, nur im eigenen Worktree arbeiten. Aufgeben: `py tools/
 
 ## Abschluss
 
-1. Ergebnis und Testgrenzen festhalten, auch gescheiterte Versuche, siehe [Ergebnisse festhalten](TESTING.md#ergebnisse-festhalten).
-2. `py tools/task_status.py check`, `py tools/doc_check.py check` und `py -B -m unittest discover -s tests` müssen bestehen.
-3. Nur bei erfüllter Abnahme („Fertig, wenn“): `py tools/tasks.py done <kennung> "<Ergebnis in einem Satz mit Link>"`. Ein Teil-PR reicht nicht.
-4. Bleibt ein Rest, der den Run zu zweit stört, den Text auf den Rest kürzen und die Zeile offen lassen. Sonst abschließen und den Rest im Ergebnis nennen.
-5. Vor „Ready for review“ `main` einmergen und `py tools/task_status.py update` ausführen. Den Draft-PR fertigstellen, keinen zweiten öffnen: Titel, Beschreibung mit Testweg, dann `gh pr ready`.
-6. Gemergt wird nur auf ausdrückliches Wort des Menschen. Die Reihenfolge schlägt `py tools/tasks.py merge-plan` vor. Danach räumt `py tools/tasks.py cleanup` auf.
+1. Ergebnis und Testgrenzen in der PR-Beschreibung festhalten, auch gescheiterte Versuche, siehe [Ergebnisse festhalten](TESTING.md#ergebnisse-festhalten).
+2. `py tools/doc_check.py check` und `py -B -m unittest discover -s tests` müssen bestehen.
+3. Bleibt ein Rest, dafür ein neues Issue anlegen (siehe [Funde](#funde)) und es in der PR-Beschreibung nennen. Das eigene Issue schließt der Merge trotzdem.
+4. Vor „Ready for review“ `main` einmergen. Den Draft-PR fertigstellen, keinen zweiten öffnen: Titel, Beschreibung mit Testweg, dann `gh pr ready`.
+5. Gemergt wird nur auf ausdrückliches Wort des Menschen. Die Reihenfolge schlägt `py tools/tasks.py merge-plan` vor. Danach räumt `py tools/tasks.py cleanup` auf.
 
-In `TODO.md` nur die eigenen Zeilen ändern. Das Ergebnis steht nur in [docs/ERLEDIGT.md](ERLEDIGT.md#erledigt).
+Abhaken muss niemand: Der Merge eines PRs von `task/<nr>-<kennung>` schließt Issue `<nr>` über den Workflow `aufgabe-schliessen.yml`.
 
-## Bestätigungstests
+## Spieltests
 
-Ist die Abnahme nur auf einem PC belegt, gilt aber zu zweit live, schließt `tests pending` die Aufgabe ab, die Prüfung steht dann unter [Bestätigungstests ausstehend](ERLEDIGT.md#bestätigungstests-ausstehend).
-Wer live spielt, bündelt sie mit `tests plan` und trägt sie mit `tests pass|reopen` nach, siehe [Bestätigungstests](../tools/README.md#bestätigungstests).
+Ist eine Abnahme nur auf einem PC oder gar nicht im Spiel belegt, trägt das Issue das Label `spieltest-offen`. Es bleibt nach dem Merge am geschlossenen Issue stehen, gemergt und im Spiel bestätigt sind damit getrennt ([E-12](ENTSCHEIDUNGEN.md#e-12-bestätigungstests-sind-nur-info)).
+Wer live spielt, holt die offenen Prüfungen mit `gh issue list --state closed --label spieltest-offen`. Bestanden: Label entfernen. Durchgefallen: Issue wieder öffnen und den Befund kommentieren.
 
 ## Fallakten
 
@@ -70,7 +72,7 @@ Ein offener Fehler hat eine Fallakte `docs/faelle/<kennung>.md`, höchstens 15 0
 ## Abnahme
 ```
 
-Eine Aufgabenzeile in `TODO.md` hat höchstens 800 Zeichen: `<Ziel>. **Fertig, wenn** <prüfbarer Satz>. **Einstieg** [Fallakte](docs/faelle/<kennung>.md)`.
+Ein Issue-Text nennt Ziel, Abnahme und Einstieg: `<Ziel>. **Fertig, wenn** <prüfbarer Satz>. **Einstieg** [Fallakte](docs/faelle/<kennung>.md)`.
 
 ## Regeln für Doku und Abschluss
 

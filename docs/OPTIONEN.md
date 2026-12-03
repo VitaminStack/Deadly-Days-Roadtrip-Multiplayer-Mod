@@ -1,6 +1,6 @@
 # Aufgaben-Details
 
-Langtexte zu offenen Aufgaben in [TODO.md](../TODO.md), deren Zeile nicht alles fasst. Aufgaben ohne Abschnitt sind in ihrer Zeile vollständig beschrieben.
+Langtexte zu offenen Aufgaben ([Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues)), deren Issue nicht alles fasst. Aufgaben ohne Abschnitt sind in ihrer Zeile vollständig beschrieben.
 Die Zeile ist die Kurzfassung: Nennt der Abschnitt mehr Bedingungen unter „Fertig, wenn“, gilt der Abschnitt.
 Wer eine Aufgabe nimmt, liest hier nur ihren Abschnitt; mit dem Abschluss der Aufgabe wird er gelöscht.
 

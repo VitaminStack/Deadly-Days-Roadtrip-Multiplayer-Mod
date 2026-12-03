@@ -16,17 +16,30 @@ import os
 import re
 import sys
 
-if __package__:
-    from .task_status import markdown_files, slug
-else:
-    from task_status import markdown_files, slug
+SKIPPED_DIRS = ('third_party/', 'research/local/', '.worktrees/', '.claude/')
+
+
+def slug(heading):
+    """GitHub-Anker einer Ueberschrift."""
+    text = re.sub(r'[^\w\- ]', '', heading.strip().lower())
+    return text.replace(' ', '-')
+
+
+def markdown_files(root):
+    """Versionierte Markdown-Dateien; ohne Git alle .md ausser Fremd- und lokalen Ordnern."""
+    import subprocess
+    try:
+        listed = subprocess.run(['git', 'ls-files', '-z', '*.md'], cwd=root, capture_output=True, check=True)
+        names = [n for n in listed.stdout.decode('utf-8').split('\0') if n]
+    except (OSError, subprocess.CalledProcessError):
+        names = [p.relative_to(root).as_posix() for p in root.rglob('*.md')]
+    return sorted(n for n in names if not n.startswith(SKIPPED_DIRS))
 
 DEFAULT_LIMIT = 60_000
 # Obergrenzen in Bytes fuer Dateien ueber DEFAULT_LIMIT. Nur absenken, nie anheben: Jede Aufraeum-Aufgabe
 # setzt ihre Datei auf die neue Groesse (auf 1000 aufgerundet) oder entfernt den Eintrag.
 LIMITS = {
     'CLAUDE.md': 4_000,
-    'TODO.md': 24_000,  # angehoben auf Wunsch des Nutzers (24.11.2026), sonst nur absenken
     'docs/OFFSETS.md': 99_000,
     'docs/PROZESS.md': 6_000,  # Ablauf jeder Aufgabe, wird in jeder Sitzung gelesen
     'src/Game/README.md': 81_000,
@@ -202,22 +215,15 @@ def rebase_links(root, name, origin):
 
 
 PLAN_DIR = 'docs/superpowers/'
-PLAN_TASK = 'projekt-aufraeumen'
 
 
 def check_plans(root):
-    """Arbeitspläne unter docs/superpowers/ dürfen nur liegen, solange ihre Aufgabe in TODO.md offen ist.
-
-    Sonst liest sie ein Agent später als gültige Anleitung. Nach Abschluss ins Archiv verschieben oder löschen.
-    """
+    """Arbeitspläne gehören in Issue oder PR, nicht ins Repo: Ein Agent läse sie später als gültige Anleitung."""
     root = Path(root)
-    todo = root / 'TODO.md'
-    if todo.is_file() and f'| `{PLAN_TASK}` |' in todo.read_bytes().decode('utf-8'):
-        return []
     folder = root / PLAN_DIR
     if not folder.is_dir():
         return []
-    return sorted(f'{p.relative_to(root).as_posix()}: Arbeitsplan nach Abschluss archivieren oder löschen'
+    return sorted(f'{p.relative_to(root).as_posix()}: Arbeitsplan gehört ins Issue oder in den PR, nicht ins Repo'
                   for p in folder.rglob('*') if p.is_file())
 
 

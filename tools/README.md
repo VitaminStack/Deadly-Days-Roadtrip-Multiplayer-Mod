@@ -4,78 +4,21 @@ Skripte für den Alltag. Pfade kommen aus `config/Local.props`, nie fest im Skri
 
 ## tasks.py
 
-Reserviert Aufgaben aus [TODO.md](../TODO.md#wo-kann-ich-anfangen), damit niemand doppelt arbeitet, siehe [Aufgaben reservieren](../CONTRIBUTING.md#aufgaben-reservieren).
+Aufgaben sind [GitHub Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues), der Titel beginnt mit der Kennung. `tasks.py` reserviert sie, damit niemand doppelt arbeitet, siehe [Aufgaben reservieren](../CONTRIBUTING.md#aufgaben-reservieren). Braucht die angemeldete GitHub CLI.
 
 | Befehl | Aufgabe |
 |---|---|
-| `py tools/tasks.py list` | Offene Aufgaben aus `TODO.md` auf `origin/main` mit Status: frei, reserviert, Review; je Abschnitt in der [Bearbeitungsreihenfolge](#task_statuspy) |
-| `py tools/tasks.py list --short` | Kurz für den Einstieg: je offene Aufgabe Kennung und Status in der Bearbeitungsreihenfolge, Bestätigungstests nur gezählt |
-| `py tools/tasks.py list --active` | Nur aktive Entwicklungsreservierungen/PRs, ohne ausstehende Bestätigungstests |
-| `py tools/tasks.py claim <kennung> <name>` | Worktree, Branch `task/<kennung>`, Push und Draft-PR |
-| `py tools/tasks.py claim <kennung> <name> host\|client` | Bei Aufgaben „zu zweit“ nur eine Rolle: Branch `task/<kennung>/<rolle>`, Worktree `.worktrees/<kennung>-<rolle>`, siehe [Test auf zwei PCs](../docs/TESTING.md#test-auf-zwei-pcs) |
-| `py tools/tasks.py release <kennung> [<rolle>]` | Draft-PR schließen, Branch löschen, sauberen Worktree entfernen |
-| `py tools/tasks.py show <kennung>` | Nur diese Aufgabe: Tabelle, Status, Bearbeitung, Abnahme. Spart das Lesen der ganzen `TODO.md` |
-| `py tools/tasks.py done <kennung> "<Ergebnis>"` | Auf `task/<kennung>`: Zeile alphabetisch nach „Erledigt“ in `docs/ERLEDIGT.md` verschieben, `task_status.py update` und `check` |
-| `py tools/tasks.py merge-plan` | Empfohlene Merge-Reihenfolge für offene PRs (ohne Entwürfe), merget nichts. Rechnet die Merges mit `git merge-tree` nach: zuerst PRs mit wenigen Konflikten gegen die übrigen PRs, dann die Bearbeitungsreihenfolge der Aufgabe und die Nummer; ein PR, der auf einem anderen aufbaut, kommt danach. PRs, die gegen den Stand davor kollidieren, stehen mit ihren Dateien unter „Erst nachziehen“. Nach jedem Merge neu aufrufen, Laufzeit etwa eine halbe Minute bei 14 PRs |
-| `py tools/tasks.py cleanup [--apply]` | Zeigt lokale Worktrees unter `.worktrees/` und `.claude/worktrees/`, deren PR gemergt und Branch gelöscht ist (oder deren Stand in `main` liegt), und Branches auf origin ohne offenen PR. `--apply` entfernt nur saubere lokale Worktrees dieser Art samt lokalem Branch, nie Branches auf origin |
+| `py tools/tasks.py list` | Offene Issues in Bearbeitungsreihenfolge mit Status: frei, reserviert, Review |
+| `py tools/tasks.py show <nr\|kennung>` | Ein Issue: Text, Labels, Status |
+| `py tools/tasks.py claim <nr\|kennung> <name>` | Worktree `.worktrees/<kennung>`, Branch `task/<nr>-<kennung>`, Push und Draft-PR |
+| `py tools/tasks.py release <nr\|kennung>` | Draft-PR schließen, Branch löschen, sauberen Worktree entfernen |
+| `py tools/tasks.py fund <kennung> "<Titel>" "<Text>" [--problem] [--prio P1] [--spieltest] [--zentral]` | Fund als Issue mit Label `fund` anlegen; der Text braucht „**Fertig, wenn**“ |
+| `py tools/tasks.py merge-plan` | Empfohlene Merge-Reihenfolge für offene PRs (ohne Entwürfe), merget nichts. Rechnet die Merges mit `git merge-tree` nach: zuerst PRs mit wenigen Konflikten gegen die übrigen, dann die Bearbeitungsreihenfolge |
+| `py tools/tasks.py cleanup [--apply]` | Zeigt lokale Worktrees unter `.worktrees/` und `.claude/worktrees/`, deren PR gemergt und Branch gelöscht ist (oder deren Stand in `main` liegt), und Branches auf origin ohne offenen PR. `--apply` entfernt nur diese lokalen Worktrees |
 
-Erledigte Aufgaben sind nicht reservierbar, auch ohne `gh`; jede offene Aufgabe ist reservierbar. Offene Aufgaben stehen flach unter „Probleme“ oder „Verbesserungen“ und hängen nicht voneinander ab. Andere Abschnitte mit offenen Aufgaben (Phasen, Wartung, Optionen) kennen die Werkzeuge nicht, ebenso keine Spalte „Braucht“ und keinen Status „blockiert“ oder „zurückgestellt“.
-`claim` legt Worktree, Branch und Draft-PR in einem Schritt an, weil parallele Sitzungen Reservierungen nur an Branch und PR auf GitHub erkennen. Ohne `gh` gilt die Reservierung über den Branch, den Draft-PR öffnet man dann von Hand.
-Erledigtes ist nur Info: Ein gemergter PR sperrt eine offene Aufgabe nicht, sie zeigt `frei (früherer PR #n gemergt)`. Liegt sein alter Branch unverändert noch auf origin, nennt `claim` den Befehl zum Löschen; liegen neue Commits darauf, gilt er weiter als Reservierung.
-
-### Bestätigungstests
-
-Bestätigungstests sind nur Info ([E-12](../docs/ENTSCHEIDUNGEN.md#e-12-bestätigungstests-sind-nur-info)): `tests pending <kennung> --note "<was noch zu prüfen ist>"` schließt die Aufgabe ab (Ergebnis = Aufgabentext) und legt eine Zeile unter [Bestätigungstests ausstehend](../docs/ERLEDIGT.md#bestätigungstests-ausstehend) an. `tests update` ändert den Stand, `tests pass` und `tests reopen` entfernen die Zeile und hängen „Bestätigt: …“ bzw. „Bestätigungstest fehlgeschlagen: …“ an das Ergebnis; ein Rest, der Arbeit braucht, bekommt eine eigene Zeile in `TODO.md`. Keine Obergrenze.
-
-```bash
-py tools/tasks.py tests pending dodge-client-live --note "Diagnose integriert, zehn Dodges auf zwei PCs noch offen"
-py tools/tasks.py tests
-py tools/tasks.py tests plan
-py tools/tasks.py tests plan dodge-client-live karte-tunnel
-py tools/tasks.py tests update dodge-client-live --note "Termin verschoben; bisher keine neue Abnahme"
-py tools/tasks.py tests update --all --note "Gemeinsamer Termin geplant; noch nicht bestanden"
-```
-
-`list` (Standard) und `plan` lesen `origin/main`. Mit `--local` sieht man vor dem Merge die
-Änderungen im eigenen Worktree. `plan` bündelt verfügbare Tests mit vollständigen Anforderungen;
-es startet kein Spiel und behauptet kein Ergebnis. Die Tests nacheinander in derselben
-geschützten Sitzung spielen, die Einzelbefunde mit Build/Mod-Stand im Testbericht festhalten.
-Keine zusätzliche Reservierung der getesteten Aufgaben: Änderungen an Testständen erfolgen
-im eigenen reservierten Wartungs-Worktree und mit PR, nicht auf `main` oder in fremden Worktrees.
-
-Nach **wirklich bestandener vollständiger Abnahme** können mehrere Tests mit einem gemeinsamen
-Bericht abgeschlossen werden. Der Bericht muss für jede Kennung das Ergebnis belegen:
-
-```bash
-py tools/tasks.py tests pass dodge-client-live karte-tunnel --note "Beide Abnahmen bestanden, siehe [Bericht](docs/TESTING.md)"
-```
-
-Das Beispiel zeigt die Syntax, keinen tatsächlich bestandenen Test. `pass` entfernt die
-Info-Zeilen der gewählten Aufgaben und hängt den Beleg an ihr Ergebnis unter „Erledigt“. Ein Teiltest,
-eine Diagnose oder ein verschobener Termin bekommt nur `update`, niemals `pass`. Scheitert
-eine Abnahme, vermerkt `tests reopen <kennung> --note "Befund"` den Fehlschlag am Ergebnis und
-entfernt die Info-Zeile; die Aufgabe bleibt unter „Erledigt“ und sperrt nichts.
-Es werden keine Branches oder PRs gelöscht/geöffnet.
-
-**Schutz fremder Arbeit:** Offene PRs, Rollen-Reservierungen und unbestätigte Branches werden
-bei `plan` und `--all` ausgelassen und ausdrücklich genannt. Bei expliziten Kennungen bricht
-eine Kollision den ganzen Änderungsbatch unverändert ab. Die eigene Aufgabe darf man selbst
-auf „Bestätigungstest ausstehend“ setzen. Ist der GitHub-PR-Status unbekannt, werden keine
-Teststände geändert. Falsche/erledigte/doppelte Kennungen und leere Ergebnisse lehnt der Batch
-vor dem Schreiben ab. Alle Änderungen bleiben lokal bis Commit und Merge.
-
-## task_status.py
-
-Lokale, netzwerkfreie Prüfung im aktuellen Checkout. Aufgabenquelle sind `TODO.md` (offen) und `docs/ERLEDIGT.md` (erledigt), „Wo kann ich anfangen?“ ist daraus erzeugt. Die Fortschrittstabelle der Phasen im README und `docs/assets/progress.svg` sind fest, seit alle Phasen abgeschlossen sind; kein Werkzeug erzeugt sie mehr.
-
-| Befehl | Aufgabe |
-|---|---|
-| `py tools/task_status.py check` | Tabellen, Kennungen, Abnahme je Aufgabe, erzeugte Abschnitte und veraltete Querverweise prüfen, bei Abweichung Fehlercode |
-| `py tools/task_status.py update` | „Wo kann ich anfangen?“ in `TODO.md` neu erzeugen |
-
-Bearbeitungsreihenfolge (`work_order`, auch für `tasks.py list`): nach Prio, bei gleicher Prio Probleme vor Verbesserungen, dann wenig Spielzeit vor viel, parallel vor zu zweit vor zentral, zuletzt die Kennung.
-
-Geprüft wird: eindeutige Kennungen, offene Aufgaben nur unter „Probleme“ oder „Verbesserungen“, Aufgabentext höchstens 800 Zeichen und mit einer Abnahme („**Fertig, wenn**“), gültige Werte für Prio, Bearbeitung und Spielzeit, alphabetische Tabelle „Erledigt“ in `docs/ERLEDIGT.md` mit der Phase 0 bis 6, `Wartung` oder `Optional` aus der Zeit der Phasen oder `Problem` bzw. `Verbesserung` (schreibt `done`). Außerdem durchsucht `check` alle versionierten Markdown-Dateien (ohne `third_party/`) nach Ankündigungen wie „kommt mit `x`“, „folgt erst in `x`“ oder „bis `x`“, obwohl `x` schon erledigt ist, und nennt Datei und Zeile; `update` zeigt dieselbe Liste nur an. Nicht gemeldet werden offene oder unbekannte Kennungen, die Aufgabenzeilen in `TODO.md` und gemergte Stände wie „bis `x` (#131)“. Wer eine Aufgabe abschließt, passt solche Sätze in derselben Änderung an. Die CI und `Build-Mod.ps1 -Test` führen `check` aus.
+Bearbeitungsreihenfolge: nach Prio (`P0` bis `P2`), Probleme vor Verbesserungen, ohne `spieltest-offen` vor mit, ohne `zentral` vor mit, dann Nummer.
+Abhaken entfällt: Der Workflow `.github/workflows/aufgabe-schliessen.yml` schließt beim Merge eines PRs von `task/<nr>-<kennung>` das Issue `<nr>`. Ein gemergter Altbranch sperrt nichts, `claim` nennt den Befehl zum Löschen.
+Offene Spieltests: `gh issue list --state closed --label spieltest-offen`. Bestanden: Label entfernen; durchgefallen: Issue wieder öffnen.
 
 ## doc_check.py
 
@@ -90,7 +33,7 @@ Hält die Doku so klein und verlinkt, dass Agenten sie gezielt lesen können. L�
 
 Standardgrenze 60 000 Bytes. Größere Dateien stehen mit ihrer heutigen Größe in `LIMITS`. Diese Werte dürfen nur sinken.
 Kleinere Grenzen halten Dateien kurz, die jede Sitzung liest: die `CLAUDE.md`-Dateien und `docs/PROZESS.md` (6 000 Bytes).
-Arbeitspläne unter `docs/superpowers/` meldet `check`, sobald ihre Aufgabe (`projekt-aufraeumen`) nicht mehr in `TODO.md` offen ist: dann ins Archiv verschieben oder löschen. Dateien unter `docs/archive/` haben keine Grenze, beginnen aber mit dem Archiv-Banner (`ARCHIVE_BANNER`); ihre Links werden trotzdem geprüft.
+Arbeitspläne unter `docs/superpowers/` meldet `check` immer: Pläne gehören ins Issue oder in den PR. Dateien unter `docs/archive/` haben keine Grenze, beginnen aber mit dem Archiv-Banner (`ARCHIVE_BANNER`); ihre Links werden trotzdem geprüft.
 
 ## log_summary.py
 

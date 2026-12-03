@@ -7,7 +7,7 @@ description: Use when evaluating logs and crash reports after a play session of 
 
 1. Auf jedem PC `tools/spike/Collect-Logs.ps1` ausführen. Das Zip unter `research/local/livetest/` kommt nie ins Repo (IDs, Pfade).
 2. Zuerst `logs/*.summary.txt` lesen, dann `crashes/` und `crash-events.txt`. Volle Logs nur abschnittsweise.
-3. Offene Prüfungen holen: `py tools/tasks.py tests list`. Jeden Befund einer Kennung zuordnen.
-4. Bestanden: `py tools/tasks.py tests pass <kennung> --note "<Beleg>"`. Teilweise: `tests update`. Durchgefallen: `tests reopen` und die Fallakte ergänzen (siehe Skill `fehler-untersuchen`).
-5. Neue Funde: eine neue Kennung nur, wenn sie den Run zu zweit verhindern (P0/P1, Entscheidung E-08 in `docs/ENTSCHEIDUNGEN.md`). Sonst nur in die PR-Beschreibung.
+3. Offene Prüfungen holen: `gh issue list --state all --label spieltest-offen`. Jeden Befund einem Issue zuordnen.
+4. Bestanden: Beleg im Issue kommentieren, Label `spieltest-offen` entfernen. Teilweise: nur kommentieren. Durchgefallen: Issue wieder öffnen, Befund kommentieren, Fallakte ergänzen (siehe Skill `fehler-untersuchen`).
+5. Neue Funde: jeder bekommt sofort ein Issue mit `py tools/tasks.py fund <kennung> "<Titel>" "<Text mit **Fertig, wenn**>" [--problem] [--prio P1] [--spieltest]` (E-15 in `docs/ENTSCHEIDUNGEN.md`).
 6. Ergebnisse: Ist-Zustand in `docs/themen/` ersetzen, nichts Datiertes anhängen, das Archiv nicht ändern. Ablauf: `docs/TESTING.md`, Abschnitt „Ergebnisse festhalten“.

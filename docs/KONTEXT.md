@@ -15,7 +15,7 @@ Je Thema die Datei mit dem Ist-Zustand, der Code und die Tests. Wer an einem The
 | Kontrollprotokoll | [CONTROL_PROTOCOL](CONTROL_PROTOCOL.md) | `src/Net/ControlProtocol.cpp`, `src/Sync` | `tests/NetTests/ProtocolTests.cpp` | – |
 | Offsets und RVAs | [OFFSETS](OFFSETS.md) | `src/Game/AddressMap.h`, `PatchSignatures.inc` | `tests/test_patch_registry.py` | – |
 | Spieltests | [TESTING](TESTING.md) | `tools/spike/*.ps1` | – | – |
-| Aufgaben und Abschluss | [PROZESS](PROZESS.md) | `tools/tasks.py`, `tools/task_status.py` | `tests/test_task_status.py` | – |
+| Aufgaben und Abschluss | [PROZESS](PROZESS.md) | `tools/tasks.py`, `.github/workflows/aufgabe-schliessen.yml` | `tests/test_tasks.py` | – |
 | Entscheidungen, Begriffe | [ENTSCHEIDUNGEN](ENTSCHEIDUNGEN.md), [GLOSSAR](GLOSSAR.md) | – | – | – |
 
 ## Leseregeln

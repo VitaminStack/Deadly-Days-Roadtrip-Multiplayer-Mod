@@ -1,29 +1,17 @@
-"""Reservierung von Aufgaben, damit niemand doppelt arbeitet.
+"""Aufgaben sind GitHub Issues. Dieses Skript reserviert sie, damit niemand doppelt arbeitet.
 
-  py tools/tasks.py list                              Offene Kennungen mit Status
-  py tools/tasks.py list --active                     Nur aktiv reservierte Entwicklungsaufgaben
-  py tools/tasks.py list --short                      Kurz: Kennung und Status, Bestaetigungstests nur gezaehlt
-  py tools/tasks.py tests [list|plan] [<kennung> ...]  Bestaetigungstests getrennt anzeigen oder buendeln
-  py tools/tasks.py tests pending <kennung> --note "Stand"   Auf Bestaetigungstest setzen
-  py tools/tasks.py tests update <kennungen> --note "Stand"  Teststand aktualisieren
-  py tools/tasks.py tests pass <kennungen> --note "Beleg"    Nach echter Abnahme abschliessen
-  py tools/tasks.py tests reopen <kennungen> --note "Befund" Fehlschlag am Ergebnis vermerken, Info-Zeile entfernen
-  Statt Kennungen: --all (ausser pending); aktive fremde Aufgaben werden dabei ausgelassen.
-  py tools/tasks.py claim <kennung> <name> [<rolle>]   Reservieren: Worktree, Branch, Push, Draft-PR
-  py tools/tasks.py release <kennung> [<rolle>]        Reservierung aufgeben: Draft-PR schliessen, Branch loeschen
+  py tools/tasks.py list                               Offene Issues in Bearbeitungsreihenfolge mit Status
+  py tools/tasks.py show <nr|kennung>                  Ein Issue: Text, Labels, Status
+  py tools/tasks.py claim <nr|kennung> <name>          Worktree .worktrees/<kennung>, Branch task/<nr>-<kennung>, Push, Draft-PR
+  py tools/tasks.py release <nr|kennung>               Reservierung aufgeben: Draft-PR schliessen, Branch loeschen
+  py tools/tasks.py fund <kennung> "<Titel>" "<Text>" [--problem] [--prio P0|P1|P2] [--spieltest] [--zentral]
+                                                       Fund als neues Issue mit Label fund anlegen
   py tools/tasks.py merge-plan                         Empfohlene Reihenfolge fuer offene PRs, ohne etwas zu mergen
-  py tools/tasks.py cleanup [--apply]                 Verwaiste Worktrees/Branches zeigen; --apply entfernt sichere lokale Worktrees
-  py tools/tasks.py show <kennung>                     Nur diese Aufgabe: Text, Bearbeitung, Status
-  py tools/tasks.py done <kennung> "<ergebnis>"        Im eigenen Worktree: Zeile nach Erledigt, Status erneuern, pruefen
+  py tools/tasks.py cleanup [--apply]                  Verwaiste Worktrees/Branches zeigen; --apply entfernt sichere lokale Worktrees
 
-show und done ersparen das Lesen der ganzen TODO.md. done nur bei erfuellter Abnahme, das Ergebnis ist ein Satz mit Link.
-
-Quelle der Kennungen und Abschluesse ist TODO.md auf origin/main. Branches task/<kennung> und offene Pull Requests
-ergaenzen nur Reservierung und Review. Aufgaben haengen nicht voneinander ab, jede offene Aufgabe ist reservierbar.
-Erledigtes ist nur Info: Ein gemergter PR oder ein ausstehender Bestaetigungstest sperrt nichts.
-
-Aufgaben mit Bearbeitung "zu zweit" (Test auf zwei PCs) duerfen zwei Personen nehmen, je eine Rolle host oder client:
-Branch task/<kennung>/<rolle>, Worktree .worktrees/<kennung>-<rolle>. Ohne Rolle nimmt eine Person beide Seiten.
+Die Kennung ist der Titelanfang eines Issues bis zum Doppelpunkt. Beim Merge eines PRs von task/<nr>-<kennung> schliesst
+der Workflow .github/workflows/aufgabe-schliessen.yml das Issue <nr>; kein Agentenschritt noetig. Das Label
+spieltest-offen bleibt dabei stehen, bis ein Mensch die Abnahme im Spiel bestaetigt.
 """
 import argparse
 import json
@@ -36,18 +24,18 @@ import time
 
 from pathlib import Path
 
-if __package__:
-    from .task_status import confirmation_update, mark_done, parse, regenerate, combine, read_local, write_local, DONE_FILE, work_order, SECTION_RANK
-else:
-    from task_status import confirmation_update, mark_done, parse, regenerate, combine, read_local, write_local, DONE_FILE, work_order, SECTION_RANK
-
 STALE_DAYS = 3
-ROLES = ('host', 'client')
-PAIR_MODE = 'zu zweit'
+PRIOS = ('P0', 'P1', 'P2')
+KINDS = ('problem', 'verbesserung')
+KENNUNG = re.compile(r'[a-z0-9][a-z0-9-]*')
+BRANCH = re.compile(r'(\d+)-([a-z0-9][a-z0-9-]*)')
 
 
-def run(*args, check=True):
-    result = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace')
+def run(*args, check=True, stdin=None):
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, encoding='utf-8', errors='replace', input=stdin)
+    except FileNotFoundError:
+        sys.exit(f'{args[0]} fehlt. Aufgaben liegen als GitHub Issues, dafuer braucht es die angemeldete GitHub CLI.')
     if check and result.returncode != 0:
         sys.exit(f"Fehler bei {' '.join(args)}:\n{result.stderr.strip()}")
     return result
@@ -57,275 +45,199 @@ def git(*args, check=True):
     return run('git', *args, check=check)
 
 
+def gh_json(*args):
+    return json.loads(run('gh', *args).stdout or '[]')
+
+
 def repo_root():
     # Auch aus einem Worktree heraus: der gemeinsame .git-Ordner liegt im Hauptordner.
     common = git('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.strip()
     return os.path.dirname(common)
 
 
-def todo_text():
-    """TODO.md und docs/ERLEDIGT.md von origin/main als ein Text."""
-    return combine(*(git('show', f'origin/main:{name}').stdout for name in ('TODO.md', DONE_FILE)))
+def worktree_root():
+    return Path(git('rev-parse', '--show-toplevel').stdout.strip())
 
 
-def plain(text):
-    """Markdown-Text ohne Links und Fettdruck fuer die Konsole."""
-    return re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', text).replace('**', '')
+def kennung_of(title):
+    """Titelanfang bis zum Doppelpunkt, wenn er wie eine Kennung aussieht."""
+    head = title.split(':', 1)[0].strip()
+    return head if KENNUNG.fullmatch(head) else None
 
 
-def todo_tasks(text=None):
-    """Kennung -> Task aus TODO.md, Reihenfolge wie in der Datei."""
-    return parse(todo_text() if text is None else text)
+def labels_of(issue):
+    return {label['name'] for label in issue.get('labels', [])}
+
+
+def work_order(issue):
+    """Nach Prio, Probleme vor Verbesserungen, ohne Spieltest vor mit, parallel vor zentral, dann Nummer."""
+    labels = labels_of(issue)
+    prio = next((i for i, p in enumerate(PRIOS) if p in labels), len(PRIOS) - 1)
+    return (prio, 'problem' not in labels, 'spieltest-offen' in labels, 'zentral' in labels, issue['number'])
+
+
+def open_issues():
+    issues = gh_json('issue', 'list', '--state', 'open', '--limit', '500', '--json', 'number,title,labels')
+    return sorted(issues, key=work_order)
+
+
+def find_issue(ref):
+    """Issue zu Nummer oder Kennung, offen oder geschlossen."""
+    fields = 'number,title,labels,state,body,url'
+    if ref.lstrip('#').isdigit():
+        return json.loads(run('gh', 'issue', 'view', ref.lstrip('#'), '--json', fields).stdout)
+    hits = [i for i in gh_json('issue', 'list', '--state', 'all', '--limit', '1000', '--search', f'{ref} in:title',
+                               '--json', fields) if kennung_of(i['title']) == ref]
+    if not hits:
+        sys.exit(f'Kein Issue mit der Kennung {ref}.')
+    return max(hits, key=lambda i: (i['state'] == 'OPEN', i['number']))
+
+
+def branch_for(issue):
+    kennung = kennung_of(issue['title'])
+    if not kennung:
+        sys.exit(f"Issue #{issue['number']} hat keine Kennung im Titel (\"<kennung>: ...\").")
+    return f"{issue['number']}-{kennung}", kennung
+
+
+def issue_number(name):
+    """task/<nr>-<kennung> -> nr, sonst None (alte Branches ohne Nummer)."""
+    match = BRANCH.fullmatch(name)
+    return int(match.group(1)) if match else None
 
 
 def remote_branches():
-    """Namen nach task/, also <kennung> oder <kennung>/<rolle>."""
+    """Namen nach task/ auf origin."""
     out = git('ls-remote', '--heads', 'origin', 'task/*').stdout
     return {line.split('refs/heads/task/')[1] for line in out.splitlines() if 'refs/heads/task/' in line}
 
 
-def split_branch(name):
-    """<kennung>/<rolle> -> (kennung, rolle), sonst (name, None)."""
-    kennung, _, role = name.partition('/')
-    return (kennung, role) if role in ROLES else (name, None)
-
-
-def branch_name(kennung, role=None):
-    return f'{kennung}/{role}' if role else kennung
-
-
-def role_branches(kennung, branches):
-    """Rollen, die fuer eine Kennung schon einen Branch haben, in fester Reihenfolge."""
-    return [role for role in ROLES if branch_name(kennung, role) in branches]
-
-
 def pull_requests():
-    """Kennung -> neuester PR, oder None ohne angemeldete GitHub CLI."""
-    try:
-        result = run('gh', 'pr', 'list', '--state', 'all', '--limit', '500',
-                     '--json', 'number,headRefName,headRefOid,state,isDraft', check=False)
-    except FileNotFoundError:
-        return None
-    if result.returncode != 0:
-        return None
+    """Branchname nach task/ -> neuester PR."""
     prs = {}
-    for pr in json.loads(result.stdout):
+    for pr in gh_json('pr', 'list', '--state', 'all', '--limit', '500',
+                      '--json', 'number,headRefName,headRefOid,state,isDraft'):
         name = pr['headRefName']
         if name.startswith('task/') and pr['number'] > prs.get(name[5:], {}).get('number', 0):
             prs[name[5:]] = pr
     return prs
 
 
-def merged_leftover(name, pr):
-    """True, wenn task/<name> auf origin genau der gemergte Stand von pr ist.
-
-    Liegen neue Commits darauf, arbeitet dort jemand weiter (etwa nach einem Teil-PR): Dann ist der Branch eine
-    Reservierung und darf nicht als Rest geloescht werden. Ohne bekannten Stand des PRs gilt er ebenfalls als lebendig.
-    """
-    head = git('rev-parse', '--verify', '-q', f'origin/task/{name}', check=False).stdout
-    return isinstance(head, str) and bool(head.strip()) and head.strip() == pr.get('headRefOid')
-
-
 def claim_info(name):
-    """Wer hat reserviert und wann war der letzte Commit. name ist <kennung> oder <kennung>/<rolle>."""
+    """Wer hat reserviert und vor wie vielen Tagen war der letzte Commit."""
     ref = f'origin/task/{name}'
     claim = git('log', '-1', '--format=%s', '--grep=^task: claim', ref, check=False).stdout.strip()
     who = re.sub(r'-\d+$', '', claim.split(' by ', 1)[1]) if ' by ' in claim else '?'
-    last = int(git('log', '-1', '--format=%ct', ref).stdout.strip() or 0)
+    last = int(git('log', '-1', '--format=%ct', ref, check=False).stdout.strip() or 0)
     return who, (time.time() - last) / 86400
 
 
-def claim_status(name, branches, prs):
-    """Stand einer Reservierung oder None, wenn es weder Branch noch offenen oder gemergten PR gibt."""
-    pr = prs.get(name) if prs else None
-    if pr and pr['state'] == 'OPEN':
-        who, _ = claim_info(name) if name in branches else ('?', 0)
-        return f"in Arbeit, Draft-PR #{pr['number']} ({who})" if pr['isDraft'] else f"PR #{pr['number']} wartet auf Review"
-    if pr and pr['state'] == 'MERGED':
-        return f"PR #{pr['number']} gemergt"
-    if name in branches:
-        who, days = claim_info(name)
-        stale = f', seit {days:.0f} Tagen ohne Commit, erst nachfragen' if days >= STALE_DAYS else ''
-        return f'reserviert ({who}{stale})'
-    return None
-
-
-def pair_status(kennung, branches, prs):
-    """Stand beider Rollen, etwa 'zu zweit: host reserviert (a), client frei'."""
-    parts = []
-    for role in ROLES:
-        state = claim_status(branch_name(kennung, role), branches, prs)
-        parts.append(f'{role} {state}' if state else f'{role} frei')
-    return 'zu zweit: ' + ', '.join(parts)
-
-
-def status(kennung, branches, prs, tasks):
-    task = tasks.get(kennung)
-    roles = role_branches(kennung, branches)
-    if task and task.done:
-        return 'erledigt' + (' (Branch noch vorhanden)' if kennung in branches or roles else '')
-    if roles:
-        return pair_status(kennung, branches, prs)
-    pr = prs.get(kennung) if prs else None
-    if pr and pr['state'] == 'OPEN':
-        who, _ = claim_info(kennung) if kennung in branches else ('?', 0)
-        return f"in Arbeit, Draft-PR #{pr['number']} ({who})" if pr['isDraft'] else f"PR #{pr['number']} wartet auf Review"
-    # Ein gemergter PR ist nur Info und sperrt nichts. Sein unveraenderter alter Branch zaehlt nicht als Reservierung,
-    # ein Branch mit neuen Commits danach schon.
-    merged = ''
-    if pr and pr['state'] == 'MERGED' and (kennung not in branches or merged_leftover(kennung, pr)):
-        merged = f" (früherer PR #{pr['number']} gemergt)"
-    if kennung in branches and not merged:
-        who, days = claim_info(kennung)
-        stale = f', seit {days:.0f} Tagen ohne Commit, erst nachfragen' if days >= STALE_DAYS else ''
-        return f'reserviert ({who}{stale})'
-    if task is None:
-        return 'nicht in TODO.md'
-    return 'frei' + merged
-
-
-def active_work(kennung, branches, prs, own_branch=None):
-    """Offene PRs/Reservierungen schuetzen; gemergte Altbranches sind keine aktive Arbeit."""
-    for name in [kennung] + [branch_name(kennung, role) for role in ROLES]:
-        if own_branch == f'task/{name}':
-            continue
-        pr = prs.get(name) if prs else None
+def status(number, branches, prs):
+    names = [n for n in branches | set(prs) if issue_number(n) == number]
+    for name in names:
+        pr = prs.get(name)
         if pr and pr['state'] == 'OPEN':
-            return True
-        if name in branches and (pr is None or pr['state'] != 'MERGED'):
-            return True
-    return False
+            who, _ = claim_info(name) if name in branches else ('?', 0)
+            return f"in Arbeit, Draft-PR #{pr['number']} ({who})" if pr['isDraft'] else f"PR #{pr['number']} wartet auf Review"
+    for name in names:
+        if name in branches and (prs.get(name) is None or prs[name]['state'] != 'MERGED'):
+            who, days = claim_info(name)
+            stale = f', seit {days:.0f} Tagen ohne Commit, erst nachfragen' if days >= STALE_DAYS else ''
+            return f'reserviert ({who}{stale})'
+    return 'frei'
 
 
-def open_in_work_order(tasks):
-    """Offene Aufgaben in der Reihenfolge von "Wo kann ich anfangen?", das Sinnvollste zuerst."""
-    return sorted((t for t in tasks.values() if not t.done), key=work_order)
-
-
-def cmd_list_short(tasks, branches, prs):
-    """Eine Zeile je offener Aufgabe (Kennung und Status), Bestaetigungstests nur gezaehlt."""
-    for task in open_in_work_order(tasks):
-        print(f'  {task.name} {status(task.name, branches, prs, tasks)}'[:80])
-    print(f'Bestätigungstests: {sum(bool(t.confirmation) for t in tasks.values())} (tasks.py tests list)')
-
-
-def cmd_list(active_only=False, short=False):
+def cmd_list():
     git('fetch', '-q', '--prune', 'origin')
-    tasks = todo_tasks()
     branches, prs = remote_branches(), pull_requests()
-    if short:
-        cmd_list_short(tasks, branches, prs)
-        return
-    if prs is None:
-        print('Hinweis: GitHub CLI fehlt oder ist nicht angemeldet. Abschluss aus TODO.md, '
-              'Reservierungen aus Branches; PR-Status unbekannt.')
-    section = None
-    for task in sorted(open_in_work_order(tasks), key=lambda t: SECTION_RANK[t.phase]):  # je Abschnitt, darin Bearbeitungsreihenfolge
-        kennung = task.name
-        if active_only and not active_work(kennung, branches, prs):
-            continue
-        if task.section != section:
-            print(f'\n{task.section}')
-            section = task.section
-        print(f'  {kennung:<20} {status(kennung, branches, prs, tasks):<44} {plain(task.text)[:70]}')
-    pending = [t for t in tasks.values() if t.confirmation]
-    if pending and not active_only:
-        print('\nBestätigungstests ausstehend (nur Info, erledigt, blockieren nichts)')
-        for task in pending:
-            print(f'  {task.name:<20} {status(task.name, branches, prs, tasks):<44} {plain(task.confirmation)}')
-    done = sum(task.done for task in tasks.values())
-    print(f'\nErledigt: {done} Aufgaben, siehe {DONE_FILE}')
-    extra = sorted({split_branch(name)[0] for name in branches} - set(tasks))
-    if extra and not active_only:
-        print('\nBranches ohne Kennung in TODO.md')
-        for kennung in extra:
-            print(f'  {kennung:<20} {status(kennung, branches, prs, tasks)}')
+    for issue in open_issues():
+        labels = labels_of(issue)
+        tags = ' '.join(l for l in (*PRIOS, 'problem', 'zentral', 'spieltest-offen', 'fund') if l in labels)
+        print(f"  #{issue['number']:<4} {status(issue['number'], branches, prs):<28} {issue['title'][:70]}  [{tags}]")
+    print('Erledigt, Spieltest offen: gh issue list --state closed --label spieltest-offen')
 
 
-def cmd_claim(kennung, name, role=None):
-    if not re.fullmatch(r'[a-z0-9][a-z0-9-]*', kennung):
-        sys.exit('Kennung nur aus Kleinbuchstaben, Ziffern und Bindestrich.')
-    if role is not None and role not in ROLES:
-        sys.exit('Rolle muss host oder client sein.')
+def cmd_show(ref):
+    issue = find_issue(ref)
     git('fetch', '-q', '--prune', 'origin')
-    tasks = todo_tasks()
-    branches, prs = remote_branches(), pull_requests()
-    task = tasks.get(kennung)
-    if task and task.done:
-        sys.exit(f'{kennung} ist laut TODO.md erledigt. Keine neue Reservierung.')
-    if role and (task is None or task.mode != PAIR_MODE):
-        sys.exit(f'{kennung} ist keine Aufgabe "{PAIR_MODE}". Ohne Rolle reservieren.')
-    pr = prs.get(kennung) if prs else None
-    if pr and pr['state'] == 'OPEN':
-        sys.exit(f'{kennung}: {status(kennung, branches, prs, tasks)}. Keine neue Reservierung.')
-    if kennung in branches:
-        if pr and pr['state'] == 'MERGED' and merged_leftover(kennung, pr):
-            # Ein gemergter PR sperrt die offene Aufgabe nicht, nur der Branchname ist noch belegt.
-            sys.exit(f"task/{kennung} liegt noch auf origin, sein PR #{pr['number']} ist gemergt. Den alten Branch "
-                     f'loeschen (git push origin --delete task/{kennung}), dann erneut reservieren.')
-        sys.exit(f'task/{kennung} existiert schon: {status(kennung, branches, prs, tasks)}. Andere Aufgabe waehlen.')
-    taken = role_branches(kennung, branches)
-    if role is None and taken:
-        sys.exit(f'{kennung}: {status(kennung, branches, prs, tasks)}. Nur die freie Rolle reservieren.')
-    if role:
-        own_pr = prs.get(branch_name(kennung, role)) if prs else None
-        if role in taken or (own_pr and own_pr['state'] == 'OPEN'):
-            sys.exit(f'{kennung}: {status(kennung, branches, prs, tasks)}. Rolle {role} ist vergeben.')
-    if task is None:
-        print(f'Hinweis: {kennung} steht nicht in TODO.md. Nur fuer kurze Wartung ohne eigene Aufgabe.')
+    state = status(issue['number'], remote_branches(), pull_requests()) if issue['state'] == 'OPEN' else 'geschlossen'
+    print(f"#{issue['number']} {issue['title']}")
+    print(f"Labels: {', '.join(sorted(labels_of(issue))) or '-'}; Status: {state}; {issue['url']}")
+    print(issue['body'])
 
+
+def cmd_claim(ref, name):
+    issue = find_issue(ref)
+    if issue['state'] != 'OPEN':
+        sys.exit(f"#{issue['number']} ist geschlossen. Keine neue Reservierung.")
+    branch_tail, kennung = branch_for(issue)
+    git('fetch', '-q', '--prune', 'origin')
+    branches, prs = remote_branches(), pull_requests()
+    state = status(issue['number'], branches, prs)
+    if state != 'frei':
+        sys.exit(f"#{issue['number']}: {state}. Andere Aufgabe waehlen.")
+    if branch_tail in branches:
+        sys.exit(f'task/{branch_tail} liegt noch auf origin (PR gemergt). Erst loeschen: git push origin --delete task/{branch_tail}')
     root = repo_root()
-    branch = f'task/{branch_name(kennung, role)}'
-    path = os.path.join(root, '.worktrees', f'{kennung}-{role}' if role else kennung)
-    label = f'{kennung} ({role})' if role else kennung
+    branch = f'task/{branch_tail}'
+    path = os.path.join(root, '.worktrees', kennung)
     git('-C', root, 'worktree', 'add', '-q', '-b', branch, path, 'origin/main')
-    git('-C', path, 'commit', '-q', '--allow-empty', '-m', f'task: claim {label} by {name}-{random.randint(0, 32767)}')
+    git('-C', path, 'commit', '-q', '--allow-empty', '-m', f'task: claim {kennung} by {name}-{random.randint(0, 32767)}')
     if git('-C', path, 'push', '-q', '-u', 'origin', branch, check=False).returncode != 0:
         git('-C', root, 'worktree', 'remove', '--force', path)
         git('-C', root, 'branch', '-D', branch)
         sys.exit('Push abgelehnt, jemand anderes war schneller. Andere Aufgabe waehlen.')
     print(f'Reserviert: {branch}, Worktree {os.path.relpath(path, root)}')
-    if role:
-        other = ROLES[1 - ROLES.index(role)]
-        print(f'Zu zweit: Die Rolle {other} reserviert die zweite Person mit "claim {kennung} <name> {other}".')
-        print('Ablauf des Tests: docs/TESTING.md, Abschnitt "Test auf zwei PCs".')
-
-    text = plain(task.text)[:60] if task else kennung
-    body = (f'Reserviert von {name}. Dieser Draft-PR zeigt, dass an `{label}` gearbeitet wird.\n\n'
+    body = (f"Aufgabe #{issue['number']}, reserviert von {name}. Der Merge schliesst das Issue automatisch.\n\n"
             'Zum Abschluss Titel und Beschreibung ersetzen und den PR auf „Ready for review“ stellen.')
-    try:
-        pr = run('gh', 'pr', 'create', '--draft', '--base', 'main', '--head', branch,
-                 '--title', f'[WIP] {label}: {text}', '--body', body, check=False)
-    except FileNotFoundError:
-        pr = None
-    if pr and pr.returncode == 0:
-        print(f'Draft-PR: {pr.stdout.strip()}')
-    else:
-        print('Draft-PR nicht angelegt (GitHub CLI fehlt oder nicht angemeldet). Die Reservierung gilt trotzdem,')
-        print(f'bitte den Draft-PR fuer {branch} auf GitHub von Hand oeffnen.')
+    pr = run('gh', 'pr', 'create', '--draft', '--base', 'main', '--head', branch,
+             '--title', f"[WIP] {issue['title'][:70]}", '--body', body, check=False)
+    print(f'Draft-PR: {pr.stdout.strip()}' if pr.returncode == 0 else f'Draft-PR fehlgeschlagen: {pr.stderr.strip()}')
 
 
-def cmd_release(kennung, role=None):
-    if role is not None and role not in ROLES:
-        sys.exit('Rolle muss host oder client sein.')
-    root = repo_root()
-    name = branch_name(kennung, role)
-    pr = (pull_requests() or {}).get(name)
+def cmd_release(ref):
+    issue = find_issue(ref)
+    branch_tail, kennung = branch_for(issue)
+    pr = pull_requests().get(branch_tail)
     # Nur eine Reservierung aufgeben, nie einen fertigen PR: Das Loeschen des Branches wuerde ihn ebenfalls schliessen.
     if pr and pr['state'] == 'OPEN' and not pr['isDraft']:
         sys.exit(f"PR #{pr['number']} wartet auf Review und ist keine reine Reservierung. Nichts geaendert.")
     if pr and pr['state'] == 'OPEN':
         run('gh', 'pr', 'close', str(pr['number']), '--comment', 'Reservierung aufgegeben.')
-    if git('push', '-q', 'origin', '--delete', f'task/{name}', check=False).returncode == 0:
-        print(f'task/{name} auf origin geloescht.')
-    else:
-        print(f'task/{name} war auf origin schon geloescht.')
-    path = os.path.join(root, '.worktrees', f'{kennung}-{role}' if role else kennung)
+    deleted = git('push', '-q', 'origin', '--delete', f'task/{branch_tail}', check=False).returncode == 0
+    print(f"task/{branch_tail} auf origin {'geloescht' if deleted else 'war schon geloescht'}.")
+    root = repo_root()
+    path = os.path.join(root, '.worktrees', kennung)
     if os.path.isdir(path):
         if git('-C', root, 'worktree', 'remove', path, check=False).returncode == 0:
-            git('-C', root, 'branch', '-D', f'task/{name}', check=False)
+            git('-C', root, 'branch', '-D', f'task/{branch_tail}', check=False)
         else:
             print(f'Worktree {path} hat Aenderungen und bleibt erhalten.')
+
+
+def fund_labels(problem, prio, spieltest, central=False):
+    return (['fund', 'problem' if problem else 'verbesserung', prio] + (['spieltest-offen'] if spieltest else [])
+            + (['zentral'] if central else []))
+
+
+def cmd_fund(args):
+    parser = argparse.ArgumentParser(prog='tasks.py fund')
+    parser.add_argument('kennung')
+    parser.add_argument('title')
+    parser.add_argument('text', help='Was ist falsch oder fehlt, mit "**Fertig, wenn** ..."')
+    parser.add_argument('--problem', action='store_true', help='Fehler statt Verbesserung')
+    parser.add_argument('--prio', choices=PRIOS, default='P2')
+    parser.add_argument('--spieltest', action='store_true', help='Abnahme braucht einen Spieltest')
+    parser.add_argument('--zentral', action='store_true', help='Gemeinsame Schnittstellen, eine Person zur Zeit')
+    options = parser.parse_args(args)
+    if not KENNUNG.fullmatch(options.kennung):
+        sys.exit('Kennung nur aus Kleinbuchstaben, Ziffern und Bindestrich.')
+    if '**Fertig, wenn**' not in options.text:
+        sys.exit('Der Text braucht eine Abnahme: "**Fertig, wenn** <pruefbarer Satz>".')
+    labels = fund_labels(options.problem, options.prio, options.spieltest, options.zentral)
+    url = run('gh', 'issue', 'create', '--title', f'{options.kennung}: {options.title}', '--body-file', '-',
+              *sum((['--label', label] for label in labels), []), stdin=options.text).stdout.strip()
+    print(f'Angelegt: {url}')
 
 
 def worktree_verdict(branch, dirty, in_main, branches, prs):
@@ -366,9 +278,7 @@ def cmd_cleanup(apply=False):
     """Verwaiste Worktrees und Branches auflisten; mit --apply nur sichere lokale Worktrees entfernen."""
     git('fetch', '-q', '--prune', 'origin')
     root = repo_root()
-    branches, prs, tasks = remote_branches(), pull_requests(), todo_tasks()
-    if prs is None:
-        sys.exit('GitHub CLI fehlt oder ist nicht angemeldet. Ohne PR-Status wird nichts bewertet.')
+    branches, prs = remote_branches(), pull_requests()
     own = os.path.normcase(os.path.normpath(str(worktree_root())))
     print('Lokale Worktrees')
     for path, branch in local_worktrees(root):
@@ -390,13 +300,10 @@ def cmd_cleanup(apply=False):
     print('\nBranches auf origin ohne offenen PR (nur nach Rueckfrage loeschen: git push origin --delete task/<name>)')
     for name in sorted(branches):
         pr = prs.get(name)
-        kennung, _ = split_branch(name)
-        task = tasks.get(kennung)
         if pr and pr['state'] == 'OPEN':
             continue
         state = f"PR #{pr['number']} {pr['state'].lower()}" if pr else 'kein PR'
-        done = ', Aufgabe erledigt' if task and task.done else ''
-        print(f'  task/{name}: {state}{done}')
+        print(f'  task/{name}: {state}')
     if not apply:
         print('\nMit "tasks.py cleanup --apply" werden nur die als verwaist markierten lokalen Worktrees entfernt.')
 
@@ -438,13 +345,12 @@ def merge_into(state, branch):
 def cmd_merge_plan():
     """Empfohlene Reihenfolge fuer offene, fertige PRs von task/-Branches."""
     git('fetch', '-q', '--prune', 'origin')
-    tasks, branches, prs = todo_tasks(), remote_branches(), pull_requests()
-    if prs is None:
-        sys.exit('GitHub CLI fehlt oder ist nicht angemeldet. Ohne PR-Status keine Reihenfolge.')
+    branches, prs = remote_branches(), pull_requests()
     names = sorted(n for n, pr in prs.items() if pr['state'] == 'OPEN' and not pr['isDraft'] and n in branches)
     if not names:
         print('Keine offenen PRs, die auf Review warten.')
         return
+    order_of = {i['number']: index for index, i in enumerate(open_issues())}
     ref = {n: f'origin/task/{n}' for n in names}
     cache = {}
 
@@ -453,13 +359,7 @@ def cmd_merge_plan():
             cache[(state, name)] = merge_into(state, ref[name])
         return cache[(state, name)]
 
-    def rank(name):
-        """Offene Aufgaben in Bearbeitungsreihenfolge, danach PRs ohne offene Aufgabe nach Nummer."""
-        task = tasks.get(split_branch(name)[0])
-        if task is None or task.done:
-            return (1, prs[name]['number'])
-        return (0,) + work_order(task)[:4] + (prs[name]['number'],)
-
+    rank = {n: (order_of.get(issue_number(n), len(order_of)), prs[n]['number']) for n in names}
     pair_conflicts = {n: set() for n in names}
     for a in names:
         files, state = merge('origin/main', a)
@@ -472,153 +372,36 @@ def cmd_merge_plan():
                   git('merge-base', '--is-ancestor', ref[a], ref[b], check=False).returncode == 0 and
                   git('merge-base', '--is-ancestor', ref[a], 'origin/main', check=False).returncode != 0]
               for b in names}
-    order, rest = merge_order(names, merge, {n: rank(n) for n in names}, pair_conflicts, before)
+    order, rest = merge_order(names, merge, rank, pair_conflicts, before)
     print('Merge-Reihenfolge (offene PRs ausser Entwuerfen; nach jedem Merge neu aufrufen)')
     for index, name in enumerate(order, 1):
-        notes = []
-        if before[name]:
-            notes.append('baut auf ' + ', '.join(f"#{prs[a]['number']}" for a in before[name]))
-        print(f"  {index:>2}. #{prs[name]['number']:<4} {name:<30} {'; '.join(notes)}")
+        note = ('baut auf ' + ', '.join(f"#{prs[a]['number']}" for a in before[name])) if before[name] else ''
+        print(f"  {index:>2}. #{prs[name]['number']:<4} {name:<36} {note}")
     if rest:
-        print('\nErst nachziehen (main einmergen, py tools/task_status.py update), Konflikt mit dem Stand davor:')
+        print('\nErst nachziehen (main einmergen), Konflikt mit dem Stand davor:')
         for name, files in rest.items():
-            print(f"      #{prs[name]['number']:<4} {name:<30} {', '.join(files)}")
-
-
-def worktree_root():
-    return Path(git('rev-parse', '--show-toplevel').stdout.strip())
-
-
-def describe(task, tasks, state):
-    """Kurzbeschreibung einer Aufgabe fuer die Konsole. Links behalten ihr Ziel, damit man gezielt weiterlesen kann."""
-    def linked(text):
-        return re.sub(r'\[([^\]]*)\]\(([^)]*)\)', r'\1 (\2)', text).replace('**', '')
-    if task.done:
-        return [f'{task.name}: erledigt (Phase {task.phase})', linked(task.text)]
-    return [f'{task.name}: {task.prio}, {task.section}, {task.mode}, Spielzeit {task.playtime}',
-            f'Status: {state}', linked(task.text)]
-
-
-def cmd_show(kennung):
-    git('fetch', '-q', '--prune', 'origin')
-    tasks, source = todo_tasks(), 'origin/main'
-    if kennung not in tasks:
-        # Neu angelegte Aufgaben stehen erst im eigenen Branch.
-        tasks, source = parse(read_local(worktree_root())), 'lokaler TODO.md'
-    task = tasks.get(kennung)
-    if task is None:
-        sys.exit(f'{kennung} steht weder auf origin/main noch im lokalen TODO.md.')
-    branches, prs = remote_branches(), pull_requests()
-    for line in describe(task, tasks, status(kennung, branches, prs, tasks)):
-        print(line)
-    if source != 'origin/main':
-        print(f'(aus {source}, noch nicht auf main)')
-
-
-def cmd_done(kennung, result):
-    root = worktree_root()
-    branch = git('rev-parse', '--abbrev-ref', 'HEAD').stdout.strip()
-    if branch.split('/')[:2] != ['task', kennung]:
-        sys.exit(f'Nur im eigenen Worktree auf task/{kennung}, hier ist {branch}.')
-    write_local(root, mark_done(read_local(root), kennung, result))
-    stale = regenerate(root)
-    if regenerate(root, check=True):
-        sys.exit('task_status check schlaegt nach dem Erneuern fehl.')
-    print(f'{kennung} steht unter Erledigt. Erneuert: ' + (', '.join(p.name for p in stale) or 'nichts weiter'))
-    print('Weiter: committen, PR fertigstellen.')
-
-
-def cmd_tests(args):
-    parser = argparse.ArgumentParser(prog='tasks.py tests', description='Bestaetigungstests ohne Entwicklungsreservierung buendeln.')
-    parser.add_argument('action', nargs='?', default='list', choices=('list', 'plan', 'pending', 'update', 'pass', 'reopen'))
-    parser.add_argument('names', nargs='*')
-    parser.add_argument('--all', action='store_true', help='Alle verfuegbaren ausstehenden Tests, aktive fremde Arbeit auslassen')
-    parser.add_argument('--note', help='Letzter Stand bzw. nachgewiesenes Ergebnis, keine automatische Spielabnahme')
-    parser.add_argument('--local', action='store_true', help='Bei list/plan den eigenen TODO.md statt origin/main lesen')
-    options = parser.parse_args(args)
-    reading = options.action in ('list', 'plan')
-    if options.all and (options.names or options.action == 'pending'):
-        parser.error('--all nicht mit Kennungen oder pending kombinieren')
-    if not reading and (not options.note or (not options.names and not options.all)):
-        parser.error('Aenderungen brauchen Kennungen oder --all sowie --note')
-    if not reading and options.local:
-        parser.error('--local ist nur fuer list/plan')
-    git('fetch', '-q', '--prune', 'origin')
-    branches, prs = remote_branches(), pull_requests()
-    if not reading and prs is None:
-        sys.exit('PR-Status unbekannt. Aktive fremde Arbeit kann nicht ausgeschlossen werden; nichts geaendert.')
-    if reading and prs is None:
-        print('Hinweis: PR-Status unbekannt; Verfuegbarkeit vor dem Termin erneut pruefen.')
-    root = worktree_root()
-    todo = read_local(root) if not reading or options.local else todo_text()
-    selected_tasks = parse(todo)
-    own_branch = None if reading else git('rev-parse', '--abbrev-ref', 'HEAD').stdout.strip()
-    if not reading and not own_branch.startswith('task/'):
-        sys.exit('Nur im eigenen task/-Worktree aendern, nie auf main. Testplanung braucht keine Reservierung der getesteten Aufgaben.')
-    names = options.names or [t.name for t in selected_tasks.values() if t.confirmation]
-    available, excluded = [], []
-    for name in names:
-        task = selected_tasks.get(name)
-        if task is None or (task.done if options.action == 'pending' else not task.confirmation):
-            sys.exit(f'{name}: kein passender offener Bestaetigungstest')
-        reason = 'aktive fremde Arbeit' if active_work(name, branches, prs, own_branch) else ''
-        if reason:
-            if options.names and not reading:
-                sys.exit(f'{name}: {reason}. Gesamter Batch unveraendert.')
-            excluded.append(f'{name}: {reason}')
-        else:
-            available.append(name)
-    if reading:
-        print('Bestätigungstests ausstehend (nur Info, blockieren nichts; kein Spielstart)')
-        for name in available:
-            task = selected_tasks[name]
-            if options.action == 'plan':
-                print('\n' + '\n'.join(describe(task, selected_tasks, 'Bestätigungstest ausstehend')))
-            else:
-                print(f'  {name:<24} Phase {task.phase}: {plain(task.confirmation)}')
-        print(f'\n{len(available)} verfuegbar, {len(excluded)} ausgeschlossen.')
-    elif available:
-        # Erst alle Kennungen pruefen, dann einmal schreiben; nie einen halben Batch bei falschen Kennungen anwenden.
-        updated = confirmation_update(todo, available, options.action, options.note)
-        write_local(root, updated)
-        regenerate(root)
-        if regenerate(root, check=True):
-            sys.exit('task_status check schlaegt nach dem Erneuern fehl.')
-        print(f'{options.action}: ' + ', '.join(available) + '. Nur lokal geaendert; Doku pruefen, committen und PR verwenden.')
-    else:
-        print('Keine verfuegbaren Bestaetigungstests, nichts geaendert.')
-    for reason in excluded:
-        print('Ausgeschlossen: ' + reason)
+            print(f"      #{prs[name]['number']:<4} {name:<36} {', '.join(files)}")
 
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     args = sys.argv[1:]
-    try:
-        if args[:1] == ['list'] and len(args) == 1:
-            cmd_list()
-        elif args == ['list', '--active']:
-            cmd_list(active_only=True)
-        elif args == ['list', '--short']:
-            cmd_list(short=True)
-        elif args[:1] == ['tests']:
-            cmd_tests(args[1:])
-        elif args[:1] == ['show'] and len(args) == 2:
-            cmd_show(args[1])
-        elif args[:1] == ['done'] and len(args) == 3:
-            cmd_done(args[1], args[2])
-        elif args[:1] == ['claim'] and len(args) in (3, 4):
-            cmd_claim(*args[1:])
-        elif args[:1] == ['release'] and len(args) in (2, 3):
-            cmd_release(*args[1:])
-        elif args == ['merge-plan']:
-            cmd_merge_plan()
-        elif args in (['cleanup'], ['cleanup', '--apply']):
-            cmd_cleanup(apply=len(args) == 2)
-        else:
-            sys.exit(__doc__)
-    except ValueError as error:
-        sys.exit(f'TODO.md ungueltig: {error}')
+    if args == ['list']:
+        cmd_list()
+    elif args[:1] == ['show'] and len(args) == 2:
+        cmd_show(args[1])
+    elif args[:1] == ['claim'] and len(args) == 3:
+        cmd_claim(*args[1:])
+    elif args[:1] == ['release'] and len(args) == 2:
+        cmd_release(args[1])
+    elif args[:1] == ['fund']:
+        cmd_fund(args[1:])
+    elif args == ['merge-plan']:
+        cmd_merge_plan()
+    elif args in (['cleanup'], ['cleanup', '--apply']):
+        cmd_cleanup(apply=len(args) == 2)
+    else:
+        sys.exit(__doc__)
 
 
 if __name__ == '__main__':

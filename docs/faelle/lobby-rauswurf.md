@@ -48,7 +48,7 @@ Sitzung, Neubeitritt des Clients, kein Neubeitritt nach Verlassen oder bei Ableh
 
 ## Nächster Schritt
 
-Live-Test auf zwei PCs (`py tools/tasks.py tests`), Logs beider Seiten mit `Collect-Logs.ps1` sammeln und nach `Lobby (` und
+Live-Test auf zwei PCs (Issues mit `spieltest-offen`), Logs beider Seiten mit `Collect-Logs.ps1` sammeln und nach `Lobby (` und
 `Transport: Mitspieler` / `Transport: Lobby-Liste` durchsuchen:
 
 | Weg | Host-Log | Client-Log |

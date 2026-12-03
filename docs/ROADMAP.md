@@ -1,6 +1,6 @@
 # Roadmap
 
-Übersicht bis zur fertigen und nutzbaren Mod, nur auf Ebene der Phasen. Führend ist [TODO.md](../TODO.md).
+Übersicht bis zur fertigen und nutzbaren Mod, nur auf Ebene der Phasen. Führend sind die [Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues).
 Die frühere, ausführliche Roadmap mit Befunden steht im [Archiv](archive/ROADMAP.md).
 
 **Fertig und nutzbar** heißt: Zwei Spieler finden sich über Steam, spielen einen kompletten Run online, und die Mod lässt sich installieren, ohne Spielstände oder Bestenlisten zu berühren.
@@ -37,8 +37,8 @@ flowchart TD
 ## Stand
 
 - Alle Phasen sind abgeschlossen ([E-13](ENTSCHEIDUNGEN.md#e-13-phasen-abgeschlossen-flache-aufgabenliste)), der Run zu zweit über das Internet ist spielbar, Release 1.0 ([E-10](ENTSCHEIDUNGEN.md#e-10-release-10)).
-- Offene Arbeit steht ohne Phasen und Abhängigkeiten in [TODO.md](../TODO.md): [Probleme](../TODO.md#probleme) zuerst, dann [Verbesserungen](../TODO.md#verbesserungen).
-- Den Fortschritt je Phase zeigt das [README](../README.md#progress), die aktuelle Liste `py tools/tasks.py list --short`.
+- Offene Arbeit steht ohne Phasen und Abhängigkeiten in den [Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues): [Probleme](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Aproblem) zuerst, dann [Verbesserungen](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Averbesserung).
+- Den Fortschritt je Phase zeigt das [README](../README.md#progress), die aktuelle Liste `py tools/tasks.py list`.
 
 ## Risiken
 
@@ -78,4 +78,4 @@ Gate G1 ist mit Weg A und gezielten Sync-Ergänzungen abgeschlossen. Ein Wechsel
 ## Pflege
 
 Der Abschnitt „Stand“ wird ersetzt, nicht ergänzt.
-Einzelne Aufgaben und Befunde stehen nicht hier, sondern in [TODO.md](../TODO.md), [docs/ERLEDIGT.md](ERLEDIGT.md) und den Fallakten.
+Einzelne Aufgaben und Befunde stehen nicht hier, sondern in den [Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues), [docs/ERLEDIGT.md](ERLEDIGT.md) und den Fallakten.

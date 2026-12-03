@@ -39,7 +39,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 
 ## Offene Fehler
 
-Offene Fehler der Darstellung stehen unter [Probleme](../../TODO.md#probleme), etwa `opt-schuss-animation` und `opt-itemsack-flug`.
+Offene Fehler der Darstellung stehen als [Issues mit Label `problem`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Aproblem), etwa `opt-schuss-animation` und `opt-itemsack-flug`.
 
 ## Historie
 

@@ -14,16 +14,24 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  task-status:
+  doku:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: TODO-Aufgaben pruefen
-        run: python3 -B tools/task_status.py check
+      # Nur task/<nr>-<kennung> schliesst beim Merge sein Issue; ohne Nummer bliebe es still offen.
+      - name: Branchname nennt das Issue
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'task/')
+        env:
+          REF: ${{ github.head_ref }}
+        run: |
+          if ! printf '%s' "$REF" | grep -Eq '^task/[0-9]+-[a-z0-9][a-z0-9-]*$'; then
+            echo "::error::Branch $REF: erwartet task/<nr>-<kennung>, sonst schliesst der Merge kein Issue (py tools/tasks.py claim)."
+            exit 1
+          fi
 
       - name: Tests der Aufgabenwerkzeuge
-        run: python3 -B -m unittest tests.test_task_status
+        run: python3 -B -m unittest tests.test_tasks
 
       - name: Doku-Groessen und Links pruefen
         run: python3 -B tools/doc_check.py check

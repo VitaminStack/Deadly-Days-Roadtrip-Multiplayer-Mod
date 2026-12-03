@@ -83,7 +83,7 @@ Mehr: [src/Game/README.md](../../src/Game/README.md).
 
 ## Offene Fehler
 
-- Was im Spiel noch zu prüfen ist: [Spicker](../ERLEDIGT.md#bestätigungstests-ausstehend), etwa `lager-edit-ablehnung` und `opt-metabase-inventar`.
+- Was im Spiel noch zu prüfen ist: [Issues mit `spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen), etwa `lager-edit-ablehnung` und `opt-metabase-inventar`.
 
 ## Historie
 

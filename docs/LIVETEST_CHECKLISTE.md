@@ -1,9 +1,9 @@
 # Checkliste Live-Test zu zweit (zwei PCs)
 
 Stand 22.11.2026, Spiel-Build `26786272`, Mod-Version **16**. Die Liste bündelt alle offenen Bestätigungstests
-(`py tools/tasks.py tests plan`, Liste unter [Bestätigungstests ausstehend](ERLEDIGT.md#bestätigungstests-ausstehend)) in
+(Issues mit [`spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen)) in
 der Reihenfolge, in der sie in einem Run vorkommen. Je Punkt steht, was der Tester tut, was er sehen oder hören muss und welche
-Logzeile den Punkt belegt. Abgehakt wird erst nach der Auswertung der Logs; bis dahin bleibt die Aufgabe in `tests plan`.
+Logzeile den Punkt belegt. Abgehakt wird erst nach der Auswertung der Logs; bis dahin behält das Issue das Label `spieltest-offen`.
 
 Allgemeiner Ablauf: [Test auf zwei PCs](TESTING.md#test-auf-zwei-pcs). SteamIDs, Lobby-IDs und Logs nie ins Repo.
 

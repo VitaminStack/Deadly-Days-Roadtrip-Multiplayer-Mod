@@ -86,12 +86,10 @@ Mit Steam bedienen die Lobby-Knöpfe die echte Lobby der Mod (`steam-lobby`), si
 
 Pro PC läuft nur eine Sitzung, Spielzeit ist der Engpass. Darum:
 
-- **Bestätigungstests bündeln.** `py tools/tasks.py tests plan` zeigt verfügbare ausstehende
-  Prüfungen mit ihren ursprünglichen Abnahmen und lässt aktive fremde Arbeit aus. In einer
-  Sitzung nacheinander abarbeiten; je Kennung Build/Mod-Stand, Beobachtung und Beleg notieren.
-  Teststände mit `tests update`, nur vollständig bestandene Abnahmen mit `tests pass` im
-  eigenen Wartungs-Worktree aktualisieren. Das braucht keine Entwicklungsreservierung je Test
-  und macht wartende Tests nicht zu „in Arbeit“. [Befehle](../tools/README.md#bestätigungstests).
+- **Spieltests bündeln.** Die offenen Prüfungen stehen als Issues mit dem Label
+  [`spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen), meist geschlossen. In einer Sitzung nacheinander abarbeiten;
+  je Kennung Build/Mod-Stand, Beobachtung und Beleg im Issue kommentieren. Bestanden: Label entfernen.
+  Durchgefallen: Issue wieder öffnen.
 
 - **Code und Spieltest trennen.** Code und `Build-Mod.ps1 -Test` laufen ohne Spiel und parallel. Spieltests sammeln und in einem Block
   fahren, die Sitzung dabei weiterverwenden statt sie je Prüfung neu zu starten.
@@ -489,31 +487,14 @@ nicht vergleichbar wären. Den Test über echtes Internet zwischen zwei Haushalt
 ## Test auf zwei PCs
 
 Manches lässt sich auf einem PC nicht prüfen: Steam lehnt P2P zum eigenen Konto ab, siehe [Steam-Tunnel](../research/spikes/a-connect/README.md#spike-e-steam-tunnel-tunnel).
-Dafür laufen Host und Client auf zwei PCs mit zwei Steam-Konten, je PC nur eine Instanz. Solche Aufgaben haben in
-[TODO.md](../TODO.md) die Bearbeitung **zu zweit**, etwa `tunnel-p2p`.
-Solche Termine sind knapp: Alle offenen Prüfungen aus `py tools/tasks.py tests plan` und der [Checkliste](LIVETEST_CHECKLISTE.md) in einem Lauf bündeln,
-offene [Probleme](../TODO.md#probleme) mit Spielzeit nebenbei nachstellen. Das ist eine Planungshilfe, keine Pflicht.
+Dafür laufen Host und Client auf zwei PCs mit zwei Steam-Konten, je PC nur eine Instanz. Solche Termine sind knapp: Alle Issues mit [`spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen) und die [Checkliste](LIVETEST_CHECKLISTE.md) in einem Lauf bündeln,
+offene [Probleme](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Aproblem) mit Spielzeit nebenbei nachstellen. Das ist eine Planungshilfe, keine Pflicht.
 
 ### Reservieren zu zweit
 
-Zwei Personen teilen sich die Aufgabe, je eine Rolle. Jede reserviert ihre Rolle auf ihrem PC:
-
-```bash
-py tools/tasks.py claim tunnel-p2p <eigener-name> host
-```
-
-```bash
-py tools/tasks.py claim tunnel-p2p <eigener-name> client
-```
-
-Das legt je Rolle den Branch `task/<kennung>/<rolle>`, den Worktree `.worktrees/<kennung>-<rolle>` und einen Draft-PR an.
-`tasks.py list` zeigt beide Rollen, etwa `zu zweit: host reserviert (anna), client frei`. Wer beide PCs selbst bedient,
-reserviert ohne Rolle wie sonst auch. Eine Rolle gibt man mit `py tools/tasks.py release <kennung> <rolle>` frei.
-
-Abschluss: Der **Host-PR schließt die Aufgabe ab**. Er bringt die Doku, die TODO-Zeile und beide Berichte. Der Client-PR
-enthält nur Änderungen, die auf der Client-Seite nötig waren, und seinen Bericht in der Beschreibung. Hat der Client nichts
-geändert, kommt sein Bericht als Kommentar in den Host-PR, danach gibt er seine Rolle mit `release` frei. Beide arbeiten
-auf demselben Stand von `main`: vor dem Test `git rev-parse --short HEAD` vergleichen.
+Eine Person reserviert das Issue mit `py tools/tasks.py claim <nr|kennung> <name>` und übernimmt den Host. Die zweite Person
+arbeitet auf demselben Branch (`git fetch`, `git switch task/<nr>-<kennung>`) oder kommentiert ihren Bericht im PR.
+Der PR bringt die Doku und beide Berichte. Beide arbeiten auf demselben Stand: vor dem Test `git rev-parse --short HEAD` vergleichen.
 
 ### Vorbereitung auf beiden PCs
 
@@ -677,7 +658,7 @@ Damit niemand dieselbe Arbeit wiederholt, gehört jedes Ergebnis ins Repo, auch 
 | Wissen über das Spiel | [Themen](themen/README.md), Befunde im [Archiv](archive/GAME_ANALYSIS.md) |
 | Neue Offsets und RVAs | [OFFSETS.md](OFFSETS.md) |
 | Patch, Testablauf, gescheiterte Ansätze | PR-Beschreibung, Fallakte unter `docs/faelle/` |
-| Erledigte oder neue Aufgaben | [ERLEDIGT.md](ERLEDIGT.md), [TODO.md](../TODO.md) |
+| Neue Aufgaben und Funde | [Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues), bis 03.12.2026 erledigte in [ERLEDIGT.md](ERLEDIGT.md) |
 | Rohdaten | `research/local/`, wird nicht committet |
 
 Ein Befund ändert den Ist-Zustand in der passenden Datei unter [docs/themen/](themen/README.md): ersetzen, nicht anhängen, keine datierte Überschrift. Messungen, Logauszüge und gescheiterte Versuche stehen in der PR-Beschreibung und, solange der Fehler offen ist, in der Fallakte unter `docs/faelle/`, siehe [Regeln für Doku und Abschluss](PROZESS.md#regeln-für-doku-und-abschluss). Das Archiv unter `docs/archive/` wird nicht ergänzt.

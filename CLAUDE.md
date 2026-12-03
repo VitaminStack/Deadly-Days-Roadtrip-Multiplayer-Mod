@@ -5,7 +5,7 @@ Doku auf Deutsch, Code und Bezeichner auf Englisch. Mehrere Agenten arbeiten par
 
 ## Einstieg
 
-1. `py tools/tasks.py list --short` zeigt die offenen Aufgaben, `py tools/tasks.py show <kennung>` eine davon.
+1. Aufgaben sind GitHub Issues. `py tools/tasks.py list` zeigt die offenen, `py tools/tasks.py show <nr|kennung>` eines davon.
 2. [docs/KONTEXT.md](docs/KONTEXT.md) nennt je Thema die eine Datei mit dem Ist-Zustand, den Code und die Tests. Nur diese lesen.
 3. Wer einen Fehler bearbeitet, arbeitet mit seiner Fallakte unter `docs/faelle/` und legt sie an, falls sie fehlt.
 
@@ -14,9 +14,9 @@ Das Archiv ist Geschichte, nicht Ist-Zustand.
 
 ## Fokus
 
-Alle Phasen sind abgeschlossen. `TODO.md` listet alle Probleme und Verbesserungen, ohne Abhängigkeiten ([E-13](docs/ENTSCHEIDUNGEN.md#e-13-phasen-abgeschlossen-flache-aufgabenliste)).
-Probleme, die den Run zu zweit stören, vor Verbesserungen. Funde beim Arbeiten sofort auf dem eigenen Branch mitbeheben, auch mit anderer Ursache; neue TODO-Zeilen nur auf Anweisung des Nutzers ([E-14](docs/ENTSCHEIDUNGEN.md#e-14-funde-sofort-mitbeheben)).
-Einzelheiten: [Fokus](docs/PROZESS.md#fokus).
+Alle Phasen sind abgeschlossen; Issues hängen nicht voneinander ab. Probleme, die den Run zu zweit stören, vor Verbesserungen.
+Funde sofort auf dem eigenen Branch mitbeheben, auch mit anderer Ursache; geht das nicht (zu groß, zentrale Datei), sofort selbst ein Issue mit `py tools/tasks.py fund` anlegen, ohne Rückfrage ([E-15](docs/ENTSCHEIDUNGEN.md#e-15-aufgaben-als-issues-funde-als-issue)).
+Einzelheiten: [Fokus](docs/PROZESS.md#fokus), [Funde](docs/PROZESS.md#funde).
 
 ## Architektur: lokal zuerst, minimal synchronisieren
 
@@ -35,5 +35,5 @@ Vor jedem neuen Sync- oder Hook-Pfad die Prüfliste in [ARCHITECTURE.md](docs/AR
 
 ## Ablauf
 
-`claim` → Arbeit im eigenen Worktree unter `.worktrees/` → `py tools/task_status.py check` und `py tools/doc_check.py check` → `done` → PR fertigstellen.
+`claim` → Arbeit im eigenen Worktree unter `.worktrees/` → `py tools/doc_check.py check` und Tests → PR fertigstellen. Abhaken entfällt: Der Merge schließt das Issue; fehlt der Spieltest, bleibt das Label `spieltest-offen`.
 Merge nur auf ausdrückliche Anweisung des Menschen. Vollständige Schritte: [Arbeitsablauf](docs/PROZESS.md#vor-dem-start), [Beim Arbeiten](docs/PROZESS.md#beim-arbeiten), [Abschluss](docs/PROZESS.md#abschluss).

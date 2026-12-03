@@ -23,7 +23,7 @@ Die Bereiche zeigen, welche Ordner zusammengehören. Feste Personen je Bereich u
 ## Ablauf
 
 1. [Aufgabe reservieren](#aufgaben-reservieren), damit niemand doppelt arbeitet.
-2. Branch von aktuellem `main` erstellen. Bei reservierten Aufgaben ist das `task/<kennung>`.
+2. Branch von aktuellem `main` erstellen. Bei reservierten Aufgaben ist das `task/<nr>-<kennung>`.
 3. Klein arbeiten und oft pushen.
 4. Pull Request öffnen und ein Review einholen.
 5. Per Squash mergen und den Branch löschen.
@@ -32,32 +32,26 @@ Die Bereiche zeigen, welche Ordner zusammengehören. Feste Personen je Bereich u
 
 ### Aufgaben reservieren
 
-Jede Aufgabe hat in [TODO.md](TODO.md) eine Kennung, eine Zeile unter „Probleme“ oder „Verbesserungen“; Abhängigkeiten zwischen Aufgaben gibt es nicht: Fehlt etwas, das eine andere Aufgabe bauen sollte, baut man es in der eigenen Aufgabe selbst. Nehmen darf man nur, was dort `frei` ist, siehe [Wo kann ich anfangen?](TODO.md#wo-kann-ich-anfangen). Reserviert ist, was einen Branch `task/<kennung>` auf GitHub hat.
-Der erste Push gewinnt, ein zweiter wird abgelehnt. Das gilt für Menschen und KI-Agenten, die genauen Befehle stehen in [Vor dem Start](docs/PROZESS.md#vor-dem-start).
+Aufgaben sind [GitHub Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues). Der Titel beginnt mit der Kennung (`<kennung>: ...`), der Text nennt die Abnahme („Fertig, wenn“). Abhängigkeiten gibt es nicht: Fehlt etwas, das eine andere Aufgabe bauen sollte, baut man es in der eigenen Aufgabe selbst.
+Reserviert ist, was einen Branch `task/<nr>-<kennung>` auf GitHub hat. Der erste Push gewinnt, ein zweiter wird abgelehnt. Das gilt für Menschen und KI-Agenten, die genauen Befehle stehen in [Vor dem Start](docs/PROZESS.md#vor-dem-start).
 
-`py tools/tasks.py list` zeigt jede offene Kennung mit Status: frei, reserviert, in Arbeit oder PR wartet auf Review.
-`py tools/tasks.py claim <kennung> <name>` reserviert und öffnet gleich einen Draft-PR `[WIP] <kennung>`. Wer gerade woran arbeitet,
-steht deshalb auf GitHub unter „Pull requests“. **Erledigt** ist, was auf `origin/main` unter [Erledigt](docs/ERLEDIGT.md#erledigt) steht, auch ohne GitHub CLI und nach dem Löschen eines Branches. Für ergänzende Review-/PR-Informationen braucht das Skript die angemeldete [GitHub CLI](https://cli.github.com/) (`gh auth login`); ohne sie bleiben diese Informationen unbekannt, der TODO-Abschluss bleibt erhalten. Ein gemergter PR sperrt eine noch offene Aufgabe nicht.
-Wer über einen Fork arbeitet, kann so nicht reservieren und legt stattdessen ein Issue an.
+`py tools/tasks.py list` zeigt die offenen Issues mit Status: frei, reserviert, in Arbeit oder PR wartet auf Review.
+`py tools/tasks.py claim <nr|kennung> <name>` reserviert und öffnet gleich einen Draft-PR. Das Skript braucht die angemeldete [GitHub CLI](https://cli.github.com/) (`gh auth login`).
+Wer über einen Fork arbeitet, kann so nicht reservieren und kommentiert im Issue.
 
-Aufgaben mit der Bearbeitung **zu zweit** sind Tests auf zwei PCs. Dort dürfen zwei Personen je eine Rolle nehmen:
-`py tools/tasks.py claim <kennung> <name> host` und `... client` legen `task/<kennung>/host` und `task/<kennung>/client` an.
-Wer beide PCs selbst bedient, reserviert ohne Rolle. Ablauf und Abschluss stehen in [Test auf zwei PCs](docs/TESTING.md#test-auf-zwei-pcs).
-
-### Aufgabe abschließen und Fortschritt pflegen
+### Aufgabe abschließen
 
 Die Schritte stehen in [Abschluss](docs/PROZESS.md#abschluss). Kurz:
 
-1. Ergebnis und Testgrenzen in der Doku festhalten. Erledigte Analyse ist nicht automatisch fertige Umsetzung.
-2. Nur bei erfüllter Abnahme die Zeile aus ihrer Tabelle nach [Erledigt](docs/ERLEDIGT.md#erledigt) verschieben, alphabetisch, mit einem Satz Ergebnis. Neue Aufgaben bekommen eine Zeile unter „Probleme“ oder „Verbesserungen“ mit „Fertig, wenn“.
-3. `py tools/task_status.py update` erneuert „Wo kann ich anfangen?“. Den Block nicht von Hand ändern.
-4. `py tools/task_status.py check` und `py -B -m unittest discover -s tests` ausführen. Die CI erkennt doppelte Kennungen, fehlende Abnahmen, falsche Werte und veraltete erzeugte Abschnitte. Erst nach dem Merge zeigt `tasks.py list` den neuen Stand von `origin/main`.
+1. Ergebnis und Testgrenzen in die PR-Beschreibung. Erledigte Analyse ist nicht automatisch fertige Umsetzung.
+2. `py tools/doc_check.py check` und `py -B -m unittest discover -s tests` ausführen.
+3. Der Merge schließt das Issue über den Workflow `aufgabe-schliessen.yml`. Fehlt der Spieltest, bleibt das Label `spieltest-offen` am Issue.
+4. Funde und Reste werden eigene Issues, siehe [Funde](docs/PROZESS.md#funde).
 
 ### Branches
 
 ```text
-task/<kennung>                          task/inventar
-task/<kennung>/<rolle>                  task/tunnel-p2p/host (nur Aufgaben „zu zweit“)
+task/<nr>-<kennung>                     task/373-opt-waffen-hover (schließt Issue 373 beim Merge)
 feature/<bereich>-<kurzbeschreibung>    feature/net-steam-lobby
 fix/<bereich>-<kurzbeschreibung>        fix/core-hook-crash
 research/<thema>                        research/spike-listen-server
