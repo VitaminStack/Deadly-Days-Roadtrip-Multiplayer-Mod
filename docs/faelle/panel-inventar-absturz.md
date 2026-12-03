@@ -13,15 +13,23 @@
 - [Belegt] Vor der Implementierung schlug der Build mit dem neu geschriebenen Policy-Test fehl (`HeldPanelRewardStep` fehlte).
 - [Belegt] Nach dem Fix bestehen 334 GameTests einschließlich der Regression; die Signatur trifft in Build `26786272` genau einmal.
 
-## Hypothesen
+## Spieltest
 
-- [Vermutung] Sobald die verzögerte Panel-Init das Inventar gebunden hat, kann der native Auswahlaufruf auf demselben Panel nachgeholt werden; im Spiel am Wiederbeitritt und Levelaufstieg prüfen.
+Ein PC mit zwei Instanzen und einem Steam-Konto, Build `26786272`, PR #426 (`8249144`), `-Tunnel Lobby -NetProfile Internet`.
+
+- [Belegt, Spiel] `DD_OpenAirdrop 1` zeigte auf beiden Seiten drei Items. Der Client bestätigte, der Host legte die Fahrradpumpe ins Client-Inventar und übernahm den Edit.
+- [Belegt, Spiel] Auf einer über die Routenkarte gestarteten Mission öffnete die native Kiste für Stufe 2 eine Auswahl mit drei Items auf beiden Seiten. Der Client bestätigte, der Host legte das Feuerzeug ins Client-Inventar und übernahm den Edit. Die HUD-Anzeige hatte beim Öffnen bereits Stufe 3 erreicht; die Kiste selbst war für Stufe 2.
+- [Belegt, Spiel] Der Host-Kurzbefehl zum Bestätigen schloss das Panel bei beiden Auswahlen nicht unmittelbar. Die Endmeldung erschien jeweils erst beim späteren Wechsel zur MetaBase. Die Grenzen des Kurzbefehls sind in [wiedereintritt-airdrop-pause](wiedereintritt-airdrop-pause.md#reproduktion) dokumentiert.
+- [Belegt, Spiel] Der Client verließ die offene native Auswahl ohne Absturz. Der Beitritt zur ursprünglichen Lobby wurde mit „The lobby no longer exists, the host closed it“ abgelehnt; das Host-Panel blieb offen. Über eine neu erstellte Lobby kehrte der Client mit zwei Spielern und ohne Absturz in dieselbe Host-Mission zurück. Er empfing dieselbe Auswahlsitzung, die er bereits vor der Trennung bestätigt hatte; das Panel erschien nicht erneut.
+- [Belegt, Spiel] Nach einem weiteren Routenstart und `DD_OpenAirdrop 1` verließ der Client eine noch unbestätigte Auswahl. Auch hier scheiterte die ursprüngliche Lobby. In der Ersatzlobby öffnete sich dieselbe Auswahl beim Client erneut: Das Log meldet „Panel beim Client mit 3 Choices geöffnet“ und drei lokal erzeugte Belohnungen. Die Aufnahme zeigt das Panel noch beim Öffnen, daher ist die fertige Darstellung aller Items nicht bildlich belegt. Der Client-Kurzbefehl wählte das Messer; der Host meldete „Client bereit“, verbuchte die Wahl innerhalb des Testzeitfensters aber nicht.
+- [Belegt, Spiel] Der direkte Kartenwechsel aus der MetaBase blieb dort stehen; erst der Routenstart brachte beide Instanzen in die zweite Mission. Dort konnte die Inventarprobe keinen vollständigen Vergleich bilden („Slot verweist auf ein Item ausserhalb von MyItems“). Das Log zeigt außerdem eine unvollständige Wiederherstellung des Client-Inventars beim Schließen der Auswahl zur Trennung. Ein Zusammenhang mit der Panel-Änderung ist nicht belegt.
+- [Belegt, Spiel] Kein Absturz in der Testsitzung. Die bestehende Panel-Init wartete beim Client und wurde nachgeholt, auch nach dem zweiten Wiedereintritt. Der neue Warte-/Nachholpfad für den Auswahlaufruf wurde im Spiel nicht ausgelöst.
 
 ## Nächster Schritt
 
-- Im nächsten koordinierten Spieltestfenster auf einem PC mit zwei Instanzen und `-NetProfile Internet` in eine offene Airdrop-Auswahl wiederbeitreten und eine Level-up-Auswahl prüfen.
+- Mit zwei Steam-Konten und `-NetProfile Internet` in dieselbe Lobby zurückkehren, während beim Host eine noch nicht vom Client bestätigte Auswahl offen ist. Anzeige, Bestätigung und bei verzögertem Panel-Inventar das Nachholen prüfen.
 
 ## Abnahme
 
-- [Vermutung] Beide Auswahlen erscheinen mit Items und lassen sich ohne Absturz bestätigen.
-- [Vermutung] Bei verzögertem Panel-Inventar meldet der Client für dasselbe Panel erst „wartet auf Inventar“, dann genau einmal „nachgeholt“.
+- Airdrop- und Level-up-Auswahl erscheinen mit Items und lassen sich ohne Absturz bestätigen; das gilt auch nach dem Wiederbeitritt in die ursprüngliche Lobby.
+- Bei verzögertem Panel-Inventar meldet der Client für dasselbe Panel erst „wartet auf Inventar“, dann genau einmal „nachgeholt“.
