@@ -162,6 +162,7 @@
 {0x059F61F0, 0, "48 89 5C 24 18 55 56 57 41 56 41 57 48 8D AC 24 20 FC FF FF 48 81 EC E0 04 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 85 D0 03 00 00 4C 8B F2", 0, "SetupPcgVolume"}, // MapPatches.cpp
 {0x059F7220, 0, "40 55 53 56 57 41 54 41 55 41 56 41 57 48 8D 6C 24 E1 48 81 EC E8 00 00 00 48 8B F1 45 33 FF", 0, "StartMapGeneration"}, // MapPatches.cpp
 {0x05A144D0, 0, "48 89 5C 24 18 48 89 74 24 20 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC F0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 48 8B FA 48 89 55 C7 45 33 FF 44 89 7D 87", 0, "CameraPlayersFunction"}, // CameraPatches.cpp
+{0x05A18210, 0, "48 85 D2 0F 84 ?? ?? ?? ?? 48 89 5C 24 08 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 50 48 8B DA", 0, "BindInput"}, // PowerUpPatches.cpp
 {0x05A1E76C, 0, "83 B8 C8 02 00 00 01 0F 8E ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00", 0, "RestrictorCountSite"}, // CameraPatches.cpp
 {0x05A1E779, 0, "80 3D ?? ?? ?? ?? 00 48 89 5C 24 70 48 8B 9A E8 02 00 00", 0, "RestrictorContinue"}, // CameraPatches.cpp
 {0x05A1E828, 0, "48 8B 6C 24 78 48 8B B4 24 80 00 00 00 48 83 C4 60 5F C3 CC CC CC CC CC 48 89 5C 24 18 48 89 6C 24 20", 0, "RestrictorSkip"}, // CameraPatches.cpp

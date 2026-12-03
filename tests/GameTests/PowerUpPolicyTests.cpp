@@ -20,6 +20,21 @@ TEST_CASE("opt-powerups-client: Power-ups bucht nur, wer die Slots führt")
     CHECK_FALSE(PowerUp::LootMayBook(NetRole::Client));
 }
 
+TEST_CASE("client-powerup-taste: Client bindet die Power-up-Tasten nach, wenn das Spiel es nicht getan hat")
+{
+    // Live-Test 02.12.2026: Taste beim Client ungebunden, POD_Heal bei vollem Leben blieb im einzigen Slot.
+    CHECK(PowerUp::InputNeedsBinding(NetRole::Client, true, true, true, false));
+    // Schon gebunden: nichts tun, sonst stünde jede Aktion doppelt im InputComponent.
+    CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Client, true, true, true, true));
+    // Host und Einzelspieler binden nativ in InitPlayerState und BeginPlay.
+    CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Host, true, true, true, false));
+    CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Standalone, true, true, true, false));
+    // Noch kein Inventar, PlayerState noch nicht beim Controller oder noch kein InputComponent: später wieder prüfen.
+    CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Client, false, true, true, false));
+    CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Client, true, false, true, false));
+    CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Client, true, true, false, false));
+}
+
 TEST_CASE("opt-powerups-client: Namen und Slot-Stände")
 {
     CHECK(PowerUp::ValidName("POD_Vacuum"));

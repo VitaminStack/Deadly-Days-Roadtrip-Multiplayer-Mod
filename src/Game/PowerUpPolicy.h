@@ -35,6 +35,18 @@ constexpr bool LootMayBook(NetRole Role)
     return Role != NetRole::Client;
 }
 
+// client-powerup-taste: Die Power-up-Tasten bindet das Inventar an das InputComponent des PlayerControllers, dessen PlayerState es
+// gehört. Das Spiel tut das in InitPlayerState (nur beim Server), in BeginPlay des Inventars und in SetupInputComponent; beim
+// Netz-Client fehlt dort je nach Reihenfolge der PlayerState oder sein Controller, dann bleibt die Taste tot, der eine Slot voll und
+// jedes weitere Slot-Power-up liegen. Der Client bindet nach, sobald Controller, PlayerState und InputComponent zusammenpassen.
+// Einmal gebunden, löst nur EndPlay die Bindung wieder.
+constexpr bool InputNeedsBinding(NetRole Role, bool HasInventory, bool ControllerOwnsState, bool HasInputComponent, bool Bound)
+{
+    return Role == NetRole::Client && HasInventory && ControllerOwnsState && HasInputComponent && !Bound;
+}
+// Prüfabstand des Nachbindens beim Client.
+inline constexpr uint64_t BindCheckMs = 500;
+
 inline constexpr size_t MaxSlots = 8;
 inline constexpr size_t MaxNameBytes = 64;
 inline constexpr int32_t MaxLevel = 0xFFFF;
