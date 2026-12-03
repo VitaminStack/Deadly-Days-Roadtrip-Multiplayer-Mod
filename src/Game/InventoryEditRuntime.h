@@ -38,6 +38,8 @@ void BeginClient(uintptr_t Inventory, const std::vector<uintptr_t>& Choices, uin
 bool ClientEditing();
 // Client: keine Bearbeitung, kein unbeantworteter Edit und kein laufendes Zurückrollen.
 bool ClientIdle();
+// Client: Die Bearbeitung stammt aus einer anderen Welt (getrennt, Kartenwechsel). RevertClient stellt dann nichts wieder her.
+bool ClientOutlivedWorld();
 // Client: Bearbeitung läuft und gehört zu Inventory.
 bool ClientEditingInventory(uintptr_t Inventory);
 // Client, werkbank-client: UpgradeItems lief während der Bearbeitung lokal. Inputs sind die verbrauchten Instanzen, Output die

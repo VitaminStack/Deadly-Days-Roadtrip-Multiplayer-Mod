@@ -18,6 +18,28 @@ namespace Game::InventoryEdit
 {
 using Tile = std::pair<int32_t, int32_t>;
 
+// Server-RPCs anderer Klassen, die auch während der Bearbeitung zum Host gehen: Bewegung und Verbindungsaufbau, ohne Items.
+// Auf ServerShortTimeout repliziert der Host bei angehaltener Weltzeit alle Actors einmal an den neuen Client.
+constexpr bool AlwaysToHost(std::string_view Name)
+{
+    return Name.starts_with("ServerMove") || Name == "ServerUpdateCamera" || Name.starts_with("ServerUpdateLevelVisibility") ||
+           Name == "ServerNotifyLoadedWorld" || Name == "ServerAcknowledgePossession" || Name == "ServerShortTimeout";
+}
+
+// Eine Bearbeitung endet mit der Welt, in der sie begann: Inventar und Items gibt es danach nicht mehr.
+constexpr bool OutlivedWorld(bool Idle, uintptr_t EditWorld, uintptr_t World)
+{
+    return !Idle && EditWorld != World;
+}
+
+// Die Auswahl erst öffnen, wenn der eigene Rucksack da ist: Sein RPC (CreateDefaultBackpack) ginge sonst in der Bearbeitung verloren,
+// und der Spieler wählte ohne Felder. Bleibt der Rucksack aus, öffnet sie trotzdem.
+inline constexpr uint64_t BackpackWaitMs = 5000;
+constexpr bool MayOpenChoice(size_t Slots, uint64_t WaitedMs)
+{
+    return Slots > 0 || WaitedMs >= BackpackWaitMs;
+}
+
 // rucksack-platte-client: Felder ohne Bild-Eintrag (PlacedBagWrappers), jedes Feld einmal. Die Einträge legt nativ nur der Server an
 // (CreateDefaultBackpack), sie replizieren nicht; der Client trägt sie für seine eigenen Felder nach.
 inline std::vector<Tile> MissingBagTiles(const std::vector<Tile>& Slots, const std::vector<Tile>& Covered)

@@ -2893,6 +2893,13 @@ void Tick()
     }
     else if (Station.Active)
         Station = {};
+    // Nach dem Trennen bleibt der Kontrollkanal im Mod-Loopback verbunden, das Angebot des Hosts gilt weiter. Ohne das Ende hier
+    // verwirft der Client beim Wiederbeitritt die Server-RPCs der neuen Figur, und ShowForClient hält die Auswahl für schon offen.
+    if (!ClientPending && Game::InventoryEdit::ClientOutlivedWorld())
+    {
+        Game::InventoryEdit::RevertClient("Welt gewechselt");
+        Game::Rewards::CloseForClient();
+    }
     if (CurrentRole() != NetRole::Host)
         return;
     // Lager am Rundenende: nachholen, sobald jeder Client bereit, nicht mehr im Lager oder nicht mehr verbunden ist.
@@ -3153,6 +3160,27 @@ uintptr_t CachedInventory(uintptr_t& Cache, uintptr_t Controller)
         Cache = InventoryOf(State);
     return Cache;
 }
+}
+
+bool ClientMayOpenChoice()
+{
+    // Gleich nach dem Trennen steht noch die alte Auswahl in Shown. Ohne Client-Rolle kein Versuch, sonst sperrt der Fehlschlag das
+    // Öffnen für 5 s.
+    if (CurrentRole() != NetRole::Client)
+        return false;
+    if (!Shown.Items.empty())
+        return true;
+    static uintptr_t Cache = 0, Waiting = 0;
+    static uint64_t Since = 0;
+    const uintptr_t Inventory = CachedInventory(Cache, LocalController());
+    if (!Inventory)
+        return false;
+    if (Inventory != Waiting)
+    {
+        Waiting = Inventory;
+        Since = GetTickCount64();
+    }
+    return Game::InventoryEdit::MayOpenChoice(Game::InventoryEdit::SlotsOf(Inventory).size(), GetTickCount64() - Since);
 }
 
 std::vector<RarityEntry> ClientRarities(uint64_t Peer)

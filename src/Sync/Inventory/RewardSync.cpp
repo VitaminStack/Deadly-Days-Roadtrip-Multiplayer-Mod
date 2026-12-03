@@ -389,7 +389,7 @@ void TickClient(Net::Transport& Transport, std::span<const Net::ControlMessage> 
         std::vector<Game::Rewards::ChoiceItem> Items;
         for (const auto& Choice : Offer.Choices)
             Items.push_back({Choice.Name, Choice.Data, Choice.Rarity, Choice.Broken});
-        if (NowMs() >= R.NextShow && !Game::Rewards::ShowForClient(Offer.Session, Offer.Revision, Offer.Level, Items))
+        if (NowMs() >= R.NextShow && Game::Rewards::ClientMayOpenChoice() && !Game::Rewards::ShowForClient(Offer.Session, Offer.Revision, Offer.Level, Items))
             R.NextShow = NowMs() + 5000;
         SendReady(Transport, Offer);
         // bestaetigen-alle: erst wenn Host und alle anderen Clients bereit sind (HostWaiting) und das eigene Bereit bestätigt zurückkommt.

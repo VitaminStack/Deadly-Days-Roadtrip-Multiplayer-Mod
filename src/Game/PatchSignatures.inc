@@ -171,6 +171,7 @@
 {0x05A3B5E0, 0, "48 8B C4 48 89 58 20 55 56 57 41 54 41 55 41 56 41 57 48 8D A8 D8 F8 FF FF 48 81 EC F0 07 00 00 0F 29 70 B8", 0, "GenerateChoices"}, // RewardPatches.cpp
 {0x05A49F40, 0, "48 89 5C 24 08 57 48 83 EC 20 80 B9 18 03 00 00 00", 0, "OpenChoices"}, // AirdropPatches.cpp
 {0x05A4A3D0, 0, "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 48 89 7C 24 20 41 54 41 56 41 57 48 83 EC 30 4C 8B E2 48 8B E9 80 B9 A8 02 00 00 00 0F 85 ?? ?? ?? ??", 0, "OpenCrate"}, // AirdropPatches.cpp
+{0x05A5D190, 0, "40 53 48 83 EC 40 48 8B 19 48 83 BB 48 03 00 00 00", 0, "ObjectiveMarkersNextTick"}, // WidgetPatches.cpp
 {0x05A70050, 0, "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 55 41 54 41 55 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B F9 E8 ?? ?? ?? ??", 0, "PanelForceUpdate"}, // RewardPatches.cpp
 {0x05A74D50, 0, "48 89 5C 24 18 55 56 57 48 83 EC 40 48 8B F9", 0, "PanelConfirm"}, // RewardPatches.cpp
 {0x05A79750, 0, "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 40 48 8B F1 E8 ?? ?? ?? ?? 48 8B CE E8 ?? ?? ?? ??", 0, "CurrencyDisplayConstruct"}, // WidgetPatches.cpp
