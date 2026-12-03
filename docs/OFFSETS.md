@@ -187,9 +187,10 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `InventoryComponent::SetRewardItems` | `0x59808C0` | `(this, TArray*, Level)`, öffnet das Panel |
 | `InventoryPanel.HandleConfirmButton` | `0x5A74D50` | bricht bei `IsDragging` (`+0x788`) ab; ruft `OpenNextReward` der Queue `+0x6B8` |
 | `UObject.InternalIndex` | `+0x0C` | Platz im Objekt-Array; `Objects::RefTo`/`IsLive` vergleichen ihn mit `FUObjectItem.Object` |
-| `InventoryPanel.SetupInventory` | `0x5A941D0` | liest das Inventar bei `+0x370` ungeprüft; positioniert aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert). Hook in `RewardPatches.cpp` lässt ihn ohne Inventar aus |
-| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Exec-Thunk `0x570E5B0` | `void(this)`; ruft `SetupInventory`, liest danach `[this+0x370]+0x108` ungeprüft; sechs direkte Aufrufer. Hook in `RewardPatches.cpp` lässt den Aufruf ohne Inventar aus |
-| `InventoryPanel`, Init | `0x5A92AD0`, Flag `+0x35D` | läuft bei `+0x35D` null, setzt es auch ohne PlayerState (`+0x370` leer). Hook in `RewardPatches.cpp` |
+| `InventoryPanel.SetupInventory` | `0x5A941D0` | Inventar `+0x370`, Position aus `InventoryItemInstance.CachedBackpackLocalPosition` (`+0x150`, FVector2D, nicht repliziert) |
+| `InventoryPanel::ForceUpdateFromComponent` | `0x5A70050`, Thunk `0x570E5B0` | `void(this)`; nach `SetupInventory` Zugriff auf Inventar `+0x108`; sechs direkte Aufrufer |
+| `InventoryPanel`, Auswahl | `0x5A96860`, Thunk `0x571C9A0` | `void(this, TArray* Kopie, Level)`; `0x5966050` liest Inventar `+0x220` |
+| `InventoryPanel`, Init | `0x5A92AD0`, Flag `+0x35D` | setzt das Flag auch ohne PlayerState und Inventar |
 | `DefaultFocusableButton.ParentPanel` | `+0x3A8` | Panel des Knopfs (UUserWidget); der Bestätigen-Knopf des Inventar-Panels heißt `MainButton`, gefärbt über `UserWidget.SetColorAndOpacity` (`bestaetigen-alle`) |
 | `InventoryPanel.SnapRepresentationToTile` | `0x5A9AB50`, Thunk `0x571CEF0` | richtet UI und Pixel-Cache an einem Feld aus (Feld x 66 px, Ausgleich nur bei Drehung 1 und 3), erwartet die Ecke oben links; castet `Widget.Slot` ungeprüft auf CanvasPanelSlot, sonst liest `SetPosition` (`0x3F59380`) bei `0x80`; Parameter: Anzeige `+0`, FIntVector2 `+8`, CanvasPanel `+0x10` |
 | `UItemRepresentation`, Größe aus der Itemform | `0x5AB5120` | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
