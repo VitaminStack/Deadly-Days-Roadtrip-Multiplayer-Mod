@@ -312,6 +312,46 @@ TEST_CASE("Code: WriteJump springt in eigenen Code, WriteVirtual tauscht einen E
     CHECK(Table[1] == 9);
 }
 
+namespace
+{
+uintptr_t Observed[3]{};
+uintptr_t Received[7]{};
+void ObserveStackArgs(uintptr_t Fifth, uintptr_t Sixth, uintptr_t Seventh)
+{
+    Observed[0] = Fifth;
+    Observed[1] = Sixth;
+    Observed[2] = Seventh;
+}
+uintptr_t ReceiveSeven(uintptr_t A, uintptr_t B, uintptr_t C, uintptr_t D, uintptr_t E, uintptr_t F, uintptr_t G)
+{
+    const uintptr_t Values[] = {A, B, C, D, E, F, G};
+    std::memcpy(Received, Values, sizeof(Values));
+    return A + G;
+}
+}
+
+// trennen-weltleck: Die Höhle am Log-Aufruf des Weltleck-Berichts liest dessen Zeichenketten und ruft das Original unverändert.
+TEST_CASE("Code: EmitStackArgsObserver meldet Argumente 5 bis 7 und reicht alle sieben unverändert weiter")
+{
+    ExecutableBuffer Memory;
+    REQUIRE(Memory.Data);
+    Code::Writer Code(Memory.Data, 4096);
+    uint8_t* Cave = Code::EmitStackArgsObserver(Code, &ObserveStackArgs, reinterpret_cast<uintptr_t>(&ReceiveSeven));
+    REQUIRE(Cave);
+    Memory.Flush();
+    const auto Call = reinterpret_cast<decltype(&ReceiveSeven)>(Cave);
+    CHECK(Call(1, 2, 3, 4, 50, 60, 70) == 71);
+    CHECK(Observed[0] == 50);
+    CHECK(Observed[1] == 60);
+    CHECK(Observed[2] == 70);
+    const uintptr_t Expected[] = {1, 2, 3, 4, 50, 60, 70};
+    CHECK(std::memcmp(Received, Expected, sizeof(Expected)) == 0);
+
+    uint8_t Small[16]{};
+    Code::Writer Full(Small, sizeof(Small));
+    CHECK(Code::EmitStackArgsObserver(Full, &ObserveStackArgs, 0) == nullptr);
+}
+
 TEST_CASE("Patches: erst alle prüfen, dann setzen; eine gescheiterte Prüfung ändert nichts")
 {
     uint8_t Buffer[16]{};
