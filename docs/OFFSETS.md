@@ -200,13 +200,13 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `URewardQueueComponent` Kiste offen, aktuelle Kiste | `+0x108`, `+0x10C` | Byte; schwacher Zeiger |
 | `ARewardChest.CanBeOpened` | `+0x2E1` | |
 | `UInventoryItemInstance` `ZeroPivotTile`, `Turns`, `IsInBackpack`, `IsReward` | `+0x28`, `+0xD8`, `+0x180`, `+0x182` | |
-| `UInventoryItemInstance` `Broken`, `Rarity`, `ItemInstanceId` | `+0x110`, `+0x118`, `+0x120` | `ItemInstanceId` ist eine FGuid, nicht repliziert |
+| `UInventoryItemInstance` `Broken`, `Rarity`, `ItemInstanceId` | `+0x110`, `+0x118`, `+0x120` | `ItemInstanceId`: FGuid, nicht repliziert |
 | `UInventoryItemInstance` `IsInStash`, `IsTrash` | `+0x181`, `+0x184` | `IsInStash` nicht repliziert |
 | `UBackpackSlot` `Coordinates`, `Occupier` | `+0x28`, `+0x30` | |
-| `UInventoryComponent.PlacedBagWrappers` | `+0x150`, Element `0x48` | nicht repliziert; `+0x140` Bild, `+0x210` Delegate; bauen `0x5973280`, kopieren `0x59528C0` |
-| `UInventoryComponent` Feld-Delegate | `+0x110` | nativer Multicast-Delegate ohne SDK-Namen, an ihm hängen die Feld-Widgets des Panels |
-| `InventoryComponent.OnRep_Slots` | `0x596D970`, Exec-Thunk `0x5716370` | ruft nur `Broadcast` des Delegates `+0x110`; Parameter TArray OldValue, Größe `0x10` (`ausruestung-felder`) |
-| `InventoryComponent.Server_CreateSlotsFromBagItem` | Exec-Thunk `0x57192F0` | Implementierung über die Vtable `+0x510`; löst `OnRep_Slots` nicht aus |
+| `UInventoryComponent.PlacedBagWrappers` | `+0x150`, je `0x48` | nicht repliziert; Bild `+0x140`, Delegate `+0x210`, Bau `0x5973280`, Kopie `0x59528C0` |
+| `UInventoryComponent` Feld-Delegate | `+0x110` | ohne SDK-Namen, trägt die Feld-Widgets |
+| `InventoryComponent.OnRep_Slots` | `0x596D970`, Exec-Thunk `0x5716370` | ruft nur `Broadcast` von `+0x110`; Parameter OldValue (TArray, `0x10`) (`ausruestung-felder`) |
+| `InventoryComponent.Server_CreateSlotsFromBagItem` | Exec-Thunk `0x57192F0` | Implementierung Vtable `+0x510`; löst `OnRep_Slots` nicht aus |
 | `InventoryComponent.RemoveFromInventory` Parameter | Item `+0`, Context `+8`, Destroy `+9`, Größe `0x10` | `inventar-lokal` |
 | `InventoryComponent.AddToInventory` Parameter | Item `+0`, SystemAdd `+8`, Position `+0xC`, AllowP2Reserve `+0x10`, Größe `0x18` | |
 | `InventoryComponent.OccupyBackpackSlots` Parameter | Item `+0`, TArray Slots `+8`, Größe `0x18` | |
