@@ -1,11 +1,15 @@
 // Host: Die lokale Reise des Spiels wird servertravel, damit der Client mitkommt. Aus Spike Travel.cpp. Der Ladeablauf des Spiels
 // (Pause, Ladebild, OnLoadingStarted, OnLoadingFinished) läuft dabei nativ, nur sein innerer Reiseschritt wird umgeleitet
 // (coop-nacht-fehlt, docs/faelle/coop-nacht-fehlt.md).
+#include <algorithm>
+#include <cstring>
 #include <string>
+#include <string_view>
 
 #include "Core/Dispatcher.h"
 #include "Core/Hooks.h"
 #include "Core/Log.h"
+#include "Game/CodeCave.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/PatchPolicy.h"
@@ -21,6 +25,12 @@ constexpr uintptr_t LevelTravel = 0x5983540; // ULoadingSubSystem, innerer Schri
 constexpr uintptr_t LoadSettingsPackage = 0x10;
 constexpr uintptr_t LoadSettingsDelay = 0x30; // FLoadLevelSettings::StartLoadingDelay
 constexpr uintptr_t SoftPathPackage = 0x8; // FSoftObjectPath, Paket-FName nach dem ersten Feld
+// trennen-weltleck: Der Weltleck-Bericht nach dem GC ruft hier den Logger der Engine mit „Old %s not cleaned up by GC! %s:“ und
+// der Referenzkette in der nächsten Zeile
+// (Objekt, Kurzdiagnose, Referenzkette), danach folgt der Absturz. Das Shipping-Spiel schreibt kein Log, also liest die Mod mit.
+constexpr uintptr_t WorldLeakLogCall = 0x15E8AC6;
+constexpr uintptr_t EngineLogf = 0x13FA5E0;
+constexpr size_t WorldLeakTextLimit = 0x10000; // Zeichen je Zeichenkette
 
 using SetClientTravelFn = void(__fastcall*)(uintptr_t, uintptr_t, const wchar_t*, uint32_t);
 using SeamlessTravelFn = void(__fastcall*)(uintptr_t, uintptr_t);
@@ -114,6 +124,53 @@ void __fastcall LevelTravelHook(uintptr_t Subsystem, uintptr_t Path)
     QueueServerTravel(Package);
 }
 
+std::string ReadWide(uintptr_t Text)
+{
+    std::string Result;
+    for (size_t Index = 0; Text && Index < WorldLeakTextLimit; ++Index)
+    {
+        const auto Char = Memory::Read<uint16_t>(Text + Index * 2);
+        if (!Char || !*Char)
+            break;
+        Result += *Char < 0x80 ? static_cast<char>(*Char) : '?';
+    }
+    return Result;
+}
+
+// Aus der Höhle am Log-Aufruf, auf dem Game Thread kurz vor dem Absturz. Das Log schreibt jede Zeile sofort.
+void NoteWorldLeak(uintptr_t Object, uintptr_t Detail, uintptr_t Chain)
+{
+    Core::Log::Error("Weltleck: Old {} not cleaned up by GC! {}", ReadWide(Object), ReadWide(Detail));
+    const std::string Text = ReadWide(Chain);
+    for (size_t Start = 0; Start < Text.size();)
+    {
+        const size_t End = std::min(Text.find('\n', Start), Text.size());
+        std::string_view Line(Text.data() + Start, End - Start);
+        if (!Line.empty() && Line.back() == '\r')
+            Line.remove_suffix(1);
+        if (!Line.empty())
+            Core::Log::Error("Weltleck:   {}", Line);
+        Start = End + 1;
+    }
+}
+
+bool CheckWorldLeakLog()
+{
+    return ExpectBranch(At(WorldLeakLogCall), CallRel32, EngineLogf, "Log-Aufruf im Weltleck-Bericht");
+}
+
+bool ApplyWorldLeakLog(Code::Writer& Code)
+{
+    const uintptr_t Site = At(WorldLeakLogCall);
+    const uint8_t* Cave = Code::EmitStackArgsObserver(Code, &NoteWorldLeak, At(EngineLogf));
+    const auto Rel = Cave ? Code::Rel32(Site + 5, reinterpret_cast<uintptr_t>(Cave)) : std::nullopt;
+    if (!Rel)
+        return false;
+    uint8_t Call[5] = {CallRel32};
+    std::memcpy(Call + 1, &*Rel, 4);
+    return Code::WriteCode(Site, Call, sizeof(Call));
+}
+
 bool CheckTravel()
 {
     return Code::Expect(At(SetClientTravel), {0x48, 0x89, 0x5C, 0x24, 0x08}, "in SetClientTravel") &&
@@ -134,8 +191,10 @@ bool ApplyTravel(Code::Writer&)
 
 // Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
 constexpr uintptr_t TravelSites[] = {SetClientTravel, SeamlessTravelToLevel, LevelTravel};
+constexpr uintptr_t WorldLeakLogSites[] = {WorldLeakLogCall, EngineLogf};
 const Patch List[] = {
     {"Reise des Hosts als servertravel", &CheckTravel, &ApplyTravel, TravelSites},
+    {"Weltleck-Bericht ins Mod-Log", &CheckWorldLeakLog, &ApplyWorldLeakLog, WorldLeakLogSites},
 };
 }
 

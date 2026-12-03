@@ -71,6 +71,7 @@ Mehr zum Aufbau: [src/Net/README.md](../../src/Net/README.md).
 ## Offene Fehler
 
 - [lobby-rauswurf](../faelle/lobby-rauswurf.md): Host trennt einen gesunden Client wegen „nicht mehr in der Lobby“. Fix und Logzeilen sind drin, die Ursache belegt erst der nächste Live-Test auf zwei PCs (Vermutung: Steam nimmt den Client aus der Lobby oder liefert dem Host keine gültige Liste).
+- [trennen-weltleck](../faelle/trennen-weltleck.md): Client-Absturz beim Verlassen einer Mission; der Besitzer der Referenz auf die alte Welt ist offen.
 
 ## Historie
 

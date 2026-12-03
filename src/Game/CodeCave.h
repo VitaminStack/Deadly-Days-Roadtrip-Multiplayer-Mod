@@ -72,6 +72,12 @@ private:
     bool Broken = false;
 };
 
+// Höhle für einen umgeleiteten call rel32: ruft erst Observer mit den Stack-Argumenten 5 bis 7 des Aufrufs, dann springt sie mit
+// unveränderten Registern und Stack ins Original, das an die Aufrufstelle zurückkehrt. Nur für Aufrufe ohne Gleitkomma-Argumente,
+// xmm0 bis xmm3 bewahrt sie nicht. Liefert den Anfang, nullptr wenn der Writer voll ist.
+using StackArgsObserver = void (*)(uintptr_t Fifth, uintptr_t Sixth, uintptr_t Seventh);
+uint8_t* EmitStackArgsObserver(Writer& Code, StackArgsObserver Observer, uintptr_t Original);
+
 // Vergleicht die Bytes an Site und protokolliert eine Abweichung mit Where. Ein Lesefehler zählt als Abweichung.
 bool Expect(uintptr_t Site, std::initializer_list<uint8_t> Bytes, std::string_view Where);
 
