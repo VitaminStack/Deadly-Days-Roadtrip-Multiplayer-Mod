@@ -12,7 +12,8 @@
 - [Belegt] In der verifizierten Spiel-Exe für Build `26786272` verweist RVA `0x15E8B49` auf `Crashing due to uobject leaks (world leaks). See log above for details.` und meldet Zeile 2061 in `ReferenceChainSearch.cpp`.
   Die Stelle belegt den Fehlerpfad im aktuellen Build; sie zeigt nicht, welches Objekt eine Welt festhält.
 - [Belegt] Dieselbe Funktion übergibt vorher bei RVA `0x15E8AC6` die Diagnose `Old %s not cleaned up by GC! %s:` an `LogLoad`.
-  An dieser Stelle stehen der Name der alten Welt sowie die formatierten Referenzdetails für die Diagnose zur Verfügung; die Funktion gibt die temporären Zeichenketten vor dem Assert wieder frei.
+  Direkt vor dem Aufruf stehen Weltname, Kurzdiagnose und formatierte Referenzkette als UTF-16-Zeiger auf dem Stack (`RSP+0x20`, `RSP+0x28`, `RSP+0x30`).
+  Die Funktion gibt die temporären Zeichenketten vor dem Assert wieder frei.
 
 Historische Vergleichsquellen (kein Nachweis für eine Reproduktion auf Build `26786272`):
 
