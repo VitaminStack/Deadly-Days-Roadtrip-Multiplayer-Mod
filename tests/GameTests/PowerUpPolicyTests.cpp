@@ -24,7 +24,7 @@ TEST_CASE("client-powerup-taste: Client bindet die Power-up-Tasten nach, wenn da
 {
     // Live-Test 02.12.2026: Taste beim Client ungebunden, POD_Heal bei vollem Leben blieb im einzigen Slot.
     CHECK(PowerUp::InputNeedsBinding(NetRole::Client, true, true, true, false));
-    // Schon gebunden: nichts tun, sonst stünde jede Aktion doppelt im InputComponent.
+    // Schon an das jetzige InputComponent gebunden: nichts tun.
     CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Client, true, true, true, true));
     // Host und Einzelspieler binden nativ in InitPlayerState und BeginPlay.
     CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Host, true, true, true, false));

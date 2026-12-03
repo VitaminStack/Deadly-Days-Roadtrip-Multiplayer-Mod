@@ -39,7 +39,8 @@ constexpr bool LootMayBook(NetRole Role)
 // gehört. Das Spiel tut das in InitPlayerState (nur beim Server), in BeginPlay des Inventars und in SetupInputComponent; beim
 // Netz-Client fehlt dort je nach Reihenfolge der PlayerState oder sein Controller, dann bleibt die Taste tot, der eine Slot voll und
 // jedes weitere Slot-Power-up liegen. Der Client bindet nach, sobald Controller, PlayerState und InputComponent zusammenpassen.
-// Einmal gebunden, löst nur EndPlay die Bindung wieder.
+// Das native Binden löst zuerst eine alte Bindung, doppelt gebunden wird also nie, auch wenn das Spiel später selbst bindet. Bound
+// heißt: an das InputComponent des jetzigen Controllers gebunden. Gelöst wird sonst nur in EndPlay.
 constexpr bool InputNeedsBinding(NetRole Role, bool HasInventory, bool ControllerOwnsState, bool HasInputComponent, bool Bound)
 {
     return Role == NetRole::Client && HasInventory && ControllerOwnsState && HasInputComponent && !Bound;

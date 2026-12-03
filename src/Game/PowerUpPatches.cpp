@@ -38,7 +38,8 @@ using Patches::At;
 using Patches::CurrentRole;
 
 constexpr uintptr_t TryActivateSlot = 0x5A288B0; // UPowerupSlot::TryActivateSlot(bool FailIfUsingGamepad), Build 26786272
-constexpr uintptr_t BindInput = 0x5A18210;       // intern: bindet die Power-up-Tasten (Inventar, PlayerController), Build 26786272
+// Intern: bindet die Power-up-Tasten (Inventar, PlayerController) und löst vorher die alte Bindung (0x5A2C5C0). Build 26786272
+constexpr uintptr_t BindInput = 0x5A18210;
 constexpr uintptr_t ClassDefaultObject = 0x118;  // UClass::ClassDefaultObject, wie ItemAbilityPatches.cpp
 constexpr uintptr_t ActorRole = 0x168;           // AActor.Role, docs/OFFSETS.md
 constexpr uint8_t RoleAutonomousProxy = 2;
@@ -268,11 +269,12 @@ void BindOwnPowerUpInput()
     const bool OwnsState = Controller && Patches::IsA(Controller, "PlayerController") && PointerField(Controller, ControllerState) == State;
     const uintptr_t Input = OwnsState ? PointerField(Controller, ActorInput) : 0;
     const auto BoundField = Reflection::Property(InventoryBoundInput);
-    const bool Bound = Inventory && BoundField && Memory::ReadPointer(Inventory + BoundField->Offset).value_or(0) != 0;
+    // Gebunden heißt: an das InputComponent des jetzigen Controllers, nicht an ein altes.
+    const bool Bound = Input && BoundField && Memory::ReadPointer(Inventory + BoundField->Offset).value_or(0) == Input;
     if (!BoundField || !PowerUp::InputNeedsBinding(NetRole::Client, Inventory != 0, OwnsState, Input != 0, Bound))
         return;
     reinterpret_cast<BindInputFn>(At(BindInput))(Inventory, Controller);
-    const bool Done = Memory::ReadPointer(Inventory + BoundField->Offset).value_or(0) != 0;
+    const bool Done = Memory::ReadPointer(Inventory + BoundField->Offset).value_or(0) == Input;
     // Je Inventar eine Zeile, bei einem Fehlschlag die erste und danach der Erfolg.
     const Objects::Ref Current = Objects::RefTo(Inventory);
     if (Current.Index == Reported.Index && Current.Serial == Reported.Serial && ReportedDone == Done)

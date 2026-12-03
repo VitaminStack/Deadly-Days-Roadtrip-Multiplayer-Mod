@@ -10,9 +10,11 @@ Dynamit und jedes weitere Dosenessen bei vollem Leben an der Client-Figur liegen
 
 ## Belege
 
-- [Belegt, Log] Client-Log: Um 18:41:31 UTC zerbricht eine Power-up-Kiste, danach steht dreimal `Power-up: Aufsammeln beim Client nur
-  angezeigt, der Host bucht` und einmal `POD_Heal vom Host in den Slot des Clients gelegt (true)`. Danach kommt bis zum Ende des Logs
-  keine Slot-Zeile mehr, auch kein `beim Client ausgelöst` und kein `aus dem Slot genommen`.
+- [Belegt, Log] Erster Live-Test, Client-Log: Um 18:41:32 UTC legt der Host `POD_Heal` in den Slot des Clients. Danach steht bis zum Ende
+  weder `beim Client ausgelöst` noch `aus dem Slot genommen`, der Slot wurde also nie frei. Das zweite `POD_Heal … gelegt` um 18:44:37 ist
+  kein neues Power-up: 3 s vorher endete eine Reise, die Slots des Clients sind in der neuen Welt leer, und der Host zeigt seinen Stand neu.
+- [Belegt, Log] Zweiter Live-Test am selben Abend (Mod-Version 32): dasselbe Muster. Nach dem ersten `POD_Heal` um 19:48:14 folgt jede der
+  sechs weiteren `gelegt`-Zeilen unmittelbar auf eine Reise, und der Slot wird wieder nie frei.
 - [Belegt, Code] Dass nach 18:41:31 keine `Aufsammeln`-Zeile mehr erscheint, beweist nichts: Die Zeile steht nur bei den ersten drei
   Aufrufen je Prozess (`PowerUpLootHook` in `src/Game/InventoryPatches.cpp`). Die drei Zeilen kamen im Abstand von je 7 ms; ob von
   einem oder mehreren Objekten, zeigt das Log nicht.
