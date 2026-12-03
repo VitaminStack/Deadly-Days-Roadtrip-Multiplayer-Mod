@@ -226,6 +226,9 @@ struct
     uint64_t HostStatusId = 0; // Client: Rundenende im frischen Stand des Hosts, 0 ohne
 } End;
 
+// Host: Peers, die vor dem Angebot noch ihr gemerktes Inventar zurückbekommen, mit Ende der Sperre (TickRejoin).
+std::map<uint64_t, ULONGLONG> OfferHeld;
+
 // Host: Clients, die an der Auswahl teilnehmen: verbunden und einer Figur zugeordnet (Game/RemotePlayers.h). Ohne Figur (lädt noch,
 // Reise) kann ein Client nichts wählen; auf ihn wartet niemand. Auch nicht auf einen, der erst während dieser Auswahl verbunden hat
 // (SeatInChoice): Ein Wiedereinsteiger in der Pause bekommt oft keinen GameState, der Host verklemmte sonst.
@@ -2109,6 +2112,8 @@ std::optional<Offer> ReadOffer(uint64_t Peer)
 {
     if (CurrentRole() != NetRole::Host || !Host.Active)
         return std::nullopt;
+    if (const auto Held = OfferHeld.find(Peer); Held != OfferHeld.end() && GetTickCount64() < Held->second)
+        return std::nullopt;
     Offer Result;
     Result.Session = Host.Session;
     Result.Revision = RevisionFor(Peer);
@@ -3744,8 +3749,11 @@ void TickRejoin(std::span<const RemoteAccount> Clients)
     LastAccounts = Accounts;
     std::erase_if(RejoinCache, [&Absent](const auto& Entry) { return Absent(Entry.first); });
     const bool Wallet = ScrapWallet() != 0;
-    const bool Busy = Host.Active || End.Id != 0;
     static std::map<uint64_t, uint64_t> LastIdentity;
+    static std::map<uint64_t, ULONGLONG> ReturningSince; // je Peer, seit er einen Controller hat
+    std::erase_if(OfferHeld, [Now](const auto& Entry) { return Now >= Entry.second; });
+    std::erase_if(ReturningSince, [&Clients](const auto& Entry)
+                  { return std::none_of(Clients.begin(), Clients.end(), [&Entry](const RemoteAccount& Client) { return Client.Peer == Entry.first; }); });
     for (const RemoteAccount& Client : Clients)
     {
         if (!Client.Account)
@@ -3756,6 +3764,12 @@ void TickRejoin(std::span<const RemoteAccount> Clients)
         const uint64_t Identity = Inventory ? InventoryIdentity(Inventory) : 0;
         const std::optional<Game::Rejoin::Snapshot> Snapshot = Identity ? ReadSnapshot(Inventory) : std::nullopt;
         const bool HadLeft = RejoinLedger.HasLeft(Account);
+        const bool Hold = Game::Rejoin::HoldOffer(RejoinLedger.Returning(Account, Identity),
+                                                  Controller ? ReturningSince.try_emplace(Client.Peer, Now).first->second : Now, Now);
+        // Die Sperre gilt 2 s über die Rückgabe hinaus, damit das Inventar vor dem Angebot beim Client ankommt.
+        if (Hold)
+            OfferHeld[Client.Peer] = Now + 2000;
+        const bool Busy = (Host.Active && !Hold) || End.Id != 0;
         if (Identity && Identity != LastIdentity[Account])
             Core::Log::Info("Wiedereintritt: Inventar des Clients gefunden ({} Items), Konto {}, beschäftigt={}", Snapshot ? Snapshot->Items.size() : 0,
                             !RejoinLedger.Saved(Account) ? "neu" : HadLeft ? "bekannt, war getrennt" : "bekannt", Busy);

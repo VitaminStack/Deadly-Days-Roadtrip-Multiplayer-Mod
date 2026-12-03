@@ -52,6 +52,16 @@ inline bool SameContent(const Snapshot& A, const Snapshot& B)
 // lange da ist und sich so lange nicht geändert hat, ersetzt der Host es.
 inline constexpr uint64_t SettleMs = 10000, StableMs = 3000;
 
+// Steht beim Wiederbeitritt eine Auswahl offen, kommt zuerst das gemerkte Inventar zurück und dann erst das Angebot. Andersherum nähme
+// die Rückgabe nach der Auswahl das gewählte Item wieder weg. Höchstens so lange, damit der Host in einer späteren Auswahl nie auf einen
+// Client ohne Angebot wartet; danach gilt wieder: erst die Auswahl, dann die Rückgabe.
+inline constexpr uint64_t HoldOfferMs = 20000;
+
+constexpr bool HoldOffer(bool Returning, uint64_t SinceMs, uint64_t NowMs)
+{
+    return Returning && NowMs >= SinceMs && NowMs - SinceMs < HoldOfferMs;
+}
+
 struct Restore
 {
     uint64_t Inventory = 0; // Kennung des neuen Inventars (Platz und Serial im Objekt-Array)
@@ -169,6 +179,12 @@ public:
     {
         const auto It = Records.find(Key);
         return It == Records.end() || !It->second.Inventory ? std::nullopt : std::optional<Snapshot>(It->second.Saved);
+    }
+    // Wahr, solange Key sein gemerktes Inventar noch zurückbekommt. Inventory: Kennung seines jetzigen Inventars, 0 ohne.
+    bool Returning(uint64_t Key, uint64_t Inventory) const
+    {
+        const auto It = Records.find(Key);
+        return It != Records.end() && It->second.Left && It->second.Inventory && (!Inventory || Inventory != It->second.Failed);
     }
     bool HasLeft(uint64_t Key) const
     {

@@ -237,3 +237,28 @@ TEST_CASE("client-raumanzug: neue Figur mit genau dem gemerkten Inventar bekommt
         Result = L.Tick(Alice, ThirdInventory, Start(), false, T);
     CHECK(Result);
 }
+
+TEST_CASE("loopback-wiederbeitritt-offene-auswahl: Wiedereinsteiger bekommt erst sein Inventar, dann die offene Auswahl")
+{
+    Ledger L;
+    uint64_t T = 1000;
+    CHECK_FALSE(L.Returning(Alice, 0)); // unbekannt
+    L.Tick(Alice, OldInventory, Played(), false, T);
+    CHECK_FALSE(L.Returning(Alice, OldInventory));
+    Disconnect(L);
+    CHECK(L.Returning(Alice, 0)); // lädt noch
+    CHECK(L.Returning(Alice, NewInventory));
+    REQUIRE(Rejoin(L, Alice, NewInventory, T));
+    L.Done(Alice, true);
+    CHECK_FALSE(L.Returning(Alice, NewInventory));
+
+    // Nach einer gescheiterten Rückgabe wartet niemand mehr, auch der Host nicht.
+    Disconnect(L);
+    REQUIRE(Rejoin(L, Alice, ThirdInventory, T));
+    L.Done(Alice, false);
+    CHECK_FALSE(L.Returning(Alice, ThirdInventory));
+
+    CHECK(HoldOffer(true, 1000, 1000));
+    CHECK_FALSE(HoldOffer(false, 1000, 1000));
+    CHECK_FALSE(HoldOffer(true, 1000, 1000 + HoldOfferMs)); // nie endlos
+}
