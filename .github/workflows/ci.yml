@@ -1,6 +1,6 @@
 name: CI
 
-# Reine Doku-Änderungen bauen nicht. TODO.md, README und Fortschrittsbild prüft der Workflow „Doku“ bei jeder Änderung.
+# Reine Doku-Änderungen bauen nicht. Doku-Größen, Links und Aufgabenwerkzeuge prüft der Workflow „Doku“ bei jeder Änderung.
 # Der Workflow läuft trotzdem immer: Die Branch-Regel für main verlangt die Prüfungen build-and-test (Debug/Release). Mit
 # paths-ignore fehlten sie bei Doku-PRs ganz, und der Merge blieb gesperrt. Darum entscheidet der Job changes, und die
 # Build-Schritte überspringen sich; der Job selbst meldet dann Erfolg.

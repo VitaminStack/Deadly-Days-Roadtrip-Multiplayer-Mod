@@ -25,7 +25,7 @@ Im offenen Airdrop wurden 17 Host- gegen 14 Clientfelder desselben Inventars gem
 eine dauerhafte Differenz nach dem Bestätigen ist damit noch nicht bewiesen.
 
 Die folgenden Punkte sind Arbeitsumfang/Abnahmen bestehender Kennungen, **keine zweite Aufgabenliste**.
-Status und Abhängigkeiten stehen ausschließlich in [TODO.md](../TODO.md).
+Status steht ausschließlich in den [Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues).
 P0/P1/P2 bezeichnen hier den Änderungsbedarf; daraus werden weder blockierte Aufgaben freigegeben
 noch optionale Schönheitskorrekturen vor den spielbaren Run gezogen.
 
@@ -168,7 +168,7 @@ unveränderte Treffer/HP. **Zuständig:** `kampf`, `vfx-sound`, `opt-client-visu
 
 **Quellen:** [MovementPatches.cpp](../src/Game/MovementPatches.cpp), `RestoreDashSettings`
 liest Klassen-Defaults, `FollowReplicatedLocation` extrapoliert bereits lokal;
-[TODO](../TODO.md#verbesserungen), gemeldete fehlende Tempo-Upgrades.
+[TODO](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Averbesserung), gemeldete fehlende Tempo-Upgrades.
 
 **Ziel:** Spielwirksame bestätigte Bewegungsparameter müssen den lokalen nativen Bewegungspfad
 erreichen. Defaults dürfen nicht unbemerkt bestätigte Modifikatoren ersetzen; ob der aktuelle

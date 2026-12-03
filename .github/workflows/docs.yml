@@ -14,16 +14,13 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  task-status:
+  doku:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: TODO-Aufgaben pruefen
-        run: python3 -B tools/task_status.py check
-
       - name: Tests der Aufgabenwerkzeuge
-        run: python3 -B -m unittest tests.test_task_status
+        run: python3 -B -m unittest tests.test_tasks
 
       - name: Doku-Groessen und Links pruefen
         run: python3 -B tools/doc_check.py check

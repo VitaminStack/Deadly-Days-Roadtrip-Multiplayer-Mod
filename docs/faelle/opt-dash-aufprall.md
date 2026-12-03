@@ -56,7 +56,7 @@ Kiste, Client 1 mit Logzeile, alle Starts des Hosts mit nativer Aufrufkette.
 
 ## Nächster Schritt
 
-Bestätigungstest auf zwei PCs (siehe [Bestätigungstests ausstehend](../ERLEDIGT.md#bestätigungstests-ausstehend)): Der Client dasht in drei
+Bestätigungstest auf zwei PCs (siehe [Bestätigungstests ausstehend](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen)): Der Client dasht in drei
 Power-up-Kisten und hört den Bruchton je Kiste einmal, der Host unverändert. Zum Vergleich ein Dash in ein Hindernis.
 
 ## Abnahme

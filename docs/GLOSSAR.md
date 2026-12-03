@@ -5,7 +5,7 @@ Begriffe der deutschen Doku und ihre Bezeichner im Spiel oder Code. Jeder Bezeic
 | Begriff | Bezeichner | Bedeutung |
 |---|---|---|
 | Airdrop | `Airdrop*` (`src/Game/AirdropAdapter.cpp`) | Kiste mit Belohnungsauswahl während der Mission |
-| Bestätigungstest | – (Prozess) | Abnahme, die noch zu zweit oder im Spiel geprüft werden muss, siehe [Prozess](PROZESS.md) |
+| Bestätigungstest | – (Prozess) | Abnahme, die noch zu zweit oder im Spiel geprüft werden muss; Label `spieltest-offen`, siehe [Prozess](PROZESS.md#spieltests) |
 | Bus | `BP_SpawnAndLeaveBus` | Start- und Abfahrtspunkt der Mission |
 | Dodge | `GA_Dash` | Ausweichsprung der Figur |
 | Edit | `InventoryEdit` | Inventarbearbeitung des Clients, die der Host übernimmt oder ablehnt |

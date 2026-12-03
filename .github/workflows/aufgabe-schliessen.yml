@@ -1,0 +1,30 @@
+name: Aufgabe schliessen
+
+# Ein gemergter PR von task/<nr>-<kennung> schliesst Issue <nr>, ohne dass ein Agent daran denken muss.
+# Das Label spieltest-offen bleibt stehen, bis ein Mensch die Abnahme im Spiel bestaetigt.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  issues: write
+
+jobs:
+  close:
+    if: github.event.pull_request.merged && startsWith(github.event.pull_request.head.ref, 'task/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Issue zum Branch schliessen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REF: ${{ github.event.pull_request.head.ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          nr=$(printf '%s' "$REF" | sed -nE 's#^task/([0-9]+)-.*#\1#p')
+          if [ -z "$nr" ]; then echo "Branch $REF nennt keine Issue-Nummer."; exit 0; fi
+          if [ "$(gh issue view "$nr" --json state --jq .state)" = OPEN ]; then
+            gh issue close "$nr" --reason completed --comment "Gemergt mit #$PR."
+          else
+            echo "Issue #$nr ist schon geschlossen."
+          fi

@@ -2319,7 +2319,7 @@ Anzahl `+0x2B8`, `CurrentMissionIndex` `+0x2C0`, `IsEndOfMissionChain` `+0x2C8`,
 **Nachtrag 09.11.2026, zurückgestellt als `opt-routenkarte`:** Build `26495302`, ein PC, Mod mit Spike über die Lobby, Godmode,
 Seed `20795`, frischer Spielstand (Tag 1 startet ohne Routenkarte). Kein Code geändert, nur gelesen und disassembliert. Auf
 Wunsch des Nutzers verwaltet im ersten Release nur der Host die Routenkarte; der Client bekommt währenddessen Pause und
-Eingabesperre (Sperre und volle Karte beim Client laufen später gemeinsam unter [`opt-routenkarte`](../../TODO.md#verbesserungen)).
+Eingabesperre (Sperre und volle Karte beim Client laufen später gemeinsam unter [`opt-routenkarte`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Averbesserung)).
 
 - **[Belegt] Offsets gelten auch auf `26495302`:** `FCurrentRunInfo` an `GameInstance+0x2A0` wie oben. Host nach Tag 1: Seed 20795,
   `RouteMissionStructureIdentifier` `(0, 1)`, Kette 1, Index 0, Ende der Kette, `ChosenMissionIndexes` `[2]`,
@@ -4246,7 +4246,7 @@ alles ohne Maus und Tastatur: Run-Start und Routenknoten wie in [Gezielt in eine
   am Pauser (`pause_state.py`: beim Client gesetzt, nach der Tafel bei beiden leer). Der Client hat eine eigene Instanz der Tafel,
   zeigt sie aber nicht. Das ist dieselbe Regel
   wie bei Pausemenü und Airdrop des Hosts: Der Host entscheidet über die Weltzeit. Die fehlende Tafel beim Client steht als
-  `opt-boss-tafel-client` in der [TODO](../../TODO.md).
+  `opt-boss-tafel-client` in der [TODO](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues).
 - **[Belegt] Die Missionsuhr bleibt nach dem Bosstod bei beiden stehen** (`SecondsSinceMissionStart` 51 bei Host und Client über
   5 s), auch wenn die Welt wieder läuft. **[Vermutung]** Das ist natives Verhalten der Boss-Karte; ein Vergleich im Einzelspiel fehlt.
 - **Ein dauerhafter Stillstand nur beim Client ließ sich nicht nachstellen.** In drei Bosstoden mit Tafel (Kugeleis direkt per

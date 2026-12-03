@@ -7,7 +7,7 @@ their own PC.
 **Status (30 Nov 2026):** Release 1.0.1, experimental, [download on the releases page](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/releases/latest). On 17 Nov 2026 two PCs in separate households played a run over the internet through to the final victory without a crash ([test report](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-17112026-livetest-1711)); on 24 Nov 2026 a run on the supported game build `26786272` (patch 1.0.3) went through 14 maps up to the HQ map ([test report](docs/archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-24112026-livetest-2411)). Release 1.0.1 fixes the known issues of 1.0, brings many client-side fixes and an English mod window; open issues are listed under [known issues](docs/INSTALL.md#known-issues-in-101).
 
 **Contributing:** Anyone can help, no invitation needed: C++, reverse engineering, testing with two players, or docs.
-Start with [For new contributors](#for-new-contributors), free tasks are listed under [Where can I start?](TODO.md#wo-kann-ich-anfangen). Docs and the task list are written in German, but issues and pull requests in English are welcome. Fork the repo and open a pull request; for bigger changes please open an issue first.
+Start with [For new contributors](#for-new-contributors), open tasks are [GitHub issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues). Docs and the task list are written in German, but issues and pull requests in English are welcome. Fork the repo and open a pull request; for bigger changes please open an issue first.
 
 The [roadmap graph](docs/ROADMAP.md) shows what is still open.
 
@@ -20,7 +20,7 @@ The [roadmap graph](docs/ROADMAP.md) shows what is still open.
 
 ## Progress
 
-**All phases are complete** (24 Nov 2026, release 1.0). Open work is no longer planned in phases: [TODO.md](TODO.md) lists problems and improvements without dependencies.
+**All phases are complete** (24 Nov 2026, release 1.0). Open work is no longer planned in phases: [issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues) list problems and improvements without dependencies.
 
 The table shows the final count of tasks per phase from [docs/ERLEDIGT.md](docs/ERLEDIGT.md), excluding maintenance and optional optimizations. **Fully completed phases are highlighted green.** Graphic and table are fixed and no longer generated, since new tasks belong to no phase.
 
@@ -54,7 +54,7 @@ Download `DDCoop-<version>.zip` from the [releases page](https://github.com/Vita
 
 | Document | Content |
 |---|---|
-| [TODO.md](TODO.md) | Roadmap, phases, gates and open tasks |
+| [Issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues) | Open tasks (problems and improvements) |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Graph: what is still open until the mod is finished |
 | [docs/themen/](docs/themen/README.md) | Current state per topic (network, players, travel, inventory, enemies, visuals), with code and tests; dated findings in `docs/archive/` |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Technical options, decisions, module boundaries |
@@ -70,7 +70,6 @@ Download `DDCoop-<version>.zip` from the [releases page](https://github.com/Vita
 ```text
 .
 ├─ README.md               Entry point
-├─ TODO.md                 Roadmap and tasks
 ├─ CONTRIBUTING.md         Collaboration rules
 ├─ .github/                PR and issue templates
 ├─ config/                 Template for local paths (Local.props stays local)
@@ -98,7 +97,7 @@ Nobody has to repeat the analysis so far. Results, offsets, patches and test scr
 1. Install the game in Steam and bring it to the [supported version](docs/themen/SPIEL_UND_SDK.md).
 2. Work through [docs/SETUP.md](docs/SETUP.md): set up, check with `tools/Test-Setup.ps1`, build the solution, run the tests.
 3. Start a test session as described in [docs/TESTING.md](docs/TESTING.md); then the current state runs on your machine.
-4. Read [CONTRIBUTING.md](CONTRIBUTING.md) and pick a task from [Where can I start?](TODO.md#wo-kann-ich-anfangen).
+4. Read [CONTRIBUTING.md](CONTRIBUTING.md) and pick a task from the [issues](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues) (`py tools/tasks.py list`).
 
 ## Legal
 

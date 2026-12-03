@@ -1,24 +1,11 @@
 ---
 name: Aufgabe
-about: Eine klar umrissene Aufgabe aus der Roadmap
-labels: task
+about: Problem oder Verbesserung. Titel beginnt mit der Kennung, etwa "opt-waffen-hover: Hervorhebung fehlt beim Client"
+labels: verbesserung
 ---
 
-## Ziel
+<!-- Was ist falsch oder fehlt? Labels: problem oder verbesserung, P0/P1/P2, bei Bedarf zentral und spieltest-offen. -->
 
-<!-- Was soll danach funktionieren? -->
+**Fertig, wenn** <!-- prüfbarer Satz -->
 
-## Bereich und Phase
-
-- Kennung: <!-- Branch task/<kennung>, siehe TODO.md -->
-- Bereich:
-- Phase:
-- Priorität: P0 / P1 / P2
-
-## Fertig, wenn
-
-- [ ] 
-
-## Abhängigkeiten
-
-<!-- Welche Issues müssen vorher erledigt sein? -->
+**Einstieg** <!-- Fallakte docs/faelle/<kennung>.md oder Themen-Datei -->

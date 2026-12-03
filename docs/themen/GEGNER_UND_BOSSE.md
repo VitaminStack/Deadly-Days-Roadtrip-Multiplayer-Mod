@@ -51,7 +51,7 @@ ein Abgang nach 10 s.
 
 ## Offene Fehler
 
-Der Pausenhinweis ist eingeschaltet, aber nicht zu sehen: [opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md). Bestätigungstests stehen bei `opt-boss-phasenleiste`, `opt-endboss-leiste` und `opt-sensenmann-ansage-client` unter [Bestätigungstests ausstehend](../ERLEDIGT.md#bestätigungstests-ausstehend).
+Der Pausenhinweis ist eingeschaltet, aber nicht zu sehen: [opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md). Bestätigungstests stehen bei `opt-boss-phasenleiste`, `opt-endboss-leiste` und `opt-sensenmann-ansage-client` unter [Bestätigungstests ausstehend](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen).
 
 ## Historie
 
