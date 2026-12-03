@@ -1980,7 +1980,7 @@ void PowerUpCommand(const std::wstring& Args)
 {
     const std::string Text(Args.begin(), Args.end());
     // "!shop powerup use <Index> [Slot]": ActivePowerupInventory.ActivateSlot an der Figur des Spielers, wie die Taste des Spielers.
-    if (Text.rfind("use ", 0) == 0 || Text.rfind("try ", 0) == 0)
+    if (Text.rfind("use ", 0) == 0 || Text.rfind("try ", 0) == 0 || Text.rfind("key ", 0) == 0)
     {
         const int Index = atoi(Text.c_str() + 4);
         const char* SlotText = strchr(Text.c_str() + 4, ' ');
