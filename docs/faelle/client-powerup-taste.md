@@ -74,7 +74,8 @@ Prüfliste aus `docs/ARCHITECTURE.md`:
 
 ## Nächster Schritt
 
-Test auf zwei PCs mit echter Taste, nach einem Beitritt in die laufende Mission und nach einer Reise. Der Client nimmt bei vollem Leben ein Dosenessen auf, drückt die Power-up-Taste und nimmt danach
+Test auf zwei PCs mit echter Taste, nach einem Beitritt in die laufende Mission, nach einer Reise und
+nach Tod und Wiederbelebung. Der Client nimmt bei vollem Leben ein Dosenessen auf, drückt die Power-up-Taste und nimmt danach
 einen Staubsauger auf. Im Client-Log steht `beim Client ausgelöst`, bei nachgeholter Bindung vorher `Tasten beim Client nachgebunden (true)`.
 
 ## Abnahme
