@@ -14,6 +14,14 @@
 - [Belegt] Dieselbe Funktion übergibt vorher bei RVA `0x15E8AC6` die Diagnose `Old %s not cleaned up by GC! %s:` an `LogLoad`.
   Direkt vor dem Aufruf stehen Weltname, Kurzdiagnose und formatierte Referenzkette als UTF-16-Zeiger auf dem Stack (`RSP+0x20`, `RSP+0x28`, `RSP+0x30`).
   Die Funktion gibt die temporären Zeichenketten vor dem Assert wieder frei.
+- [Belegt, statisch] Der Bericht beginnt bei `0x15E85B0` und hat zwei Aufrufer (`0x324C84A`, `0x14E6382`).
+  Er schreibt je festgehaltenem Objekt eine Zeile mit `Old %s not cleaned up by GC! %s:` und der Referenzkette über den Engine-Logger `0x13FA5E0`, Aufruf bei `0x15E8AC6`; die drei Texte sind dessen Argumente 5 bis 7.
+  Abgestürzt wird erst nach der Schleife (`0x15E8B5C`, Zeile `0x80D` = 2061), und nur wenn die Optionen des Aufrufers die Bits 1 und 4 tragen.
+  Ein Absturzbericht auf `26786272` beginnt deshalb mit `0x15E8B61` und `0x324C84F` oder `0x14E6387`, nicht mit dem alten `15e8981 324c67f`.
+- [Belegt] `Saved/Logs` des Spiels ist leer: Das Shipping-Spiel schreibt kein Log, die Referenzkette ging bei jedem Absturz verloren.
+- [Belegt, statisch] Die Mod wurzelt keine Objekte und meldet keine Referenzen an den GC (kein `AddToRoot`, `FGCObject`, `AddReferencedObjects`).
+  Der einzige geschriebene Zeiger ist das Kartenprofil im Kartengenerator (`MapPatches.cpp`), ein Asset, kein Objekt der Welt.
+  Nicht geprüft: Hooks, die beim Abbau einen Originalaufruf auslassen, und native Aufrufe mit einem zwischengespeicherten Welt- oder Generatorzeiger nach Reisebeginn.
 - [Belegt] Lokaler Release-Test am 03.12.2026 auf Build `26786272`: `Start-Session.ps1 -Brief -Mod -Tunnel Lobby -NoSpike`, dann `Run-Route.ps1 -Days 1 -StayLast`.
   `Test-Rejoin.ps1 -Rounds 3 -SettleSeconds 15` wechselte den Client dreimal von `DDDynamic_Map` ins `MainMenu` und zurück in dieselbe Host-Mission.
   Nach `Restart-Instance.ps1 -Brief` gelangen mit dem neuen Client-Prozess drei weitere Zyklen in derselben Mission.
@@ -86,14 +94,18 @@ Diese Berichte sind kein Nachweis für eine Reproduktion auf Build `26786272`.
 - [Vermutung] Die Mod kann diese Kante über einen nativen Spielaufruf oder einen Schreibzugriff auf ein Unreal-Objekt erzeugen.
   Erst nach Identifikation der Kante den zugehörigen Mod-Pfad mit einem Kontrolllauf vergleichen.
 
+## Umsetzung
+
+- `TravelPatches.cpp`, Patch „Weltleck-Bericht ins Mod-Log“: Der Logger-Aufruf bei `0x15E8AC6` führt über eine Code-Höhle (`Code::EmitStackArgsObserver`).
+  Sie schreibt Objekt, Kurzdiagnose und jede Zeile der Referenzkette als `Weltleck:` ins Mod-Log und ruft dann den Logger unverändert.
+  Das Log schreibt jede Zeile sofort, sie steht also vor dem Absturz in der Datei. Der Absturz selbst bleibt; er ist das Signal für den Leck-Besitzer.
+- Test: `PatchTests.cpp`, „EmitStackArgsObserver meldet Argumente 5 bis 7 und reicht alle sieben unverändert weiter“, im ausführbaren Puffer.
+  Im Spiel lief der Hook noch nicht, ein Weltleck ließ sich lokal nicht auslösen.
+
 ## Nächster Schritt
 
-- [Vermutung] Die Client-Reproduktion auf `26786272` liefert vor dem Assert die gesuchte Objektkette.
-  Benötigt wird der Client-Minidump vom `world leaks`-Assert beim regulären Verlassen der Mission nach einem tatsächlichen Absturz und Wiederbeitritt.
-  Dazu zeitlich zuordenbare Client- und Host-Logs vom ersten Absturz bis zum Verlassen sowie Mod-Stand, Karte und Beitrittsweg erfassen.
-  Alternativ genügt eine aktuelle Reproduktion mit erfasster `Old World`-Diagnose und Referenzkette, um den Referenzbesitzer zu untersuchen.
-- [Belegt] Mit einem Steam-Konto erfordern die regulären Wiederbeitritte eine neu erstellte Lobby. Für eine getrennte Gegenprobe in derselben Steam-Lobby braucht es zwei Konten.
-  Nach dem Abbruch des Internet-Laufs folgt keine weitere gleichartige lokale Wiederholung. Der gesicherte Beitrittsabsturz ersetzt die fehlende Evidenz zum regulären Verlassen nicht.
+- Beim nächsten Absturz `world leaks` (Host oder Client) mit `Collect-Logs.ps1` das Mod-Log sichern und die Zeilen `Weltleck:` auswerten: Wurzel, Kette, direkter Referent.
+  Gehört eine Kante zu einem Mod-Pfad, dort den Lebenszyklus korrigieren; ist die Kette reine Engine, Abbau-Reihenfolge der Mod beim Verlassen prüfen.
 
 ## Abnahme
 
