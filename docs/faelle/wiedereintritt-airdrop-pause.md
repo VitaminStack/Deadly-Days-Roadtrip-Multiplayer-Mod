@@ -65,8 +65,9 @@ die Weltzeit steht (Zeitfaktor 0,0001, Pauser gesetzt, `pause_state.py`). Dann i
   Effekt aus, wenn `MuzzlePosition` leer ist (`WeaponShotFxMayRun` in `src/Game/PatchPolicy.h`, Test in
   `tests/GameTests/PatchTests.cpp`). Nur Effekte, beim Host wie beim Client. Log: `Waffe: Mündungsfeuer ohne MuzzlePosition
   ausgelassen`.
-- [Belegt, Spiel] Der Wiedereinsteiger kommt während der offenen Auswahl herein und kann wählen: Mod-Loopback 26 von 26, Lobby 9 von 9,
-  ohne Absturz. Nicht gelaufen ist das Ende der Auswahl beim Host, es braucht eine echte Eingabe.
+- [Belegt, Spiel] Der Wiedereinsteiger kommt während der offenen Auswahl herein (Mod-Loopback 30 von 30, Lobby 11 von 11, ohne Absturz),
+  und sie öffnet sich bei ihm (Mod-Loopback 29 von 30, seit der Regel `EquipInPause` 22 von 22; Lobby 11 von 11). Wählen und Bestätigen
+  übernahm der Host in 6 Sitzungen je einmal. Nicht gelaufen ist das Ende der Auswahl beim Host, es braucht eine echte Eingabe.
 
 ## Nächster Schritt
 
