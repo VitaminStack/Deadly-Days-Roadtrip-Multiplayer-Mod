@@ -92,3 +92,18 @@ TEST_CASE("opt-airdrop-sound: ohne Animationsposition spielt der Sound ersatzwei
     CHECK(Game::AirdropLandingSound(Crate, true, false, 0.f));
     CHECK_FALSE(Game::AirdropLandingSound(Crate, true, false, 0.f));
 }
+
+TEST_CASE("wiedereintritt-airdrop-pause: wer waehrend einer offenen Auswahl verbindet, haelt das Bestaetigen des Hosts nicht")
+{
+    // Vor jeder Auswahl oder zwischen zwei Auswahlen verbunden: sitzt, sobald er eine Figur hat.
+    CHECK(Game::SeatInChoice(true, 0, 3));
+    CHECK(Game::SeatInChoice(true, 2, 3)); // in Sitzung 2 verbunden, Sitzung 3 ist neu
+    // Waehrend genau dieser Auswahl verbunden (Wiedereintritt nach Absturz, Hot Join): auf ihn wartet niemand.
+    CHECK_FALSE(Game::SeatInChoice(true, 3, 3));
+    // Ohne Figur (laedt noch, Reise) sitzt niemand.
+    CHECK_FALSE(Game::SeatInChoice(false, 0, 3));
+    CHECK_FALSE(Game::SeatInChoice(false, 2, 3));
+    // Die Sitzung beim Verbinden ist 0, wenn keine Auswahl offen war.
+    CHECK(Game::SessionAtConnect(false, 7) == 0);
+    CHECK(Game::SessionAtConnect(true, 7) == 7);
+}

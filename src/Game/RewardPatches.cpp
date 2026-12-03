@@ -26,6 +26,7 @@
 #include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Core/Version.h"
+#include "Game/AirdropPolicy.h"
 #include "Game/ArmorAdapter.h"
 #include "Game/ArmorPolicy.h"
 #include "Game/Memory.h"
@@ -146,6 +147,9 @@ ConfirmFn OriginalFinalizeCopy = nullptr; // UCopyShopPanel::FinalizeCopyItem(th
 std::atomic<bool> RemoteReady = false;
 // Host: verbundene Client-Peers des Kontrollkanals (SetRemotePeers), nur Game Thread.
 std::vector<uint64_t> RemotePeers;
+// Host, wiedereintritt-airdrop-pause: je Client-Peer die Auswahl, die beim Verbinden offen war (SessionAtConnect). Liegt außerhalb
+// von Host, weil EndHostSession Host zurücksetzt; nur Game Thread.
+std::map<uint64_t, uint64_t> JoinedInSession;
 
 // Host: Stand eines Clients in der Auswahl.
 struct ClientSeat
@@ -219,13 +223,17 @@ struct
 } End;
 
 // Host: Clients, die an der Auswahl teilnehmen: verbunden und einer Figur zugeordnet (Game/RemotePlayers.h). Ohne Figur (lädt noch,
-// Reise) kann ein Client nichts wählen; auf ihn wartet niemand.
+// Reise) kann ein Client nichts wählen; auf ihn wartet niemand. Auch nicht auf einen, der erst während dieser Auswahl verbunden hat
+// (SeatInChoice): Ein Wiedereinsteiger in der Pause bekommt oft keinen GameState, der Host verklemmte sonst.
 std::vector<uint64_t> SeatedClients()
 {
     std::vector<uint64_t> Result;
     for (const uint64_t Peer : RemotePeers)
-        if (::Game::PeerController(Peer))
+    {
+        const auto It = JoinedInSession.find(Peer);
+        if (::Game::SeatInChoice(::Game::PeerController(Peer) != 0, It == JoinedInSession.end() ? 0 : It->second, Host.Session))
             Result.push_back(Peer);
+    }
     return Result;
 }
 
@@ -1976,12 +1984,21 @@ void SetRemotePeers(std::span<const uint64_t> Peers)
         Core::Log::Info("Airdrop-Auswahl: Client mit Mod {}", Ready ? "verbunden, Airdrop-Auswahl für alle" : "fehlt, Auswahl nur beim Host");
     if (Peers.size() != RemotePeers.size() && Ready)
         Core::Log::Info("Airdrop-Auswahl: {} Client(s) mit Mod verbunden", Peers.size());
+    for (const uint64_t Peer : Peers)
+        if (!JoinedInSession.contains(Peer))
+        {
+            const uint64_t Session = ::Game::SessionAtConnect(Host.Active, Host.Session);
+            JoinedInSession[Peer] = Session;
+            if (Session)
+                Core::Log::Info("Airdrop-Auswahl: Client verbindet während Sitzung {}, Host wartet nicht auf seine Wahl", Session);
+        }
     RemotePeers.assign(Peers.begin(), Peers.end());
     const auto Gone = [](const auto& Entry) { return std::find(RemotePeers.begin(), RemotePeers.end(), Entry.first) == RemotePeers.end(); };
     if (std::any_of(End.Clients.begin(), End.Clients.end(), [&](const auto& Entry) { return Gone(Entry) && Entry.second.In; }))
         Core::Log::Info("Lager: getrennter Client gilt nicht mehr als im Lager");
     std::erase_if(Host.Clients, Gone);
     std::erase_if(End.Clients, Gone);
+    std::erase_if(JoinedInSession, Gone);
 }
 
 std::optional<Offer> ReadOffer(uint64_t Peer)

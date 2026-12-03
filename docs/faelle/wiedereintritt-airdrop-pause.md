@@ -44,12 +44,20 @@ die Weltzeit steht (Zeitfaktor 0,0001, Pauser gesetzt, `pause_state.py`). Dann i
 - [Vermutung] Der Absturz nach dem Ende der Pause kommt aus der nachgeholten Replikation in einen Client ohne GameState. Prüfidee:
   `0x5b223c8` einer UFunction zuordnen (Exec-Thunks im laufenden Spiel suchen) und mit `DDCOOP_TRACE_INVENTORY=1` wiederholen.
 
+## Umsetzung
+
+- [Belegt, Code] Gegen die Verklemmung: Der Host merkt sich je Client-Peer die Auswahl, die beim Verbinden offen war
+  (`SessionAtConnect`), und lässt ihn in genau dieser Auswahl nicht sitzen (`SeatInChoice` in `src/Game/AirdropPolicy.h`, Tests in
+  `tests/GameTests/AirdropTests.cpp`). `SeatedClients` in `src/Game/RewardPatches.cpp` nutzt die Regel, damit auch `MissingPicks`, das
+  Nachholen des zurückgehaltenen Bestätigens und `HostWaiting`. Host-Log: `Airdrop-Auswahl: Client verbindet während Sitzung …, Host
+  wartet nicht auf seine Wahl`. Ein Wiedereintritt ist immer ein neuer Peer, weil der Peer ein Zähler je Verbindung ist.
+- Nicht im Spiel gelaufen (keine Spielsitzungen seit 02.12.2026).
+
 ## Nächster Schritt
 
-Ursache des Hängens eingrenzen, dann entscheiden, ob der Vorschlag gegen die Verklemmung reicht. Vorschlag: Wer erst verbindet, während
-eine Airdrop-Sitzung offen ist, zählt nicht zu `SeatedClients` (Sitzungsnummer beim Verbinden merken, nur sitzen, wenn sie 0 oder nicht
-die offene ist; Regel als `SeatInChoice` in `AirdropPolicy.h` mit Test). Folge: Der Host wartet dann auch auf einen Spätankömmling nicht,
-der schon in der Welt ist; dessen Wahl käme nur, wenn er vor dem Host wählt.
+Im Spiel prüfen (Reproduktion oben, mehrere Wiedereinstiege): Der Host bestätigt, die Pause endet, kein `wartet auf 1 Client(s)` für den
+Wiedereinsteiger. Danach die zwei offenen Punkte eingrenzen: warum der Wiedereinsteiger in der Pause bei `0 Spieler` hängt, und der
+Client-Absturz nach dem Ende der Pause (`0x5b223c8`).
 
 ## Abnahme
 
