@@ -5,7 +5,7 @@
 - [Belegt, historisch] Im Ein-PC-Test auf Build `26187885` führte „Verlassen“ im Overlay des Clients in `DDDynamic_Map` einmal zum Absturz.
   Der zweite Versuch aus derselben Karte stürzte nicht ab ([Testprotokoll](../../src/Net/README.md#im-spiel-05112026)).
 - [Vermutung] Auf Build `26786272` kann ein vorheriger Client-Absturz mit anschließendem Wiederbeitritt den Fehler begünstigen (Nutzerhinweis).
-  Der lokale Test deckt hartes Prozessende und schnellen Wiederbeitritt ab; der konkrete Zustand beim ursprünglich gemeldeten Absturz ist unbekannt.
+  Hartes Prozessende bildet den Wegfall des Clients nach; der konkrete Spielzustand und die Ursache des vorausgehenden Absturzes sind unbekannt.
 
 ## Belege
 
@@ -28,12 +28,30 @@
   Die drei Weltwechsel danach blieben stabil.
 - [Belegt] Die Nachsuche in `research/local`, den lokalen Sitzungsordnern der Worktrees, den Collect-Logs-ZIPs, den Spiel-Crashordnern, lokalen Minidumps und Mod-Logs fand als einzigen Weltleck-Beleg den historischen Host-Fall unten.
   Die sieben Windows-Ereignisse 1000 seit dem 27.11.2026 betrafen alle `crashhandler64.dll_unloaded` (`0xC0000005`, Offset `0x47AD`) und enthielten weder Assert noch Referenzkette.
+- [Belegt] Beim ersten Anlauf der Folgeprüfung waren beide Instanzen in der `MetaBase`, aber `Run-Route.ps1` brach mit `Routenkarte nicht offen` ab.
+  Es gab keinen Absturz und noch keine Missionstrennung; dieser Anlauf zählt nicht als Weltwechseltest.
+- [Belegt] Der dokumentierte Direkteinstieg mit `Start-Session.ps1 -Brief -Mod -Tunnel Lobby -Map /Game/Maps/DDDynamic_Map -Godmode` erreichte die Mission mit zwei Spielern.
+  Nach `Test-ClientKill.ps1 -HoldSeconds 15` meldete der Host `5003 Connection dropped` nach 10,5 s, entfernte den Spieler nach 10,8 s und blieb anschließend 15 s mit einem Spieler in der Mission.
+  Der aufrufende PowerShell-Prozess wertete danach einen verbliebenen `$LASTEXITCODE` von `-1` als Fehler und beendete die Sitzung vor dem Wiederbeitritt; der nächste Lauf startete das Prüfskript in einem eigenen PowerShell-Prozess.
+- [Belegt] Im Folgelauf mit `-NetProfile Internet` meldeten beide Instanzen 120 ms Ping, ±30 ms Schwankung und 2 % Verlust je Richtung.
+  Der Host blieb in `DDDynamic_Map`. Das Host-Log zeigt `Protokoll: Control message could not be sent`, 0,083 s später `P2-Bindung entfernt` und keine `5003`-Meldung.
+  Bei aktivem Profil markiert `Transport::FlushSim` den Link nach einem fehlgeschlagenen Kontrollversand als abgelehnt; der Transport schließt abgelehnte Links im selben Durchlauf. Das Prüfskript wartet auf die andere Endmeldung und meldete deshalb den Ablauf als unklar.
+  Der Lauf endete ohne Wiederbeitritt und ohne neuen Absturzbericht.
+- [Belegt] Beim vollständigen Abbau ohne Netzprofil meldete `Test-ClientKill.ps1` `5003 Connection dropped` nach 10,6 s und die Entfernung des Spielers nach 10,8 s.
+  Nach weiteren 15 s war derselbe Host in `DDDynamic_Map` mit einem Spieler und **null Clients**. Erst danach startete `Restart-Instance.ps1 -Brief` einen neuen Client.
+  Der neue Client trat derselben Host-Mission bei; der Host meldete wieder zwei Spieler und einen Client.
+  `Test-Rejoin.ps1 -Rounds 3 -SettleSeconds 15` prüfte danach drei reguläre Lobby-Ausstiege und Wiederbeitritte im selben neuen Client-Prozess.
+  Der Host meldete dreimal `1002` (`ClientLeft`), der Client jeweils `Sitzung: verlassen`, nach rund 0,3 s `MainMenu` und beim Wiederbeitritt denselben Kartenseed.
+  Nach jeder Runde standen beide wieder in derselben Mission mit zwei Spielern und übereinstimmenden Inventaren.
+  Kein `world leaks` in den drei Prozesslogs, kein neuer Absturzbericht oder Windows-Absturzereignis. `Stop-Session.ps1` gab die Sitzungssperre frei.
 
 ## Codepfade nach abruptem Wegfall
 
 - [Belegt: Quellcode, Logs und vorhandene Tests] Beim regulären Client-Verlassen ruft `Session::Leave` erst `Transport::Stop` mit `ClientLeft` auf und dann über den Lobby-Hook den Spielbefehl `disconnect`.
   Beim harten Prozessende entfallen diese Schritte im alten Client; der weiterlaufende Host verarbeitet den Transportabbruch und bleibt in der Mission.
   Der neu gestartete Client hat eine neue Sitzung; sein späteres reguläres Verlassen nimmt wieder denselben `disconnect`-Pfad.
+- [Belegt] Der in PR #426 beobachtete 0-Spieler-Zustand entstand bei manuellen `disconnect`- und `open`-Befehlen im selben Client-Prozess mit `-Tunnel Mod`.
+  `-Tunnel Mod` öffnet das Spiel direkt zum lokalen Tunnel. Dieser Ablauf umgeht `Session::Leave` und den Steam-Lobby-Wiederbeitritt, die für #424 geprüft werden.
 - [Belegt: Quellcode und vorhandene Tests] `RewardSync` verwirft den Zustand verschwundener Transport-Peers; `Rejoin::Ledger` verwaltet Inventar-Snapshots beim Host anhand der Konto- und Inventarkennung.
   Der Ledger unterscheidet den Verbindungsgrund nicht und speichert Werte statt Unreal-Referenzen.
   Die vorhandenen Session- und Inventar-Policy-Tests prüfen Abbruch, Neubeitritt und Snapshot-Rückgabe.
@@ -54,8 +72,8 @@ Diese Berichte sind kein Nachweis für eine Reproduktion auf Build `26786272`.
 
 ## Hypothesen
 
-- [Widerlegt] Ein abrupter Prozessverlust mit schnellem Wiederbeitritt reiche in der getesteten Tag-1-Mission allein aus, um den nächsten Weltwechsel abstürzen zu lassen.
-  Die neue Verbindung war vor Ablauf der alten aktiv; alle drei anschließenden Ausstiege klappten.
+- [Widerlegt] Ein abrupter Prozessverlust mit anschließendem Wiederbeitritt reicht in den lokal getesteten Missionen allein aus, um den nächsten Weltwechsel abstürzen zu lassen.
+  Sowohl bei überlappenden Verbindungen als auch nach bestätigtem Abbau der alten Verbindung gelangen je drei reguläre Ausstiege nach dem Neustart.
 - [Vermutung] Der historische Host-Fall und der Client-Absturz beim Verlassen können dieselbe Art von Referenzkette haben.
   Beim Client die Referenzkette zum alten `UWorld` sichern und Wurzel sowie direkten Referenten mit dem Host-Befund vergleichen.
 - [Vermutung] Die Mod kann diese Kante über einen nativen Spielaufruf oder einen Schreibzugriff auf ein Unreal-Objekt erzeugen.
@@ -64,12 +82,11 @@ Diese Berichte sind kein Nachweis für eine Reproduktion auf Build `26786272`.
 ## Nächster Schritt
 
 - [Vermutung] Die Client-Reproduktion auf `26786272` liefert vor dem Assert die gesuchte Objektkette.
-  Beim nächsten tatsächlichen Client-Absturz beim Verlassen Build, Mod-Stand, vorausgehenden Absturz, Karte und Beitrittsweg erfassen.
-  Die `Old World`-Diagnose und die Referenzkette im Client-Minidump suchen oder bei Wiederholung vor der Diagnoseausgabe erfassen.
-- [Vermutung] Die noch ungeprüfte Variante wartet zwischen Prozessverlust und Neubeitritt, bis der Host den alten Spieler entfernt hat.
-  Nach exklusiver Freigabe mit `Test-ClientKill.ps1`, anschließendem `Restart-Instance.ps1 -Brief` und `Test-Rejoin.ps1 -Rounds 3 -SettleSeconds 15` prüfen.
-  Dabei `5003`, einen Spieler beim Host vor dem Neustart und denselben Host-Prozess in derselben Mission messen.
-  Für den getrennten Versuch mit unveränderter Steam-Lobby braucht es zwei Konten.
+  Benötigt wird der Client-Minidump vom `world leaks`-Assert beim regulären Verlassen der Mission nach einem tatsächlichen Absturz und Wiederbeitritt.
+  Dazu zeitlich zuordenbare Client- und Host-Logs vom ersten Absturz bis zum Verlassen sowie Mod-Stand, Karte und Beitrittsweg erfassen.
+  Alternativ genügt eine aktuelle Reproduktion mit erfasster `Old World`-Diagnose und Referenzkette, um den Referenzbesitzer zu untersuchen.
+- [Belegt] Mit einem Steam-Konto erfordern die regulären Wiederbeitritte eine neu erstellte Lobby. Für eine getrennte Gegenprobe in derselben Steam-Lobby braucht es zwei Konten.
+  Weitere lokale Läufe mit hartem Prozessende bilden den Spielzustand nach dem ursprünglich gemeldeten Absturz nicht nach.
 
 ## Abnahme
 
