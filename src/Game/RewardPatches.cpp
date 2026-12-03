@@ -3286,15 +3286,16 @@ bool ClientMayOpenChoice()
 {
     // Gleich nach dem Trennen steht noch die alte Auswahl in Shown. Ohne Client-Rolle kein Versuch, sonst sperrt der Fehlschlag das
     // Öffnen für 5 s.
-    if (CurrentRole() != NetRole::Client)
-        return false;
-    if (!Shown.Items.empty())
-        return true;
     static uintptr_t Cache = 0, Waiting = 0;
     static uint64_t Since = 0;
-    const uintptr_t Inventory = CachedInventory(Cache, LocalController());
+    if (CurrentRole() == NetRole::Client && !Shown.Items.empty())
+        return true;
+    const uintptr_t Inventory = CurrentRole() == NetRole::Client ? CachedInventory(Cache, LocalController()) : 0;
     if (!Inventory)
+    {
+        Waiting = 0; // das nächste Inventar kann auf derselben Adresse liegen
         return false;
+    }
     if (Inventory != Waiting)
     {
         Waiting = Inventory;
