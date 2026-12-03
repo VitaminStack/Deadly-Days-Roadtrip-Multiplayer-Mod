@@ -33,10 +33,17 @@
 - [Belegt] Der dokumentierte Direkteinstieg mit `Start-Session.ps1 -Brief -Mod -Tunnel Lobby -Map /Game/Maps/DDDynamic_Map -Godmode` erreichte die Mission mit zwei Spielern.
   Nach `Test-ClientKill.ps1 -HoldSeconds 15` meldete der Host `5003 Connection dropped` nach 10,5 s, entfernte den Spieler nach 10,8 s und blieb anschließend 15 s mit einem Spieler in der Mission.
   Der aufrufende PowerShell-Prozess wertete danach einen verbliebenen `$LASTEXITCODE` von `-1` als Fehler und beendete die Sitzung vor dem Wiederbeitritt; der nächste Lauf startete das Prüfskript in einem eigenen PowerShell-Prozess.
-- [Belegt] Im Folgelauf mit `-NetProfile Internet` meldeten beide Instanzen 120 ms Ping, ±30 ms Schwankung und 2 % Verlust je Richtung.
+- [Belegt] Im ersten Lauf mit `-NetProfile Internet` meldeten beide Instanzen 120 ms Ping, ±30 ms Schwankung und 2 % Verlust je Richtung.
   Der Host blieb in `DDDynamic_Map`. Das Host-Log zeigt `Protokoll: Control message could not be sent`, 0,083 s später `P2-Bindung entfernt` und keine `5003`-Meldung.
   Bei aktivem Profil markiert `Transport::FlushSim` den Link nach einem fehlgeschlagenen Kontrollversand als abgelehnt; der Transport schließt abgelehnte Links im selben Durchlauf. Das Prüfskript wartet auf die andere Endmeldung und meldete deshalb den Ablauf als unklar.
   Der Lauf endete ohne Wiederbeitritt und ohne neuen Absturzbericht.
+- [Belegt] Die Gegenprobe mit demselben Internet-Profil prüfte den Transport getrennt vom Spielstatus. Diesmal meldete der Host `5003 Connection dropped` nach 10,6 s und entfernte den Spieler nach 10,8 s.
+  Vor dem Neustart bestätigten die Transport-Zustandszeile `Verbindungen=0` und der Testkanal denselben Host-Prozess im selben Missionspaket mit einem Spieler und null Clients.
+  Der neu gestartete Client meldete ebenfalls das aktive Internet-Profil. Beide Instanzen standen nach dem Beitritt in `DDDynamic_Map` mit zwei Spielern; der Host meldete einen Client.
+  Runde 1: regulärer Ausstieg mit `1002` und `MainMenu`; nach neuem Tunnel, Kartenübernahme und 15 s Wartezeit bestätigte der Testkanal dieselbe Host-Mission mit zwei Spielern und einem Client. Die Inventare stimmten überein.
+  Runde 2: erneut `1002` und `MainMenu`. Beim Wiederbeitritt stand der neue Tunnel; der Client meldete `DDDynamic_Map` mit null Spielern und endete vor der Kartenübernahme. Der Host blieb in der Mission und meldete während des Beitritts wieder zwei Spieler.
+  Der gesicherte Client-Bericht nennt `EXCEPTION_ACCESS_VIOLATION` beim Lesen von `0x150`, Stackbeginn `0x584539F`, `0x5836C52`, `0x58589B6`, `0x5776944`. Prozesslogs und Dump enthalten weder den Weltleck-Assert noch eine `Old World`-Diagnose. Dieser Absturz beim Beitritt belegt den gemeldeten Absturz beim Verlassen nicht.
+  Der Ablauf brach in Runde 2 ab; Runde 3 entfiel. Bericht, Dump und Logs liegen lokal gesichert. `Stop-Session.ps1` gab die Sperre frei.
 - [Belegt] Beim vollständigen Abbau ohne Netzprofil meldete `Test-ClientKill.ps1` `5003 Connection dropped` nach 10,6 s und die Entfernung des Spielers nach 10,8 s.
   Nach weiteren 15 s war derselbe Host in `DDDynamic_Map` mit einem Spieler und **null Clients**. Erst danach startete `Restart-Instance.ps1 -Brief` einen neuen Client.
   Der neue Client trat derselben Host-Mission bei; der Host meldete wieder zwei Spieler und einen Client.
@@ -86,7 +93,7 @@ Diese Berichte sind kein Nachweis für eine Reproduktion auf Build `26786272`.
   Dazu zeitlich zuordenbare Client- und Host-Logs vom ersten Absturz bis zum Verlassen sowie Mod-Stand, Karte und Beitrittsweg erfassen.
   Alternativ genügt eine aktuelle Reproduktion mit erfasster `Old World`-Diagnose und Referenzkette, um den Referenzbesitzer zu untersuchen.
 - [Belegt] Mit einem Steam-Konto erfordern die regulären Wiederbeitritte eine neu erstellte Lobby. Für eine getrennte Gegenprobe in derselben Steam-Lobby braucht es zwei Konten.
-  Weitere lokale Läufe mit hartem Prozessende bilden den Spielzustand nach dem ursprünglich gemeldeten Absturz nicht nach.
+  Nach dem Abbruch des Internet-Laufs folgt keine weitere gleichartige lokale Wiederholung. Der gesicherte Beitrittsabsturz ersetzt die fehlende Evidenz zum regulären Verlassen nicht.
 
 ## Abnahme
 
