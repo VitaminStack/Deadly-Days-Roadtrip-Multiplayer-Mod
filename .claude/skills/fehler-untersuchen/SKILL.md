@@ -14,4 +14,4 @@ description: Use when investigating a crash or wrong behaviour of a task in this
 6. Nach jedem Schritt „Nächster Schritt“ in der Fallakte ersetzen, nicht anhängen.
 7. Abnahme erfüllt: Themen-Datei auf den neuen Ist-Zustand bringen, Fallakte löschen, Messungen in die PR-Beschreibung. Der Merge schließt das Issue.
    Fehlt nur noch die Prüfung zu zweit oder im Spiel: Label `spieltest-offen` am Issue lassen oder setzen (`gh issue edit <nr> --add-label spieltest-offen`).
-8. Andere Fehler, die dabei auffallen: klein und in Dateien des PRs gleich beheben, sonst `py tools/tasks.py fund ...` (siehe `docs/PROZESS.md`, Abschnitt „Funde“).
+8. Andere Fehler, die dabei auffallen: auf dem Branch mitbeheben; geht das nicht, `py tools/tasks.py fund ...` (siehe `docs/PROZESS.md`, Abschnitt „Funde“).

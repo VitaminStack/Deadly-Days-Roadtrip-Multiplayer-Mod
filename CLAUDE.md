@@ -15,7 +15,7 @@ Das Archiv ist Geschichte, nicht Ist-Zustand.
 ## Fokus
 
 Alle Phasen sind abgeschlossen; Issues hängen nicht voneinander ab. Probleme, die den Run zu zweit stören, vor Verbesserungen.
-Funde gehen nie verloren: klein und in Dateien des PRs gleich mitbeheben, sonst sofort selbst ein Issue mit `py tools/tasks.py fund` anlegen, ohne Rückfrage ([E-15](docs/ENTSCHEIDUNGEN.md#e-15-aufgaben-als-issues-funde-als-issue)).
+Funde sofort auf dem eigenen Branch mitbeheben, auch mit anderer Ursache; geht das nicht (zu groß, zentrale Datei), sofort selbst ein Issue mit `py tools/tasks.py fund` anlegen, ohne Rückfrage ([E-15](docs/ENTSCHEIDUNGEN.md#e-15-aufgaben-als-issues-funde-als-issue)).
 Einzelheiten: [Fokus](docs/PROZESS.md#fokus), [Funde](docs/PROZESS.md#funde).
 
 ## Architektur: lokal zuerst, minimal synchronisieren

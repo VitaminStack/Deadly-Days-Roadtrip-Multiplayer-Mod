@@ -23,7 +23,7 @@ Die Bereiche zeigen, welche Ordner zusammengehören. Feste Personen je Bereich u
 ## Ablauf
 
 1. [Aufgabe reservieren](#aufgaben-reservieren), damit niemand doppelt arbeitet.
-2. Branch von aktuellem `main` erstellen. Bei reservierten Aufgaben ist das `task/<kennung>`.
+2. Branch von aktuellem `main` erstellen. Bei reservierten Aufgaben ist das `task/<nr>-<kennung>`.
 3. Klein arbeiten und oft pushen.
 4. Pull Request öffnen und ein Review einholen.
 5. Per Squash mergen und den Branch löschen.
@@ -51,8 +51,7 @@ Die Schritte stehen in [Abschluss](docs/PROZESS.md#abschluss). Kurz:
 ### Branches
 
 ```text
-task/<kennung>                          task/inventar
-task/<kennung>/<rolle>                  task/tunnel-p2p/host (nur Aufgaben „zu zweit“)
+task/<nr>-<kennung>                     task/373-opt-waffen-hover (schließt Issue 373 beim Merge)
 feature/<bereich>-<kurzbeschreibung>    feature/net-steam-lobby
 fix/<bereich>-<kurzbeschreibung>        fix/core-hook-crash
 research/<thema>                        research/spike-listen-server

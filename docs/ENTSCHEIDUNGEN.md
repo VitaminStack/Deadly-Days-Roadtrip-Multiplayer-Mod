@@ -85,6 +85,7 @@ Eine neue Entscheidung bekommt die nächste freie Nummer; ersetzt sie eine älte
 
 ## E-14: Funde sofort mitbeheben
 
+- **Ergänzt** durch [E-15](#e-15-aufgaben-als-issues-funde-als-issue): Was nicht auf dem Branch landen kann, wird ein Issue.
 - **Datum:** 30.11.2026, Anweisung des Nutzers.
 - **Entscheidung:** Fehler, die beim Arbeiten auffallen, behebt der Agent sofort auf dem Branch, auf dem er arbeitet, auch wenn sie eine andere Ursache haben oder zu einer anderen offenen Aufgabe gehören. Neue Kennungen in `TODO.md` legt er nur auf Anweisung des Nutzers an.
 - **Folge:** Ersetzt E-08. Die PR-Beschreibung nennt jeden mitbehobenen Fund; eine offene Zeile mit demselben Fehler wird mit erledigt.
@@ -92,5 +93,5 @@ Eine neue Entscheidung bekommt die nächste freie Nummer; ersetzt sie eine älte
 ## E-15: Aufgaben als Issues, Funde als Issue
 
 - **Datum:** 03.12.2026, Anweisung des Nutzers.
-- **Entscheidung:** Offene Aufgaben sind GitHub Issues statt Zeilen in `TODO.md`; der Branch `task/<nr>-<kennung>` nennt das Issue, und ein Workflow schließt es beim Merge. Das Label `spieltest-offen` hält fest, was im Spiel noch zu bestätigen ist. Einen Fund behebt der Agent im selben PR, wenn er klein ist und in Dateien liegt, die der PR ohnehin ändert; sonst legt er sofort selbst ein Issue mit Label `fund` an, ohne Anweisung.
-- **Folge:** Ersetzt E-14 und die Regel „neue Kennungen nur auf Anweisung“. `TODO.md`, `task_status.py`, `tasks.py done` und `tasks.py tests` entfallen; `docs/ERLEDIGT.md` bleibt als Geschichte bis zum 03.12.2026 stehen. Ablauf: [Prozess](PROZESS.md#funde).
+- **Entscheidung:** Offene Aufgaben sind GitHub Issues statt Zeilen in `TODO.md`; der Branch `task/<nr>-<kennung>` nennt das Issue, und ein Workflow schließt es beim Merge. Das Label `spieltest-offen` hält fest, was im Spiel noch zu bestätigen ist. Funde behebt der Agent weiter sofort auf dem eigenen Branch (E-14); kann der Fix dort nicht landen, legt er sofort selbst ein Issue mit Label `fund` an, ohne Anweisung.
+- **Folge:** Übernimmt E-14 und ersetzt dessen Regel „neue Kennungen nur auf Anweisung“. `TODO.md`, `task_status.py`, `tasks.py done` und `tasks.py tests` entfallen; `docs/ERLEDIGT.md` bleibt als Geschichte bis zum 03.12.2026 stehen. Ablauf: [Prozess](PROZESS.md#funde).

@@ -15,9 +15,9 @@ Abschließen statt erweitern: Die Liste soll kleiner werden.
 
 Was beim Arbeiten auffällt, geht nie verloren ([E-15](ENTSCHEIDUNGEN.md#e-15-aufgaben-als-issues-funde-als-issue)):
 
-- Klein und in Dateien, die der PR ohnehin ändert: im selben PR beheben und in der PR-Beschreibung nennen. Gehört er zu einem offenen Issue, dort kommentieren; erledigt der PR es ganz, schließt der Mensch es.
+- Standard: sofort auf dem eigenen Branch mitbeheben, auch mit anderer Ursache, und in der PR-Beschreibung nennen. Erledigt der PR damit ein anderes offenes Issue ganz, steht `Closes #<nr>` in der PR-Beschreibung.
 - `Spike.h`, `Main.cpp`, die öffentlichen Schnittstellen in `src/Core` und `src/Net` und das Protokoll ändert nur eine Aufgabe, die dafür da ist. Ein Fund dort wird ein Issue mit `--zentral`.
-- Sonst sofort selbst ein Issue anlegen, ohne Rückfrage: `py tools/tasks.py fund <kennung> "<Titel>" "<Text mit **Fertig, wenn**>" [--problem] [--prio P1] [--spieltest] [--zentral]`.
+- Kann der Fix nicht auf dem Branch landen (zu groß, anderes Thema mit eigenem Spieltest, zentrale Datei), sofort selbst ein Issue anlegen, ohne Rückfrage: `py tools/tasks.py fund <kennung> "<Titel>" "<Text mit **Fertig, wenn**>" [--problem] [--prio P1] [--spieltest] [--zentral]`.
 
 ## Nicht erneut machen
 
