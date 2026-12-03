@@ -121,6 +121,7 @@ Ablauf siehe [Trennen ins Hauptmenü](archive/GAME_ANALYSIS.md#trennen-ins-haupt
 | `UInventoryComponent::EndPlay` | `0x595BBD0` | Vtable `0x94BA3F0` `+0x3F0`, Schleife über `MyItems` ab `0x595C01A` |
 | `UInventoryComponent::RemoveAllItemEffects` | `0x5971BB0` | Exec-Thunk `0x5717A90`, aufgerufen von `LoadMapByInformation` |
 | Zustandsobjekte eines Items durchgehen | `0x5975A40` | Ohne Null-Prüfung, Absturzstelle `0x5975A6A` liest `Item+0x340` |
+| Weltleck-Bericht | `0x15E85B0` | Log-Aufruf `0x15E8AC6` (`0x13FA5E0`) gehookt, Fatal `0x15E8B5C` |
 
 ### Kamera
 

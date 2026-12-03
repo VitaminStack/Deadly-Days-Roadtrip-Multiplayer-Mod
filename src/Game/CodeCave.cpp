@@ -111,6 +111,26 @@ uint8_t* Writer::EmitAbsoluteJump(uintptr_t Target)
     return Start;
 }
 
+uint8_t* EmitStackArgsObserver(Writer& Code, StackArgsObserver Observer, uintptr_t Original)
+{
+    uint8_t* Start = Code.Here();
+    Code.Emit({0x51, 0x52, 0x41, 0x50, 0x41, 0x51});             // push rcx, rdx, r8, r9
+    Code.Emit({0x48, 0x83, 0xEC, 0x28});                         // sub rsp,28h: Schattenraum, rsp wieder auf 16 Byte
+    Code.Emit({0x48, 0x8B, 0x4C, 0x24, 0x70});                   // mov rcx,[rsp+70h]: Argument 5 (beim Eintritt rsp+28h)
+    Code.Emit({0x48, 0x8B, 0x54, 0x24, 0x78});                   // mov rdx,[rsp+78h]: Argument 6
+    Code.Emit({0x4C, 0x8B, 0x84, 0x24, 0x80, 0x00, 0x00, 0x00}); // mov r8,[rsp+80h]: Argument 7
+    Code.Emit({0x48, 0xB8});                                     // mov rax,Observer
+    const auto Address = reinterpret_cast<uintptr_t>(Observer);
+    Code.Emit({static_cast<uint8_t>(Address), static_cast<uint8_t>(Address >> 8), static_cast<uint8_t>(Address >> 16),
+               static_cast<uint8_t>(Address >> 24), static_cast<uint8_t>(Address >> 32), static_cast<uint8_t>(Address >> 40),
+               static_cast<uint8_t>(Address >> 48), static_cast<uint8_t>(Address >> 56)});
+    Code.Emit({0xFF, 0xD0});                                     // call rax
+    Code.Emit({0x48, 0x83, 0xC4, 0x28});                         // add rsp,28h
+    Code.Emit({0x41, 0x59, 0x41, 0x58, 0x5A, 0x59});             // pop r9, r8, rdx, rcx
+    Code.EmitAbsoluteJump(Original);
+    return Code.Failed() ? nullptr : Start;
+}
+
 bool Expect(uintptr_t Site, std::initializer_list<uint8_t> Bytes, std::string_view Where)
 {
     std::vector<uint8_t> Actual(Bytes.size());
