@@ -107,3 +107,12 @@ TEST_CASE("wiedereintritt-airdrop-pause: wer waehrend einer offenen Auswahl verb
     CHECK(Game::SessionAtConnect(false, 7) == 0);
     CHECK(Game::SessionAtConnect(true, 7) == 7);
 }
+
+TEST_CASE("Airdrop: Wiedereinsteiger darf bestaetigen, ohne den Host aufzuhalten")
+{
+    CHECK(Game::ReleaseAirdropConfirm(false, true, true));
+    CHECK_FALSE(Game::ReleaseAirdropConfirm(false, true, false));
+    CHECK_FALSE(Game::ReleaseAirdropConfirm(false, false, true));
+    CHECK(Game::ReleaseAirdropConfirm(true, false, true));
+    CHECK_FALSE(Game::ReleaseAirdropConfirm(true, false, false));
+}

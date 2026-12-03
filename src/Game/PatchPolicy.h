@@ -787,6 +787,15 @@ constexpr bool PanelMayRebuild(uintptr_t Panel, uintptr_t Inventory)
     return Panel != 0 && Inventory != 0;
 }
 
+enum class PanelRewardStep { Discard, Wait, Replay };
+
+constexpr PanelRewardStep HeldPanelRewardStep(bool PanelLive, bool ItemsLive, uintptr_t HeldWorld, uintptr_t World, bool InventoryReady)
+{
+    if (!MayReplayHeldConfirm(PanelLive, HeldWorld, World) || !ItemsLive)
+        return PanelRewardStep::Discard;
+    return InventoryReady ? PanelRewardStep::Replay : PanelRewardStep::Wait;
+}
+
 // airdrop-rucksack-absturz: InventoryPanel.SnapRepresentationToTile (0x5A9AB50) castet den Slot der Anzeige auf CanvasPanelSlot
 // und schreibt ohne Prüfung hinein; hängt die Anzeige in einem Slot einer anderen Klasse (etwa der Reserve, VerticalBox), liest es bei
 // 0x80. Die Mod richtet darum nur Anzeigen aus, deren Slot im Rucksack-Container (GetBackpackContainer) hängt.
