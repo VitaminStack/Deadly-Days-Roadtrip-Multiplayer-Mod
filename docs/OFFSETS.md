@@ -854,8 +854,8 @@ Build `26786272`, Reflexion zur Laufzeit (nur gelesen) und Disassembly, siehe
 
 ## Waffensounds (`opt-waffen-sound`)
 
-Build `26495302`, SDK und Disassembly, siehe [Waffensounds beim Client](archive/GAME_ANALYSIS.md#waffensounds-beim-client-opt-waffen-sound).
-Die Mod hängt nur am Event-Wrapper von `PlayReloadSound` (Host), sonst nutzt sie die Felder und reflektierten Funktionen.
+Build `26495302`, siehe [Waffensounds beim Client](archive/GAME_ANALYSIS.md#waffensounds-beim-client-opt-waffen-sound).
+Hooks: `PlayReloadSound` (Host), `TriggerWeaponShotFX`; sonst Felder und Reflexion.
 
 | Stelle | Wert |
 |---|---|
@@ -865,7 +865,7 @@ Die Mod hängt nur am Event-Wrapper von `PlayReloadSound` (Host), sonst nutzt si
 | `AHands::FireIfPossible` | `0x59278C0(Hands)`, Thunk `0x570D150`; startet bei `0x5927FE0` den Schusssound über `0x47B98D0` |
 | `AHands::PlayReloadSound` (Event-Wrapper) | `0x5707870(Hands, Override)`, Prolog `48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B FA`; ohne Blueprint-Überschreibung `jmp [vtable+0x740]`, sonst `ProcessEvent`; Aufrufer `0x5A45F5C` (Nachladen der Waffeninstanz, `WeaponData+0xC0` als Override) |
 | `AHands::PlayReloadSound_Implementation` | `0x5939AA0(Hands, Override)`, vfunc `+0x740`, Thunk `0x5666D80`; `Override`, sonst `DefaultReloadSound`, am Ort der Root-Komponente |
-| `AWeapon::TriggerWeaponShotFX_Implementation` | `0x5B1C760(Weapon)`, vfunc `+0x738` (`BP_Pistol_C`), Thunk `0x5667BE0`; Multicast, unzuverlässig |
+| `AWeapon::TriggerWeaponShotFX_Implementation` | `0x5B1C760(Weapon)`, vfunc `+0x738` (`BP_Pistol_C`), Thunk `0x5667BE0`; Multicast; `26786272`: `0x5B22250`, gehookt, liest `MuzzlePosition` ungeprüft |
 | `UFMODBlueprintStatics::PlayEventAtLocation` | nativ `0x47B98D0(WorldContext, Event, const FTransform*, bAutoPlay)`; Parameter der UFunction 0x80 Byte, `Location` `0x10`, `bAutoPlay` `0x70`, Rückgabe `0x78` |
 
 ## Item-Fähigkeiten (`client-items-wirkung`)

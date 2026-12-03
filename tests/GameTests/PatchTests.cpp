@@ -1619,3 +1619,13 @@ TEST_CASE("airdrop-auswahl-je-spieler: eigener Seed je Client, fest je Peer, nie
     CHECK(ClientRewardSeed(5, A) != ClientRewardSeed(5, B));
     CHECK(ClientRewardSeed(-1, 100002) != -1); // Überlauf ohne undefiniertes Verhalten
 }
+
+TEST_CASE("wiedereintritt-airdrop-pause: Muendungsfeuer einer Waffe ohne MuzzlePosition laeuft nicht (Absturz 0x5b223c8)")
+{
+    using Game::Patches::WeaponShotFxMayRun;
+    CHECK(WeaponShotFxMayRun(true, 0x1000));
+    // Ein Waffen-Actor ohne BeginPlay (Client ohne GameState) bekommt den Multicast, MuzzlePosition ist noch leer.
+    CHECK_FALSE(WeaponShotFxMayRun(true, 0));
+    // Feld nicht aufloesbar: das Spiel entscheidet wie ohne Mod.
+    CHECK(WeaponShotFxMayRun(false, 0));
+}
