@@ -2116,11 +2116,15 @@ std::optional<Offer> ReadOffer(uint64_t Peer)
     Result.Choices = ChoicesFor(Peer);
     Result.ClientClaimed = Picked(Peer);
     Result.HostClaimed = false;
-    // bestaetigen-alle: Der Client löst sein Bestätigen erst aus, wenn der Host und alle anderen Clients bereit sind.
+    // Ein Wiedereinsteiger hält den Host nicht auf. Sind die anderen Teilnehmer bereit, darf er in der
+    // noch offenen Auswahl bestätigen, auch wenn der Host keinen zurückgehaltenen Klick hat.
     const auto Seated = SeatedClients();
-    Result.HostWaiting = Host.HeldPanel != 0 && std::all_of(Seated.begin(), Seated.end(), [&](uint64_t Other) {
-                             return Other == Peer || Settled(Other, RevisionFor(Other));
-                         });
+    const auto Joined = JoinedInSession.find(Peer);
+    const bool JoinedDuringChoice = Joined != JoinedInSession.end() && Joined->second == Host.Session;
+    const bool OtherClientsSettled = std::all_of(Seated.begin(), Seated.end(), [&](uint64_t Other) {
+        return Other == Peer || Settled(Other, RevisionFor(Other));
+    });
+    Result.HostWaiting = ::Game::ReleaseAirdropConfirm(Host.HeldPanel != 0, JoinedDuringChoice, OtherClientsSettled);
     const auto It = Host.Clients.find(Peer);
     Result.ClientReady = It != Host.Clients.end() && It->second.Ready && It->second.ReadyRevision == Result.Revision;
     return Result;

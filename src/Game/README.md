@@ -148,8 +148,9 @@ normalen Einzelspieler-Panel.
 - **Host:** `RewardChest.OpenAirdropChoices` gibt eine vom Remote-Spieler geöffnete Kiste an die Figur des Hosts (`RewardCharacter`).
   Der Hook auf `InventoryComponent.SetRewardItems` liest die Choices mit, `RewardSync` schickt sie als Sitzungsbild, bei
   Level-up-Kisten je Client eigene (`SeatFor`). Drückt der Host
-  „Bestätigen“, hält der Hook auf `InventoryPanel.HandleConfirmButton` das Bestätigen zurück, bis jeder Client mit zugeordnetem Controller gewählt hat. Die Wahl eines
-  Clients kommt seit `inventar-lokal` als Teil eines Inventar-Edits (`0x303`), siehe [Inventar lokal bearbeiten](#inventar-lokal-bearbeiten).
+  „Bestätigen“, hält der Hook auf `InventoryPanel.HandleConfirmButton` das Bestätigen zurück, bis die regulären Teilnehmer gewählt haben.
+  Wer während der offenen Auswahl wieder eintritt, hält den Host nicht auf und kann bestätigen, solange die Auswahl offen ist und die
+  regulären Teilnehmer fertig sind. Die Client-Wahl kommt als Inventar-Edit (`0x303`), siehe [Inventar lokal bearbeiten](#inventar-lokal-bearbeiten).
 - **Client:** Die Mod legt lokale Anzeige-Instanzen über den nativen `CreateItemInstance` an (die UFunction ist `BlueprintAuthorityOnly`,
   über `ProcessEvent` liefert sie beim Client nichts) und öffnet das native Panel mit `SetRewardItems`. Solange es offen ist, laufen
   Inventar-RPCs lokal, siehe [Inventar lokal bearbeiten](#inventar-lokal-bearbeiten).

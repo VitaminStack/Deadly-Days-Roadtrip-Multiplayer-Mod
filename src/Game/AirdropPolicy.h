@@ -70,6 +70,11 @@ constexpr bool SeatInChoice(bool HasController, uint64_t JoinedInSession, uint64
     return HasController && (JoinedInSession == 0 || JoinedInSession != OpenSession);
 }
 
+constexpr bool ReleaseAirdropConfirm(bool HostHeld, bool JoinedDuringChoice, bool OtherClientsSettled)
+{
+    return OtherClientsSettled && (HostHeld || JoinedDuringChoice);
+}
+
 // opt-airdrop-sound: Landesound der Kiste beim Client. Der Blueprint des Hosts spielt `PlaceAirdrop` 2,5 s nach dem Erscheinen
 // der Kiste (gemessen, 2,0 s bevor sie bereit ist), aus einer verzögerten Fortsetzung nach StartFallDown, die beim Client nie
 // läuft. Der Client leitet den Zeitpunkt aus dem ab, was er schon bekommt: der Position der Fallanimation des Hosts.

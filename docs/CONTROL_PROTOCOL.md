@@ -565,9 +565,9 @@ gemeldeter Slot beim Client als verbraucht, damit ein älterer Stand ihn nicht z
 Aufgabe `vier-spieler`, Überblick in [Bis zu vier Spieler](MEHR_SPIELER.md). Der Host lässt bis zu drei Clients zu und führt jede
 Familie mit Zustand je Peer. Die Formate der Inventar-Nachrichten bleiben, ihre Bits gelten je Empfänger:
 
-- `0x300` Bit 0 und 3 betreffen den empfangenden Client. Bit 2 „Host wartet“ heißt: Der Host ist bereit, und jeder andere Client, der
-  einer Figur zugeordnet ist, hat gewählt oder ist für diese Revision bereit. Erst dann löst der Client sein Bestätigen aus. Der Host
-  holt sein Bestätigen nach, wenn jeder zugeordnete Client gewählt hat oder keiner mehr verbunden ist.
+- `0x300` Bit 0 und 3 betreffen den empfangenden Client. Bit 2 gibt dessen Bestätigung frei, sobald alle anderen regulären
+  Teilnehmer gewählt haben oder für diese Revision bereit sind und der Host bereit ist. Wer während der offenen Auswahl
+  verbunden hat, braucht für seine Bestätigung kein Bereit des Hosts. Der Host wartet nur auf reguläre Teilnehmer.
 - `0x307` Bit 1 betrifft den empfangenden Client. Bit 0 „Host bereit“ heißt: Der Host hat bestätigt, und kein anderer Client im
   Lager dieses Rundenendes wartet noch.
 - `0x800` wechselt auf eine Liste mit Spielerkennung, siehe [Belegte Nachrichtentypen](#belegte-nachrichtentypen) und
