@@ -13,18 +13,22 @@
 #include <format>
 #include <functional>
 #include <optional>
+#include <random>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
 #include "Core/Log.h"
 #include "Game/BusFloorPolicy.h"
+#include "Game/JoinSpotPolicy.h"
+#include "Game/MapAdapter.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchPolicy.h"
 #include "Game/PatchRuntime.h"
 #include "Game/PauseAdapter.h"
+#include "Game/RemotePlayers.h"
 #include "Game/Reflection.h"
 #include "Game/WorldAdapter.h"
 
@@ -526,6 +530,173 @@ bool Decide(const Floor& F, ULONGLONG Now)
     }
     return false;
 }
+
+// ---- Beitritt in die laufende Mission (hotjoin-spawn-host) ----
+
+constexpr Reflection::FieldSpec ControllerPawnField{"/Script/Engine", "Controller", "Pawn", "ObjectProperty", 8};
+
+// Navigationssystem des Spiels über seine Blueprint-Funktionen. Fehlt es oder hat die Karte kein Navmesh, sucht der Host nur über den
+// Boden.
+struct NavLayout
+{
+    uintptr_t Defaults = 0, Project = 0, Raycast = 0;
+    int32_t ProjectContext = 0, ProjectPoint = 0, ProjectOut = 0, ProjectExtent = 0, ProjectReturn = 0;
+    int32_t RayContext = 0, RayStart = 0, RayEnd = 0, RayReturn = 0;
+};
+
+const std::optional<NavLayout>& Navigation()
+{
+    static std::optional<NavLayout> Layout;
+    static bool Tried = false;
+    if (Tried)
+        return Layout;
+    NavLayout L;
+    L.Defaults = Objects::FindNamed("Default__NavigationSystemV1");
+    L.Project = Reflection::Function("/Script/NavigationSystem", "NavigationSystemV1", "K2_ProjectPointToNavigation");
+    L.Raycast = Reflection::Function("/Script/NavigationSystem", "NavigationSystemV1", "NavigationRaycast");
+    Tried = true; // das Modul lädt mit der Engine, ein zweiter Versuch fände nichts Neues
+    if (!L.Defaults || !L.Project || !L.Raycast)
+    {
+        Core::Log::Warn("Beitritt: Navigationssystem nicht gefunden, Platz nur über den Boden");
+        return Layout;
+    }
+    const auto Param = [](uintptr_t Function, std::string_view Name, std::string_view Type, int32_t Size)
+    { return Reflection::Parameter(Function, {"", "", Name, Type, Size}); };
+    const auto PContext = Param(L.Project, "WorldContextObject", "ObjectProperty", 8);
+    const auto PPoint = Param(L.Project, "Point", "StructProperty", 24);
+    const auto POut = Param(L.Project, "ProjectedLocation", "StructProperty", 24);
+    const auto PExtent = Param(L.Project, "QueryExtent", "StructProperty", 24);
+    const auto PReturn = Param(L.Project, "ReturnValue", "BoolProperty", 1);
+    const auto RContext = Param(L.Raycast, "WorldContextObject", "ObjectProperty", 8);
+    const auto RStart = Param(L.Raycast, "RayStart", "StructProperty", 24);
+    const auto REnd = Param(L.Raycast, "RayEnd", "StructProperty", 24);
+    const auto RReturn = Param(L.Raycast, "ReturnValue", "BoolProperty", 1);
+    if (!PContext || !PPoint || !POut || !PExtent || !PReturn || !RContext || !RStart || !REnd || !RReturn ||
+        ParamsSize(L.Project) > static_cast<int32_t>(ParamsCapacity) || ParamsSize(L.Raycast) > static_cast<int32_t>(ParamsCapacity))
+    {
+        Core::Log::Warn("Beitritt: Navigationssystem ohne passendes Layout, Platz nur über den Boden");
+        return Layout;
+    }
+    L.ProjectContext = PContext->Offset, L.ProjectPoint = PPoint->Offset, L.ProjectOut = POut->Offset, L.ProjectExtent = PExtent->Offset;
+    L.ProjectReturn = PReturn->Offset;
+    L.RayContext = RContext->Offset, L.RayStart = RStart->Offset, L.RayEnd = REnd->Offset, L.RayReturn = RReturn->Offset;
+    Layout = L;
+    return Layout;
+}
+
+std::optional<Vector> ProjectToNav(const NavLayout& L, uintptr_t Context, const Vector& Point)
+{
+    Params P;
+    P.Set(L.ProjectContext, Context);
+    P.Set(L.ProjectPoint, Point);
+    P.Set(L.ProjectExtent, Vector{60, 60, 300});
+    Objects::ProcessEvent(L.Defaults, L.Project, P.Bytes.data());
+    return P.Get<uint8_t>(L.ProjectReturn) ? std::optional<Vector>(P.Get<Vector>(L.ProjectOut)) : std::nullopt;
+}
+
+// Wahr, wenn zwischen den Punkten auf dem Navmesh ein Hindernis liegt.
+bool NavBlocked(const NavLayout& L, uintptr_t Context, const Vector& From, const Vector& To)
+{
+    Params P;
+    P.Set(L.RayContext, Context);
+    P.Set(L.RayStart, From);
+    P.Set(L.RayEnd, To);
+    Objects::ProcessEvent(L.Defaults, L.Raycast, P.Bytes.data());
+    return P.Get<uint8_t>(L.RayReturn) != 0;
+}
+
+// Host: freier Platz mit Boden neben der eigenen Figur, Kapselmitte knapp über dem Boden. Ohne Treffer der Ort der Host-Figur selbst,
+// dort steht sie gerade.
+std::optional<Vector> FindJoinSpot(uintptr_t HostFigure, std::string& How)
+{
+    const auto At = ActorLocation(HostFigure);
+    const uintptr_t Movement = MovementOf(HostFigure);
+    const auto Half = HalfHeightOf(HostFigure);
+    if (!At || !Movement || !Half)
+        return std::nullopt;
+    const auto& Nav = Navigation();
+    const auto HostNav = Nav ? ProjectToNav(*Nav, HostFigure, *At) : std::nullopt;
+    for (int Index = 0; Index < JoinRingCandidates; ++Index)
+    {
+        const JoinPoint C = JoinCandidate({At->X, At->Y, At->Z}, Index);
+        Vector Probe{C.X, C.Y, At->Z};
+        if (HostNav)
+        {
+            const auto OnNav = ProjectToNav(*Nav, HostFigure, Probe);
+            if (!OnNav || NavBlocked(*Nav, HostFigure, *HostNav, *OnNav))
+                continue;
+            Probe.X = OnNav->X, Probe.Y = OnNav->Y;
+        }
+        const Floor F = ProbeFloor(Movement, Probe);
+        if (!JoinFloorUsable(F.Hit, At->Z, F.ImpactZ))
+            continue;
+        How = std::format("{}Platz {}, Boden bei Z {:.0f} ({})", HostNav ? "Navmesh, " : "ohne Navmesh, ", Index, F.ImpactZ, OwnerText(F.Component));
+        return Vector{Probe.X, Probe.Y, BusStandZ(F.ImpactZ, *Half)};
+    }
+    How = HostNav ? "kein freier Platz im Kreis, Ort der Host-Figur" : "ohne Navmesh kein Platz mit Boden, Ort der Host-Figur";
+    return *At;
+}
+
+// Host: je Beitritt der Remote-Controller, die Karte und seit wann.
+struct HostJoin
+{
+    Objects::Ref Controller;
+    uint64_t Id = 0, MapId = 0;
+    uintptr_t World = 0;
+    ULONGLONG Since = 0;
+};
+std::vector<HostJoin> HostJoins;
+
+// Client: neuester Platz des Hosts und der zuletzt angewandte.
+struct
+{
+    std::optional<Map::JoinSpot> Received;
+    uint64_t Applied = 0;
+} ClientJoin;
+
+bool ClientJoinPending()
+{
+    return ClientJoin.Received &&
+           JoinSpotForMap(ClientJoin.Received->Id, ClientJoin.Received->MapId, ClientUsedMapId(), ClientJoin.Applied);
+}
+
+double Distance(const Vector& A, const Vector& B)
+{
+    return std::sqrt((A.X - B.X) * (A.X - B.X) + (A.Y - B.Y) * (A.Y - B.Y) + (A.Z - B.Z) * (A.Z - B.Z));
+}
+
+// Client: Figur an den Platz des Hosts setzen und dort halten, bis die Weltzeit läuft und Boden da ist. Halten, Loslassen und
+// Auffangen laufen wie am Busplatz, nur mit dem Platz als Busort.
+void ApplyJoinSpot(const Map::JoinSpot& Spot)
+{
+    ClientJoin.Applied = Spot.Id;
+    const uintptr_t Figure = OwnFigure(NetRole::Client);
+    const uintptr_t Movement = MovementOf(Figure);
+    const auto From = ActorLocation(Figure);
+    if (!Figure || !Movement || !From)
+    {
+        Core::Log::Warn("Beitritt: Platz des Hosts da, aber keine eigene Figur, sie bleibt, wo die Erzeugung sie hingesetzt hat");
+        return;
+    }
+    const Vector To{static_cast<double>(Spot.X), static_cast<double>(Spot.Y), static_cast<double>(Spot.Z)};
+    const ULONGLONG Now = GetTickCount64();
+    Bus = {};
+    Bus.World = CurrentWorld();
+    Bus.Figure = Objects::RefTo(Figure);
+    Bus.Movement = Movement;
+    Bus.Bus = To;
+    Bus.Since = Now;
+    Bus.SinceRun = Clock.Advance(Now, !WorldRunning());
+    Bus.Catches = 0;
+    Bus.Tracing = true;
+    Bus.Deciding = true;
+    Bus.Holding = true; // ein Frame gehalten, damit Loslassen die Figur über den Boden setzt
+    SetMode(Movement, ModeNone);
+    StopFigure(Movement);
+    Teleport(Figure, To);
+    Core::Log::Info("Beitritt: eigene Figur von ({:.0f}, {:.0f}, {:.0f}) neben den Host nach ({}, {}, {}) gesetzt, {:.0f} Einheiten", From->X,
+                    From->Y, From->Z, Spot.X, Spot.Y, Spot.Z, Distance(*From, To));
+}
 }
 
 void NoteBusKeep(const uintptr_t* Keep, int32_t Num, bool GameState)
@@ -642,6 +813,26 @@ void NoteBusClearEnd()
     LevelBefore.clear();
 }
 
+void NoteRemoteRegistration(uintptr_t Controller)
+{
+    const auto Age = HostMapAgeMs();
+    const auto Current = Map::CurrentHostMap();
+    if (!HotJoinRegistration(true, Age && Current, Age.value_or(0)))
+        return;
+    std::erase_if(HostJoins, [](const HostJoin& J) { return J.World != CurrentWorld() || !Objects::IsLive(J.Controller); });
+    for (const HostJoin& J : HostJoins)
+        if (J.Controller.Object == Controller)
+            return;
+    std::random_device Random;
+    HostJoins.push_back({Objects::RefTo(Controller), ((uint64_t(Random()) << 32) | Random()) | 1, Current->Id, CurrentWorld(), GetTickCount64()});
+    Core::Log::Info("Beitritt: Remote-Controller {} s nach der eigenen Karte registriert, Client tritt der laufenden Mission bei", *Age / 1000);
+}
+
+bool SkipBusClearForJoin()
+{
+    return CurrentRole() == NetRole::Client && ClientJoinPending();
+}
+
 void TickBusFloor(NetRole Role)
 {
     if (Role == NetRole::Standalone)
@@ -650,6 +841,9 @@ void TickBusFloor(NetRole Role)
     const uint64_t Run = Clock.Advance(Now, !WorldRunning());
     if (Role == NetRole::Client)
         TickFloorDelay();
+    // hotjoin-spawn-host: Platz des Hosts erst nach der eigenen Erzeugung, sonst setzt der Busplatz die Figur wieder an den Bus.
+    if (Role == NetRole::Client && ClientJoinPending() && ClientMapReady())
+        ApplyJoinSpot(*ClientJoin.Received);
     if (!Bus.Tracing && !Bus.Deciding)
         return;
     if (Bus.World != CurrentWorld() || !Objects::IsLive(Bus.Figure))
@@ -686,5 +880,63 @@ void TickBusFloor(NetRole Role)
                         VelocityOf(Bus.Movement).Z, FloorText(F), Bus.Deciding ? ", gehalten" : "");
     if (Over)
         Bus.Tracing = false;
+}
+}
+
+namespace Game::Map
+{
+std::optional<JoinSpot> HostJoinSpot(uint64_t Peer)
+{
+    using namespace Patches;
+    if (CurrentRole() != NetRole::Host)
+    {
+        HostJoins.clear();
+        return std::nullopt;
+    }
+    std::erase_if(HostJoins, [](const HostJoin& J) { return J.World != CurrentWorld() || !Objects::IsLive(J.Controller); });
+    const uintptr_t Controller = Game::PeerController(Peer);
+    const auto Found = std::find_if(HostJoins.begin(), HostJoins.end(), [Controller](const HostJoin& J) { return Controller && J.Controller.Object == Controller; });
+    if (Found == HostJoins.end())
+        return std::nullopt;
+    const ULONGLONG Now = GetTickCount64();
+    const uintptr_t HostFigure = OwnFigure(NetRole::Host);
+    const auto HostAt = ActorLocation(HostFigure);
+    const auto PawnField = Reflection::Property(ControllerPawnField);
+    const uintptr_t ClientFigure = PawnField ? Memory::ReadPointer(Controller + PawnField->Offset).value_or(0) : 0;
+    const auto ClientAt = ClientFigure ? ActorLocation(ClientFigure) : std::nullopt;
+    const double Apart = HostAt && ClientAt ? Distance(*HostAt, *ClientAt) : 0;
+    switch (NextJoinStep(Now - Found->Since, HostAt && ClientAt, Apart))
+    {
+    case JoinStep::Arrived:
+        Core::Log::Info("Beitritt: Client-Figur steht nach {} s bei der Host-Figur ({:.0f} Einheiten)", (Now - Found->Since) / 1000, Apart);
+        HostJoins.erase(Found);
+        return std::nullopt;
+    case JoinStep::GiveUp:
+        Core::Log::Warn("Beitritt: Client-Figur nach {} s nicht bei der Host-Figur ({:.0f} Einheiten), Host schickt keinen Platz mehr",
+                        JoinGiveUpMs / 1000, Apart);
+        HostJoins.erase(Found);
+        return std::nullopt;
+    case JoinStep::Send:
+        break;
+    }
+    std::string How;
+    const auto Spot = HostFigure ? FindJoinSpot(HostFigure, How) : std::nullopt;
+    if (!Spot)
+        return std::nullopt;
+    static uint64_t Logged = 0;
+    if (Logged != Found->Id)
+        Core::Log::Info("Beitritt: Platz neben der Host-Figur bei ({:.0f}, {:.0f}, {:.0f}): {}", Spot->X, Spot->Y, Spot->Z, How);
+    Logged = Found->Id;
+    return JoinSpot{Found->Id, Found->MapId, static_cast<int32_t>(std::lround(Spot->X)), static_cast<int32_t>(std::lround(Spot->Y)),
+                    static_cast<int32_t>(std::lround(Spot->Z))};
+}
+
+void SetHostJoinSpot(std::optional<JoinSpot> Value)
+{
+    using namespace Patches;
+    if (Value && (!ClientJoin.Received || ClientJoin.Received->Id != Value->Id))
+        Core::Log::Info("Beitritt: Host schickt Platz neben seiner Figur ({}, {}, {}) für Karte {}", Value->X, Value->Y, Value->Z,
+                        Value->MapId == ClientUsedMapId() || !ClientUsedMapId() ? "dieser Mission" : "einer anderen Mission");
+    ClientJoin.Received = Value;
 }
 }

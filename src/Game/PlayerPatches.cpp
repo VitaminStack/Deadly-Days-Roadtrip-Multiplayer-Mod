@@ -265,7 +265,11 @@ void __fastcall RegisterControllerHook(uintptr_t GameMode, uintptr_t Controller)
     OriginalRegisterController(GameMode, Controller);
     const uintptr_t World = CurrentWorld();
     if (World && Memory::ReadPointer(World + Offsets::UWorld::AuthorityGameMode).value_or(0) == GameMode)
+    {
         ReconcileSpawnedPlayers(World, "registration");
+        if (CurrentRole() == NetRole::Host && IsCurrentController(Controller) && Memory::ReadPointer(Controller + ControllerNetConnection).value_or(0))
+            NoteRemoteRegistration(Controller);
+    }
 }
 
 // Nach dem Missionswechsel ersetzt der Host die Controller ohne den Registrierungsweg. Die Engine meldet das über
@@ -378,6 +382,14 @@ void __fastcall ClearSpawnAreaHook(const ActorArray* Keep, uintptr_t Context)
     // Boden am Bus vor der Freiräumung prüfen.
     NoteBusPlacement();
     NoteBusFloor(false);
+    // hotjoin-spawn-host: Beim Beitritt in die laufende Mission hat der Host am Bus längst freigeräumt, dort kann jetzt gespielt werden.
+    // Die Figur kommt nach der Erzeugung neben den Host (BusFloorPatches.cpp).
+    if (SkipBusClearForJoin())
+    {
+        Core::Log::Info("Busplatz: Beitritt in die laufende Mission, keine Freiräumung am Bus (Client)");
+        NoteBusFloor(true);
+        return;
+    }
     std::array<uintptr_t, 17> Pawns{};
     size_t PawnCount = 0;
     const uintptr_t States = Memory::ReadPointer(GameState + Offsets::AGameStateBase::PlayerArray).value_or(0);
