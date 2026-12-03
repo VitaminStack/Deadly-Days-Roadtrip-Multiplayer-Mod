@@ -392,7 +392,7 @@ void TickClient(Net::Transport& Transport, std::span<const Net::ControlMessage> 
         if (NowMs() >= R.NextShow && Game::Rewards::ClientMayOpenChoice() && !Game::Rewards::ShowForClient(Offer.Session, Offer.Revision, Offer.Level, Items))
             R.NextShow = NowMs() + 5000;
         SendReady(Transport, Offer);
-        // bestaetigen-alle: erst wenn Host und alle anderen Clients bereit sind (HostWaiting) und das eigene Bereit bestätigt zurückkommt.
+        // Erst bestätigen, wenn der Host die Wahl freigibt (HostWaiting) und das eigene Bereit für diese Revision quittiert.
         if (const auto Own = Game::Rewards::ClientReadyState(); Own && Own->Ready && Own->Session == Offer.Session && Own->Revision == Offer.Revision)
             Game::Rewards::FinishClientIfAllReady(Offer.HostWaiting && Offer.ClientReady);
     }

@@ -17,12 +17,14 @@
 #include <atomic>
 #include <format>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
 #include <unordered_map>
 #include <utility>
 
+#include "Core/Dispatcher.h"
 #include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Core/Version.h"
@@ -48,6 +50,7 @@ namespace
 constexpr uintptr_t SetRewardItems = 0x59808C0;
 constexpr uintptr_t PanelConfirm = 0x5A74D50;
 constexpr uintptr_t PanelSetupInventory = 0x5A941D0;
+constexpr uintptr_t PanelShowRewards = 0x5A96860;
 // InventoryPanel::ForceUpdateFromComponent, nativ (Exec-Thunk 0x570E5B0, sechs direkte Aufrufer). Ruft SetupInventory und liest
 // danach selbst das Inventar des Panels (airdrop-auswahl-absturz).
 constexpr uintptr_t PanelForceUpdate = 0x5A70050;
@@ -133,6 +136,7 @@ using UpgradeFn = uintptr_t(__fastcall*)(uintptr_t, ItemArray*, uintptr_t, uintp
 // UInventoryComponent::HandleItemSold(this, Item), nativ
 using SoldFn = void(__fastcall*)(uintptr_t, uintptr_t);
 SetRewardsFn OriginalSetRewards = nullptr;
+SetRewardsFn OriginalPanelShowRewards = nullptr;
 GenerateChoicesFn OriginalGenerateChoices = nullptr;
 ConfirmFn OriginalConfirm = nullptr;
 ConfirmFn OriginalSetupInventory = nullptr;
@@ -1530,6 +1534,88 @@ void TickHeldPanelInits()
     }
 }
 
+// panel-inventar-absturz: Die native Methode öffnet die Auswahl und liest das Panel-Inventar selbst.
+// Ihr TArray-Argument ist eine vom Aufrufer erzeugte Kopie, deren Speicher die Methode normalerweise freigibt.
+struct HeldPanelReward
+{
+    Objects::Ref Panel;
+    uintptr_t World;
+    NetRole Role;
+    int32_t Level, Capacity;
+    std::unique_ptr<uintptr_t, FreeFn> Data;
+    std::vector<Objects::Ref> Items;
+};
+std::map<uintptr_t, HeldPanelReward> HeldPanelRewards;
+
+void __fastcall PanelShowRewardsHook(uintptr_t Panel, ItemArray* Items, int32_t Level)
+{
+    const bool OnGameThread = Core::GameThread().IsDrainThread();
+    const bool Replaced = OnGameThread && HeldPanelRewards.erase(Panel) != 0;
+    if (Alive(PanelInventoryOf(Panel)))
+    {
+        OriginalPanelShowRewards(Panel, Items, Level);
+        return;
+    }
+
+    const auto Array = Memory::Read<ItemArray>(reinterpret_cast<uintptr_t>(Items));
+    if (!Array)
+        return;
+    std::unique_ptr<uintptr_t, FreeFn> Data(Array->Data, reinterpret_cast<FreeFn>(At(MemoryFree)));
+    if (!OnGameThread || Array->Count < 0 || Array->Count > Array->Max || (Array->Count && !Data))
+        return;
+    const auto PanelRef = Objects::RefTo(Panel);
+    const uintptr_t World = CurrentWorld();
+    if (!PanelRef.Object || !World)
+        return;
+
+    HeldPanelReward Held{PanelRef, World, CurrentRole(), Level, Array->Max, std::move(Data), {}};
+    for (int32_t i = 0; i < Array->Count; ++i)
+    {
+        const auto Item = Objects::RefTo(Pointer(reinterpret_cast<uintptr_t>(Array->Data + i)));
+        if (!Item.Object)
+            return;
+        Held.Items.push_back(Item);
+    }
+    HeldPanelRewards.emplace(Panel, std::move(Held));
+    if (!Replaced)
+        Core::Log::Info("Inventar-Panel: Auswahl von {:#x} wartet auf Inventar (Stufe {})", Panel, Level);
+}
+
+void TickHeldPanelRewards()
+{
+    if (HeldPanelRewards.empty())
+        return;
+    const uintptr_t World = CurrentWorld();
+    const NetRole Role = CurrentRole();
+    for (auto It = HeldPanelRewards.begin(); It != HeldPanelRewards.end();)
+    {
+        auto& Held = It->second;
+        const bool PanelLive = Held.Role == Role && Objects::IsLive(Held.Panel);
+        const bool ItemsLive = std::all_of(Held.Items.begin(), Held.Items.end(), Objects::IsLive);
+        const bool InventoryReady = PanelLive && Held.World == World && Alive(PanelInventoryOf(Held.Panel.Object));
+        switch (HeldPanelRewardStep(PanelLive, ItemsLive, Held.World, World, InventoryReady))
+        {
+        case PanelRewardStep::Discard:
+            It = HeldPanelRewards.erase(It);
+            break;
+        case PanelRewardStep::Wait:
+            ++It;
+            break;
+        case PanelRewardStep::Replay:
+        {
+            const uintptr_t Panel = Held.Panel.Object;
+            const int32_t Level = Held.Level;
+            ItemArray Items{Held.Data.release(), static_cast<int32_t>(Held.Items.size()), Held.Capacity};
+            // Vor dem nativen Aufruf entfernen: Er kann Widget-Ereignisse auslösen.
+            HeldPanelRewards.erase(It);
+            Core::Log::Info("Inventar-Panel: Auswahl von {:#x} nachgeholt (Stufe {})", Panel, Level);
+            OriginalPanelShowRewards(Panel, &Items, Level);
+            return;
+        }
+        }
+    }
+}
+
 bool CheckSetRewards()
 {
     return Code::Expect(At(SetRewardItems), {0x48, 0x89, 0x5C, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24, 0x10}, "InventoryComponent.SetRewardItems");
@@ -1603,6 +1689,20 @@ bool ApplyForceUpdate(Code::Writer&)
     return Core::Hooks::Install(reinterpret_cast<void*>(At(PanelForceUpdate)), reinterpret_cast<void*>(&ForceUpdateHook),
                                 reinterpret_cast<void**>(&OriginalForceUpdate));
 }
+bool CheckPanelShowRewards()
+{
+    return Code::Expect(At(PanelShowRewards), {0x44, 0x89, 0x44, 0x24, 0x18, 0x48, 0x89, 0x54, 0x24, 0x10, 0x55, 0x53, 0x56, 0x57, 0x41, 0x54},
+                        "InventoryPanel: Auswahl") &&
+           Code::Expect(At(PanelShowRewards, 0x583), {0x48, 0x8B, 0x8F, 0x70, 0x03, 0x00, 0x00, 0xE8}, "InventoryPanel: Auswahl liest Inventar") &&
+           Code::Expect(At(PanelShowRewards, 0xD0C), {0x49, 0x8B, 0x4D, 0x00, 0x48, 0x85, 0xC9, 0x74, 0x06}, "InventoryPanel: Auswahl hat eigenes Array") &&
+           ExpectBranch(At(PanelShowRewards, 0xD15), CallRel32, MemoryFree, "InventoryPanel: Auswahl gibt Array frei") &&
+           Code::Expect(At(MemoryFree), {0x48, 0x85, 0xC9, 0x74, 0x2E}, "FMemory::Free");
+}
+bool ApplyPanelShowRewards(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(PanelShowRewards)), reinterpret_cast<void*>(&PanelShowRewardsHook),
+                                reinterpret_cast<void**>(&OriginalPanelShowRewards));
+}
 bool CheckUpgrade()
 {
     return Code::Expect(At(UpgradeItems), {0x48, 0x89, 0x5C, 0x24, 0x08, 0x4C, 0x89, 0x4C, 0x24, 0x20, 0x55, 0x56, 0x57}, "InventoryComponent::UpgradeItems");
@@ -1663,6 +1763,7 @@ constexpr uintptr_t ConfirmSites[] = {MemoryFree, CreateItemInstance, PanelConfi
 constexpr uintptr_t SetupInventorySites[] = {PanelSetupInventory, BuildBagWrapper, CopyBagWrapper, BagArrayResizeGrow, BagsBroadcast, MemoryFree};
 constexpr uintptr_t ForceUpdateSites[] = {PanelForceUpdate};
 constexpr uintptr_t PanelInitSites[] = {PanelInit};
+constexpr uintptr_t PanelShowRewardsSites[] = {MemoryFree, PanelShowRewards};
 const Patch List[] = {
     {"Airdrop-Auswahl: Choices des Hosts mitlesen", CheckSetRewards, ApplySetRewards, SetRewardsSites},
     {"Airdrop-Auswahl: eigene Choices je Client würfeln", CheckGenerateChoices, ApplyGenerateChoices, GenerateChoicesSites},
@@ -1674,6 +1775,7 @@ const Patch List[] = {
     {"Airdrop-Auswahl: Rucksack-Anzeige aus replizierten Feldern aufbauen", CheckSetupInventory, ApplySetupInventory, SetupInventorySites},
     {"Inventar-Panel: Aktualisieren ohne Inventar auslassen", CheckForceUpdate, ApplyForceUpdate, ForceUpdateSites},
     {"Inventar-Panel: Init beim Client erst mit Inventar", CheckPanelInit, ApplyPanelInit, PanelInitSites},
+    {"Inventar-Panel: Auswahl erst mit Inventar öffnen", CheckPanelShowRewards, ApplyPanelShowRewards, PanelShowRewardsSites},
 };
 }
 
@@ -1685,9 +1787,11 @@ std::span<const Patch> RewardPatches()
 // rundenende-1-0-2: Rewards::Tick benutzt TryBuyItem nicht (nur Check, Apply und TryBuyHook). Auf 26669225 fehlte diese Adresse zeitweise;
 // ohne Tick hielt ConfirmHook das Bestätigen des Hosts zurück, und niemand holte es nach: Doppelklick bei jeder Airdrop-Auswahl,
 // am Rundenende blieb das Lager des Hosts offen (Live-Test 16.11.2026).
+// Die Auswahlmethode wird im Tick nur benutzt, wenn ihr Hook zuvor einen Aufruf zurückgehalten hat.
 std::span<const uintptr_t> RewardTickOptionalSites()
 {
-    return TryBuySites;
+    static constexpr uintptr_t Sites[] = {TryBuyItem, PanelShowRewards};
+    return Sites;
 }
 
 // Aus RewardChest.OpenAirdropChoices beim Host: Öffnet die Figur des Remote-Spielers die Kiste, bekommt die Figur des
@@ -2012,11 +2116,15 @@ std::optional<Offer> ReadOffer(uint64_t Peer)
     Result.Choices = ChoicesFor(Peer);
     Result.ClientClaimed = Picked(Peer);
     Result.HostClaimed = false;
-    // bestaetigen-alle: Der Client löst sein Bestätigen erst aus, wenn der Host und alle anderen Clients bereit sind.
+    // Ein Wiedereinsteiger hält den Host nicht auf. Sind die anderen Teilnehmer bereit, darf er in der
+    // noch offenen Auswahl bestätigen, auch wenn der Host keinen zurückgehaltenen Klick hat.
     const auto Seated = SeatedClients();
-    Result.HostWaiting = Host.HeldPanel != 0 && std::all_of(Seated.begin(), Seated.end(), [&](uint64_t Other) {
-                             return Other == Peer || Settled(Other, RevisionFor(Other));
-                         });
+    const auto Joined = JoinedInSession.find(Peer);
+    const bool JoinedDuringChoice = Joined != JoinedInSession.end() && Joined->second == Host.Session;
+    const bool OtherClientsSettled = std::all_of(Seated.begin(), Seated.end(), [&](uint64_t Other) {
+        return Other == Peer || Settled(Other, RevisionFor(Other));
+    });
+    Result.HostWaiting = ::Game::ReleaseAirdropConfirm(Host.HeldPanel != 0, JoinedDuringChoice, OtherClientsSettled);
     const auto It = Host.Clients.find(Peer);
     Result.ClientReady = It != Host.Clients.end() && It->second.Ready && It->second.ReadyRevision == Result.Revision;
     return Result;
@@ -2880,6 +2988,7 @@ void AdvanceQueues()
 void Tick()
 {
     TickHeldPanelInits();
+    TickHeldPanelRewards();
     if (CurrentRole() == NetRole::Client)
     {
         TickStation();
@@ -3002,7 +3111,13 @@ void CloseForClient()
 {
     ClearReadyTint();
     if (!Shown.Items.empty())
+    {
+        std::erase_if(HeldPanelRewards, [](const auto& Entry)
+        {
+            return std::ranges::equal(Entry.second.Items, Shown.Items, {}, &Objects::Ref::Object);
+        });
         Core::Log::Info("Airdrop-Auswahl: Panel beim Client geschlossen, Sitzung {}", Shown.Session);
+    }
     // Eine Bearbeitung aus dem Lager (Aufwertung, werkbank-client) gehört nicht zur Auswahl und endet mit dem Lager.
     if (Game::InventoryEdit::ClientEditing() && !LagerEdit && !Station.Active)
         Game::InventoryEdit::RevertClient("Auswahl geschlossen");
