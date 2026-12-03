@@ -193,3 +193,4 @@
 {0x05B14115, 0, "48 8B 08 48 8B 91 30 03 00 00 48 8B C8 48 83 C4 28 48 FF E2 CC", 0, "PlayerIndexNullSite"}, // PlayerPatches.cpp
 {0x05B15D30, 0, "48 83 EC 28 48 85 C9 74 ?? 48 8B 01 FF 90 70 01 00 00 48 85 C0 74 ?? 48 8B 88 28 02 00 00 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 85 C0 74 ?? 80 B8 80 01 00 00 00 74 ?? 8B 80 84 01 00 00", 0, "GetSharedPlayerCount"}, // CoopScalingPatches.cpp
 {0x05B1B260, 0, "48 89 5C 24 18 48 89 74 24 20 48 89 54 24 10 55 57 41 55", 0, "LoadMapByInformation"}, // RouteMapPatches.cpp
+{0x05B22250, 0, "40 57 48 81 EC A0 00 00 00 48 8B F9 E8 ?? ?? ?? ??", 0, "WeaponShotFx"}, // WeaponSoundPatches.cpp
