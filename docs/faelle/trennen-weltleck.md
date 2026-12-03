@@ -5,7 +5,7 @@
 - [Belegt, historisch] Im Ein-PC-Test auf Build `26187885` führte „Verlassen“ im Overlay des Clients in `DDDynamic_Map` einmal zum Absturz.
   Der zweite Versuch aus derselben Karte stürzte nicht ab ([Testprotokoll](../../src/Net/README.md#im-spiel-05112026)).
 - [Vermutung] Auf Build `26786272` kann ein vorheriger Client-Absturz mit anschließendem Wiederbeitritt den Fehler begünstigen (Nutzerhinweis).
-  Dieselbe laufende Mission vor und nach einem Client-Neustart mit `Test-Rejoin.ps1 -Rounds 3 -SettleSeconds 15` prüfen.
+  Der kontrollierte Client-Neustart im lokalen Test bildet den Prozesswechsel nach, aber keinen vorausgehenden Spielabsturz.
 
 ## Belege
 
@@ -14,6 +14,14 @@
 - [Belegt] Dieselbe Funktion übergibt vorher bei RVA `0x15E8AC6` die Diagnose `Old %s not cleaned up by GC! %s:` an `LogLoad`.
   Direkt vor dem Aufruf stehen Weltname, Kurzdiagnose und formatierte Referenzkette als UTF-16-Zeiger auf dem Stack (`RSP+0x20`, `RSP+0x28`, `RSP+0x30`).
   Die Funktion gibt die temporären Zeichenketten vor dem Assert wieder frei.
+- [Belegt] Lokaler Release-Test am 03.12.2026 auf Build `26786272`: `Start-Session.ps1 -Brief -Mod -Tunnel Lobby -NoSpike`, dann `Run-Route.ps1 -Days 1 -StayLast`.
+  `Test-Rejoin.ps1 -Rounds 3 -SettleSeconds 15` wechselte den Client dreimal von `DDDynamic_Map` ins `MainMenu` und zurück in dieselbe Host-Mission.
+  Nach `Restart-Instance.ps1 -Brief` gelangen mit dem neuen Client-Prozess drei weitere Zyklen in derselben Mission.
+  Der Host blieb derselbe Prozess, der Client übernahm in allen sechs Zyklen denselben Kartenseed, und beide Inventare stimmten nach jedem Zyklus überein.
+  `Collect-Logs.ps1` erfasste drei Mod-Logs, keinen Absturzbericht und kein Absturzereignis.
+- [Belegt] Steam löste beim Verlassen die mit einem Konto geteilte Lobby auf (`The lobby no longer exists, the host closed it`).
+  Die jeweils neu erstellte Lobby ließ den Client in die weiterlaufende Host-Mission zurück.
+  Der lokale Test deckt damit den Client-Weltwechsel ab; der Wiederbeitritt in eine unveränderte Steam-Lobby wurde nicht geprüft.
 
 Historische Vergleichsquellen (kein Nachweis für eine Reproduktion auf Build `26786272`):
 
@@ -36,8 +44,9 @@ Historische Vergleichsquellen (kein Nachweis für eine Reproduktion auf Build `2
 ## Nächster Schritt
 
 - [Vermutung] Die Client-Reproduktion auf `26786272` liefert vor dem Assert die gesuchte Objektkette.
-  Nach Freigabe des Spieltestfensters zwei Instanzen über `Start-Session.ps1 -Brief` starten und `Test-Rejoin.ps1` aus der laufenden Mission ausführen.
-  Bei einem Absturz die `Old World`-Diagnose und die Referenzkette im Client-Minidump suchen oder bei Wiederholung vor der Diagnoseausgabe erfassen.
+  Beim nächsten tatsächlichen Client-Absturz beim Verlassen Build, Mod-Stand, vorausgehenden Absturz, Karte und Beitrittsweg erfassen.
+  Die `Old World`-Diagnose und die Referenzkette im Client-Minidump suchen oder bei Wiederholung vor der Diagnoseausgabe erfassen.
+  Bei Verdacht auf einen Unterschied durch die neu erstellte Lobby gezielt mit zwei Steam-Konten den Wiederbeitritt in dieselbe Lobby prüfen.
 
 ## Abnahme
 
