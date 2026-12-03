@@ -38,6 +38,8 @@ using Patches::At;
 using Patches::CurrentRole;
 
 constexpr uintptr_t TryActivateSlot = 0x5A288B0; // UPowerupSlot::TryActivateSlot(bool FailIfUsingGamepad), Build 26786272
+// Intern: bindet die Power-up-Tasten (Inventar, PlayerController) und löst vorher die alte Bindung (0x5A2C5C0). Build 26786272
+constexpr uintptr_t BindInput = 0x5A18210;
 constexpr uintptr_t ClassDefaultObject = 0x118;  // UClass::ClassDefaultObject, wie ItemAbilityPatches.cpp
 constexpr uintptr_t ActorRole = 0x168;           // AActor.Role, docs/OFFSETS.md
 constexpr uint8_t RoleAutonomousProxy = 2;
@@ -52,10 +54,15 @@ constexpr Reflection::FieldSpec InventoryOwner{Package, "ActivePowerupInventory"
 constexpr Reflection::FieldSpec StateInventory{Package, "DDPlayerState", "ActivePowerupInventory", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec DefinitionAbility{Package, "PowerupDefinition", "PowerupAbility", "ClassProperty", 8};
 constexpr Reflection::FieldSpec ControllerState{"/Script/Engine", "Controller", "PlayerState", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec InventoryBoundInput{Package, "ActivePowerupInventory", "BoundInputComponent", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec ActorOwner{"/Script/Engine", "Actor", "Owner", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec ActorInput{"/Script/Engine", "Actor", "InputComponent", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec AbilityPolicy{"/Script/GameplayAbilities", "GameplayAbility", "NetExecutionPolicy", "ByteProperty", 1};
 
 using SlotFn = void(__fastcall*)(uintptr_t, bool);
 SlotFn OriginalTryActivateSlot = nullptr;
+using BindInputFn = void(__fastcall*)(uintptr_t, uintptr_t);
+bool BindInputReady = false;
 
 // Nur Game Thread.
 std::vector<std::string> ClientActivations;
@@ -120,8 +127,8 @@ uintptr_t InventoryOfController(uintptr_t Controller)
     return Inventory && Patches::IsA(Inventory, "ActivePowerupInventory") ? Inventory : 0;
 }
 
-// Client: Inventar der eigenen Figur, das einzige, dessen Figur hier AutonomousProxy ist.
-uintptr_t OwnInventory()
+// Client: Inventar der eigenen Figur, das einzige, dessen Figur hier AutonomousProxy ist. State erhält dessen PlayerState.
+uintptr_t OwnInventory(uintptr_t* StateOut = nullptr)
 {
     const uintptr_t World = Patches::CurrentWorld();
     const uintptr_t GameState = World ? Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0) : 0;
@@ -133,7 +140,11 @@ uintptr_t OwnInventory()
         const uintptr_t Inventory = State && Patches::IsA(State, "DDPlayerState") ? PointerField(State, StateInventory) : 0;
         const uintptr_t Owner = PointerField(Inventory, InventoryOwner);
         if (Owner && Memory::Read<uint8_t>(Owner + ActorRole).value_or(0) == RoleAutonomousProxy)
+        {
+            if (StateOut)
+                *StateOut = State;
             return Inventory;
+        }
     }
     return 0;
 }
@@ -210,9 +221,23 @@ bool ApplyTryActivateSlot(Code::Writer&)
                                 reinterpret_cast<void**>(&OriginalTryActivateSlot));
 }
 
+bool CheckBindInput()
+{
+    return Code::Expect(At(BindInput), {0x48, 0x85, 0xD2, 0x0F, 0x84}, "ActivePowerupInventory: Tasten binden");
+}
+
+// Ruft die Funktion nur auf, ändert keinen Code. Passt die Signatur nicht, bleibt das Nachbinden aus.
+bool ApplyBindInput(Code::Writer&)
+{
+    BindInputReady = true;
+    return true;
+}
+
 constexpr uintptr_t TryActivateSlotSites[] = {TryActivateSlot};
+constexpr uintptr_t BindInputSites[] = {BindInput};
 const Patches::Patch List[] = {
     {"Power-up-Slots löst der Host aus, für alle Figuren", &CheckTryActivateSlot, &ApplyTryActivateSlot, TryActivateSlotSites},
+    {"Power-up-Tasten beim Client nachbinden", &CheckBindInput, &ApplyBindInput, BindInputSites},
 };
 }
 
@@ -222,6 +247,41 @@ Patch PowerUpSlotPatch()
 {
     return List[0];
 }
+
+Patch PowerUpInputPatch()
+{
+    return List[1];
+}
+}
+
+void BindOwnPowerUpInput()
+{
+    static uint64_t NextCheck = 0;
+    static Objects::Ref Reported;
+    static bool ReportedDone = false;
+    const uint64_t Now = GetTickCount64();
+    if (NativeOnly() || !BindInputReady || Now < NextCheck || CurrentRole() != NetRole::Client)
+        return;
+    NextCheck = Now + PowerUp::BindCheckMs;
+    uintptr_t State = 0;
+    const uintptr_t Inventory = OwnInventory(&State);
+    const uintptr_t Controller = PointerField(State, ActorOwner);
+    const bool OwnsState = Controller && Patches::IsA(Controller, "PlayerController") && PointerField(Controller, ControllerState) == State;
+    const uintptr_t Input = OwnsState ? PointerField(Controller, ActorInput) : 0;
+    const auto BoundField = Reflection::Property(InventoryBoundInput);
+    // Gebunden heißt: an das InputComponent des jetzigen Controllers, nicht an ein altes.
+    const bool Bound = Input && BoundField && Memory::ReadPointer(Inventory + BoundField->Offset).value_or(0) == Input;
+    if (!BoundField || !PowerUp::InputNeedsBinding(NetRole::Client, Inventory != 0, OwnsState, Input != 0, Bound))
+        return;
+    reinterpret_cast<BindInputFn>(At(BindInput))(Inventory, Controller);
+    const bool Done = Memory::ReadPointer(Inventory + BoundField->Offset).value_or(0) == Input;
+    // Je Inventar eine Zeile, bei einem Fehlschlag die erste und danach der Erfolg.
+    const Objects::Ref Current = Objects::RefTo(Inventory);
+    if (Current.Index == Reported.Index && Current.Serial == Reported.Serial && ReportedDone == Done)
+        return;
+    Reported = Current;
+    ReportedDone = Done;
+    Core::Log::Info("Power-up: Tasten beim Client nachgebunden ({}), das Spiel hatte sie nicht gebunden", Done);
 }
 
 std::optional<std::vector<PowerUp::Slot>> ReadPowerUps(uintptr_t Controller)

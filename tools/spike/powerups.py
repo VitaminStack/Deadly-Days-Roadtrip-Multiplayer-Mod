@@ -20,6 +20,7 @@ ATTRACTOR_BUFF = 0xC0                                         # ULootAttractor.R
 ACTOR_HIDDEN = 0x58                                           # AActor.bHidden, Bit 7
 LEVEL_FIELDS = 0xF0                                           # ULevelSystemComponent, zwei int32 vor ExpSubsystem (Stufe, Exp)
 INVENTORY_OWNER, INVENTORY_SLOTS = 0x170, 0x138               # UActivePowerupInventory
+INVENTORY_BOUND, INVENTORY_BINDINGS = 0x178, 0x180            # BoundInputComponent, Zahl der Bindungen bei +8
 SLOT_DEFINITION, SLOT_CONSUMABLE = 0x48, 0x68                 # UPowerupSlot
 DEF_EFFECT, DEF_ABILITY, DEF_AUTO = 0x48, 0x50, 0x59          # UPowerupDefinition
 ABILITY_POLICY = 0x198                                        # UGameplayAbility.NetExecutionPolicy
@@ -100,6 +101,9 @@ def snapshot(pid, defs):
             definition = game.ptr(slot + SLOT_DEFINITION) if slot else 0
             filled.append(game.name(definition) or '-')
         print(f'    Slots ({"Inventar fehlt" if not inventory else slot_count}): {", ".join(filled) or "-"}')
+        bound = game.ptr(inventory + INVENTORY_BOUND) if inventory else 0
+        bindings = game.i32(inventory + INVENTORY_BINDINGS + 8) if inventory else 0
+        print(f'    Power-up-Tasten gebunden: {"ja" if bound else "nein"}, Bindungen {bindings}')
     for obj in levels:
         raw = game.read(obj + LEVEL_FIELDS, 8)
         values = struct.unpack('<2i', raw) if raw and len(raw) == 8 else None

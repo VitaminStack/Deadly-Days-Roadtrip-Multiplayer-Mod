@@ -1980,7 +1980,7 @@ void PowerUpCommand(const std::wstring& Args)
 {
     const std::string Text(Args.begin(), Args.end());
     // "!shop powerup use <Index> [Slot]": ActivePowerupInventory.ActivateSlot an der Figur des Spielers, wie die Taste des Spielers.
-    if (Text.rfind("use ", 0) == 0 || Text.rfind("try ", 0) == 0)
+    if (Text.rfind("use ", 0) == 0 || Text.rfind("try ", 0) == 0 || Text.rfind("key ", 0) == 0)
     {
         const int Index = atoi(Text.c_str() + 4);
         const char* SlotText = strchr(Text.c_str() + 4, ' ');
@@ -2012,6 +2012,34 @@ void PowerUpCommand(const std::wstring& Args)
             struct { bool FailIfUsingGamepad; } TryParams{false};
             Read<ProcessEventFn*>(Target)[kProcessEventIndex](Target, Try, &TryParams);
             Log("PowerUp: TryActivateSlot an Slot " + std::to_string(Slot) + " von Spieler " + std::to_string(Index));
+            return;
+        }
+        // "!shop powerup key <Index> [Slot]": die InputAction des Slots im Enhanced Input dieses Prozesses ausloesen (client-powerup-taste).
+        // Wirkt nur, wenn die Taste gebunden ist. Keine echte Taste, kein Fokus.
+        if (Text.rfind("key ", 0) == 0)
+        {
+            const uintptr_t Actions = Read<uintptr_t>(Inventory + 0x158); // UActivePowerupInventory, InputAction je Slot
+            const int32_t ActionCount = Read<int32_t>(Inventory + 0x160);
+            const uintptr_t Action = Actions && Slot >= 0 && Slot < ActionCount ? Read<uintptr_t>(Actions + Slot * 8) : 0;
+            const uintptr_t Subsystem = FindInstance("EnhancedInputLocalPlayerSubsystem");
+            const uintptr_t Inject = FindObject("InjectInputForAction", "EnhancedInputSubsystemInterface");
+            if (!Action || !Subsystem || !Inject)
+            {
+                Log("PowerUp: Taste nicht ausloesbar (Action " + std::to_string(Action != 0) + " von " + std::to_string(ActionCount) +
+                    ", Subsystem " + std::to_string(Subsystem != 0) + ", Funktion " + std::to_string(Inject != 0) + ")");
+                return;
+            }
+            struct
+            {
+                uintptr_t Action;
+                double Value[3];
+                uint8_t ValueType; // 0 = Boolean
+                uint8_t Pad[7];
+                uintptr_t Modifiers[2], Triggers[2]; // leere TArrays
+            } KeyParams{Action, {1.0, 0.0, 0.0}, 0, {}, {}, {}};
+            Read<ProcessEventFn*>(Subsystem)[kProcessEventIndex](Subsystem, Inject, &KeyParams);
+            Log("PowerUp: Taste von Slot " + std::to_string(Slot) + " ausgeloest (" + NameOf(Action) + "), gebunden " +
+                std::to_string(Read<uintptr_t>(Inventory + 0x178) != 0));
             return;
         }
         Read<ProcessEventFn*>(Inventory)[kProcessEventIndex](Inventory, Activate, &Slot);

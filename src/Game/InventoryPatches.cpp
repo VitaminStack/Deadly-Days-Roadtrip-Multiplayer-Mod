@@ -612,6 +612,7 @@ const Patch List[] = {
     {"Schrott beim Aufsammeln nur beim Host buchen", &CheckScrapLoot, &ApplyScrapLoot, ScrapLootSites},
     {"Power-ups beim Aufsammeln nur beim Host buchen", &CheckPowerUpLoot, &ApplyPowerUpLoot, PowerUpLootSites},
     PowerUpSlotPatch(),
+    PowerUpInputPatch(),
     {"Aufsammelklang beim Client je Objekt einmal", &CheckLootBase, &ApplyLootBase, LootBaseSites},
     {"Item-Widget ohne Item: Größe nicht setzen", &CheckRepresentationSize, &ApplyRepresentationSize, RepresentationSizeSites},
     {"Inventar-Unterobjekte replizieren", &CheckInventory, &ApplyInventory, InventorySites},

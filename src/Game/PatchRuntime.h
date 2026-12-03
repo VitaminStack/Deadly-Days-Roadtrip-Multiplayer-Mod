@@ -36,6 +36,8 @@ std::span<const Patch> CameraPatches();
 std::span<const Patch> InventoryPatches();
 // opt-powerups-client, in der Liste Inventory: Power-up-Slots löst der Host aus (PowerUpAdapter.h).
 Patch PowerUpSlotPatch();
+// client-powerup-taste, in der Liste Inventory: Power-up-Tasten beim Client nachbinden (PowerUpAdapter.h).
+Patch PowerUpInputPatch();
 std::span<const Patch> TravelPatches();
 std::span<const Patch> WidgetPatches();
 std::span<const Patch> HealthBarPatches();
