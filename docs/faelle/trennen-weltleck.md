@@ -5,7 +5,7 @@
 - [Belegt, historisch] Im Ein-PC-Test auf Build `26187885` führte „Verlassen“ im Overlay des Clients in `DDDynamic_Map` einmal zum Absturz.
   Der zweite Versuch aus derselben Karte stürzte nicht ab ([Testprotokoll](../../src/Net/README.md#im-spiel-05112026)).
 - [Vermutung] Auf Build `26786272` kann ein vorheriger Client-Absturz mit anschließendem Wiederbeitritt den Fehler begünstigen (Nutzerhinweis).
-  Der kontrollierte Client-Neustart im lokalen Test bildet den Prozesswechsel nach, aber keinen vorausgehenden Spielabsturz.
+  Der lokale Test deckt hartes Prozessende und schnellen Wiederbeitritt ab; der konkrete Zustand beim ursprünglich gemeldeten Absturz ist unbekannt.
 
 ## Belege
 
@@ -22,8 +22,26 @@
 - [Belegt] Steam löste beim Verlassen die mit einem Konto geteilte Lobby auf (`The lobby no longer exists, the host closed it`).
   Die jeweils neu erstellte Lobby ließ den Client in die weiterlaufende Host-Mission zurück.
   Der lokale Test deckt damit den Client-Weltwechsel ab; der Wiederbeitritt in eine unveränderte Steam-Lobby wurde nicht geprüft.
+- [Belegt] Die Logkorrelation zeigt, dass `Restart-Instance.ps1` den alten Client ohne Abmeldung hart beendete.
+  Der Host nahm den neuen Tunnel um 11:48:29.941 an und meldete erst um 11:48:31.512 für den alten Tunnel `5003 Connection dropped`.
+  Das erste `disconnect` des neu gestarteten Clients folgte um 11:48:35.982; der Host meldete dafür `1002`.
+  Die drei Weltwechsel danach blieben stabil.
+- [Belegt] Die Nachsuche in `research/local`, den lokalen Sitzungsordnern der Worktrees, den Collect-Logs-ZIPs, den Spiel-Crashordnern, lokalen Minidumps und Mod-Logs fand als einzigen Weltleck-Beleg den historischen Host-Fall unten.
+  Die sieben Windows-Ereignisse 1000 seit dem 27.11.2026 betrafen alle `crashhandler64.dll_unloaded` (`0xC0000005`, Offset `0x47AD`) und enthielten weder Assert noch Referenzkette.
 
-Historische Vergleichsquellen (kein Nachweis für eine Reproduktion auf Build `26786272`):
+## Codepfade nach abruptem Wegfall
+
+- [Belegt: Quellcode, Logs und vorhandene Tests] Beim regulären Client-Verlassen ruft `Session::Leave` erst `Transport::Stop` mit `ClientLeft` auf und dann über den Lobby-Hook den Spielbefehl `disconnect`.
+  Beim harten Prozessende entfallen diese Schritte im alten Client; der weiterlaufende Host verarbeitet den Transportabbruch und bleibt in der Mission.
+  Der neu gestartete Client hat eine neue Sitzung; sein späteres reguläres Verlassen nimmt wieder denselben `disconnect`-Pfad.
+- [Belegt: Quellcode und vorhandene Tests] `RewardSync` verwirft den Zustand verschwundener Transport-Peers; `Rejoin::Ledger` verwaltet Inventar-Snapshots beim Host anhand der Konto- und Inventarkennung.
+  Der Ledger unterscheidet den Verbindungsgrund nicht und speichert Werte statt Unreal-Referenzen.
+  Die vorhandenen Session- und Inventar-Policy-Tests prüfen Abbruch, Neubeitritt und Snapshot-Rückgabe.
+  Diese Tests führen weder den Spielbefehl `disconnect` noch Unreals Weltabbau aus und können deshalb die fehlende Client-Referenzkette nicht belegen.
+
+## Historische Vergleichsquellen
+
+Diese Berichte sind kein Nachweis für eine Reproduktion auf Build `26786272`.
 
 - [Belegt, historisch] Der Client-Stack auf Build `26187885` beginnt mit `15e8981 324c67f 325c726 324b595 32654ce` (Testprotokoll oben).
   Das Testprotokoll enthält keine Referenzkette.
@@ -36,6 +54,8 @@ Historische Vergleichsquellen (kein Nachweis für eine Reproduktion auf Build `2
 
 ## Hypothesen
 
+- [Widerlegt] Ein abrupter Prozessverlust mit schnellem Wiederbeitritt reiche in der getesteten Tag-1-Mission allein aus, um den nächsten Weltwechsel abstürzen zu lassen.
+  Die neue Verbindung war vor Ablauf der alten aktiv; alle drei anschließenden Ausstiege klappten.
 - [Vermutung] Der historische Host-Fall und der Client-Absturz beim Verlassen können dieselbe Art von Referenzkette haben.
   Beim Client die Referenzkette zum alten `UWorld` sichern und Wurzel sowie direkten Referenten mit dem Host-Befund vergleichen.
 - [Vermutung] Die Mod kann diese Kante über einen nativen Spielaufruf oder einen Schreibzugriff auf ein Unreal-Objekt erzeugen.
@@ -46,7 +66,10 @@ Historische Vergleichsquellen (kein Nachweis für eine Reproduktion auf Build `2
 - [Vermutung] Die Client-Reproduktion auf `26786272` liefert vor dem Assert die gesuchte Objektkette.
   Beim nächsten tatsächlichen Client-Absturz beim Verlassen Build, Mod-Stand, vorausgehenden Absturz, Karte und Beitrittsweg erfassen.
   Die `Old World`-Diagnose und die Referenzkette im Client-Minidump suchen oder bei Wiederholung vor der Diagnoseausgabe erfassen.
-  Bei Verdacht auf einen Unterschied durch die neu erstellte Lobby gezielt mit zwei Steam-Konten den Wiederbeitritt in dieselbe Lobby prüfen.
+- [Vermutung] Die noch ungeprüfte Variante wartet zwischen Prozessverlust und Neubeitritt, bis der Host den alten Spieler entfernt hat.
+  Nach exklusiver Freigabe mit `Test-ClientKill.ps1`, anschließendem `Restart-Instance.ps1 -Brief` und `Test-Rejoin.ps1 -Rounds 3 -SettleSeconds 15` prüfen.
+  Dabei `5003`, einen Spieler beim Host vor dem Neustart und denselben Host-Prozess in derselben Mission messen.
+  Für den getrennten Versuch mit unveränderter Steam-Lobby braucht es zwei Konten.
 
 ## Abnahme
 
