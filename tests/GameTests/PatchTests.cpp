@@ -1595,6 +1595,20 @@ TEST_CASE("airdrop-auswahl-absturz: Panel-Aufbau nur mit Panel und Inventar")
     CHECK_FALSE(PanelMayRebuild(0, 0));
 }
 
+TEST_CASE("panel-inventar-absturz: Auswahl wartet auf das Inventar und wird nur für gültige Objekte nachgeholt")
+{
+    using Game::Patches::HeldPanelRewardStep;
+    using Game::Patches::PanelRewardStep;
+    constexpr uintptr_t World = 0x1000, NewWorld = 0x2000;
+
+    CHECK(HeldPanelRewardStep(true, true, World, World, false) == PanelRewardStep::Wait);
+    CHECK(HeldPanelRewardStep(true, true, World, World, true) == PanelRewardStep::Replay);
+    CHECK(HeldPanelRewardStep(false, true, World, World, true) == PanelRewardStep::Discard);
+    CHECK(HeldPanelRewardStep(true, false, World, World, true) == PanelRewardStep::Discard);
+    CHECK(HeldPanelRewardStep(true, true, World, NewWorld, true) == PanelRewardStep::Discard);
+    CHECK(HeldPanelRewardStep(true, true, 0, 0, true) == PanelRewardStep::Discard);
+}
+
 TEST_CASE("airdrop-rucksack-absturz: Snap nur für Anzeigen im Rucksack-Container")
 {
     using Game::Patches::SnapsIntoContainer;
