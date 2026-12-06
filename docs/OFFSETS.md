@@ -1021,8 +1021,12 @@ Referenz-Build; die Adressen stehen direkt hier und in `src/Game/ClientPatches.c
 | `AReaperSpawner` | OnReaperSpawned, ReaperSpawnedSpeech, ReaperSpawnedSoundEvent (reflektiert, die Mod liest sie über `Reflection`) | `0x498`, `0x4F0`, `0x500` |
 | `WBP_Stopwatch_C` | IsReaperActive (nur Lesewerkzeug `tools/spike/reaper_state.py`) | `0x484` |
 | `UEventMapSetupGenerator` | DisableReaperSpawning | `0x29` |
-| Dieselbe Aufrufkette je Build (Absturz-Stack, `boss-karte-absturz`) | `26495302`: `+163b33f`, `+58de4b1`, `+56ba4bb`; `26669225`: `+163b33f`, `+58deda1`, `+56bac4b`; `26786272` (21.11.2026): `+163b33f`, `+58e0221`, `+56bad7b`. Darüber auf `26495302` und `26786272` `+1527c28`, `+160c55b` und die Rahmen der Mod (für `26669225` sind nur die ersten drei notiert) |
+| Dieselbe Aufrufkette (Absturz-Stack, `boss-karte-absturz`) | `+163b33f`, `+58e0221`, `+56bad7b`, darüber `+1527c28`, `+160c55b` und die Rahmen der Mod |
 | Outer und Flags (`26786272`, gemessen) | `DDObjectiveSubsystem` einmal, Outer `GI_DDMissionGameInstance_C`; jedes `DD_BaseBossObjective_C` hat das Subsystem als Outer und bleibt über Reisen liegen; `WI_ObjectiveDisplay_C` der laufenden Welt hat Outer `WidgetTree` < `WP_UI_C` < GameInstance, `ObjectiveManager` `0x378` gesetzt; die Vorlage im `WidgetTree` der Klasse `WP_UI_C` (Flags `0x280008`) hat keinen Manager |
+
+## Boss-Komponente (`reise-absturz-endplay`)
+
+`UDDBossAttackComponent::BeginPlay` `0x5870B90` meldet `DD.ToggleBossAttackWeightLogging` an und merkt ihn in `+0x318`, `jne` bei `0x5870C03` überspringt das. EndPlay `0x5878930`.
 
 ## HUD-Porträt (`opt-portraet`)
 

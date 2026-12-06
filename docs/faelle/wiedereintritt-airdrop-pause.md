@@ -32,7 +32,7 @@ die Weltzeit steht (Zeitfaktor 0,0001, Pauser gesetzt, `pause_state.py`). Dann i
   während Sitzung 1, Host wartet nicht auf seine Wahl`, nach dem Bestätigen `Sitzung 1 beendet (Host hat bestätigt)` und `Pause: Weltzeit
   läuft`. Der hängende Client stürzte rund 10 s danach ab: Lesen `0x210` bei `0x5b223c8`, Stack `5b223c8 1527c28 160c55b 99cda 25f068f`.
 - [Belegt, Spiel] Ein Client-Absturz beim Verlassen, während beim Client die Auswahl offen war (1 von 3): Lesen `0x30`, Stack
-  `12c7517 12c753d 12df24b 5878973`.
+  `12c7517 12c753d 12df24b 5878973`. Ursache und Fix: [reise-absturz-endplay](reise-absturz-endplay.md).
 - [Belegt] Früher schon gesehen: Nebenbefund in [client-buspfeil](client-buspfeil.md#nebenbefund) (Host pausiert durch offenes Inventar).
 
 ## Hypothesen
