@@ -1693,3 +1693,13 @@ TEST_CASE("wiedereintritt-airdrop-pause: Muendungsfeuer einer Waffe ohne MuzzleP
     // Feld nicht aufloesbar: das Spiel entscheidet wie ohne Mod.
     CHECK(WeaponShotFxMayRun(false, 0));
 }
+
+TEST_CASE("beitritt-absturz-0x150: Anim-Instanz ohne PaperZD-Komponente wird nicht gesucht (Absturz 0x584539F)")
+{
+    using Game::Patches::PaperZdAnimInstanceLookupMayRun;
+    CHECK(PaperZdAnimInstanceLookupMayRun(true, 0x1000));
+    // SetDefaultPlayRate vor BeginPlay der Komponente: PaperZDAnimationComponent ist noch leer.
+    CHECK_FALSE(PaperZdAnimInstanceLookupMayRun(true, 0));
+    // Feld nicht aufloesbar: das Spiel entscheidet wie ohne Mod.
+    CHECK(PaperZdAnimInstanceLookupMayRun(false, 0));
+}
