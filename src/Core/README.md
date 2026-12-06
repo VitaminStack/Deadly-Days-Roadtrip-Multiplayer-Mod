@@ -50,6 +50,26 @@ Core::GameThread().Post([Value] { /* läuft auf dem Game Thread */ });
 
 Das Spiel schreibt die Build-ID nur ins Steam-Manifest, dessen Pfad die Mod nicht kennt. Der Fingerabdruck steht dagegen schon im Speicher. Neue Werte liefert `dumpbin /headers` auf die Exe, siehe [Spiel-Updates](../../CONTRIBUTING.md#spiel-updates).
 
+## Release-Feed: `Core/ReleaseFeed.h`
+
+Bietet ein passendes Mod-Update an und warnt vor zurückgenommenen Versionen. Installiert nichts und erweitert nie die Liste in `Core/Version.cpp`: Ein signierter Feed macht keinen Build unterstützt.
+
+```text
+ddcoop-releasefeed 1
+sequence 7
+expires 1800000000
+release 35 1 26786272 <sha256 des Pakets, 64 Hex-Zeichen klein>
+revoke 33
+signature <ECDSA P-256 über SHA-256, r||s als 128 Hex-Zeichen>
+```
+
+- Zeilen enden mit LF, höchstens 16 KiB. Die Signatur deckt alle Bytes vor der Zeile `signature `. Erst prüft `Verify` sie, dann liest es streng: unbekannte Zeilen, Großbuchstaben im Hash, Vorzeichen oder CR lehnen den ganzen Feed ab.
+- `release <mod> <protokoll> <build>[,<build>…] <sha256>`; `revoke <mod>` nimmt genau diese Version zurück.
+- `Evaluate` bietet das höchste nicht zurückgenommene Release an, das neuer als die laufende Version ist und den geprüften Build nennt. Eine ältere, nicht genannte Version bleibt unberührt.
+- Netzausfall, ungültige Signatur oder Form, `expires` erreicht oder eine kleinere `sequence` als im gespeicherten Feed: Status `Unknown`, kein Angebot. Rücknahmen aus dem gespeicherten Feed gelten weiter, auch wenn er abgelaufen ist; nur ein neuerer gültiger Feed hebt sie auf.
+- `Start` prüft einmal auf eigenem Thread mit WinHTTP (nur https, je 5 s Zeitgrenze) und speichert einen neueren gültigen Feed als `releasefeed.txt` neben der Mod. Das Ergebnis steht in der Statuszeile des Overlays (`UI::OverlayModel::PublishUpdate`) und im Log.
+- Öffentlicher Schlüssel und Feed-Adresse stehen fest in `Core/ReleaseFeed.cpp` und sind noch leer: Schlüsselverwaltung und Hosting sind nicht entschieden. Solange bleibt die Prüfung aus, ohne Netzzugriff.
+
 ## Hooks: `Core/Hooks.h`
 
 Inline-Hooks über MinHook. `Initialize` ruft der Start der Mod erst nach bestandener Versionsprüfung auf, die Module rufen nur `Install` und `Remove` auf.

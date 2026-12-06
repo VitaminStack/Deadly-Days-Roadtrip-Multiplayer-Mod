@@ -298,6 +298,18 @@ TEST_CASE("Notice is independent of lobby status and diagnostics, bounded and re
     CHECK(Model.Snapshot().Notice.empty());
 }
 
+TEST_CASE("Update status is separate from the notice and bounded")
+{
+    Core::Dispatcher Dispatcher;
+    UI::OverlayModel Model(Dispatcher);
+    CHECK(Model.Snapshot().Update.empty());
+    Model.PublishUpdate("update v35 available");
+    Model.PublishNotice("");
+    CHECK(Model.Snapshot().Update == "update v35 available");
+    Model.PublishUpdate(std::string(100, 'x'));
+    CHECK(Model.Snapshot().Update.size() == 64);
+}
+
 TEST_CASE("Concurrent diagnostics and lobby producers do not overwrite each other")
 {
     Core::Dispatcher Dispatcher;

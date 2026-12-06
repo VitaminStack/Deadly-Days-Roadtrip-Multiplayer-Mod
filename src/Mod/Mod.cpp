@@ -11,6 +11,7 @@
 #include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Core/Protection.h"
+#include "Core/ReleaseFeed.h"
 #include "Core/Version.h"
 #include "Game/DevPolicy.h"
 #include "Game/FlightRecorder.h"
@@ -91,6 +92,9 @@ void Start()
     Game::Start();
     Net::Start();
     UI::Start();
+    // Nur anbieten: Prüfung auf eigenem Thread, ohne Antwort bleibt der Update-Status unbekannt.
+    Core::ReleaseFeed::Start({Net::Protocol::ModVersion, Net::Protocol::Version, *Build}, ModDirectory / "releasefeed.txt",
+                             [](std::string Text) { UI::Overlay().PublishUpdate(std::move(Text)); });
     Core::Log::Info("Mod gestartet, Mod-Version {}, Spiel-Build {}", Net::Protocol::ModVersion, *Build);
 }
 }

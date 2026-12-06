@@ -254,7 +254,7 @@ void UpdateControls(WindowState& State)
     const auto View = UI::Overlay().Snapshot();
     const auto& Status = View.Status;
     // Die einzige Mod-Versionsquelle ist auch die im Handshake verwendete Konstante.
-    Text(State.Status, ModName() + L" | " + StateName(Status.State));
+    Text(State.Status, ModName() + L" | " + StateName(Status.State) + (View.Update.empty() ? L"" : L" | " + Widen(View.Update)));
     Text(State.Message, Widen(Status.Message));
     Text(State.Diagnostics, Widen(View.Diagnostics));
     const wchar_t* Role = Status.Role == UI::SessionRole::Host ? L"Host" :
