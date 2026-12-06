@@ -17,8 +17,17 @@ Vor dem Fix: Host-Log `Dev: Figur des Clients wiederbelebt=true`, HP bleibt auf 
   `GameplayEffect`, dessen `SetByCaller`-Betrag aus einer Multiplikation zweier Gleitkommawerte kommt (`Multiply_DoubleDouble`).
   Er entfernt dabei Effekte und Tags des Liegens (`RemoveActiveEffectsWithGrantedTags`, `RemoveGameplayTags`).
 - [Belegt, Code] `Call()` in `DevAdapter.cpp` meldet true, sobald die UFunction existiert. `wiederbelebt=true` sagt nichts über die Heilung.
+- [Belegt, Spiel] `OnRevived_Event` auf `00de048`: Die Client-Figur hatte nach dem Treffer 50 HP und `IsDowned=true`. Der Knopf heilte sie auf 100 HP, `IsDowned` blieb auch beim nächsten Aufruf wahr.
+- [Belegt, Spiel] Laufzeitreflexion auf `26786272`: `OnRevived_Event`, `Ressurect` und `RemoveDownedState` gehören zu `BP_DD_Character_C` und haben keine Parameter.
+- [Belegt, Spiel] `IsDowned` war im normal gestarteten Chinatown-Tag schon bei beiden lebenden Figuren gesetzt. Nach dem Treffer las der Host für die Client-Figur 0 HP und `State.Dying` plus `State.Dying.Downed`; vorher waren beide Tags abwesend.
+- [Belegt, Spiel] `OnRevived_Event` gefolgt von `RemoveDownedState` brachte die Client-Figur von 0 auf 50 HP auf beiden Instanzen. Danach hatte sie keine der beiden Tags mehr. Der alte Bool blieb gesetzt.
 - [Belegt, SDK] Das Spiel überschreibt nur `BPImpl_OnDieServerLogic`, nicht `BPImpl_OnDieClientEffects`. Liegen und Wiederbeleben laufen
   im Blueprint beim Host. `CommonAttributeSet.Health` ist `Net, RepNotify` und repliziert zum Client.
+- [Belegt, Spiel] Mit dem Tag-basierten Fix, Chinatown-Tag, Seed `20795`, zwei Instanzen auf einem PC: Bei beiden Rollen
+  0 → 50 HP auf beiden Instanzen und `State.Dying` / `State.Dying.Downed` beim Host entfernt. `OnRevived_Event` entfernte die Tags
+  in diesen Durchläufen selbst. Nach Dodge wechselte die Host-Figur von `(14350, 16750)` auf `(14055, 17591)`, die Client-Figur
+  auf `(14057, 17106)`. Die Feuereingabe beider Figuren setzte jeweils das Feuern-Flag der zugehörigen Waffe beim Host;
+  die Logs zeigen danach Pistolen-Schuss- und Nachladesounds.
 
 ## Hypothesen
 
@@ -36,7 +45,7 @@ Vor dem Fix: Host-Log `Dev: Figur des Clients wiederbelebt=true`, HP bleibt auf 
 
 ## Nächster Schritt
 
-Spieltest nach der Reproduktion oben, einmal für die Client-Figur und einmal für die Host-Figur. Host-Log und `health.py` vergleichen.
+Zwei-PC-Bestätigung mit demselben Szenario; beim Schießen je Figur einen Treffer getrennt beobachten.
 
 ## Abnahme
 

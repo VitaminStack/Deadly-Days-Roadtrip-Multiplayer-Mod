@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -133,6 +134,11 @@ constexpr bool ValidStatValue(uint8_t Which, float Value)
 constexpr float ReviveShare(float Current)
 {
     return Current > 0 && Current <= 1 ? Current : 1.f;
+}
+
+inline bool ReviveSucceeded(std::optional<float> Health, std::optional<bool> Downed)
+{
+    return Health && std::isfinite(*Health) && *Health > 0 && Downed == false;
 }
 
 // Anzeige eines gelesenen Werts, "?" wenn er nicht lesbar ist.

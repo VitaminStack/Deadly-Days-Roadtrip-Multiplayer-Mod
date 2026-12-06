@@ -117,3 +117,13 @@ TEST_CASE("Dev revive heals by the figure's revival share, a missing share means
     CHECK(DevPolicy::ReviveShare(0.5f) == 0.5f);
     CHECK(DevPolicy::ReviveShare(1.f) == 1.f);
 }
+
+TEST_CASE("Dev revive reports success only with live health and a cleared downed state")
+{
+    CHECK(DevPolicy::ReviveSucceeded(100.f, false));
+    CHECK_FALSE(DevPolicy::ReviveSucceeded(100.f, true));
+    CHECK_FALSE(DevPolicy::ReviveSucceeded(100.f, std::nullopt));
+    CHECK_FALSE(DevPolicy::ReviveSucceeded(0.f, false));
+    CHECK_FALSE(DevPolicy::ReviveSucceeded(std::nullopt, false));
+    CHECK_FALSE(DevPolicy::ReviveSucceeded(std::numeric_limits<float>::infinity(), false));
+}

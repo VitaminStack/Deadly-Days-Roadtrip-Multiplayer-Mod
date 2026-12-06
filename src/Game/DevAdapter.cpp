@@ -212,22 +212,18 @@ std::string Health(uintptr_t Attribute)
     return DevPolicy::StatText(Base) + "/" + DevPolicy::StatText(Current);
 }
 
-// Liegende Figur wiederbeleben wie am Ende der Wiederbelebung durch einen Mitspieler: Blueprint-Ereignis OnRevived_Event der
-// Figur (vermutet als Handler von BP_Revive_Player_Interactable_C.OnRevived), nur wenn sie liegt (IsDowned). Vorher setzt der Host
-// den Heilanteil RevivalPercentage, falls das Spiel keinen gesetzt hat (DevPolicy::ReviveShare): Ressurect allein liess das Leben
-// auf 0 (dev-revive-leben). Das Leben repliziert zum Client. Ungeprueft im Spiel (Nutzervorgabe 02.12.2026: keine Spieltests);
-// das Log nennt Anteil, Leben (Basis/aktuell) und IsDowned vor und nach dem Aufruf.
+// Der Host erkennt den Liegezustand am Gameplay-Tag. IsDowned war auf Build 26786272 auch bei lebenden Figuren gesetzt.
+// Der Host setzt den Heilanteil, falls das Spiel noch keinen gesetzt hat. Das Leben repliziert zum Client.
 bool Revive(uintptr_t Player)
 {
     const char* Who = Player ? "die Figur des Clients" : "die eigene Figur";
     const uintptr_t Pawn = PlayerPawn(Player);
     const bool Character = Pawn && Objects::IsA(Pawn, "BP_DD_Character_C");
-    const auto Downed = Character ? CharacterField("IsDowned", "BoolProperty", 1) : std::nullopt;
-    const auto IsDowned = [&] {
-        const auto Flag = Downed ? Memory::Read<uint8_t>(Pawn + Downed->Offset) : std::nullopt;
-        return Flag && (*Flag & Downed->BoolMask);
-    };
-    if (!IsDowned())
+    constexpr Reflection::FieldSpec AbilitySystem{"/Script/DDSurvivors", "DDCharacterBase", "AbilitySystemComponent", "ObjectProperty", 8};
+    const auto Field = Character ? Reflection::Property(AbilitySystem) : std::nullopt;
+    const uintptr_t Component = Field ? Memory::ReadPointer(Pawn + Field->Offset).value_or(0) : 0;
+    const auto IsDowned = [&] { return Reflection::HasExplicitGameplayTag(Component, "State.Dying.Downed"); };
+    if (IsDowned() != true)
     {
         Core::Log::Info("Dev: Wiederbeleben ausgelassen, {} liegt nicht", Who);
         return false;
@@ -244,10 +240,15 @@ bool Revive(uintptr_t Player)
     const auto MaxOnDeath = MaxField ? Memory::Read<double>(Pawn + MaxField->Offset) : std::nullopt;
     const uintptr_t Life = AttributeOf(Pawn, DevPolicy::Stat::Health);
     const std::string Before = Health(Life);
-    const bool Done = Call(Pawn, "BP_DD_Character_C", "OnRevived_Event", nullptr);
-    Core::Log::Info("Dev: {} OnRevived_Event={}, Anteil {} (vorher {}) von {}, Leben {} -> {}, liegt danach {}", Who, Done, Wanted,
-                    *Found, MaxOnDeath ? *MaxOnDeath : -1.0, Before, Health(Life), IsDowned());
-    return Done;
+    const bool Healed = Call(Pawn, "BP_DD_Character_C", "OnRevived_Event", nullptr);
+    const auto ReadLife = [&] { return Life ? Memory::Read<float>(Life + AttributeCurrent) : std::nullopt; };
+    const bool Cleared = Healed && IsDowned() == true && ReadLife().value_or(0) > 0 &&
+                         Call(Pawn, "BP_DD_Character_C", "RemoveDownedState", nullptr);
+    const auto StillDown = IsDowned();
+    Core::Log::Info("Dev: {} OnRevived_Event={}, RemoveDownedState={}, Anteil {} (vorher {}) von {}, Leben {} -> {}, liegt danach {}",
+                    Who, Healed, Cleared, Wanted, *Found, MaxOnDeath.value_or(-1), Before, Health(Life),
+                    StillDown ? (*StillDown ? "true" : "false") : "?");
+    return Healed && DevPolicy::ReviveSucceeded(ReadLife(), StillDown);
 }
 
 bool FillTank()
