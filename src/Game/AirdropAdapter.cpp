@@ -11,6 +11,7 @@
 #include "Core/Log.h"
 #include "Game/AirdropPolicy.h"
 #include "Game/FmodSound.h"
+#include "Game/GameThread.h"
 #include "Game/InventoryEditPlan.h"
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
@@ -446,9 +447,7 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
 {
     if (!Ready(NetRole::Client) || Values.size() > MaxAirdropViews || !LocalGeneration)
         return 0;
-    const auto Entries = WatchNetworkObjects(AnyCrate);
-    if (!Entries)
-        return 0;
+    const GameThread::SlowScope Watch("Airdrop-Anzeige");
     static uint64_t Generation = 0;
     static std::set<uint64_t> Controlled;
     static std::map<uint64_t, AirdropLanding> Landings;
@@ -460,6 +459,11 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
         Openings.clear();
         Generation = LocalGeneration;
     }
+    if (Values.empty() && Controlled.empty())
+        return 0;
+    const auto Entries = WatchNetworkObjects(AnyCrate);
+    if (!Entries)
+        return 0;
     std::set<uint64_t> Present;
     for (const auto& Value : Values)
     {

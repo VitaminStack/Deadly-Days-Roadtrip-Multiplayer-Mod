@@ -7,6 +7,7 @@
 - [Vermutung] Die Suchen erklären einen Teil der im Client-Log gemessenen Takte; wie viel Zeit das eigentliche Laden benötigt, geht aus diesem Log nicht hervor.
 - [Belegt] Im ersten Versuch mit verteilten Suchen, aber synchronem Asset-Nachladen, meldete der Client beim erstmaligen Anlegen der Boss-Leiste 18,0 ms. Der Client zeigte die XP-Anzeige und die Boss-Leiste mit 80.000 HP.
 - [Belegt] Die Laufzeitreflexion für Build `26786272` bestätigt die Parameter von `KismetSystemLibrary.LoadAsset`: Weltkontext, Soft-Verweis, Delegate und `LatentActionInfo`. Die Boss-Leiste wartet nach einer asynchronen Anfrage auf das Asset in einem späteren Objektdurchlauf.
+- [Belegt] Mit asynchronem Laden wurde die Leiste des SpikeBoss mit 80.000 HP und zwei Anzeigen angelegt, ohne `Boss-Leiste`-Taktmeldung. Der Sammelscope `Sync-Fortschritt` meldete noch 8,9 und 11,7 ms.
 
 ## Abnahme
 
@@ -14,4 +15,4 @@ Auf Build `26786272` einen vollständigen Tag mit Boss im Client-Log prüfen. Ka
 
 ## Nächster Schritt
 
-Den Boss-Tag mit asynchronem Laden erneut messen und die Kartenkistenfarbe im Client prüfen.
+Den Boss-Tag mit der auf 16 Frames verteilten XP-Widget-Suche erneut messen. Die getrennten Takt-Namen für XP-Widget-Suche, XP-Anzeige, Fortschrittskontext und Airdrop-Anzeige zeigen verbleibende Zeitspitzen. Auch die Kartenkistenfarbe im Client prüfen.

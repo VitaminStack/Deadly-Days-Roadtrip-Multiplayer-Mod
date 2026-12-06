@@ -610,8 +610,8 @@ bool Create(const Scan& Found, uintptr_t MaxOffset, int64_t Max)
     if (!Subsystem || !*Class || !CreateFn || !AddBoss || !Start || !Started)
     {
         if (!S.Failed)
-            Core::Log::Error("Boss-Leiste: nicht moeglich (Subsystem {}, Klasse {}, Funktionen {}/{}/{}/{}, Welt {})", Subsystem != 0,
-                             *Class != 0, CreateFn != 0, AddBoss != 0, Start != 0, Started != 0, true);
+            Core::Log::Error("Boss-Leiste: nicht moeglich (Subsystem {}, Klasse {}, Funktionen {}/{}/{}/{})", Subsystem != 0,
+                             *Class != 0, CreateFn != 0, AddBoss != 0, Start != 0, Started != 0);
         S.Failed = true;
         return false;
     }
