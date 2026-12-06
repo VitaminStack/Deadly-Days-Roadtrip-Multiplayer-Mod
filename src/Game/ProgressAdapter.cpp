@@ -10,6 +10,7 @@
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
 #include "Game/NetworkObjectsPolicy.h"
+#include "Game/ObjectSweepPolicy.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
@@ -85,6 +86,12 @@ std::optional<std::u16string> ReadDisplayLevel(uintptr_t Widget, int32_t Offset)
     while (!Text.empty() && Text.back() == u'\0')
         Text.pop_back();
     return Text;
+}
+
+uint64_t NowMs()
+{
+    return static_cast<uint64_t>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
 std::string Narrow(const std::u16string& Text)
@@ -172,11 +179,12 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
     const uintptr_t State = MissionState();
     const uintptr_t Players = State ? Memory::ReadPointer(State + Offsets::AGameStateBase::PlayerArray).value_or(0) : 0;
     const int32_t Count = State ? Memory::Read<int32_t>(State + Offsets::AGameStateBase::PlayerArray + 8).value_or(-1) : -1;
-    // Widgets nur einmal pro Sekunde suchen; zwischendurch schwache Index/Serial-Identitaeten pruefen.
+    // Widgets suchen, verteilt ueber Takte (opt-client-takt): je Aufruf (alle 250 ms) ein Viertel des Objekt-Arrays, ein Durchlauf
+    // je Sekunde. Zwischendurch schwache Index/Serial-Identitaeten pruefen.
     struct WidgetRef { uintptr_t Object; uint64_t Life; int32_t Level = -1; };
     static std::vector<WidgetRef> Widgets;
     static uint64_t LastState = 0;
-    static auto NextScan = std::chrono::steady_clock::now();
+    static ObjectSweep Sweep;
     // SetPercent ist nativ und bleibt geladen. UpdateLevel gehoert zum Blueprint und gilt nur je Spielzustand.
     static uintptr_t PercentFunction = 0, UpdateLevel = 0;
     const uint64_t CurrentState = Lifetime(State);
@@ -184,7 +192,7 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
     {
         Widgets.clear();
         LastState = CurrentState;
-        NextScan = std::chrono::steady_clock::now();
+        Sweep = {};
         UpdateLevel = 0;
     }
     const uintptr_t SetPercent = NativeFunction("SetPercent", "ProgressBar", PercentFunction);
@@ -193,21 +201,19 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
     if (!Players || Count < 1 || Count > MaxPlayers || !SetPercent || !UpdateLevel)
         return 0;
     const auto Text = Reflection::Property(OverlayDisplayLevel);
-    if (std::chrono::steady_clock::now() >= NextScan)
-    {
-        NextScan = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    const auto Step = StepSweep(Sweep, Objects::Count(), 4, NowMs(), 1000);
+    if (Step.First)
         std::erase_if(Widgets, [](const auto& Ref) { return Lifetime(Ref.Object) != Ref.Life || !Live(Ref.Object); });
-        for (int32_t Index = 0, Total = Objects::Count(); Index < Total; ++Index)
-        {
-            const uintptr_t Object = Objects::At(Index);
-            if (!Object || !Live(Object) || !Objects::IsA(Object, "WP_PlayerOverlay_C"))
-                continue;
-            bool Known = false;
-            for (const auto& Ref : Widgets)
-                Known |= Ref.Object == Object;
-            if (!Known)
-                Widgets.push_back({Object, Lifetime(Object)});
-        }
+    for (int32_t Index = Step.Begin; Index < Step.End; ++Index)
+    {
+        const uintptr_t Object = Objects::At(Index);
+        if (!Object || !Live(Object) || !Objects::IsA(Object, "WP_PlayerOverlay_C"))
+            continue;
+        bool Known = false;
+        for (const auto& Ref : Widgets)
+            Known |= Ref.Object == Object;
+        if (!Known)
+            Widgets.push_back({Object, Lifetime(Object)});
     }
     unsigned Shown = 0;
     for (auto& Ref : Widgets)

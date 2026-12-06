@@ -14,6 +14,7 @@
 #include "Core/Log.h"
 #include "Game/BossBarPolicy.h"
 #include "Game/Memory.h"
+#include "Game/ObjectSweepPolicy.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/Reflection.h"
@@ -186,13 +187,30 @@ struct WidgetFields
     uintptr_t ProgressBar = 0;
 };
 
-Scan ScanObjects(uintptr_t Current, const WidgetFields& Fields)
+using HeldObject = std::pair<uintptr_t, Objects::Ref>;
+
+bool WidgetReady(uintptr_t Object, const WidgetFields& Fields, bool* HasManager = nullptr)
 {
-    if (++ScanNumber == 0)
-        ScanNumber = 1;
-    Scan Result;
-    const int32_t Total = Objects::Count();
-    for (int32_t i = 0; i < Total; ++i)
+    // Die zweite Instanz ohne Subsystem stürzt bei OnObjective* ab, eine Anzeige ohne Unteranzeigen bei OnObjectiveStarted.
+    const auto Set = [Object](uintptr_t Offset) { return Memory::ReadPointer(Object + Offset).value_or(0) != 0; };
+    const ObjectiveWidgetView View{Set(Fields.Manager), Set(Fields.Description), Set(Fields.ProgressText), Set(Fields.ProgressBar)};
+    if (HasManager)
+        *HasManager = View.Manager;
+    return CanNotifyObjectiveWidget(View);
+}
+
+bool BossAlive(uintptr_t Object)
+{
+    // Das Flag liegt in AActor, erst lesen, wenn die Klasse sicher ein Boss ist.
+    const auto Actor = Memory::Read<uint8_t>(Object + ActorFlagsOffset);
+    return Actor && !(*Actor & ActorDestroyedMask);
+}
+
+// Ein Stück [Begin, End) des Objekt-Arrays (opt-client-takt). Held erhält Platz und Serial jedes gemerkten Objekts, weil ein Durchlauf
+// über mehrere Takte geht und ein GC die frühen Treffer bis zu seinem Ende abbauen kann, siehe DropDead.
+void ScanObjects(uintptr_t Current, const WidgetFields& Fields, int32_t Begin, int32_t End, Scan& Result, std::vector<HeldObject>& Held)
+{
+    for (int32_t i = Begin; i < End; ++i)
     {
         const uintptr_t Object = Objects::At(i);
         if (!Object)
@@ -204,39 +222,75 @@ Scan ScanObjects(uintptr_t Current, const WidgetFields& Fields)
         switch (KindOf(*Class))
         {
         case Kind::Boss:
-            // Das Flag liegt in AActor, erst lesen, wenn die Klasse sicher ein Boss ist.
-            if (const auto Actor = Memory::Read<uint8_t>(Object + ActorFlagsOffset); Actor && !(*Actor & ActorDestroyedMask))
-                Result.Bosses.push_back(Object);
+            if (!BossAlive(Object))
+                continue;
+            Result.Bosses.push_back(Object);
             break;
         case Kind::Objective:
             // Das aktuelle eigene zählt, frühere eigene nicht, jedes andere ist fremd.
-            if (!Result.Objective && (Object == Current || !OwnObjectives().contains(Object)))
-                Result.Objective = Object;
+            if (Result.Objective || (Object != Current && OwnObjectives().contains(Object)))
+                continue;
+            Result.Objective = Object;
             break;
         case Kind::Widget:
         {
-            // Die zweite Instanz ohne Subsystem stürzt bei OnObjective* ab, eine Anzeige ohne Unteranzeigen bei OnObjectiveStarted.
-            const auto Set = [Object](uintptr_t Offset) { return Memory::ReadPointer(Object + Offset).value_or(0) != 0; };
-            const ObjectiveWidgetView View{Set(Fields.Manager), Set(Fields.Description), Set(Fields.ProgressText), Set(Fields.ProgressBar)};
-            if (CanNotifyObjectiveWidget(View))
-                Result.Widgets.push_back(Object);
-            else if (View.Manager)
-                ++Result.Unbuilt;
+            bool HasManager = false;
+            if (!WidgetReady(Object, Fields, &HasManager))
+            {
+                Result.Unbuilt += HasManager ? 1 : 0;
+                continue;
+            }
+            Result.Widgets.push_back(Object);
             break;
         }
         case Kind::AttributeSet:
-            if (const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer))
-                Result.Sets.emplace_back(*Outer, Object);
-            break;
-        case Kind::Abilities:
-            if (const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer))
-                Result.Abilities.emplace_back(*Outer, Object);
-            break;
-        default:
+        {
+            const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer);
+            if (!Outer)
+                continue;
+            Result.Sets.emplace_back(*Outer, Object);
             break;
         }
+        case Kind::Abilities:
+        {
+            const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer);
+            if (!Outer)
+                continue;
+            Result.Abilities.emplace_back(*Outer, Object);
+            break;
+        }
+        default:
+            continue;
+        }
+        Held.emplace_back(Object, Objects::RefTo(Object));
     }
-    return Result;
+}
+
+// Am Ende eines Durchlaufs: Treffer, die seit ihrem Stück abgebaut wurden, fallen heraus, bevor irgendetwas sie liest oder aufruft.
+// Boss und Anzeige werden noch einmal wie beim Fund geprüft, weil sie sich in den Takten dazwischen ändern können, und die Rolle jeder
+// Klasse wird mit neuer ScanNumber neu bestätigt, damit eine inzwischen wiederverwendete Klassenadresse nicht durchrutscht.
+void DropDead(Scan& Found, const std::vector<HeldObject>& Held, const WidgetFields& Fields)
+{
+    if (++ScanNumber == 0)
+        ScanNumber = 1;
+    std::unordered_set<uintptr_t> Dead;
+    for (const auto& [Object, Ref] : Held)
+        if (!Objects::IsLive(Ref)) // auch, wenn RefTo das Objekt schon beim Fund nicht im Array fand
+            Dead.insert(Object);
+    // Erst Dead prüfen: nur dann ist der Kopf des Objekts noch sicher lesbar.
+    const auto Gone = [&Dead](uintptr_t Object, Kind Expected)
+    {
+        if (Dead.contains(Object))
+            return true;
+        const auto Class = Memory::ReadPointer(Object + Offsets::UObject::Class);
+        return !Class || KindOf(*Class) != Expected;
+    };
+    std::erase_if(Found.Bosses, [&](uintptr_t Boss) { return Gone(Boss, Kind::Boss) || !BossAlive(Boss); });
+    std::erase_if(Found.Widgets, [&](uintptr_t Widget) { return Gone(Widget, Kind::Widget) || !WidgetReady(Widget, Fields); });
+    std::erase_if(Found.Sets, [&](const auto& Entry) { return Gone(Entry.second, Kind::AttributeSet); });
+    std::erase_if(Found.Abilities, [&](const auto& Entry) { return Gone(Entry.second, Kind::Abilities); });
+    if (Found.Objective && Gone(Found.Objective, Kind::Objective))
+        Found.Objective = 0;
 }
 
 // Lebenspunkte des Bosses: der Attributsatz mit dem großen Maximum (der Boss besitzt mehrere Sätze).
@@ -488,16 +542,23 @@ bool Create(const Scan& Found, uintptr_t MaxOffset, int64_t Max)
 
 void TickBossBar()
 {
-    static ULONGLONG LastCheck = 0;
+    // Ein Durchlauf über das Objekt-Array je Sekunde, verteilt auf Slices Takte (opt-client-takt). Die Leiste entscheidet nur über
+    // fertige Durchläufe, wie zuvor einmal je Sekunde.
+    constexpr int32_t Slices = 16;
+    static ObjectSweep Sweep;
+    static Scan Partial;
+    static std::vector<HeldObject> Held;
     const ULONGLONG Now = GetTickCount64();
-    if (Now - LastCheck < CheckIntervalMs)
+    if (SweepResting(Sweep, Now, CheckIntervalMs))
         return;
-    LastCheck = Now;
 
     const auto World = ReadWorld();
     if (!World || World->Role != NetRole::Client)
     {
         S = {};
+        Partial = {};
+        Held.clear();
+        RestSweep(Sweep, Now); // Host und Menü prüfen weiter nur einmal je Sekunde
         return;
     }
     const auto ManagerField = Reflection::Property(WidgetManager);
@@ -508,12 +569,29 @@ void TickBossBar()
     const auto ProgressTextField = Reflection::Property(WidgetProgressText);
     const auto ProgressBarField = Reflection::Property(WidgetProgressBar);
     if (!ManagerField || !SetMaxField || !SetHealthField || !ObjectiveMaxField || !DescriptionField || !ProgressTextField || !ProgressBarField)
+    {
+        RestSweep(Sweep, Now);
         return;
+    }
     const auto MaxOffset = static_cast<uintptr_t>(ObjectiveMaxField->Offset);
     const WidgetFields Fields{static_cast<uintptr_t>(ManagerField->Offset), static_cast<uintptr_t>(DescriptionField->Offset),
                               static_cast<uintptr_t>(ProgressTextField->Offset), static_cast<uintptr_t>(ProgressBarField->Offset)};
 
-    Scan Found = ScanObjects(S.Ours, Fields);
+    const auto Step = StepSweep(Sweep, Objects::Count(), Slices, Now, CheckIntervalMs);
+    if (Step.First)
+    {
+        if (++ScanNumber == 0)
+            ScanNumber = 1;
+        Partial = {};
+        Held.clear();
+    }
+    ScanObjects(S.Ours, Fields, Step.Begin, Step.End, Partial, Held);
+    if (!Step.Last)
+        return;
+    Scan Found = std::move(Partial);
+    Partial = {};
+    DropDead(Found, Held, Fields);
+    Held.clear();
     // Ein fremdes Objective (etwa vom Spiel selbst angelegt) lassen wir in Ruhe.
     if (Found.Objective && Found.Objective != S.Ours)
     {
