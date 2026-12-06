@@ -23,7 +23,8 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 - Zielanzeige (`UDDObjectiveWidget`): Sie ordnet ihre Markierungen über einen Zeitgeber im nächsten Tick an und merkt sich dabei nur einen rohen Zeiger auf sich.
   In der Pause feuert er nicht, sondern erst nach dem Trennen im Hauptmenü. Die Mod lässt den Aufruf aus, wenn das Widget nicht mehr lebt; sonst stürzte der Client ab.
 - Währungsanzeigen (Meta, seltene Meta, Reroll) in HUD und Inventar: Ihr nativer Aufbau wartet beim Client, bis GameState oder PlayerState ihre Währung liefern, sonst blieben sie leer (Reroll zeigte 140000). Levelmusik der Mission über das nachgeholte Ladeende ([Fallakte](../faelle/client-ladeende.md), `py tools/spike/loading_end.py`).
-- Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für die Titanen-Zone, [Fallakte](../faelle/opt-zonenziel-anzeige.md).
+- Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für Titanen- und Highway-Zone ([opt-zonenziel-anzeige](../faelle/opt-zonenziel-anzeige.md), [opt-highway-ziel](../faelle/opt-highway-ziel.md)).
+- Highway-Zone: Die Trümmer sind replizierte Lootstellen des Hosts; räumen und zählen läuft nur beim Host, auch wenn die Client-Figur räumt.
 
 ## Wie der Client nachzeichnet
 
