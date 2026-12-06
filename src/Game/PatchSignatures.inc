@@ -59,6 +59,7 @@
 {0x0583C03C, 0, "48 8B 07 48 8D 54 24 60 48 8B CF FF 90 D8 06 00 00", 0, "ComponentControllerRead"}, // ClientPatches.cpp
 {0x0583C1B0, 0, "48 8B 9C 24 B8 00 00 00 48 81 C4 90 00 00 00 5F 5E 5D C3 CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1", 0, "ComponentControllerExit"}, // ClientPatches.cpp
 {0x05841F40, 0, "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 4C 8B FA 48 8B D9 45 33 E4 4C 39 A1 18 01 00 00", 0, "ApplyDefinition"}, // CharacterPatches.cpp
+{0x05845380, 0, "40 57 48 83 EC 20 48 83 B9 70 01 00 00 00", 0, "ResolveAnimInstance"}, // WalkAnimationPatches.cpp
 {0x0584763C, 0, "E8 ?? ?? ?? ?? 48 98 48 0F AF C3 48 8B 5C 24 30", 0, "XpRequired"}, // CoopScalingPatches.cpp
 {0x058495A0, 0, "40 53 48 83 EC 40 80 B9 C0 00 00 00 00", 0, "ProviderGetVelocity"}, // WalkAnimationPatches.cpp
 {0x0584AFB9, 0, "E8 ?? ?? ?? ?? 48 63 D0 48 8D 8F E0 00 00 00", 0, "XpSubtract"}, // CoopScalingPatches.cpp
