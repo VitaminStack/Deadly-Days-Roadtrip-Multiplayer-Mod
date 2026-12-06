@@ -7,7 +7,7 @@
 #include "Game/InventoryEditPlan.h"
 
 // Spielseite der lokalen Inventarbearbeitung (inventar-lokal), nur innerhalb von src/Game und nur auf dem Game Thread.
-// Ablauf in src/Game/README.md#inventar-lokal-bearbeiten.
+// Ablauf in src/Game/README-AUSWAHL.md#inventar-lokal-bearbeiten.
 namespace Game::InventoryEdit
 {
 struct SlotInfo

@@ -32,4 +32,4 @@ Zugriff auf das Spiel: Adapter lesen, Patches und Hooks greifen ein. Gilt nur f√
 
 ## Mehr
 
-[README.md](README.md) (Nachschlagewerk, nicht ganz lesen), Themen unter [docs/themen/](../../docs/themen/README.md).
+[README.md](README.md) (Bausteine, alle `*Patches.cpp`), Inventar und Handel in [README-AUSWAHL.md](README-AUSWAHL.md) und [README-HANDEL.md](README-HANDEL.md), Themen unter [docs/themen/](../../docs/themen/README.md).

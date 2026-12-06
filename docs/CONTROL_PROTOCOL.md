@@ -146,7 +146,7 @@ kein Gleichheitsnachweis. Noch keine Spielabnahme dieser Familie.
 
 ## Airdrop-Auswahl (Mod-Kompatibilität 3)
 
-Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](../src/Game/README.md#airdrop-auswahl). Mod-Version 3, weil der Host
+Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](../src/Game/README-AUSWAHL.md#airdrop-auswahl). Mod-Version 3, weil der Host
 ab dann beim Airdrop auf die Wahl des Clients wartet; ein Client mit Version 2 würde ihn blockieren und wird schon beim Hello
 abgelehnt. Code in `src/Sync/Inventory`, Envelope-Run je Prozess, Epoche 1, Revision monoton.
 
@@ -176,7 +176,7 @@ sonst bleibt sie im Lager. Der Client merkt sich die Ablage, im Test kam die Nac
 
 ## Inventar lokal (Mod-Kompatibilität 4)
 
-Aufgabe `inventar-lokal`, Ablauf in [Inventar lokal bearbeiten](../src/Game/README.md#inventar-lokal-bearbeiten). Mod-Version 4,
+Aufgabe `inventar-lokal`, Ablauf in [Inventar lokal bearbeiten](../src/Game/README-AUSWAHL.md#inventar-lokal-bearbeiten). Mod-Version 4,
 weil Wahl und Ablage nicht mehr als `0x301`/`0x302` kommen; ein Client mit Version 3 könnte nicht mehr wählen. `0x300` bleibt.
 Ganzzahlen little-endian, Felder als X und Y mit je 4 Byte (vorzeichenbehaftet).
 
@@ -230,7 +230,7 @@ mit einem höchstens 5 s alten Stand für dasselbe Rundenende und bestätigt, so
 
 ## Aufwerten und Seltenheiten (Mod-Kompatibilität 7)
 
-Aufgabe `werkbank-client`, Ablauf in [Werkbank und Aufwerten beim Client](../src/Game/README.md#werkbank-und-aufwerten-beim-client).
+Aufgabe `werkbank-client`, Ablauf in [Werkbank und Aufwerten beim Client](../src/Game/README-HANDEL.md#werkbank-und-aufwerten-beim-client).
 Mod-Version 7, weil `0x303` ein neues Feld am Ende hat und ein Host mit Version 6 jeden Edit ablehnen würde.
 
 `0x303` Edit bekommt hinter den Items:
@@ -257,7 +257,7 @@ setzt die Seltenheit nur, wenn die Daten an diesem Platz übereinstimmen.
 
 ## Verkaufen, Reparieren und Schrott (Mod-Kompatibilität 9)
 
-Aufgabe `lager-handel-client`, Ablauf in [Verkaufen und Reparieren beim Client](../src/Game/README.md#verkaufen-und-reparieren-beim-client).
+Aufgabe `lager-handel-client`, Ablauf in [Verkaufen und Reparieren beim Client](../src/Game/README-HANDEL.md#verkaufen-und-reparieren-beim-client).
 Mod-Version 9, weil `0x303` ein neues Flag trägt und ein Host mit Version 8 die Reparatur nicht kennt und `0x309` fehlt.
 
 `0x303` Edit: Im Flag-Byte jedes Items steht zusätzlich Bit 4 = kaputt (`Broken`), Werte über 31 sind ungültig. Ein Item, das im
@@ -274,7 +274,7 @@ dem nativen `AddAmount` (Unterschied) an, nicht während einer lokalen Bearbeitu
 
 ## Kaufen beim Händler (Mod-Kompatibilität 13)
 
-Aufgabe `opt-haendler-client`, Ablauf in [Kaufen beim Händler](../src/Game/README.md#kaufen-beim-händler). Mod-Version 13, weil `0x303`
+Aufgabe `opt-haendler-client`, Ablauf in [Kaufen beim Händler](../src/Game/README-HANDEL.md#kaufen-beim-händler). Mod-Version 13, weil `0x303`
 ein neues Feld am Ende hat und ein Host mit Version 12 jeden Edit ablehnen würde.
 
 `0x303` Edit bekommt hinter den Aufwertungen:
@@ -292,7 +292,7 @@ sein Schrott nicht reicht: erst alle Verkäufe gutschreiben, dann Käufe und Rep
 
 ## Antwort mit Grund (Mod-Kompatibilität 14)
 
-Aufgabe `lager-edit-ablehnung`, Ablauf in [Ablehnung mit Grund](../src/Game/README.md#ablehnung-mit-grund). Mod-Version 14, weil ein
+Aufgabe `lager-edit-ablehnung`, Ablauf in [Ablehnung mit Grund](../src/Game/README-AUSWAHL.md#ablehnung-mit-grund). Mod-Version 14, weil ein
 Client mit älterer Version die längere Antwort verwirft und seinen Edit endlos wiederholt.
 
 `0x304` Antwort, Host an Client, genau 10 Bytes: Kennung (8), Stand (1: 0 abgelehnt, 1 übernommen, 2 teilweise übernommen), Grund (1,
@@ -576,7 +576,7 @@ Familie mit Zustand je Peer. Die Formate der Inventar-Nachrichten bleiben, ihre 
 
 ## Kopierladen (Mod-Kompatibilität 18)
 
-Aufgabe `opt-kopierladen`, Ablauf in [Kopierladen beim Client](../src/Game/README.md#kopierladen-beim-client). Mod-Version 18, weil `0x303`
+Aufgabe `opt-kopierladen`, Ablauf in [Kopierladen beim Client](../src/Game/README-HANDEL.md#kopierladen-beim-client). Mod-Version 18, weil `0x303`
 ein neues Feld am Ende hat und ein Host mit Version 17 jeden Edit ablehnen würde.
 
 `0x303` Edit bekommt hinter den Käufen:
@@ -653,7 +653,7 @@ bekommt keine Nacht, ein älterer Host keine Ladeabläufe; darum steigt die Vers
 ## Ausgangszustand im Edit (Mod-Kompatibilität 31)
 
 Aufgabe `lager-rezepte-client`, Befund in der [Fallakte](faelle/lager-rezepte-client.md), Ablauf in
-[Werkbank und Aufwerten beim Client](../src/Game/README.md#werkbank-und-aufwerten-beim-client). Mod-Version 31, weil jedes Item in
+[Werkbank und Aufwerten beim Client](../src/Game/README-HANDEL.md#werkbank-und-aufwerten-beim-client). Mod-Version 31, weil jedes Item in
 `0x303` vier Byte länger ist und ein neues Flag trägt; ein Host mit Version 30 könnte den Edit nicht lesen.
 
 `0x303` Edit: Jedes Item (auch die Ausgabe einer Aufwertung, eines Kaufs und einer Kopie) hat jetzt 25 Byte plus 8 je Feld:

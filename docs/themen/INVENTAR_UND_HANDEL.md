@@ -19,7 +19,7 @@ Gilt für Build `26786272`.
   Lehnt der Host ab, fällt die ganze Bearbeitung auf den Ausgangsstand zurück, in der ursprünglichen Reihenfolge ([lager-rezepte-client](../faelle/lager-rezepte-client.md)).
 - Kopierladen (`opt-kopierladen`): Eine Kopie des Clients geht sofort als Edit an den Host. Der Host kopiert seine eigene Instanz des Originals
   (Daten, Seltenheit, Zustand), legt sie im Inventar des Clients ab und bucht den Preis des Panels; die Kopie repliziert wie jede Vergabe
-  ([Kopierladen beim Client](../../src/Game/README.md#kopierladen-beim-client)).
+  ([Kopierladen beim Client](../../src/Game/README-HANDEL.md#kopierladen-beim-client)).
 - Kartenkisten (`client-truhe-fehlt`): `BP_MAIN_lootbox2_C` und die Varianten `BP_INST_lootbox1_C`, `…_lootcardboard_C`, `…_lootmilitaryCrate_C`,
   `…_loottoolbox_C` erzeugt nur der Host (`BP_MapCratesSpawner_C`, eingestellt auf 1 bis 3 je Karte). Er schaltet ihre Actor-Replikation ein, der Ort
   kommt nativ an; eine geöffnete Kiste bleibt stehen. Öffnen und Inhalt laufen nur beim Host, auch wenn die Client-Figur die Kiste berührt. Den Öffnungszustand
@@ -82,6 +82,8 @@ Gilt für Build `26786272`.
 - Die Rucksack-Anzeige richtet beim Client jedes Item an der oberen linken Ecke seiner belegten Felder aus, nicht am Pivot (`SnapTile`). Die Hände-Vorschau rechnet auch `ExtraHands` vor (Roboterarm, `HandPreview.h`).
 
 ## Code
+
+Abläufe im Einzelnen: [Airdrop-Auswahl und Inventar](../../src/Game/README-AUSWAHL.md), [Werkbank, Händler und Stationen](../../src/Game/README-HANDEL.md).
 
 | Datei | Aufgabe | Test |
 |---|---|---|
