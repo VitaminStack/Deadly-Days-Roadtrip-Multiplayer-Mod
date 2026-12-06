@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <format>
 #include <optional>
@@ -125,6 +126,19 @@ constexpr bool ValidStatValue(uint8_t Which, float Value)
     if (!WeaponStat(Kind) && Kind != Stat::WeaponSlots)
         return true;
     return Value >= Min && Value <= Max && static_cast<float>(static_cast<int32_t>(Value)) == Value;
+}
+
+// Vermutet: Anteil des Lebens beim Tod (BP_DD_Character_C.MaxHealthOnDeath), mit dem die Wiederbelebung die Figur heilt
+// (BP_DD_Character_C.RevivalPercentage). Das Spiel setzt ihn nur auf seinen eigenen Wiederbelebungswegen; ohne gesetzten Anteil
+// (0, ungültig) heilt der Dev-Knopf voll. Ein gültiger Anteil (0 bis 1) bleibt.
+constexpr float ReviveShare(float Current)
+{
+    return Current > 0 && Current <= 1 ? Current : 1.f;
+}
+
+inline bool ReviveSucceeded(std::optional<float> Health, std::optional<bool> Downed)
+{
+    return Health && std::isfinite(*Health) && *Health > 0 && Downed == false;
 }
 
 // Anzeige eines gelesenen Werts, "?" wenn er nicht lesbar ist.
