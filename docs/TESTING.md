@@ -229,8 +229,10 @@ Busplatz des Clients Schonliste und Ort des Busses. Der Host ignoriert den Schal
 **Blockade-Zonen ohne Eingaben** (`opt-zonenziel-anzeige`): Profil
 `/Game/Map_Generation/Blueprints/MapEvents/TitanBlockage/MGP_TitanBlockage.MGP_TitanBlockage` („Töte alle Titanen!“, 10 Titanen). Mit
 `-Godmode` sterben sie ohne Eingaben in rund 80 s, dann schließt der Host das Ziel ab; für den nächsten Durchlauf neu in die Karte
-reisen. `…/MapEvents/HighwayBlockage/MGP_HighwayBlockage.MGP_HighwayBlockage` zeigt das Ziel der Autobahn-Blockade, Fortschritt braucht
-dort Eingaben. Ziele beider Seiten nennt die Anfrage `day` (`day_state.py`).
+reisen. `…/MapEvents/HighwayBlockage/MGP_HighwayBlockage.MGP_HighwayBlockage` zeigt das Ziel der Autobahn-Blockade („Räume den Highway!“).
+Einen Trümmer räumt eine Figur, die im Kreis um ihn steht: `Send-SpikeCommand <pid> '!shop to <x> <y>'` in Schritten von höchstens
+rund 800 heranführen, die Lage der Trümmer nennt `objects.py <client-pid> --list LootSpot`. Nach dem Abschluss spawnt der Host das Benzin.
+Ziele beider Seiten nennt die Anfrage `day` (`day_state.py`).
 
 **Bedrohungsstufe vorspulen** (Lasttests, nur Host): `Send-GameConsole <host-pid> '!cheats'`, danach `Send-GameConsole <host-pid> 'DD_SetThreatLevel 60'`. Mit der Stufe steigt die Gegnergrenze, bei 60 waren es rund 500 Gegner (`opt-gegner-spawnverzug`). In der Mission geht es auch über „Threat +5/-5“ im Dev-Tab des Hosts.
 

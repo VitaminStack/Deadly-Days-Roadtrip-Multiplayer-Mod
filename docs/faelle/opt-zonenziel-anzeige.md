@@ -63,8 +63,8 @@ Hosts (`CachedSpawner` der Komponente ist nur dort gesetzt).
 - Zweite Reise in die Zone im selben Prozess: neue Leiste, kein Absturz.
 - Neustart des Clients mitten in der Zone, mit `-NetProfile Internet` (rund 60 ms je Richtung, 2 % Verlust): Die Leiste entstand
   sofort mit dem Stand des Hosts (Bild „7/10“), lief bis 9 mit und verschwand mit dem Abschluss.
-- `MGP_HighwayBlockage`: Der Client legt `BP_HighwayDestroyObjective_C` an und zeigt „0 von 10“ wie der Host. Fortschritt und
-  Abschluss dort nicht gefahren (die Trümmer brauchen Eingaben).
+- `MGP_HighwayBlockage`: Der Client legt `BP_HighwayDestroyObjective_C` an und zeigt denselben Stand wie der Host. Fortschritt und
+  Abschluss dort am 06.12.2026 gefahren, siehe [opt-highway-ziel](opt-highway-ziel.md).
 - Abreise bei stehender Leiste, drei Instanzen (`-Clients 2`, `DDCOOP_TEST_MAP_PROFILE_EVERY=2`): Beide Clients zeigten die Leiste, mit
   der Reise in eine normale Karte verschwand sie („Leiste entfernt (Weltwechsel)“), der Host hatte dort kein laufendes Ziel, die
   Clients suchten nicht weiter. In der nächsten Titanen-Zone entstand sie bei beiden neu.

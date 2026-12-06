@@ -61,7 +61,7 @@ The fixes since 1.0 were mostly checked on one PC with two game instances; a ful
 - Under heavy waves new enemies can appear up to about 8 seconds later for the client than for the host.
 - Item sacks from containers appear for the client only at the character, the throw out of the container is missing.
 - In the client's inventory, hovering a weapon does not highlight the items that affect it.
-- In the event “Clear the highway!” the goal may not count to the end.
+- In the event “Clear the highway!” the fuel reward appears for the client only at the character; collecting it works.
 - The client hung once after a lost run; the cause is unknown. If it happens, restart the game and send the logs.
 - The co-op mode “Shared inventory” can be chosen, but every player still has their own inventory.
 
