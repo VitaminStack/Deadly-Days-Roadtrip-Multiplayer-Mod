@@ -1975,7 +1975,7 @@ Stand 10.11.2026, Build `26495302`, ein PC, Mod mit Spike über die Lobby, zwei 
 - **[Belegt] Lauf auf dem Endstand:** Frische Testordner. Niederlage an Tag 1, beide in der `MetaBase`. Neuer Run in derselben Sitzung, Rundenende und Lager bei beiden, Reise nach Tag 2: Inventare `complete` und `equal`, Desync-Melder OK. Sieg, beide in der `MetaBase`. Danach Abbruch über das Pausemenü, beide im Hauptmenü. Kein Absturz.
 - **[Belegt] Spielstände:** Die vier normalen Spielstände im Testordner blieben über Niederlage, zweiten Run und Sieg Byte für Byte gleich. `Management_SaveSlot_0.sav` des Clients im Mod-Ordner blieb gleich, beim Host änderte er sich. Ein Client bekommt also keine Meta-Gutschrift, siehe [Nutzervorgabe](../SYNC_REQUIREMENTS.md#nutzervorgabe-meta-fortschritt-des-hosts-06112026). Der Run-Slot des Clients wird weiter nur im Mod-Ordner geschrieben.
 - **Grenzen:** Die Werte der Wertung sieht der Client als Nullen, weil die Run-Statistik nicht repliziert wird (`opt-ergebnis-werte`). Am Sieg-Bildschirm führt „Fortsetzen“ beim Client wie bisher ins Lager. Der Host entscheidet trotzdem über die Reise.
-- **Nicht geprüft:** Zwei PCs und Internet, ein ausgespielter Endbosskampf, Niederlage im Bosskampf, Endlosmodus nach dem neuen Sieg-Bildschirm. Der Endlosmodus-Pfad des Clients ist bis auf die Überschrift unverändert ([`dauerlauf`](../../research/spikes/dauerlauf/README.md)).
+- **Nicht geprüft:** Zwei PCs und Internet, ein ausgespielter Endbosskampf, Niederlage im Bosskampf, Endlosmodus nach dem neuen Sieg-Bildschirm. Der Endlosmodus-Pfad des Clients ist bis auf die Überschrift unverändert ([`dauerlauf`](SPIKE-DAUERLAUF.md)).
 - **Testhinweis:** Nach einer Niederlage und nach dem Fokuswechsel zwischen den Fenstern ging der erste Klick auf einen Knopf der Übersicht verloren, der zweite wirkte. Das betrifft `Complete-RoundEnd` beim ersten Rundenende nach einer Niederlage. Mit `-RealSave` fand `Start-Run.ps1` die Routenkarte nicht.
 
 ### Trennen ins Hauptmenü (`trennen`)
@@ -2272,7 +2272,7 @@ repliziert nativ, die Mod braucht dafür keinen neuen Sync-Pfad und keine neue N
   später im Tag nicht erneut gemessen. `day_state.py` meldet eine Abweichung wieder als Fehler.
 - **Nicht mit `-DayState` gemessen:** Tag 2 bis 5, Biomwechsel nach Tag 4 und Endlosmodus. Der Lauf vom 10.11. wurde nach Tag 1 auf
   Anweisung des Nutzers beendet, der den Test als erfolgreich abgenommen hat. Reise und Rundenende über mehrere Tage sind aus anderen
-  Läufen belegt ([`dauerlauf`](../../research/spikes/dauerlauf/README.md), 12 Tage mit Endboss und Endlosmodus ohne Absturz; `spiel-update`, `Run-Route.ps1 -Days 2` sauber); `DayNum` vergleicht
+  Läufen belegt ([`dauerlauf`](SPIKE-DAUERLAUF.md), 12 Tage mit Endboss und Endlosmodus ohne Absturz; `spiel-update`, `Run-Route.ps1 -Days 2` sauber); `DayNum` vergleicht
   der Desync-Melder ohnehin laufend.
 - **Abgegrenzt:** Run-Info, Routenkarte und Gefahrenstufen-Anzeige des Clients liegen bei `opt-routenkarte`.
 

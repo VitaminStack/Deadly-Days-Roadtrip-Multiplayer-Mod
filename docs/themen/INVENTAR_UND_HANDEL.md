@@ -62,7 +62,8 @@ Gilt für Build `26786272`.
 - Wiederbeitritt und Hot Join (`wiedereintritt-inventar`): Der Host merkt sich das Inventar des Clients je Steam-Identität und ersetzt nach
   einer Trennung das Startinventar des neuen PlayerState damit, mit denselben nativen Funktionen wie bei einem Edit. Keine Nachricht. Der
   Schrott ist ein gemeinsames Konto der Mission und bleibt beim Host; die neue Figur beginnt mit der Rüstung ihrer Startausrüstung, und nach der Rückgabe setzt der Host die Punkte wieder so hoch, wie sie beim Trennen waren (höchstens das Maximum, er nimmt nichts weg; `ArmorPolicy.h`). Auf der Routenkarte steht die neue Figur bis zum Missionsbeginn bei 0 Rüstung, ohne Anzeige; dann füllt das Spiel auf. Schlüssel
-  ist das Steam-Konto hinter dem Peer (`Net::Transport::PeerAccount`). Powerups und Item-Modifikatoren sind nicht enthalten
+  ist das Steam-Konto hinter dem Peer (`Net::Transport::PeerAccount`).
+  Als Trennung gilt auch ein neues Inventar in derselben Welt des Hosts, ohne Lücke am Kontrollkanal (`disconnect` und `open` mit `-Tunnel Mod`, `loopback-wiederbeitritt-inventar`); ein neues Inventar in einer neuen Welt (Reise, neuer Tag) übernimmt der Host ohne Rückgabe. Powerups und Item-Modifikatoren sind nicht enthalten
   ([Fallakte](../faelle/wiedereintritt-inventar.md)).
 - Wiederbeitritt in eine offene Airdrop- oder Level-up-Auswahl, auch im selben Client-Prozess (`loopback-wiederbeitritt-offene-auswahl`):
   - Eine lokale Bearbeitung gilt nur in ihrer Welt. Wechselt der Client die Welt, vergisst er Bearbeitung und Auswahl (`OutlivedWorld`); sonst verwürfe er die Server-RPCs seiner neuen Figur.

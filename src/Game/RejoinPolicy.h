@@ -74,8 +74,11 @@ struct Restore
 //   wieder da, neues Inventar       -> nach SettleMs/StableMs einmal Restore, danach Bild wieder nachführen;
 //                                      hat es schon den gemerkten Inhalt, kein Restore
 //   wieder da, altes Inventar       -> kurzer Ausfall des Kontrollkanals, kein Restore
-//   neues Inventar ohne Trennung    -> Reise oder neuer Tag: das Spiel trägt das Inventar selbst hinüber, kein Restore
-// So bucht nichts doppelt: Jedes neue Inventar bekommt höchstens einen Restore, und nur nach einer beobachteten Trennung.
+//   neues Inventar ohne Trennung,   -> Wiederbeitritt, bei dem der Kontrollkanal verbunden blieb (disconnect und open über die Mod):
+//   gleiche Welt                       gilt als Trennung, weiter wie oben
+//   neues Inventar ohne Trennung,   -> Reise oder neuer Tag: das Spiel trägt das Inventar selbst hinüber, kein Restore
+//   andere oder unbekannte Welt
+// So bucht nichts doppelt: Jedes neue Inventar bekommt höchstens einen Restore, und nur nach einer Trennung oder in derselben Welt.
 // Mehrere Clients haben je ein Konto und damit je einen eigenen Eintrag.
 class Ledger
 {
@@ -90,8 +93,11 @@ public:
 
     // Je verbundenem Client. Key: seine Steam-Identität, 0 ohne. Inventory: Kennung seines Inventars beim Host, 0 ohne. Now: sein
     // Bild, nullopt wenn nicht lesbar. Busy: gerade keine Ersetzung (offene Airdrop-Auswahl, Edit des Clients). Gibt höchstens einmal
-    // je neuem Inventar einen Restore zurück; danach muss Done für denselben Key folgen.
-    std::optional<Restore> Tick(uint64_t Key, uint64_t Inventory, const std::optional<Snapshot>& Now, bool Busy, uint64_t NowMs)
+    // je neuem Inventar einen Restore zurück; danach muss Done für denselben Key folgen. World: Kennung der Welt des Hosts, 0 wenn
+    // unbekannt. Sie wird je Inventar nur beim Übernehmen gemerkt: Nach einer Reise ist das alte Inventar noch kurz unter der neuen Welt
+    // lesbar und darf das neue Inventar dort nicht zum Wiederbeitritt machen.
+    std::optional<Restore> Tick(uint64_t Key, uint64_t Inventory, const std::optional<Snapshot>& Now, bool Busy, uint64_t NowMs,
+                                uint64_t World = 0)
     {
         if (!Key || !Inventory || !Now)
             return std::nullopt;
@@ -100,7 +106,7 @@ public:
             return std::nullopt;
         if (!R.Inventory)
         {
-            Adopt(R, Inventory, *Now);
+            Adopt(R, Inventory, *Now, World);
             return std::nullopt;
         }
         if (Inventory == R.Inventory)
@@ -111,10 +117,12 @@ public:
                 R.Saved = *Now;
             return std::nullopt;
         }
+        if (!R.Left && World && World == R.World)
+            R.Left = true; // neues Inventar in derselben Welt: Wiederbeitritt, der Kontrollkanal blieb dabei verbunden
         if (!R.Left)
         {
-            // Neues Inventar ohne Trennung: Reise oder neuer Tag, das Spiel hat es selbst befüllt.
-            Adopt(R, Inventory, *Now);
+            // Neues Inventar ohne Trennung in einer anderen Welt: Reise oder neuer Tag, das Spiel hat es selbst befüllt.
+            Adopt(R, Inventory, *Now, World);
             return std::nullopt;
         }
         if (Inventory == R.Failed)
@@ -122,6 +130,7 @@ public:
         if (Inventory != R.Candidate)
         {
             R.Candidate = Inventory;
+            R.CandidateWorld = World;
             R.FirstSeen = R.LastChange = NowMs;
             R.Seen = *Now;
         }
@@ -136,7 +145,7 @@ public:
         {
             // Die neue Figur hat schon genau das gemerkte Inventar (Startausrüstung ihrer Wahl, nichts dazugewonnen): nichts
             // austauschen. Ein Tausch gleicher Items nähme und gäbe ihre Wirkungen ohne Not.
-            Adopt(R, Inventory, *Now);
+            Adopt(R, Inventory, *Now, World);
             return std::nullopt;
         }
         R.Restoring = true;
@@ -155,6 +164,7 @@ public:
         if (Ok)
         {
             R.Inventory = R.Candidate;
+            R.World = R.CandidateWorld;
             R.Left = R.Frozen = false;
             R.Failed = 0;
         }
@@ -201,13 +211,15 @@ private:
         bool Frozen = false;    // nach fehlgeschlagenem Restore
         bool Restoring = false;
         uint64_t Candidate = 0, Failed = 0;
+        uint64_t World = 0, CandidateWorld = 0; // Welt beim ersten Takt von Inventory bzw. Candidate
         uint64_t FirstSeen = 0, LastChange = 0;
         Snapshot Seen; // letztes Bild des Kandidaten
     };
 
-    static void Adopt(Record& R, uint64_t Inventory, const Snapshot& Now)
+    static void Adopt(Record& R, uint64_t Inventory, const Snapshot& Now, uint64_t World)
     {
         R.Inventory = Inventory;
+        R.World = World;
         R.Saved = Now;
         R.Left = R.Frozen = false;
         R.Candidate = R.Failed = 0;

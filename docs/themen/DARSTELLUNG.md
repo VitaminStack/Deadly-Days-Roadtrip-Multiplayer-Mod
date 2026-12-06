@@ -18,6 +18,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 - Blut bei Treffern: Der Host markiert in der Schadenszahl-Nachricht `0xA00` jeden Treffer, für den sein Treffer-Override das Blut des Gegners (`HitVfx`) spawnt, samt Skala; der Client spawnt es mit demselben nativen Spawner. Die Skala setzt er wie der Host auch für die Todeseffekte, außer nach dem Tod (der tödliche Treffer kommt nach `Multi_OnDie` an). Todeseffekte kommen eine Netzlaufzeit nach dem Host (`Multi_OnDie`). Gegentest `DDCOOP_HIT_BLOOD_NATIVE=1`, Messung mit `DDCOOP_TEST_BLOOD_TIMING=1` und `py tools/spike/blood_timing.py` ([Fallakte](../faelle/client-treffer-blut.md)).
 - Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
+- Anim-Instanz der PaperZD-3D-Animation: Ruft ein Blueprint `SetDefaultPlayRate` vor `BeginPlay` der Komponente, fehlt ihr noch die PaperZD-Komponente. Die Mod lässt dann die Suche der Anim-Instanz aus, der Aufruf wirkt nicht; sonst stürzte der Client beim Wiederbeitritt ab ([Fallakte](../faelle/beitritt-absturz-0x150.md)).
 - Pfeil zum Bus (gelbe Bus-Markierung je Figur) bei vollem Tank: Der Client führt die native Abfahrtsprüfung aus und verwirft nur ihre Antwort, dabei setzt das Spiel die Freigabe, an der die Markierung hängt. Nach einem Wiederbeitritt behält er den replizierten Tank, den `UFuelMeter::BeginPlay` sonst auf 0 setzte, und meldet ihn nativ an die Tankanzeige nach, sobald die HUD gebunden ist ([Fallakte](../faelle/client-buspfeil.md), `py tools/spike/bus_indicator.py`).
 - Zielanzeige (`UDDObjectiveWidget`): Sie ordnet ihre Markierungen über einen Zeitgeber im nächsten Tick an und merkt sich dabei nur einen rohen Zeiger auf sich.
   In der Pause feuert er nicht, sondern erst nach dem Trennen im Hauptmenü. Die Mod lässt den Aufruf aus, wenn das Widget nicht mehr lebt; sonst stürzte der Client ab.
@@ -47,7 +48,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 | `src/Game/ExpPatches.cpp`, `src/Game/ExpBounds.h` | XP-Bälle | `tests/GameTests/ExpBoundsTests.cpp` |
 | `src/Game/WeaponSoundPatches.cpp`, `src/Game/FmodSound.cpp` | Waffensounds | `tests/NetTests/WeaponSoundTests.cpp` |
 | `src/Game/CrateSoundPatches.cpp` | Bruchton der Power-up-Kiste | `tests/GameTests/PatchTests.cpp` |
-| `src/Game/FacingPatches.cpp`, `src/Game/WalkAnimationPatches.cpp`, `src/Game/WalkVelocityPolicy.h` | Blickrichtung und Laufanimation, geglättetes Tempo der Client-Figur beim Host | `tests/GameTests/PatchTests.cpp`, `tests/GameTests/WalkVelocityPolicyTests.cpp` |
+| `src/Game/FacingPatches.cpp`, `src/Game/WalkAnimationPatches.cpp`, `src/Game/WalkVelocityPolicy.h` | Blickrichtung und Laufanimation, geglättetes Tempo der Client-Figur beim Host, Anim-Instanz ohne PaperZD-Komponente | `tests/GameTests/PatchTests.cpp`, `tests/GameTests/WalkVelocityPolicyTests.cpp` |
 | `src/Game/ZoneGoalAdapter.cpp`, `src/Game/ZoneGoalPolicy.h`, `src/Sync/World/ZoneGoalState.h` | Zonenziel | `tests/GameTests/ZoneGoalPolicyTests.cpp`, `tests/NetTests/ZoneGoalTests.cpp` |
 
 ## Offene Fehler

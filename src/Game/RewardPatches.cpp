@@ -3425,10 +3425,10 @@ Game::Rejoin::Ledger RejoinLedger;
 ULONGLONG RejoinNextRead = 0;
 std::map<uint64_t, uintptr_t> RejoinCache; // je Konto
 
-uint64_t InventoryIdentity(uintptr_t Inventory)
+uint64_t ObjectIdentity(uintptr_t Object)
 {
-    // Platz im Objekt-Array und Adresse; die Serial vergibt die Engine erst bei Bedarf, sie würde dasselbe Inventar später anders nennen.
-    const Game::Objects::Ref Held = Game::Objects::RefTo(Inventory);
+    // Platz im Objekt-Array und Adresse; die Serial vergibt die Engine erst bei Bedarf, sie würde dasselbe Objekt später anders nennen.
+    const Game::Objects::Ref Held = Game::Objects::RefTo(Object);
     if (!Held.Object)
         return 0;
     return ((static_cast<uint64_t>(static_cast<uint32_t>(Held.Index)) << 32) ^ Held.Object) | 1;
@@ -3750,6 +3750,8 @@ void TickRejoin(std::span<const RemoteAccount> Clients)
     LastAccounts = Accounts;
     std::erase_if(RejoinCache, [&Absent](const auto& Entry) { return Absent(Entry.first); });
     const bool Wallet = ScrapWallet() != 0;
+    // Jede Reise legt eine neue Welt an. Ein neues Inventar in derselben Welt ist ein Wiederbeitritt, auch ohne Lücke im Kontrollkanal.
+    const uint64_t World = CurrentWorld() ? ObjectIdentity(CurrentWorld()) : 0;
     static std::map<uint64_t, uint64_t> LastIdentity;
     static std::map<uint64_t, ULONGLONG> ReturningSince; // je Peer, seit er einen Controller hat
     std::erase_if(OfferHeld, [Now](const auto& Entry) { return Now >= Entry.second; });
@@ -3762,7 +3764,7 @@ void TickRejoin(std::span<const RemoteAccount> Clients)
         const uint64_t Account = Client.Account;
         const uintptr_t Controller = Wallet ? ::Game::PeerController(Client.Peer) : 0;
         const uintptr_t Inventory = Controller ? CachedInventory(RejoinCache[Account], Controller) : 0;
-        const uint64_t Identity = Inventory ? InventoryIdentity(Inventory) : 0;
+        const uint64_t Identity = Inventory ? ObjectIdentity(Inventory) : 0;
         const std::optional<Game::Rejoin::Snapshot> Snapshot = Identity ? ReadSnapshot(Inventory) : std::nullopt;
         const bool HadLeft = RejoinLedger.HasLeft(Account);
         const bool Hold = Game::Rejoin::HoldOffer(RejoinLedger.Returning(Account, Identity),
@@ -3776,7 +3778,13 @@ void TickRejoin(std::span<const RemoteAccount> Clients)
                             !RejoinLedger.Saved(Account) ? "neu" : HadLeft ? "bekannt, war getrennt" : "bekannt", Busy);
         if (Identity)
             LastIdentity[Account] = Identity;
-        const auto Restore = RejoinLedger.Tick(Account, Identity, Snapshot, Busy, Now);
+        const auto Restore = RejoinLedger.Tick(Account, Identity, Snapshot, Busy, Now, World);
+        if (!HadLeft && RejoinLedger.HasLeft(Account))
+        {
+            // Der Peer blieb derselbe (disconnect und open über die Mod), die Sperre der Auswahl zählt ab jetzt.
+            ReturningSince[Client.Peer] = Now;
+            Core::Log::Info("Wiedereintritt: neues Inventar in derselben Mission ohne Trennung am Kontrollkanal, Client gilt als wieder beigetreten");
+        }
         if (HadLeft && !RejoinLedger.HasLeft(Account) && !Restore)
             Core::Log::Info("Wiedereintritt: Client wieder verbunden, Inventar unverändert da");
         if (Restore)
