@@ -18,6 +18,13 @@ constexpr bool ItemLootMayGrant(uint8_t ActorRole, NetRole WorldRole)
     return ActorRole == 3 && WorldRole != NetRole::Client;
 }
 
+// opt-itemsack-flug: Den Ausstoß-Bogen eines Itemsacks bewegt nur der Host, der Sack repliziert nativ ohne Bewegung. Der Host
+// schaltet darum je eigenem Sack beim Spawn die native Bewegungsreplikation ein; der Client zeigt dann Flug und Landeort des Hosts.
+constexpr bool ItemLootFlightReplicates(NetRole WorldRole, uint8_t ActorRole, bool ReplicatesMovement)
+{
+    return WorldRole == NetRole::Host && ActorRole == 3 && !ReplicatesMovement;
+}
+
 // opt-schrott-anzeige: Schrott aus einem Haufen bucht nur, wer das Konto führt. Beim Client kommt der Stand vom Host (0x309).
 constexpr bool ScrapLootMayCredit(NetRole WorldRole)
 {

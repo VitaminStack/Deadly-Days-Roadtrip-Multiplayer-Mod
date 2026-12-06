@@ -135,13 +135,31 @@ struct
 } Count;
 uint32_t Logged = 0;
 
-void ForgetAll()
+// Nur der Zustand der Welt. Die Funktionen gehören zu nativen Klassen und bleiben bis zum Spielende gültig: Sie neu zu suchen, kostete
+// nach jedem Weltwechsel vier Suchen über das Objekt-Array, beim Missionsstart 11 bis 15 ms (waffensound-takt-missionsstart).
+void ForgetWorld()
 {
-    ShotFunction.store(0, std::memory_order_relaxed);
-    ReloadFunction = PlayFunction = PlayDefaults = 0;
     SoundCount = PendingCount = 0;
     Recent = {};
-    NextResolve = NextScan = 0;
+    NextScan = 0;
+}
+
+// Einmal je Start über die Reflexion (Klassen-Cache für alle Adapter), das Defaultobjekt über die Klasse statt über eine Namenssuche.
+bool ResolveFunctions()
+{
+    constexpr std::string_view Package = "/Script/DDSurvivors";
+    const uintptr_t Reload = Reflection::Function(Package, "Hands", "PlayReloadSound");
+    const uintptr_t Shot = Reflection::Function(Package, "Weapon", "TriggerWeaponShotFX");
+    const uintptr_t Play = Reflection::Function("/Script/FMODStudio", "FMODBlueprintStatics", "PlayEventAtLocation");
+    const uintptr_t Statics = Play ? Memory::ReadPointer(Play + Offsets::UObject::Outer).value_or(0) : 0;
+    const uintptr_t Defaults = Statics ? Memory::ReadPointer(Statics + Offsets::UClass::ClassDefaultObject).value_or(0) : 0;
+    if (!Reload || !Shot || !Defaults || !Objects::IsA(Defaults, "FMODBlueprintStatics"))
+        return false;
+    PlayFunction = Play;
+    PlayDefaults = Defaults;
+    ShotFunction.store(Shot, std::memory_order_relaxed);
+    ReloadFunction = Reload;
+    return true;
 }
 
 bool Alive(uintptr_t Object)
@@ -433,8 +451,8 @@ void TickWeaponSounds(NetRole Role)
     {
         ClientActive.store(false, std::memory_order_relaxed);
         HostActive.store(false, std::memory_order_relaxed);
-        if (ReloadFunction || SoundCount || PendingCount)
-            ForgetAll();
+        if (World != LastWorld || SoundCount || PendingCount)
+            ForgetWorld();
         LastWorld = World;
         if (Role == NetRole::Standalone)
             return;
@@ -448,14 +466,8 @@ void TickWeaponSounds(NetRole Role)
         if (Now < NextResolve)
             return;
         NextResolve = Now + 1000;
-        const uintptr_t Reload = Objects::FindObject("PlayReloadSound", "Hands");
-        const uintptr_t Shot = Objects::FindObject("TriggerWeaponShotFX", "Weapon");
-        PlayFunction = Objects::FindObject("PlayEventAtLocation", "FMODBlueprintStatics");
-        PlayDefaults = Objects::FindNamed("Default__FMODBlueprintStatics");
-        if (!Reload || !Shot || !PlayFunction || !PlayDefaults)
+        if (!ResolveFunctions())
             return;
-        ShotFunction.store(Shot, std::memory_order_relaxed);
-        ReloadFunction = Reload;
     }
     ClientActive.store(Role == NetRole::Client, std::memory_order_relaxed);
     HostActive.store(Role == NetRole::Host, std::memory_order_relaxed);

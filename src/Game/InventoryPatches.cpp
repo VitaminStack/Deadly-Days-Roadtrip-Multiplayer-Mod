@@ -354,6 +354,56 @@ bool ApplyLootBase(Code::Writer&)
                                 reinterpret_cast<void**>(&OriginalLootBase));
 }
 
+// opt-itemsack-flug, Host: Der Ausstoß-Bogen eines Itemsacks (Lootstelle, SpawnSpecificItemLoot) läuft nur beim Host, der Sack
+// repliziert ohne Bewegung. Der Client sah ihn still am Spawnort, bis ihn ein Attraktor zur Figur zog. Gleich nach dem Spawn ruft
+// das Spiel SetData (BlueprintNativeEvent, über ProcessEvent); dort schaltet der Host die native Bewegungsreplikation des Sacks ein.
+// Keine Nachricht, Vergabe und Aufsammeln unverändert. Nur Game Thread, der Vergleich im Beobachter ist ein Zeigervergleich.
+std::atomic<uintptr_t> SetDataNative = 0, SetDataBlueprint = 0;
+unsigned FlightsReplicated = 0;
+
+void ObserveItemLootSpawn(uintptr_t Object, uintptr_t Function, void*)
+{
+    if (!Function || !Object ||
+        (Function != SetDataBlueprint.load(std::memory_order_relaxed) && Function != SetDataNative.load(std::memory_order_relaxed)))
+        return;
+    const uint8_t ActorRole = Memory::Read<uint8_t>(Object + 0x168).value_or(0);           // AActor.Role
+    const bool Replicating = (Memory::Read<uint8_t>(Object + 0x58).value_or(0x10) & 0x10) != 0; // AActor.bReplicateMovement
+    if (!ItemLootFlightReplicates(CurrentRole(), ActorRole, Replicating))
+        return;
+    static const uintptr_t SetReplicateMovement = Objects::FindObject("SetReplicateMovement", "Actor");
+    static const uintptr_t ForceNetUpdate = Objects::FindObject("ForceNetUpdate", "Actor");
+    CallBool(Object, SetReplicateMovement, true);
+    if (ForceNetUpdate)
+        Objects::ProcessEvent(Object, ForceNetUpdate, nullptr);
+    if (FlightsReplicated++ < 3)
+        Core::Log::Info("Itemsack: Flug repliziert, Bewegungsreplikation für {} eingeschaltet", Memory::NameOf(Object));
+}
+
+void TickItemLootFlight(NetRole Role, bool WorldChanged, ULONGLONG Now)
+{
+    static bool Observing = false;
+    static ULONGLONG NextResolve = 0;
+    if (!Observing)
+        Observing = AddEventObserver(&ObserveItemLootSpawn);
+    if (WorldChanged || Role != NetRole::Host)
+    {
+        SetDataBlueprint.store(0, std::memory_order_relaxed);
+        NextResolve = 0;
+    }
+    if (Role != NetRole::Host || SetDataBlueprint.load(std::memory_order_relaxed) || Now < NextResolve)
+        return;
+    NextResolve = Now + 2000;
+    // Säcke gibt es nur in Missionen, sonst nicht das Objekt-Array durchsuchen.
+    const uintptr_t World = CurrentWorld();
+    const uintptr_t State = World ? Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0) : 0;
+    if (!State || !Objects::IsA(State, "DDMissionGameState"))
+        return;
+    if (!SetDataNative.load(std::memory_order_relaxed))
+        SetDataNative.store(Objects::FindObject("SetData", "ItemLoot"), std::memory_order_relaxed);
+    // Die Blueprint-Klasse des Sacks lädt erst mit einer Mission; ihre Überschreibung ist die Funktion, die ProcessEvent bekommt.
+    SetDataBlueprint.store(Objects::FindObject("SetData", "BP_ItemLoot_C"), std::memory_order_relaxed);
+}
+
 // opt-item-sound: Liste beim Weltwechsel leeren und die Zähler je Minute melden, wenn sie sich geändert haben.
 void TickLootSoundImpl(NetRole Role)
 {
@@ -361,13 +411,15 @@ void TickLootSoundImpl(NetRole Role)
     static ULONGLONG NextSummary = 0;
     static unsigned Logged = 0;
     const uintptr_t World = CurrentWorld();
-    if (World != LastWorld)
+    const bool WorldChanged = World != LastWorld;
+    if (WorldChanged)
     {
         LastWorld = World;
         ClientPiles.Clear();
         ClientFinished.Clear();
     }
     const ULONGLONG Now = GetTickCount64();
+    TickItemLootFlight(Role, WorldChanged, Now);
     // Steht die Weltzeit (Airdrop-Panel, Rundenende), nimmt der Host nichts weg; die Frist läuft dann nicht.
     const auto Time = Pause::ReadWorldTime();
     const uint64_t RunNow = LootClock.Advance(Now, !Time || Time->Pauser || Time->Dilation < 0.01f);
