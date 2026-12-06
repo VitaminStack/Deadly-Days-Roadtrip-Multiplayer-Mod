@@ -145,7 +145,7 @@ function Enter-SessionLock([int]$WaitSeconds = 0) {
 function Enter-StopLock {
     while ($true) {
         $Lock = $null
-        try { $Lock = Get-Content $script:LockFile -Raw -ErrorAction Stop | ConvertFrom-Json } catch {}
+        try { $Lock = Get-Content $script:LockFile -Raw -ErrorAction Stop | ConvertFrom-Json } catch { $Lock = $null }
         if ($Lock -and (Test-LockActive $Lock)) {
             if ($Lock.Owner -ne $script:RepoRoot) { return $false }
             # Die aktive Sperre loescht kein Wartender. Ersetzen in einem Schritt, damit er nie eine halbe Datei liest.
