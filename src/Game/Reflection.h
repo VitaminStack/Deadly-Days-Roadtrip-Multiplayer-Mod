@@ -64,6 +64,9 @@ std::string DefaultNames(int32_t ComparisonIndex, int32_t Number);
 // leer, mit einer einzigen Logmeldung. Der Aufrufer schaltet dann nur seinen eigenen Adapter ab.
 std::optional<Field> Property(const FieldSpec& Spec);
 
+// Exakter Treffer in den expliziten Gameplay-Tags einer AbilitySystemComponent; nullopt bei unlesbarer Liste.
+std::optional<bool> HasExplicitGameplayTag(uintptr_t Component, std::string_view Tag);
+
 // UFunction Name in Class (Paket wie bei FieldSpec), gecacht. 0, wenn sie fehlt; dann eine Logmeldung.
 uintptr_t Function(std::string_view Package, std::string_view Class, std::string_view Name);
 

@@ -478,8 +478,9 @@ Keine neue Nachricht: `0x600` nimmt vom Client zusätzlich die Aktion 8 (`Toggle
 (`SetStat`, 6 Byte) an, seit Version 33 auch die Aktion 10 (`Revive`, ein Byte). `SetStat` trägt nach dem Aktionsbyte die Nummer des
 Werts (1 Byte, 0 bis 17 wie `DevPolicy::Stat`, 16 Leben und 17 maximales Leben seit Version 33) und den neuen Wert (float, 4 Byte). Der
 Host prüft mit `DevPolicy::ValidStatValue`: endlich, 0 bis 1 000 000; ganzzahlig Projektile 1 bis 64, Magazin 1 bis 10 000 und
-zusätzliche Waffenslots 0 bis 16; Leben und maximales Leben ab 1. `Revive` ruft beim Host `Ressurect` an der Figur des Anfragenden, nur
-wenn sie liegt (`IsDowned`).
+zusätzliche Waffenslots 0 bis 16; Leben und maximales Leben ab 1. `Revive` wirkt auf die Figur des Anfragenden, wenn sie beim Host
+das Tag `State.Dying.Downed` trägt. Der Host setzt bei Bedarf `RevivalPercentage` (`DevPolicy::ReviveShare`), ruft `OnRevived_Event`
+und bei weiter gesetztem Tag `RemoveDownedState`. Erfolg setzt positives, endliches aktuelles Leben und ein entferntes Liege-Tag voraus.
 Die Aktionen 6 und 7 (Bedrohung) lehnt der Host weiter ab. Ein älterer Host lehnt die neuen Aktionen und Werte ab, deshalb steigt die Version.
 
 Den Wert schreibt der Host an der Figur des Anfragenden: Attribute am PlayerState roh (Basis- und aktueller Wert), die zum Client
