@@ -42,7 +42,6 @@ LIMITS = {
     'CLAUDE.md': 4_000,
     'docs/OFFSETS.md': 94_000,
     'docs/PROZESS.md': 6_000,  # Ablauf jeder Aufgabe, wird in jeder Sitzung gelesen
-    'src/Game/README.md': 81_000,
 }
 # Verschachtelte CLAUDE.md laedt Claude Code bei jeder Arbeit im Ordner, sie bleiben darum sehr kurz.
 for _module in ('src/Core', 'src/Game', 'src/Mod', 'src/Net', 'src/Sync', 'src/UI', 'tools'):
@@ -227,10 +226,20 @@ def check_plans(root):
                   for p in folder.rglob('*') if p.is_file())
 
 
+def check_patch_docs(root):
+    """Jede src/Game/*Patches.cpp steht als `Name.cpp` in einer README unter src/Game."""
+    game = Path(root) / 'src/Game'
+    if not game.is_dir():
+        return []
+    text = ''.join(p.read_bytes().decode('utf-8') for p in game.glob('README*.md'))
+    return sorted(f'src/Game/{p.name}: in keiner src/Game/README*.md beschrieben'
+                  for p in game.glob('*Patches.cpp') if f'`{p.name}`' not in text)
+
+
 def run_checks(root):
     root = Path(root)
     files = [n for n in markdown_files(root) if (root / n).is_file()]
-    return check_sizes(root, files) + check_archive(root, files) + check_plans(root) + check_links(root, files)
+    return check_sizes(root, files) + check_archive(root, files) + check_plans(root) + check_patch_docs(root) + check_links(root, files)
 
 
 def main(argv):

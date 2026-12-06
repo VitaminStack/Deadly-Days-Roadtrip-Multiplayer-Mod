@@ -83,6 +83,8 @@ Gilt für Build `26786272`.
 
 ## Code
 
+Abläufe im Einzelnen: [Airdrop-Auswahl und Inventar](../../src/Game/README-AUSWAHL.md), [Werkbank, Händler und Stationen](../../src/Game/README-HANDEL.md).
+
 | Datei | Aufgabe | Test |
 |---|---|---|
 | `src/Net/CoopMode.h`, `src/Net/Session.cpp`, `ModeBlocker` in `src/Mod/Lobby.cpp`, Auswahl in `src/UI/UI.cpp` | Koop-Modus wählen, in den Lobby-Daten übertragen, sperren | `tests/NetTests/SessionTests.cpp`, `tests/UITests/OverlayModelTests.cpp`, `tests/UITests/WindowTests.cpp` |

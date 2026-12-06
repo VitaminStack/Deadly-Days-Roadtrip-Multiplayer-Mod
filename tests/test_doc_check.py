@@ -19,6 +19,14 @@ class DocCheckTests(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(text.encode('utf-8'))
 
+    def test_every_patches_file_is_documented(self):
+        self.assertEqual(doc_check.check_patch_docs(self.root), [])
+        self.write('src/Game/APatches.cpp', '')
+        self.write('src/Game/BPatches.cpp', '')
+        self.write('src/Game/README-X.md', '| `APatches.cpp` | Host |\n')
+        self.assertEqual(doc_check.check_patch_docs(self.root),
+                         ['src/Game/BPatches.cpp: in keiner src/Game/README*.md beschrieben'])
+
     def test_anchor_slugs_match_github(self):
         text = '# Lager und Händler\n## Niederlage (`niederlage`)\n## Gleich\n## Gleich\n'
         self.assertEqual(doc_check.anchors(text), {'lager-und-händler', 'niederlage-niederlage', 'gleich', 'gleich-1'})

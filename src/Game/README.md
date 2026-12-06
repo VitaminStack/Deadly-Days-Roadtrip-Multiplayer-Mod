@@ -100,6 +100,31 @@ bei allen Patches oder keinem.
 | `EnemyTelegraphPatches.cpp` | beide | Warnanzeigen der Gegnerangriffe: Host meldet Kreise (`SpawnCircleTelegraph`) und Sprint-Striche (`UTackleAbilityExecution`) über `0x900`, der Client zeigt dasselbe Niagara-System bzw. treibt die eigene Komponente des Gegners; siehe [Warnanzeigen](../../docs/archive/GAME_ANALYSIS.md#warnanzeigen-der-gegner-beim-client-opt-gegner-indikatoren) |
 | `LocalDevicePatches.cpp` | beide | Im Netzwerkspiel bleiben lokale Geräte bei Spieler 0: keine Gerätezuordnung oder kein Entwurf für P2, kein zweiter `LocalPlayer`; ohne Netzwerk unverändert, siehe [Eingaben getrennt](../../docs/archive/GAME_ANALYSIS.md#eingaben-getrennt-eingaben) |
 
+Weitere Patch-Listen ergänzen beim Client, was nur beim Host läuft (Darstellung, Ton, Werte), oder regeln Host-Werte für den Koop. Die Befunde nennt der Kopfkommentar jeder Datei.
+
+| Datei | Seite | Inhalt |
+|---|---|---|
+| `Patches.cpp` | beide | `Patches::Install` und `Patches::Tick`: Reihenfolge der Listen, Prüfen vor dem Setzen, `DDCoopPatchState` |
+| `AirdropPatches.cpp` | beide | Öffnen und Rewards eines Airdrops (`RewardChest.OpenCrate`, `OpenAirdropChoices`) nur beim Host, nie in der Client-Welt; Dev-Schalter lässt eine Figur ohne Auswahl durch ([Airdrop-Auswahl](README-AUSWAHL.md#airdrop-auswahl)) |
+| `BloodPatches.cpp` | beide | `opt-blut`: Client ruft beim Multicast `Multi_OnDie` das native `ActivateDeathVFX` des Gegners; `client-treffer-blut`: Host markiert Treffer mit Blut in der Schadenszahl-Nachricht `0xA00`, Client ruft denselben VFX-Spawner |
+| `BodyPartPatches.cpp` | Client | `opt-koerperteile`: Bei `Multi_OnDie` führt der Client den Chaos-Zerlegungs-Cue des Gegners lokal und nicht repliziert aus |
+| `BusBarPatches.cpp` | Client | `opt-busbalken`: Ladebalken der Busabfahrt aus replizierten Daten (Tank voll, alle Figuren im Busbereich); Abfahrt entscheidet der Host |
+| `BusFloorPatches.cpp` | beide | `busplatz-ohne-boden`: Jede Seite hält ihre eigene Figur am Busplatz, bis Weltzeit läuft und Boden da ist, und fängt sie beim Durchfallen auf; Regeln in `BusFloorPolicy.h` |
+| `CharacterPatches.cpp` | beide | `charakter-wahl`: Figur der Gegenseite mit deren Wahl (`Sync/Players/CharacterSync.cpp`), Host spielt Client-Figuren mit deren Definition; `client-raumanzug`: Host führt den Ausrüstungsschritt mit der Wahl des Clients aus; Regeln in `CharacterPolicy.h` |
+| `CoopScalingPatches.cpp` | Host | `coop-schwierigkeit`: Spielerzahl für Gefahrstufe und XP-Schwelle (Hook auf `GetSharedPlayerCount`, an der Rücksprungadresse erkannt), Aufschlag ab drei Spielern, Tagesmaximum der Gefahr; Regeln in `CoopScalingPolicy.h` |
+| `CrateSoundPatches.cpp` | Client | `opt-dash-aufprall`: Bei jedem `ShowEffect` der Power-up-Kiste spielt der Client deren Bruchton am Kistenort |
+| `DamageNumberPatches.cpp` | beide | `opt-schadenszahlen`: Host merkt je Treffer Ziel, Betrag und Flags (`0xA00`), Client ruft denselben Handler an seinem Controller |
+| `ExpPatches.cpp` | beide | XP-Bälle: Host zeichnet jede native Spawn-Anfrage auf, Client spielt sie nur zur Anzeige nach; `ReceiveExp` beim Client gesperrt, XP-Stand kommt vom Host |
+| `FacingPatches.cpp` | Client | `opt-blickrichtung-client`: Gierwinkel der replizierten Hände-Drehung als Blickwinkel des Richtungs-Meshs |
+| `LootBarPatches.cpp` | Client | `opt-lootbalken`: replizierten Fortschritt der Lootstelle an das native Widget weiterreichen |
+| `NetRatePatches.cpp` | Host | `opt-gegner-spawnverzug`: Netzrate je Client anheben (`MaxClientRate`, `CurrentNetSpeed`), jede Sekunde; `DDCOOP_TEST_NET_RATE` nur zum Messen |
+| `PowerUpPatches.cpp` | beide | `opt-powerups-client`: Host stellt lokal vorhergesagte Fähigkeiten auf `ServerOnly`; Client lässt das native Auslösen laufen und meldet geleerte Slots, der Host löst sie an der Client-Figur aus; `DDCOOP_POWERUPS_NATIVE=1` zum Vergleich |
+| `ProjectilePatches.cpp` | beide | Host schaltet Bewegungs- und Root-Komponenten-Replikation der Projektile ein (Ort, Größe); Client schreibt nach `OnRep_ReplicatedMovement` das replizierte Tempo in die Projektilbewegung (`ProjectileVelocityPolicy.h`) |
+| `RoundStatsPatches.cpp` | beide | `opt-ergebnis-werte`: Client setzt die Werte der Rundenübersicht auf den Stand des Hosts, vor dem Rundenende und nach seiner eigenen Tagesbuchung; beim Run-Ende zeigt er die Summen des Hosts |
+| `RouteMapPatches.cpp` | Client | `opt-routenkarte`: Client übernimmt Seed, Wahl, Kennungen und Fortschritt der Route vom Host und erzeugt die Karte selbst; `UBusPanel::OpenPanel` bekommt für diesen Aufruf die Authority-Rolle |
+| `WalkAnimationPatches.cpp` | Host, alle | `opt-laufanimation-client`: manueller Modus des Tempo-Providers für die Client-Figur, geglättetes Tempo (`WalkVelocityPolicy.h`); `beitritt-absturz-0x150`: Anim-Instanz-Suche nur mit `PaperZDAnimationComponent` |
+| `WeaponSoundPatches.cpp` | beide | `opt-waffen-sound`: Client spielt den Schusssound bei jedem `TriggerWeaponShotFX`; Host meldet Nachladen (`0xB00`), Client ruft `PlayReloadSound` an seinen Händen |
+
 **Alle oder keiner.** `Patches::Install` läuft in `Game::Start` vor dem ersten Takt. Es prüft zuerst jede Stelle (Bytes, vtable-Einträge)
 und setzt erst dann alle Patches. Passt eine Stelle nicht oder fehlt Platz für Code-Höhlen, setzt es keinen; Spiel wie ohne Mod, Coop gesperrt.
 Ganze Funktionen hängt `Core::Hooks` (MinHook) ein, Stellen mitten in einer Funktion springen in Code-Höhlen aus `CodeCave.h`.
