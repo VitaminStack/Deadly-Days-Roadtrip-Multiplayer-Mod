@@ -107,7 +107,7 @@ dieses Tests ist zu vermeiden. Beide F8-Modelle müssen den Inventaralarm zeigen
 und nach Rücksetzung wieder OK werden. Journale und Bericht liegen unter
 `research/local/session/desync-<Zeit>/` und werden nicht committet.
 
-## Stand der Abnahme (05.11.2026)
+## Stand der Abnahme
 
 Release und Debug: jeweils 122 C++-Testfälle und 124 Python-Tests bestanden,
 einschließlich Codec, Stabilität, Alarm, Ausnahmen, Lebensdauer, Fanout und
@@ -121,7 +121,7 @@ vollständige gleiche Inventare, fünf aktive Diagnosefelder auf beiden Seiten O
 Ergebnisse der Spielabnahme in den folgenden Abschnitten. Noch keine Internet-/Zwei-Konten-
 Abnahme und keine Freigabe für Gate G2.
 
-### Langzeitmessung im Spiel (05.11.2026, nach Merge von `main`)
+### Langzeitmessung im Spiel
 
 Eigene Sitzung mit `-Mod -Tunnel Lobby -Godmode`, Run-Route bis Tag 1, beide in
 der Mission. Zwei Läufe von `Test-Desync.ps1` in derselben Mission, zusammen rund
@@ -148,7 +148,7 @@ beendet und gilt nicht als Abbruch.
   Rundenende mit `desync_enabled=false`.
 - Weiterverfolgt als eigene Aufgabe `rundenende-absturz`.
 
-### Absichtliche Abweichung im Spiel (05.11.2026)
+### Absichtliche Abweichung im Spiel
 
 Neue Sitzung, Tag 1, `Test-Desync.ps1 -Seconds 10`. Die zehn Sekunden Gleichheit
 davor waren vollständig vergleichbar. Der Helfer setzte beim Client das

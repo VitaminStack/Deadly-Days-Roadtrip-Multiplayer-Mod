@@ -171,7 +171,7 @@ Bild zeigt den Stand. Keine Objektzeiger auf dem Draht, die Revision ist nur ein
 
 `0x302` Ablage im Rucksack, Client an Host, nach der Wahl: Sitzung (8), Drehung `Turns` (4), Pivot-Feld X und Y (je 4),
 Anzahl Felder (1, 1 bis 32), je Feld X und Y (je 4). Der Host legt die zuletzt für diese Sitzung angelegte Wahl auf diese Felder,
-sonst bleibt sie im Lager. Stand 05.11.2026: Der Client merkt sich die Ablage, im Test kam die Nachricht beim Host nicht an
+sonst bleibt sie im Lager. Der Client merkt sich die Ablage, im Test kam die Nachricht beim Host nicht an
 (`airdrop-rucksack`).
 
 ## Inventar lokal (Mod-Kompatibilität 4)
@@ -439,7 +439,7 @@ Betrag höchstens 1e7) und seit Mod-Version 16 ein Byte Marken der Mod, also gen
 jedem Takt ab und ruft für jedes noch lebende, auflösbare Ziel den nativen Handler seines eigenen Controllers. Ein verlorenes Paket
 heißt nur fehlende Zahlen, keine Wiederholung, keine Antwort.
 
-Seit `opt-gegner-sound` (21.11.2026, **Mod-Version 16**, weil sich die Länge je Treffer ändert) trägt jeder Treffer am Ende ein Byte
+Seit `opt-gegner-sound` (**Mod-Version 16**, weil sich die Länge je Treffer ändert) trägt jeder Treffer am Ende ein Byte
 Marken der Mod. Bit 0 heißt: Für diesen Treffer hat beim Host ein Projektil seinen Einschlagsound gespielt (`zombie_Hurt`). Der
 Client spielt ihn dann lokal am Ziel, ohne Ziel am gemeldeten Ort, auch wenn er keine Zahl zeigt. Die übrigen Bits sind 0 und werden
 ignoriert. Lokal bleiben Sound-Objekt, Ort und Abspielen, es entscheidet der Host (sein Projektil trifft), keine Wiederholung.
@@ -447,7 +447,7 @@ Befund in [Gegner-Sounds beim Client](archive/GAME_ANALYSIS.md#gegner-sounds-bei
 
 Seit `client-treffer-blut` (**Mod-Version 29**) ist jeder Treffer 30 Byte lang, siehe [Treffer-Blut](#treffer-blut-mod-kompatibilität-29).
 
-Seit `opt-schadenszahlen-verlust` (13.11.2026, Format und Mod-Version unverändert) wertet der Client `0xA00` auch im Sammelabruf alle
+Seit `opt-schadenszahlen-verlust` (Format und Mod-Version unverändert) wertet der Client `0xA00` auch im Sammelabruf alle
 250 ms aus: Eine Nachricht, die nach dem eigenen Abruf im selben Takt ankam, nahm sonst der Sammelabruf mit, und dort verfiel sie
 ungezählt. Das gilt für jeden Typ, der einzeln abgeholt wird (`0x900` macht es genauso). Die Revision zählt der Host je angenommener
 Nachricht um 1 hoch; der Client zählt daran fehlende Nachrichten, er fordert nichts nach. Zähler im Mod-Log: beim Host „übergeben“,
@@ -478,8 +478,9 @@ Keine neue Nachricht: `0x600` nimmt vom Client zusätzlich die Aktion 8 (`Toggle
 (`SetStat`, 6 Byte) an, seit Version 33 auch die Aktion 10 (`Revive`, ein Byte). `SetStat` trägt nach dem Aktionsbyte die Nummer des
 Werts (1 Byte, 0 bis 17 wie `DevPolicy::Stat`, 16 Leben und 17 maximales Leben seit Version 33) und den neuen Wert (float, 4 Byte). Der
 Host prüft mit `DevPolicy::ValidStatValue`: endlich, 0 bis 1 000 000; ganzzahlig Projektile 1 bis 64, Magazin 1 bis 10 000 und
-zusätzliche Waffenslots 0 bis 16; Leben und maximales Leben ab 1. `Revive` ruft beim Host `Ressurect` an der Figur des Anfragenden, nur
-wenn sie liegt (`IsDowned`).
+zusätzliche Waffenslots 0 bis 16; Leben und maximales Leben ab 1. `Revive` wirkt auf die Figur des Anfragenden, wenn sie beim Host
+das Tag `State.Dying.Downed` trägt. Der Host setzt bei Bedarf `RevivalPercentage` (`DevPolicy::ReviveShare`), ruft `OnRevived_Event`
+und bei weiter gesetztem Tag `RemoveDownedState`. Erfolg setzt positives, endliches aktuelles Leben und ein entferntes Liege-Tag voraus.
 Die Aktionen 6 und 7 (Bedrohung) lehnt der Host weiter ab. Ein älterer Host lehnt die neuen Aktionen und Werte ab, deshalb steigt die Version.
 
 Den Wert schreibt der Host an der Figur des Anfragenden: Attribute am PlayerState roh (Basis- und aktueller Wert), die zum Client
@@ -677,7 +678,7 @@ kaputt und kostet nichts; bis Version 29 reparierte der Host es und zog den Prei
 Zutaten eines Rezepts prüft der Host wie die Werkbank des Spiels: gleiche Daten, nicht kaputt und mindestens die Seltenheit des
 Rezepts (`URarity.RarityValue`), nicht mehr genau sie.
 
-## Bisher geprüft (05.11.2026, Kontrollkanal vor Diagnoseerweiterung)
+## Bisher geprüft (Kontrollkanal vor Diagnoseerweiterung)
 
 - Build und alle Tests bestanden, darunter 24 Net-Testfälle: binäre UE-Pakete in
   beide Richtungen, exakte Rahmengrenzen, falsche Build-/Mod-Version, fehlendes

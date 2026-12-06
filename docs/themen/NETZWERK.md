@@ -24,7 +24,7 @@ Gegner ruckelten, neue Gegner erschienen bis 7,8 s später (`opt-gegner-spawnver
   Log nennt die zugestandene Rate („Steam-Senderate“, aus `m_nSendRateBytesPerSecond`).
 - Auch der Test auf einem PC läuft über Steam Networking Sockets an 127.0.0.1; beide Grenzen gelten dort.
 
-Messung auf einem PC (30.11.2026, Bedrohungsstufe 60, 360 bis 500 Gegner, Figur bewegt, je 20 s ohne Pause):
+Messung auf einem PC (Bedrohungsstufe 60, 360 bis 500 Gegner, Figur bewegt, je 20 s ohne Pause):
 
 | Rate B/s | gesendet | Host-FPS | Anteil der Ortsänderungen beim Client | Spawnverzug höchstens |
 |---|---|---|---|---|

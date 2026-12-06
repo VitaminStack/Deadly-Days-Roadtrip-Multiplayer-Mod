@@ -111,6 +111,29 @@ uintptr_t ClassInChain(uintptr_t Object, std::string_view Name)
     return 0;
 }
 
+std::optional<bool> HasExplicitGameplayTag(uintptr_t Component, std::string_view Tag)
+{
+    constexpr FieldSpec Tags{"/Script/GameplayAbilities", "AbilitySystemComponent", "GameplayTagCountContainer", "StructProperty", 0xF0};
+    constexpr uintptr_t ExplicitTags = 0xC8; // FGameplayTagCountContainer.ExplicitTags.GameplayTags, docs/OFFSETS.md
+    const auto Field = Component ? Property(Tags) : std::nullopt;
+    if (!Field)
+        return std::nullopt;
+    const uintptr_t List = Component + Field->Offset + ExplicitTags;
+    const uintptr_t Data = Memory::ReadPointer(List).value_or(0);
+    const auto Count = Memory::Read<int32_t>(List + 8);
+    if (!Count || *Count < 0 || *Count > 256 || (*Count > 0 && !Data))
+        return std::nullopt;
+    for (int32_t Index = 0; Index < *Count; ++Index)
+    {
+        const auto Name = Memory::Read<int32_t>(Data + static_cast<uintptr_t>(Index) * 8);
+        if (!Name)
+            return std::nullopt;
+        if (Memory::NameFromIndex(*Name) == Tag)
+            return true;
+    }
+    return false;
+}
+
 const char* ToString(FieldError Error)
 {
     switch (Error)

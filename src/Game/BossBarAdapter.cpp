@@ -57,11 +57,6 @@ constexpr uintptr_t SoftPathAsset = 0x10;
 // UDDBossObjective, nicht reflektiert: BossfightSpawnPoint::StartBossObjective kopiert IsObjectivePhaseBased hierher, bevor es den
 // Boss anmeldet (Disassembly 0x58CBC2D). Die Anzeige liest es beim Start.
 constexpr uintptr_t ObjectivePhaseBased = 0x98;
-// Tags des Bosses: UAbilitySystemComponent.GameplayTagCountContainer (reflektiert), darin die Liste der eigenen Tags
-// (ExplicitTags.GameplayTags, TArray<FGameplayTag>) bei +0xC8. Die Tags replizieren zum Client (gemessen 21.11.2026).
-constexpr Reflection::FieldSpec AbilityTags{"/Script/GameplayAbilities", "AbilitySystemComponent", "GameplayTagCountContainer",
-                                            "StructProperty", 0xF0};
-constexpr uintptr_t TagContainerExplicit = 0xC8;
 constexpr std::string_view PausedTag = "State.Pause";
 
 enum class Kind
@@ -544,28 +539,12 @@ std::optional<bool> ResolvePhaseBased(const Scan& ScanResult, uintptr_t Boss, ui
 // Ob der Boss das Tag State.Pause trägt: 1 ja, 0 nein, -1 nicht lesbar. Siehe BossFightStarted.
 int ReadPaused(const Scan& Found, uintptr_t Boss)
 {
-    const auto Field = Reflection::Property(AbilityTags);
-    if (!Field)
-        return -1;
     for (const auto& [Outer, Component] : Found.Abilities)
-    {
-        if (Outer != Boss)
-            continue;
-        const uintptr_t List = Component + Field->Offset + TagContainerExplicit;
-        const uintptr_t Data = Memory::ReadPointer(List).value_or(0);
-        const auto Count = Memory::Read<int32_t>(List + 8);
-        if (!Count || *Count < 0 || *Count > 256 || (*Count > 0 && !Data))
-            return -1;
-        for (int32_t i = 0; i < *Count; ++i)
+        if (Outer == Boss)
         {
-            const auto Index = Memory::Read<int32_t>(Data + static_cast<uintptr_t>(i) * 8);
-            if (!Index)
-                return -1;
-            if (Memory::NameFromIndex(*Index) == PausedTag)
-                return 1;
+            const auto Paused = Reflection::HasExplicitGameplayTag(Component, PausedTag);
+            return Paused ? static_cast<int>(*Paused) : -1;
         }
-        return 0;
-    }
     return -1;
 }
 
