@@ -1,3 +1,5 @@
+> **Archiv.** Historischer Stand, nicht aktuell. Gilt nur, wenn eine aktuelle Doku darauf verweist.
+
 # Dauerlauf mit Mod und Latenz (`dauerlauf`)
 
 Lauf am 09.11.2026 auf einem PC, Build `26495302`, Mod mit Spike und Lobby-Tunnel, Netzprofil `Internet`

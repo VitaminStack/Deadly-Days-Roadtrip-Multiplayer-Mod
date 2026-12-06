@@ -1,3 +1,5 @@
+> **Archiv.** Historischer Stand, nicht aktuell. Gilt nur, wenn eine aktuelle Doku darauf verweist.
+
 # Fortschritt: Bestand und Live-Abnahme
 
 Stand 09.11.2026. Loot, XP, Level-up-Airdrops und Aufwertungen sind durch erledigte Aufgaben belegt:
@@ -8,7 +10,7 @@ Stand 09.11.2026. Loot, XP, Level-up-Airdrops und Aufwertungen sind durch erledi
 
 Gebündelt mit den Bestätigungstests `update-welt` (XP-Bälle, Dash am Kamerarand) und
 `lager-handel-client` (Verkauf, Reparatur im Lager), weil alle drei denselben Lauf bis Tag 2 brauchen.
-Ablauf und Start wie in [Test auf zwei PCs](../../../docs/TESTING.md#test-auf-zwei-pcs).
+Ablauf und Start wie in [Test auf zwei PCs](../TESTING.md#test-auf-zwei-pcs).
 
 Spielaktionen macht der Mensch, Messungen der Agent per Skript.
 
