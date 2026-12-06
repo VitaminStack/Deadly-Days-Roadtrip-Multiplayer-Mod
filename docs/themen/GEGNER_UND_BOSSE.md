@@ -9,6 +9,7 @@ Gilt für Build `26786272`.
 - Boss-Leisten: Der Client zeigt wie der Host nur die HP der laufenden Phase und erst ab Kampfbeginn, umgesetzt für alle Bosse. Zu zweit bestätigt sind bisher der Lazy-Boss und der BlobBall (Client-Seite, Phase 1 und 2 bis zum Tod); offen sind der HQ-Endboss und ein Beitritt mitten im Kampf.
 - Hält der Host die Weltzeit an (etwa nach dem Bosstod), schaltet der Client nach 1 s den Hinweis „A player paused the game“ ein. Zu zweit im randlosen Vollbild war er nicht oder erst viel später zu sehen, obwohl die Logs beider Seiten ihn als eingeschaltet melden ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
 - Gefahrstufe und XP-Schwelle skaliert der Host nach Spielerzahl, siehe [Schwierigkeit nach Spielerzahl](#schwierigkeit-nach-spielerzahl).
+- Boss-Komponenten (`UDDBossAttackComponent`) melden ihren Debug-Konsolenbefehl nicht an. Sonst gibt die Anmeldung der zweiten Komponente den Befehl der ersten frei, und deren EndPlay stürzte beim Verlassen der Welt ab ([reise-absturz-endplay](../faelle/reise-absturz-endplay.md)).
 - Den Sensenmann erzeugt nur der Host. Kommt er beim Client an, holt dieser Ansage, Ton und Stoppuhr lokal nach, ohne Nachricht; die Ausweitung der Spawn-Biome bleibt beim Host ([Fallakte](../faelle/opt-sensenmann-ansage-client.md)).
 
 ## Warnanzeigen, Schadenszahlen, Bedrohung
