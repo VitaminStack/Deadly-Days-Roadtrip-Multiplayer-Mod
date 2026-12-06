@@ -131,7 +131,7 @@ for ($Index = 0; $Index -lt $Plan.Count; $Index++) {
     $NewLines = @(); foreach ($Role in $Roles) { $NewLines += Get-NewLogLines $Role $Since[$Role] | ForEach-Object { "$Role $_" } }
     if ($Shots) {
         foreach ($Role in $Roles) {
-            try { & (Join-Path $PSScriptRoot 'Game-Input.ps1') $Role shot (Join-Path $RunDir ("{0:d2}-{1}.png" -f $Number, $Role.ToLower())) | Out-Null } catch {}
+            try { & (Join-Path $PSScriptRoot 'Game-Input.ps1') $Role shot (Join-Path $RunDir ("{0:d2}-{1}.png" -f $Number, $Role.ToLower())) | Out-Null } catch { Write-Verbose "Screenshot $Role fehlgeschlagen: $_" }
         }
     }
     $Report += "| $Number | $($Action -replace '\|', '/') | $($Expect -replace '\|', '/') | $($Result -replace '\|', '/') | $Seconds | $(($States -join '<br>') -replace '\|', '/') |"
