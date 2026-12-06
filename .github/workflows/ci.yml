@@ -167,6 +167,16 @@ jobs:
       - name: Python-Tests
         run: python -B -m unittest discover -s tests
 
+      # Regeln und begruendete Ausnahmen in PSScriptAnalyzerSettings.psd1. Version fest, damit neue Regeln nicht still rot werden.
+      - name: PowerShell-Skripte pruefen (PSScriptAnalyzer)
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -RequiredVersion 1.25.0 -Scope CurrentUser -Force
+          Import-Module PSScriptAnalyzer -RequiredVersion 1.25.0
+          $Findings = @(Invoke-ScriptAnalyzer -Path . -Recurse -Settings ./PSScriptAnalyzerSettings.psd1)
+          $Findings | Format-Table -AutoSize -Wrap ScriptName, Line, RuleName, Message
+          if ($Findings.Count) { throw "PSScriptAnalyzer: $($Findings.Count) Befunde" }
+
       - name: Compiler-Cache-Fallback pruefen (ohne Spiel)
         shell: pwsh
         run: ./tests/Test-CiCompilerArgs.ps1
