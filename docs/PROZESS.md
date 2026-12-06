@@ -56,11 +56,12 @@ Abhaken muss niemand: Der Merge eines PRs von `task/<nr>-<kennung>` schließt Is
 ## Spieltests
 
 Ist eine Abnahme nur auf einem PC oder gar nicht im Spiel belegt, trägt das Issue das Label `spieltest-offen`. Es bleibt nach dem Merge am geschlossenen Issue stehen, gemergt und im Spiel bestätigt sind damit getrennt ([E-12](ENTSCHEIDUNGEN.md#e-12-bestätigungstests-sind-nur-info)).
-Wer live spielt, holt die offenen Prüfungen mit `gh issue list --state closed --label spieltest-offen`. Bestanden: Label entfernen. Durchgefallen: Issue wieder öffnen und den Befund kommentieren.
+Wer live spielt, holt die offenen Prüfungen mit `gh issue list --state closed --label spieltest-offen`. Bestanden: Label entfernen. Durchgefallen: Issue wieder öffnen und den Befund mit Link auf den gemergten PR kommentieren.
+Wer ein wieder geöffnetes Issue bearbeitet, liest zuerst diesen PR (Beschreibung und Diff); dessen Ursache gilt dann nur als Vermutung.
 
 ## Fallakten
 
-Ein offener Fehler hat eine Fallakte `docs/faelle/<kennung>.md`, höchstens 15 000 Bytes. Mit der Abnahme wird sie gelöscht.
+Ein offener Fehler hat eine Fallakte `docs/faelle/<kennung>.md`, höchstens 15 000 Bytes. Mit der Abnahme wird sie gelöscht; trägt das Issue `spieltest-offen`, erst nach dem bestandenen Spieltest.
 
 ```markdown
 # <kennung>: <Symptom in einem Satz>

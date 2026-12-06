@@ -8,6 +8,6 @@ description: Use when evaluating logs and crash reports after a play session of 
 1. Auf jedem PC `tools/spike/Collect-Logs.ps1` ausführen. Das Zip unter `research/local/livetest/` kommt nie ins Repo (IDs, Pfade).
 2. Zuerst `logs/*.summary.txt` lesen, dann `crashes/` und `crash-events.txt`. Volle Logs nur abschnittsweise.
 3. Offene Prüfungen holen: `gh issue list --state all --label spieltest-offen`. Jeden Befund einem Issue zuordnen.
-4. Bestanden: Beleg im Issue kommentieren, Label `spieltest-offen` entfernen. Teilweise: nur kommentieren. Durchgefallen: Issue wieder öffnen, Befund kommentieren, Fallakte ergänzen (siehe Skill `fehler-untersuchen`).
+4. Bestanden: Beleg im Issue kommentieren, Label `spieltest-offen` entfernen, Fallakte `docs/faelle/<kennung>.md` per PR löschen. Teilweise: nur kommentieren. Durchgefallen: Issue wieder öffnen, Befund mit Link auf den gemergten PR kommentieren (`gh pr list --state merged --head task/<nr>-<kennung>`), Fallakte ergänzen (siehe Skill `fehler-untersuchen`).
 5. Neue Funde: jeder bekommt sofort ein Issue mit `py tools/tasks.py fund <kennung> "<Titel>" "<Text mit **Fertig, wenn**>" [--problem] [--prio P1] [--spieltest]` (E-15 in `docs/ENTSCHEIDUNGEN.md`).
 6. Ergebnisse: Ist-Zustand in `docs/themen/` ersetzen, nichts Datiertes anhängen, das Archiv nicht ändern. Ablauf: `docs/TESTING.md`, Abschnitt „Ergebnisse festhalten“.
