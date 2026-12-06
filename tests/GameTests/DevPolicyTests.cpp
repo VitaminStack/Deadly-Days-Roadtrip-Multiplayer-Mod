@@ -106,3 +106,14 @@ TEST_CASE("Dev stat health and max health need at least 1")
     CHECK(DevPolicy::ValidStatValue(Id(Stat::MaxHealth), 1000.f));
     CHECK_FALSE(DevPolicy::ValidStatValue(Id(Stat::MaxHealth), DevPolicy::MaxStatValue * 2));
 }
+
+TEST_CASE("Dev revive heals by the figure's revival share, a missing share means full health")
+{
+    CHECK(DevPolicy::ReviveShare(0.f) == 1.f);
+    CHECK(DevPolicy::ReviveShare(-0.5f) == 1.f);
+    CHECK(DevPolicy::ReviveShare(std::numeric_limits<float>::quiet_NaN()) == 1.f);
+    CHECK(DevPolicy::ReviveShare(std::numeric_limits<float>::infinity()) == 1.f);
+    CHECK(DevPolicy::ReviveShare(2.f) == 1.f);
+    CHECK(DevPolicy::ReviveShare(0.5f) == 0.5f);
+    CHECK(DevPolicy::ReviveShare(1.f) == 1.f);
+}

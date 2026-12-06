@@ -190,8 +190,8 @@ bool SetStat(uintptr_t Player, std::optional<DevStatValue> Value)
     return Attribute && Memory::WriteBytes(Attribute + AttributeBase, Values, sizeof(Values));
 }
 
-// BP_DD_Character_C.IsDowned. Das Paket des Blueprints steht nicht fest im Code, es ist der Outer der geladenen Klasse.
-std::optional<Reflection::Field> DownedField()
+// Feld von BP_DD_Character_C. Das Paket des Blueprints steht nicht fest im Code, es ist der Outer der geladenen Klasse.
+std::optional<Reflection::Field> CharacterField(std::string_view Name, std::string_view Type, int32_t Size)
 {
     static std::string Package;
     if (Package.empty())
@@ -202,23 +202,40 @@ std::optional<Reflection::Field> DownedField()
             return std::nullopt;
         Package = Memory::NameOf(Outer);
     }
-    return Reflection::Property({Package, "BP_DD_Character_C", "IsDowned", "BoolProperty", 1});
+    return Reflection::Property({Package, "BP_DD_Character_C", Name, Type, Size});
 }
 
-// Liegende Figur wiederbeleben: Blueprint-Ereignis Ressurect der Figur, nur wenn sie liegt. Ungeprüft im Spiel (Nutzervorgabe
-// 02.12.2026: keine Spieltests); das Leben danach setzt das Ereignis selbst oder der Tab "Stats".
+// Liegende Figur wiederbeleben: Blueprint-Ereignis Ressurect der Figur, nur wenn sie liegt (IsDowned). Ressurect heilt mit
+// RevivalPercentage mal MaxHealthOnDeath; den Anteil setzt das Spiel nur auf seinen eigenen Wegen (Wiederbelebungs-Item), sonst
+// bleibt er 0 und das Leben auch (dev-revive-leben). Darum setzt der Host ihn vorher (DevPolicy::ReviveShare). Das Leben
+// repliziert zum Client. Ungeprüft im Spiel (Nutzervorgabe 02.12.2026: keine Spieltests).
 bool Revive(uintptr_t Player)
 {
+    const char* Who = Player ? "die Figur des Clients" : "die eigene Figur";
     const uintptr_t Pawn = PlayerPawn(Player);
-    const auto Downed = Pawn && Objects::IsA(Pawn, "BP_DD_Character_C") ? DownedField() : std::nullopt;
+    const bool Character = Pawn && Objects::IsA(Pawn, "BP_DD_Character_C");
+    const auto Downed = Character ? CharacterField("IsDowned", "BoolProperty", 1) : std::nullopt;
     const auto Flag = Downed ? Memory::Read<uint8_t>(Pawn + Downed->Offset) : std::nullopt;
     if (!Flag || !(*Flag & Downed->BoolMask))
     {
-        Core::Log::Info("Dev: Wiederbeleben ausgelassen, {} liegt nicht", Player ? "die Figur des Clients" : "die eigene Figur");
+        Core::Log::Info("Dev: Wiederbeleben ausgelassen, {} liegt nicht", Who);
         return false;
     }
+    const auto Share = CharacterField("RevivalPercentage", "FloatProperty", 4);
+    const auto Current = Share ? Memory::Read<float>(Pawn + Share->Offset) : std::nullopt;
+    const float Wanted = DevPolicy::ReviveShare(Current.value_or(0));
+    if (!Current || !Memory::WriteBytes(Pawn + Share->Offset, &Wanted, sizeof(Wanted)))
+    {
+        Core::Log::Warn("Dev: Wiederbeleben ausgelassen, Anteil RevivalPercentage fuer {} nicht schreibbar", Who);
+        return false;
+    }
+    const auto MaxField = CharacterField("MaxHealthOnDeath", "DoubleProperty", 8);
+    const auto MaxOnDeath = MaxField ? Memory::Read<double>(Pawn + MaxField->Offset) : std::nullopt;
     const bool Done = Call(Pawn, "BP_DD_Character_C", "Ressurect", nullptr);
-    Core::Log::Info("Dev: {} wiederbelebt={}", Player ? "Figur des Clients" : "eigene Figur", Done);
+    const uintptr_t Health = AttributeOf(Pawn, DevPolicy::Stat::Health);
+    const auto After = Health ? Memory::Read<float>(Health + AttributeCurrent) : std::nullopt;
+    Core::Log::Info("Dev: {} wiederbelebt={}, Anteil {} von {}, Leben danach {}", Who, Done, Wanted,
+                    MaxOnDeath ? *MaxOnDeath : -1.0, DevPolicy::StatText(After));
     return Done;
 }
 

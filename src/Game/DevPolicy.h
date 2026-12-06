@@ -127,6 +127,14 @@ constexpr bool ValidStatValue(uint8_t Which, float Value)
     return Value >= Min && Value <= Max && static_cast<float>(static_cast<int32_t>(Value)) == Value;
 }
 
+// Anteil des Lebens beim Tod (BP_DD_Character_C.MaxHealthOnDeath), mit dem das Blueprint-Ereignis Ressurect die Figur heilt
+// (BP_DD_Character_C.RevivalPercentage). Das Spiel setzt ihn nur auf seinen eigenen Wiederbelebungswegen; ohne gesetzten Anteil
+// (0, ungültig) heilt der Dev-Knopf voll. Ein gültiger Anteil (0 bis 1) bleibt.
+constexpr float ReviveShare(float Current)
+{
+    return Current > 0 && Current <= 1 ? Current : 1.f;
+}
+
 // Anzeige eines gelesenen Werts, "?" wenn er nicht lesbar ist.
 inline std::string StatText(std::optional<float> Value)
 {
