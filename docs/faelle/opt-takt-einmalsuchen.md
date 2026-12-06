@@ -10,6 +10,11 @@
 - [Belegt] Mit asynchronem Laden wurde die Leiste des SpikeBoss mit 80.000 HP und zwei Anzeigen angelegt, ohne `Boss-Leiste`-Taktmeldung. Der Sammelscope `Sync-Fortschritt` meldete noch 8,9 und 11,7 ms.
 - [Belegt] Mit in 16 Frames verteilter XP-Suche: Tag 1 mit SpikeBoss vom Kartenstart bis zur Rundenübersicht, Boss-Leiste angelegt, HP gespiegelt, nach dem Tod entfernt. Keine Warnung für `XP-Widget-Suche` oder `XP-Anzeige`. Ein `Boss-Leiste`-Takt mit 14,6 ms vor dem Anlegen und ein `Airdrop-Anzeige`-Takt mit 12,2 ms bei der ersten Actor-Zuordnung bleiben. `Kartenkisten` meldete keine Überschreitung.
 - [Belegt] Nach direkter Auflösung der Kistenfunktionen: Tag mit Frankenstein bis zur Rundenübersicht, Boss-Leiste zeigte beide Phasen und verschwand nach dem Tod. XP und Airdrop-Zuordnung ohne Taktwarnung. Der 14,9-ms-Takt fiel mit dem Start der Spawnpunkt-Anfrage zusammen; kein einzelner Subscope überschritt 8 ms.
+- [Belegt] Auf `03dcc84` bestätigte der vollständige BlobBall-Boss-Tag beide Phasen, XP-Aktualisierungen, das Entfernen der Leiste und die Rundenübersicht.
+Keiner der betroffenen Takte meldete eine Überschreitung der 8-ms-Schwelle. Die Spitzen in Warnanzeigen und Schadenszahlen stehen in [#448](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/448).
+- [Belegt] Der Direktstart von Little Italy mit Karten-Seed 1 erreichte beide Instanzen, lieferte aber keine Kartenkistenfarbe im Client-Log. Der automatisierte Start aus der MetaBase blieb vor der Routenkarte hängen ([#449](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/449)).
+- [Belegt] Über den Startring und den Routenknoten mit Seed `20795` erreichten Host und Client Chinatown. Der Client übernahm `Rarity_1_Uncommon` bei vier Kartenkisten ohne Warnung in `Kartenkisten`.
+Die erste Actor-Zuordnung meldete rund 0,7 s zuvor 17,2 ms in `Airdrop-Anzeige`; der noch ungeklärte Zuordnungstakt steht in [#450](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/450).
 
 ## Abnahme
 
@@ -17,4 +22,4 @@ Auf Build `26786272` einen vollständigen Tag mit Boss im Client-Log prüfen. Ka
 
 ## Nächster Schritt
 
-Den Boss-Tag mit der Asset-Anfrage in einem eigenen Frame erneut messen. Auch die Kartenkistenfarbe im Client prüfen.
+Lokale Abnahme bestanden. Die Bestätigung auf zwei PCs bleibt mit `spieltest-offen` vorgemerkt.
