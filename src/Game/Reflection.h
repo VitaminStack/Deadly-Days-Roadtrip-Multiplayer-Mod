@@ -49,6 +49,9 @@ std::optional<Field> FindField(uintptr_t Struct, const FieldSpec& Spec, NameRead
 // UFunction mit dem Namen in Struct oder einer Oberklasse, 0 wenn nicht gefunden.
 uintptr_t FindFunction(uintptr_t Struct, std::string_view Name, NameReader Names);
 
+// Benannte Klasse in der Kette des konkreten Objekts, ohne Suche im globalen Objekt-Array.
+uintptr_t ClassInChain(uintptr_t Object, std::string_view Name);
+
 // Text zu FieldError für Logmeldungen.
 const char* ToString(FieldError Error);
 
