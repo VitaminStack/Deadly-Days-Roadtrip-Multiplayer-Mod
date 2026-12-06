@@ -196,7 +196,7 @@ bool KeepRunWinContinueOnly();
 // Inventar-, Item-, Rucksackfeld- oder Inventar-Panel-Funktion eine Logzeile. Sonst ohne Wirkung.
 void TraceInventoryEvent(uintptr_t Object, uintptr_t Function, void* Params);
 // Host: Wahr, wenn die Aktivierung eines Client-Dodges auf seine gemeldete Richtung wartet; dann nicht weiterreichen.
-bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function);
+bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function, void* Params);
 
 // Server-RPC beim Client lokal ausführen statt senden (inventar-lokal), aus WidgetPatches.cpp. Nur Game Thread.
 void ProcessEventLocal(uintptr_t Object, uintptr_t Function, void* Params);

@@ -13,7 +13,9 @@
 
 #include "Core/Log.h"
 #include "Game/BossBarPolicy.h"
+#include "Game/GameThread.h"
 #include "Game/Memory.h"
+#include "Game/ObjectSweepPolicy.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/Reflection.h"
@@ -25,7 +27,6 @@ namespace
 {
 constexpr ULONGLONG CheckIntervalMs = 1000;
 constexpr std::string_view Package = "/Script/DDSurvivors";
-constexpr std::string_view ObjectivePackage = "/Game/DDSurvivors/Blueprints/Objectives/DD_BaseBossObjective";
 constexpr std::string_view ObjectiveAsset = "/Game/DDSurvivors/Blueprints/Objectives/DD_BaseBossObjective.DD_BaseBossObjective_C";
 constexpr uint32_t NonInstanceFlags = 0x30;      // Klassen-Default- und Archetyp-Objekt
 constexpr uintptr_t ActorFlagsOffset = 0x5D;     // AActor, Bit 0x02 = bActorIsBeingDestroyed
@@ -56,11 +57,6 @@ constexpr uintptr_t SoftPathAsset = 0x10;
 // UDDBossObjective, nicht reflektiert: BossfightSpawnPoint::StartBossObjective kopiert IsObjectivePhaseBased hierher, bevor es den
 // Boss anmeldet (Disassembly 0x58CBC2D). Die Anzeige liest es beim Start.
 constexpr uintptr_t ObjectivePhaseBased = 0x98;
-// Tags des Bosses: UAbilitySystemComponent.GameplayTagCountContainer (reflektiert), darin die Liste der eigenen Tags
-// (ExplicitTags.GameplayTags, TArray<FGameplayTag>) bei +0xC8. Die Tags replizieren zum Client (gemessen 21.11.2026).
-constexpr Reflection::FieldSpec AbilityTags{"/Script/GameplayAbilities", "AbilitySystemComponent", "GameplayTagCountContainer",
-                                            "StructProperty", 0xF0};
-constexpr uintptr_t TagContainerExplicit = 0xC8;
 constexpr std::string_view PausedTag = "State.Pause";
 
 enum class Kind
@@ -70,7 +66,12 @@ enum class Kind
     Objective,
     Widget,
     AttributeSet,
-    Abilities
+    Abilities,
+    Subsystem,
+    SpawnLookup,
+    EnemyType,
+    SpawnPoint,
+    AssetLibrary
 };
 
 std::string_view KindName(Kind Value)
@@ -87,6 +88,16 @@ std::string_view KindName(Kind Value)
         return "Attributsatz";
     case Kind::Abilities:
         return "Fähigkeiten";
+    case Kind::Subsystem:
+        return "Subsystem";
+    case Kind::SpawnLookup:
+        return "Spawn-Tabelle";
+    case Kind::EnemyType:
+        return "Gegnertyp";
+    case Kind::SpawnPoint:
+        return "Spawnpunkt";
+    case Kind::AssetLibrary:
+        return "Asset-Bibliothek";
     default:
         return "anderes";
     }
@@ -144,6 +155,16 @@ Kind ComputeKind(uintptr_t Class)
             Result = Kind::AttributeSet;
         else if (Name == "AbilitySystemComponent")
             Result = Kind::Abilities;
+        else if (Name == "DDObjectiveSubsystem")
+            Result = Kind::Subsystem;
+        else if (Name == "BossSpawnLookup")
+            Result = Kind::SpawnLookup;
+        else if (Name == "EnemyType")
+            Result = Kind::EnemyType;
+        else if (Name == "BossfightSpawnPoint")
+            Result = Kind::SpawnPoint;
+        else if (Name == "KismetSystemLibrary")
+            Result = Kind::AssetLibrary;
         Enemy = Enemy || Name == "EnemyBase";
         Walk = Memory::ReadPointer(Walk + Offsets::UStruct::SuperStruct).value_or(0);
     }
@@ -162,11 +183,97 @@ struct Scan
     std::vector<uintptr_t> Bosses; // lebende BP_BossEnemy_C
     uintptr_t Boss = 0;            // davon der für die Leiste gewählte, siehe PickBoss
     uintptr_t Objective = 0;
+    Objects::Ref Subsystem, SpawnLookup, AssetLibrary;
+    std::unordered_map<std::string, Objects::Ref> Assets;
     std::vector<uintptr_t> Widgets;                    // nur fertig aufgebaute Anzeigen mit Objective-Manager
     size_t Unbuilt = 0;                                // Anzeigen mit Manager, aber ohne Unteranzeigen, übergangen
     std::vector<std::pair<uintptr_t, uintptr_t>> Sets; // (Outer, CommonAttributeSet)
     std::vector<std::pair<uintptr_t, uintptr_t>> Abilities; // (Outer, AbilitySystemComponent)
 };
+
+void RememberAsset(Scan& Found, uintptr_t Object)
+{
+    const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer);
+    if (Outer)
+        Found.Assets.try_emplace(Memory::NameOf(*Outer) + "." + Memory::NameOf(Object), Objects::RefTo(Object));
+}
+
+uintptr_t LiveObject(const Objects::Ref& Ref)
+{
+    return Objects::IsLive(Ref) ? Ref.Object : 0;
+}
+
+uintptr_t ClassOf(uintptr_t Object)
+{
+    return Object ? Memory::ReadPointer(Object + Offsets::UObject::Class).value_or(0) : 0;
+}
+
+uintptr_t DefaultsOf(uintptr_t Class)
+{
+    return Class ? Memory::ReadPointer(Class + Offsets::UClass::ClassDefaultObject).value_or(0) : 0;
+}
+
+uintptr_t WidgetFunction(uintptr_t Widget, std::string_view Name)
+{
+    const uintptr_t Class = Reflection::ClassInChain(Widget, "DDObjectiveWidget");
+    return Reflection::FindFunction(Class, Name, Reflection::DefaultNames);
+}
+
+uintptr_t LoadedAsset(const Scan& Found, std::string_view Path)
+{
+    const auto Entry = Found.Assets.find(std::string(Path));
+    return Entry == Found.Assets.end() ? 0 : LiveObject(Entry->second);
+}
+
+struct BossAssetRequests
+{
+    Objects::Ref World, Library;
+    std::string Pending;
+    std::unordered_map<std::string, ULONGLONG> Deadlines;
+} AssetRequests;
+
+// Der native Start der asynchronen Anfrage bekommt einen eigenen Frame. Der Suchabschluss und seine Trefferprüfung laufen
+// dadurch nicht zusammen mit dem Start der Engine-Arbeit über das Budget.
+bool DispatchAssetRequest(ULONGLONG Now)
+{
+    if (AssetRequests.Pending.empty())
+        return false;
+    const auto World = Memory::ReadPointer(Memory::Rva(Offsets::GWorld));
+    const auto Info = ReadWorld();
+    if (!World || !Info || Info->Role != NetRole::Client || *World != LiveObject(AssetRequests.World))
+    {
+        AssetRequests = {};
+        return false;
+    }
+    const auto Path = std::exchange(AssetRequests.Pending, {});
+    const uintptr_t Library = DefaultsOf(LiveObject(AssetRequests.Library));
+    bool Requested = false;
+    {
+        const GameThread::SlowScope Watch("Boss-Asset-Anfrage");
+        Requested = Objects::RequestAsset(Path, Library, *World);
+    }
+    if (Requested)
+        Core::Log::Info("Boss-Leiste: Asset angefordert ({})", Path);
+    AssetRequests.Deadlines.emplace(Path, Requested ? Now + 3000 : Now);
+    return true;
+}
+
+// nullopt: noch in Arbeit; 0: Anfrage fehlgeschlagen oder nach der Wartezeit nicht sichtbar.
+std::optional<uintptr_t> GetOrRequestAsset(const Scan& Found, const std::string& Path, uintptr_t World)
+{
+    if (const uintptr_t Asset = LoadedAsset(Found, Path))
+        return Asset;
+    if (World != LiveObject(AssetRequests.World))
+    {
+        AssetRequests = {};
+        AssetRequests.World = Objects::RefTo(World);
+    }
+    if (const auto Entry = AssetRequests.Deadlines.find(Path); Entry != AssetRequests.Deadlines.end())
+        return GetTickCount64() < Entry->second ? std::nullopt : std::optional<uintptr_t>{0};
+    AssetRequests.Library = Found.AssetLibrary;
+    AssetRequests.Pending = Path;
+    return std::nullopt;
+}
 
 // Alle je von uns angelegten Objectives. Das Spiel entfernt sie beim Client nie (das Subsystem der GameInstance hält sie), und sie
 // überleben auch Reisen und das Zurücksetzen von S. Ohne diese Liste galt das vorletzte eigene Objective als fremd und sperrte jede
@@ -186,57 +293,133 @@ struct WidgetFields
     uintptr_t ProgressBar = 0;
 };
 
-Scan ScanObjects(uintptr_t Current, const WidgetFields& Fields)
+using HeldObject = std::pair<uintptr_t, Objects::Ref>;
+
+bool WidgetReady(uintptr_t Object, const WidgetFields& Fields, bool* HasManager = nullptr)
 {
-    if (++ScanNumber == 0)
-        ScanNumber = 1;
-    Scan Result;
-    const int32_t Total = Objects::Count();
-    for (int32_t i = 0; i < Total; ++i)
+    // Die zweite Instanz ohne Subsystem stürzt bei OnObjective* ab, eine Anzeige ohne Unteranzeigen bei OnObjectiveStarted.
+    const auto Set = [Object](uintptr_t Offset) { return Memory::ReadPointer(Object + Offset).value_or(0) != 0; };
+    const ObjectiveWidgetView View{Set(Fields.Manager), Set(Fields.Description), Set(Fields.ProgressText), Set(Fields.ProgressBar)};
+    if (HasManager)
+        *HasManager = View.Manager;
+    return CanNotifyObjectiveWidget(View);
+}
+
+bool BossAlive(uintptr_t Object)
+{
+    // Das Flag liegt in AActor, erst lesen, wenn die Klasse sicher ein Boss ist.
+    const auto Actor = Memory::Read<uint8_t>(Object + ActorFlagsOffset);
+    return Actor && !(*Actor & ActorDestroyedMask);
+}
+
+// Ein Stück [Begin, End) des Objekt-Arrays (opt-client-takt). Held erhält Platz und Serial jedes gemerkten Objekts, weil ein Durchlauf
+// über mehrere Takte geht und ein GC die frühen Treffer bis zu seinem Ende abbauen kann, siehe DropDead.
+void ScanObjects(uintptr_t Current, const WidgetFields& Fields, int32_t Begin, int32_t End, Scan& Result, std::vector<HeldObject>& Held)
+{
+    for (int32_t i = Begin; i < End; ++i)
     {
         const uintptr_t Object = Objects::At(i);
         if (!Object)
             continue;
         const auto Flags = Memory::Read<uint32_t>(Object + Offsets::UObject::Flags);
         const auto Class = Memory::ReadPointer(Object + Offsets::UObject::Class);
-        if (!Flags || (*Flags & NonInstanceFlags) || !Class)
+        if (!Flags || !Class)
             continue;
-        switch (KindOf(*Class))
+        const Kind Role = KindOf(*Class);
+        if (*Flags & NonInstanceFlags)
+        {
+            if (*Flags & Offsets::UObject::ClassDefaultObjectFlag)
+            {
+                if (Role == Kind::SpawnPoint || Role == Kind::Objective)
+                    RememberAsset(Result, *Class);
+                else if (Role == Kind::AssetLibrary)
+                    Result.AssetLibrary = Objects::RefTo(*Class);
+            }
+            continue;
+        }
+        switch (Role)
         {
         case Kind::Boss:
-            // Das Flag liegt in AActor, erst lesen, wenn die Klasse sicher ein Boss ist.
-            if (const auto Actor = Memory::Read<uint8_t>(Object + ActorFlagsOffset); Actor && !(*Actor & ActorDestroyedMask))
-                Result.Bosses.push_back(Object);
+            if (!BossAlive(Object))
+                continue;
+            Result.Bosses.push_back(Object);
             break;
         case Kind::Objective:
             // Das aktuelle eigene zählt, frühere eigene nicht, jedes andere ist fremd.
-            if (!Result.Objective && (Object == Current || !OwnObjectives().contains(Object)))
-                Result.Objective = Object;
+            if (Result.Objective || (Object != Current && OwnObjectives().contains(Object)))
+                continue;
+            Result.Objective = Object;
             break;
         case Kind::Widget:
         {
-            // Die zweite Instanz ohne Subsystem stürzt bei OnObjective* ab, eine Anzeige ohne Unteranzeigen bei OnObjectiveStarted.
-            const auto Set = [Object](uintptr_t Offset) { return Memory::ReadPointer(Object + Offset).value_or(0) != 0; };
-            const ObjectiveWidgetView View{Set(Fields.Manager), Set(Fields.Description), Set(Fields.ProgressText), Set(Fields.ProgressBar)};
-            if (CanNotifyObjectiveWidget(View))
-                Result.Widgets.push_back(Object);
-            else if (View.Manager)
-                ++Result.Unbuilt;
+            bool HasManager = false;
+            if (!WidgetReady(Object, Fields, &HasManager))
+            {
+                Result.Unbuilt += HasManager ? 1 : 0;
+                continue;
+            }
+            Result.Widgets.push_back(Object);
             break;
         }
         case Kind::AttributeSet:
-            if (const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer))
-                Result.Sets.emplace_back(*Outer, Object);
-            break;
-        case Kind::Abilities:
-            if (const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer))
-                Result.Abilities.emplace_back(*Outer, Object);
-            break;
-        default:
+        {
+            const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer);
+            if (!Outer)
+                continue;
+            Result.Sets.emplace_back(*Outer, Object);
             break;
         }
+        case Kind::Abilities:
+        {
+            const auto Outer = Memory::ReadPointer(Object + Offsets::UObject::Outer);
+            if (!Outer)
+                continue;
+            Result.Abilities.emplace_back(*Outer, Object);
+            break;
+        }
+        case Kind::Subsystem:
+            if (!Result.Subsystem.Object)
+                Result.Subsystem = Objects::RefTo(Object);
+            continue;
+        case Kind::SpawnLookup:
+            if (!Result.SpawnLookup.Object)
+                Result.SpawnLookup = Objects::RefTo(Object);
+            continue;
+        case Kind::EnemyType:
+            RememberAsset(Result, Object);
+            continue;
+        default:
+            continue;
+        }
+        Held.emplace_back(Object, Objects::RefTo(Object));
     }
-    return Result;
+}
+
+// Am Ende eines Durchlaufs: Treffer, die seit ihrem Stück abgebaut wurden, fallen heraus, bevor irgendetwas sie liest oder aufruft.
+// Boss und Anzeige werden noch einmal wie beim Fund geprüft, weil sie sich in den Takten dazwischen ändern können, und die Rolle jeder
+// Klasse wird mit neuer ScanNumber neu bestätigt, damit eine inzwischen wiederverwendete Klassenadresse nicht durchrutscht.
+void DropDead(Scan& Found, const std::vector<HeldObject>& Held, const WidgetFields& Fields)
+{
+    if (++ScanNumber == 0)
+        ScanNumber = 1;
+    std::unordered_set<uintptr_t> Dead;
+    for (const auto& [Object, Ref] : Held)
+        if (!Objects::IsLive(Ref)) // auch, wenn RefTo das Objekt schon beim Fund nicht im Array fand
+            Dead.insert(Object);
+    // Erst Dead prüfen: nur dann ist der Kopf des Objekts noch sicher lesbar.
+    const auto Gone = [&Dead](uintptr_t Object, Kind Expected)
+    {
+        if (Dead.contains(Object))
+            return true;
+        const auto Class = Memory::ReadPointer(Object + Offsets::UObject::Class);
+        return !Class || KindOf(*Class) != Expected;
+    };
+    std::erase_if(Found.Bosses, [&](uintptr_t Boss) { return Gone(Boss, Kind::Boss) || !BossAlive(Boss); });
+    std::erase_if(Found.Widgets, [&](uintptr_t Widget) { return Gone(Widget, Kind::Widget) || !WidgetReady(Widget, Fields); });
+    std::erase_if(Found.Sets, [&](const auto& Entry) { return Gone(Entry.second, Kind::AttributeSet); });
+    std::erase_if(Found.Abilities, [&](const auto& Entry) { return Gone(Entry.second, Kind::Abilities); });
+    if (Found.Objective && Gone(Found.Objective, Kind::Objective))
+        Found.Objective = 0;
 }
 
 // Lebenspunkte des Bosses: der Attributsatz mit dem großen Maximum (der Boss besitzt mehrere Sätze).
@@ -266,21 +449,19 @@ bool ReadBossHealth(const Scan& Found, uintptr_t Boss, uintptr_t HealthOffset, u
 // repliziert nicht. Die Datentabelle DA_BossSpawnLookup ist aber auch bei ihm geladen: Sie nennt je Boss den EnemyType, dessen
 // EnemyBlueprint die Klasse des Bosses ist, und die Spawnpunkt-Klasse, deren Vorgabe der Host ins Objective schreibt. Je Boss-Klasse
 // einmal ermittelt. Ohne Ergebnis bleibt es bei der Leiste über die vollen HP.
-bool ResolvePhaseBased(uintptr_t Boss)
+std::optional<bool> ResolvePhaseBased(const Scan& ScanResult, uintptr_t Boss, uintptr_t World)
 {
     static std::unordered_map<std::string, bool> Known;
-    const auto InfosField = Reflection::Property(LookupInfos);
-    const auto PhaseField = Reflection::Property(SpawnPhaseBased);
-    const auto BlueprintField = Reflection::Property(TypeBlueprint);
     const auto Class = Memory::ReadPointer(Boss + Offsets::UObject::Class);
     const std::string ClassName = Class ? Memory::NameOf(*Class) : std::string();
-    if (ClassName.empty() || !InfosField || !PhaseField || !BlueprintField)
+    if (ClassName.empty())
         return false;
     if (const auto Hit = Known.find(ClassName); Hit != Known.end())
         return Hit->second;
-    const uintptr_t Lookup = Objects::FindInstance("BossSpawnLookup");
-    const uintptr_t Data = Lookup ? Memory::ReadPointer(Lookup + InfosField->Offset).value_or(0) : 0;
-    const int32_t Count = Lookup ? Memory::Read<int32_t>(Lookup + InfosField->Offset + 8).value_or(0) : 0;
+    const uintptr_t Lookup = LiveObject(ScanResult.SpawnLookup);
+    const auto InfosField = Reflection::FindField(ClassOf(Lookup), LookupInfos, Reflection::DefaultNames);
+    const uintptr_t Data = InfosField ? Memory::ReadPointer(Lookup + InfosField->Offset).value_or(0) : 0;
+    const int32_t Count = InfosField ? Memory::Read<int32_t>(Lookup + InfosField->Offset + 8).value_or(0) : 0;
     if (!Data || Count <= 0 || Count > 64)
     {
         // Die Tabelle kann noch fehlen; nicht merken, beim nächsten Anlegen neu versuchen.
@@ -293,6 +474,15 @@ bool ResolvePhaseBased(uintptr_t Boss)
     };
     bool Result = false;
     std::string Found = "kein Eintrag";
+    std::vector<std::pair<std::string, uintptr_t>> MissingTypes;
+    uintptr_t MatchingInfo = 0;
+    const auto Matches = [&](uintptr_t Type)
+    {
+        if (!Type || !Objects::IsA(Type, "EnemyType"))
+            return false;
+        const auto Blueprint = Reflection::FindField(ClassOf(Type), TypeBlueprint, Reflection::DefaultNames);
+        return Blueprint && SoftName(Type + Blueprint->Offset, SoftPathAsset) == ClassName;
+    };
     for (int32_t i = 0; i < Count; ++i)
     {
         const uintptr_t Info = Data + static_cast<uintptr_t>(i) * SpawnInfoSize;
@@ -300,33 +490,46 @@ bool ResolvePhaseBased(uintptr_t Boss)
         const std::string TypeAsset = SoftName(Info + SpawnInfoEnemyType, SoftPathAsset);
         if (TypePackage.empty() || TypeAsset.empty())
             continue;
-        uintptr_t Type = Objects::FindObject(TypeAsset, TypePackage);
+        std::string Path = TypePackage + "." + TypeAsset;
+        const uintptr_t Type = LoadedAsset(ScanResult, Path);
+        if (Matches(Type))
+        {
+            MatchingInfo = Info;
+            break;
+        }
         if (!Type)
-            Type = Objects::LoadAsset(TypePackage + "." + TypeAsset);
-        if (!Type || !Objects::IsA(Type, "EnemyType") || SoftName(Type + BlueprintField->Offset, SoftPathAsset) != ClassName)
-            continue;
+            MissingTypes.emplace_back(std::move(Path), Info);
+    }
+    if (!MatchingInfo)
+        for (const auto& [Path, Info] : MissingTypes)
+        {
+            const auto Type = GetOrRequestAsset(ScanResult, Path, World);
+            if (!Type)
+                return std::nullopt;
+            if (Matches(*Type))
+            {
+                MatchingInfo = Info;
+                break;
+            }
+        }
+    if (const uintptr_t Info = MatchingInfo)
+    {
         const std::string PointPackage = SoftName(Info + SpawnInfoPointClass, SoftPathPackage);
         const std::string PointAsset = SoftName(Info + SpawnInfoPointClass, SoftPathAsset);
-        if (PointPackage.empty() || PointAsset.empty())
+        if (!PointPackage.empty() && !PointAsset.empty())
         {
-            Found = TypeAsset + " ohne Spawnpunkt-Klasse";
-            break;
+            const auto Path = PointPackage + "." + PointAsset;
+            const auto PointClass = GetOrRequestAsset(ScanResult, Path, World);
+            if (!PointClass)
+                return std::nullopt;
+            const auto Defaults = DefaultsOf(*PointClass);
+            const auto PhaseField = Reflection::FindField(*PointClass, SpawnPhaseBased, Reflection::DefaultNames);
+            const auto Flag = Defaults && PhaseField ? Memory::Read<uint8_t>(Defaults + PhaseField->Offset) : std::nullopt;
+            Found = Flag ? PointAsset : PointAsset + " nicht ladbar";
+            Result = PhaseField && Flag && (*Flag & PhaseField->BoolMask) != 0;
         }
-        uintptr_t PointClass = Objects::FindObject(PointAsset, PointPackage);
-        if (!PointClass)
-            PointClass = Objects::LoadAsset(PointPackage + "." + PointAsset);
-        const uintptr_t Defaults = PointClass ? Objects::FindNamed("Default__" + PointAsset) : 0;
-        const auto Flag = Defaults && Objects::IsA(Defaults, "BossfightSpawnPoint")
-                              ? Memory::Read<uint8_t>(Defaults + PhaseField->Offset)
-                              : std::nullopt;
-        if (!Flag)
-        {
-            Found = PointAsset + " nicht ladbar";
-            break;
-        }
-        Result = (*Flag & PhaseField->BoolMask) != 0;
-        Found = PointAsset;
-        break;
+        else
+            Found = "ohne Spawnpunkt-Klasse";
     }
     Known[ClassName] = Result;
     Core::Log::Info("Boss-Leiste: {} ist {} (Spawnpunkt {})", ClassName, Result ? "phasenbezogen" : "nicht phasenbezogen", Found);
@@ -336,28 +539,12 @@ bool ResolvePhaseBased(uintptr_t Boss)
 // Ob der Boss das Tag State.Pause trägt: 1 ja, 0 nein, -1 nicht lesbar. Siehe BossFightStarted.
 int ReadPaused(const Scan& Found, uintptr_t Boss)
 {
-    const auto Field = Reflection::Property(AbilityTags);
-    if (!Field)
-        return -1;
     for (const auto& [Outer, Component] : Found.Abilities)
-    {
-        if (Outer != Boss)
-            continue;
-        const uintptr_t List = Component + Field->Offset + TagContainerExplicit;
-        const uintptr_t Data = Memory::ReadPointer(List).value_or(0);
-        const auto Count = Memory::Read<int32_t>(List + 8);
-        if (!Count || *Count < 0 || *Count > 256 || (*Count > 0 && !Data))
-            return -1;
-        for (int32_t i = 0; i < *Count; ++i)
+        if (Outer == Boss)
         {
-            const auto Index = Memory::Read<int32_t>(Data + static_cast<uintptr_t>(i) * 8);
-            if (!Index)
-                return -1;
-            if (Memory::NameFromIndex(*Index) == PausedTag)
-                return 1;
+            const auto Paused = Reflection::HasExplicitGameplayTag(Component, PausedTag);
+            return Paused ? static_cast<int>(*Paused) : -1;
         }
-        return 0;
-    }
     return -1;
 }
 
@@ -408,26 +595,33 @@ struct State
 
 bool Create(const Scan& Found, uintptr_t MaxOffset, int64_t Max)
 {
-    const uintptr_t Subsystem = Objects::FindInstance("DDObjectiveSubsystem");
+    const uintptr_t Subsystem = LiveObject(Found.Subsystem);
     // Nur die Klasse im Paket. Jede Instanz heißt ebenfalls DD_BaseBossObjective_C (nur mit Nummer); ohne Outer fand die Suche ab dem
     // zweiten Anlegen eine Instanz, CreateAndStartObjective baute daraus ein Objekt ohne Klasse und der Client stürzte ab (Lesen 0xD8,
     // opt-endboss-leiste, Signatur wie boss-karte-absturz).
-    uintptr_t Class = Objects::FindObject("DD_BaseBossObjective_C", ObjectivePackage);
-    if (!Class)
-        Class = Objects::LoadAsset(ObjectiveAsset);
-    const uintptr_t CreateFn = Reflection::Function(Package, "DDObjectiveSubsystem", "CreateAndStartObjective");
-    const uintptr_t AddBoss = Reflection::Function(Package, "DDBossObjective", "AddBossEnemy");
-    const uintptr_t Start = Reflection::Function(Package, "DDObjective", "StartTracking");
-    const uintptr_t Started = Reflection::Function(Package, "DDObjectiveWidget", "OnObjectiveStarted");
     const auto World = Memory::ReadPointer(Memory::Rva(Offsets::GWorld));
-    if (!Subsystem || !Class || !CreateFn || !AddBoss || !Start || !Started || !World)
+    if (!World)
+        return false;
+    const auto Class = GetOrRequestAsset(Found, std::string(ObjectiveAsset), *World);
+    if (!Class)
+        return false;
+    const uintptr_t CreateFn = Reflection::FindFunction(ClassOf(Subsystem), "CreateAndStartObjective", Reflection::DefaultNames);
+    const uintptr_t AddBoss = Reflection::FindFunction(*Class, "AddBossEnemy", Reflection::DefaultNames);
+    const uintptr_t Start = Reflection::FindFunction(*Class, "StartTracking", Reflection::DefaultNames);
+    const uintptr_t WidgetClass = Found.Widgets.empty() ? 0 : ClassOf(Found.Widgets.front());
+    const uintptr_t Started = Found.Widgets.empty() ? 0 : WidgetFunction(Found.Widgets.front(), "OnObjectiveStarted");
+    if (!Subsystem || !*Class || !CreateFn || !AddBoss || !Start || !Started)
     {
         if (!S.Failed)
-            Core::Log::Error("Boss-Leiste: nicht moeglich (Subsystem {}, Klasse {}, Funktionen {}/{}/{}/{}, Welt {})", Subsystem != 0,
-                             Class != 0, CreateFn != 0, AddBoss != 0, Start != 0, Started != 0, World.has_value());
+            Core::Log::Error("Boss-Leiste: nicht moeglich (Subsystem {}, Klasse {}, Funktionen {}/{}/{}/{})", Subsystem != 0,
+                             *Class != 0, CreateFn != 0, AddBoss != 0, Start != 0, Started != 0);
         S.Failed = true;
         return false;
     }
+    const auto PhaseBased = ResolvePhaseBased(Found, Found.Boss, *World);
+    if (!PhaseBased)
+        return false;
+    Core::Log::Info("Boss-Leiste: Boss erkannt (Maximum {}), lege Objective an", Max);
     // Ohne AutoStart: Boss anmelden, MaxHealth setzen, dann starten. Die Phasenmarken rechnen beim Start mit MaxHealth.
     struct
     {
@@ -435,7 +629,7 @@ bool Create(const Scan& Found, uintptr_t MaxOffset, int64_t Max)
         bool AutoStart;
         uint8_t Pad[7];
         uintptr_t Result;
-    } CreateParams{Class, false, {}, 0};
+    } CreateParams{*Class, false, {}, 0};
     Objects::ProcessEvent(Subsystem, CreateFn, &CreateParams);
     const uintptr_t Objective = CreateParams.Result;
     if (!Objective)
@@ -452,8 +646,7 @@ bool Create(const Scan& Found, uintptr_t MaxOffset, int64_t Max)
         uint8_t Pad[7];
     } AddParams{Found.Boss, false, {}};
     // Wie der Host: erst das Kennzeichen, dann den Boss anmelden.
-    const bool PhaseBased = ResolvePhaseBased(Found.Boss);
-    const uint8_t PhaseFlag = PhaseBased ? 1 : 0;
+    const uint8_t PhaseFlag = *PhaseBased ? 1 : 0;
     Memory::WriteBytes(Objective + ObjectivePhaseBased, &PhaseFlag, sizeof(PhaseFlag));
     Objects::ProcessEvent(Objective, AddBoss, &AddParams);
     Memory::WriteBytes(Objective + MaxOffset, &Max, sizeof(Max));
@@ -463,12 +656,12 @@ bool Create(const Scan& Found, uintptr_t MaxOffset, int64_t Max)
     } StartParams{*World};
     Objects::ProcessEvent(Objective, Start, &StartParams);
     // Diagnose (boss-leiste-wiederbeitritt): Ziel von OnObjectiveStarted mit frisch gelesener Klasse und bisherigem Objective.
-    const auto CurrentField = Reflection::Property(WidgetCurrentObjective);
+    const auto CurrentField = Reflection::FindField(WidgetClass, WidgetCurrentObjective, Reflection::DefaultNames);
     const uintptr_t CurrentObjectiveOffset = CurrentField ? static_cast<uintptr_t>(CurrentField->Offset) : 0;
     for (const uintptr_t Widget : Found.Widgets)
     {
-        const auto WidgetClass = Memory::ReadPointer(Widget + Offsets::UObject::Class);
-        Core::Log::Info("Boss-Leiste: Anzeige {:#x} ({}), bisheriges Objective {:#x}", Widget, WidgetClass ? Memory::NameOf(*WidgetClass) : "?",
+        const auto CurrentClass = ClassOf(Widget);
+        Core::Log::Info("Boss-Leiste: Anzeige {:#x} ({}), bisheriges Objective {:#x}", Widget, CurrentClass ? Memory::NameOf(CurrentClass) : "?",
                         CurrentObjectiveOffset ? Memory::ReadPointer(Widget + CurrentObjectiveOffset).value_or(0) : 0);
     }
     NotifyWidgets(Found, Started, Objective);
@@ -478,26 +671,33 @@ bool Create(const Scan& Found, uintptr_t MaxOffset, int64_t Max)
     S.SettleTicks = 0;
     S.LastHealth = S.LastMax = -1;
     S.Failed = false;
-    S.PhaseBased = PhaseBased;
+    S.PhaseBased = *PhaseBased;
     S.Phase = 0;
     Core::Log::Info("Boss-Leiste: lokal angelegt (Maximum {}, Anzeigen {}{})", Max, Found.Widgets.size(),
-                    PhaseBased ? ", phasenbezogen" : "");
+                     *PhaseBased ? ", phasenbezogen" : "");
     return true;
 }
 }
 
 void TickBossBar()
 {
-    static ULONGLONG LastCheck = 0;
+    // Ein Durchlauf über das Objekt-Array je Sekunde, verteilt auf Slices Takte (opt-client-takt). Die Leiste entscheidet nur über
+    // fertige Durchläufe, wie zuvor einmal je Sekunde.
+    constexpr int32_t Slices = 16;
+    static ObjectSweep Sweep;
+    static Scan Partial;
+    static std::vector<HeldObject> Held;
     const ULONGLONG Now = GetTickCount64();
-    if (Now - LastCheck < CheckIntervalMs)
+    if (DispatchAssetRequest(Now) || SweepResting(Sweep, Now, CheckIntervalMs))
         return;
-    LastCheck = Now;
 
     const auto World = ReadWorld();
     if (!World || World->Role != NetRole::Client)
     {
         S = {};
+        Partial = {};
+        Held.clear();
+        RestSweep(Sweep, Now); // Host und Menü prüfen weiter nur einmal je Sekunde
         return;
     }
     const auto ManagerField = Reflection::Property(WidgetManager);
@@ -508,12 +708,35 @@ void TickBossBar()
     const auto ProgressTextField = Reflection::Property(WidgetProgressText);
     const auto ProgressBarField = Reflection::Property(WidgetProgressBar);
     if (!ManagerField || !SetMaxField || !SetHealthField || !ObjectiveMaxField || !DescriptionField || !ProgressTextField || !ProgressBarField)
+    {
+        RestSweep(Sweep, Now);
         return;
+    }
     const auto MaxOffset = static_cast<uintptr_t>(ObjectiveMaxField->Offset);
     const WidgetFields Fields{static_cast<uintptr_t>(ManagerField->Offset), static_cast<uintptr_t>(DescriptionField->Offset),
                               static_cast<uintptr_t>(ProgressTextField->Offset), static_cast<uintptr_t>(ProgressBarField->Offset)};
 
-    Scan Found = ScanObjects(S.Ours, Fields);
+    const auto Step = StepSweep(Sweep, Objects::Count(), Slices, Now, CheckIntervalMs);
+    if (Step.First)
+    {
+        if (++ScanNumber == 0)
+            ScanNumber = 1;
+        Partial = {};
+        Held.clear();
+    }
+    {
+        const GameThread::SlowScope Watch("Boss-Objektsuche");
+        ScanObjects(S.Ours, Fields, Step.Begin, Step.End, Partial, Held);
+    }
+    if (!Step.Last)
+        return;
+    Scan Found = std::move(Partial);
+    Partial = {};
+    {
+        const GameThread::SlowScope Watch("Boss-Trefferprüfung");
+        DropDead(Found, Held, Fields);
+    }
+    Held.clear();
     // Ein fremdes Objective (etwa vom Spiel selbst angelegt) lassen wir in Ruhe.
     if (Found.Objective && Found.Objective != S.Ours)
     {
@@ -582,7 +805,6 @@ void TickBossBar()
             NoteWait({});
             if (Found.Unbuilt)
                 Core::Log::Info("Boss-Leiste: {} Anzeige(n) ohne Unteranzeigen uebergangen", Found.Unbuilt);
-            Core::Log::Info("Boss-Leiste: Boss erkannt (Maximum {}), lege Objective an", Max);
             Create(Found, MaxOffset, Max);
         }
         break;
@@ -596,7 +818,7 @@ void TickBossBar()
             View = PhaseOf(Health, Max, ReadMarkers(S.Ours));
         if (!BossBarNeedsUpdate(S.LastHealth, S.LastMax, View.Value, Max))
             break;
-        const uintptr_t SetProgress = Reflection::Function(Package, "DDObjective", "SetCurrentProgressCounter");
+        const uintptr_t SetProgress = Reflection::FindFunction(ClassOf(S.Ours), "SetCurrentProgressCounter", Reflection::DefaultNames);
         if (!SetProgress)
             break;
         Memory::WriteBytes(S.Ours + MaxOffset, &Max, sizeof(Max));
@@ -617,8 +839,9 @@ void TickBossBar()
     case BossBarStep::Remove:
     {
         // Das Objective bleibt als Objekt liegen, das Spiel entfernt es beim Client nie. Wir merken es uns und legen beim nächsten Boss neu an.
-        if (const uintptr_t Removed = Reflection::Function(Package, "DDObjectiveWidget", "OnObjectiveRemoved"))
-            NotifyWidgets(Found, Removed, S.Ours);
+        if (!Found.Widgets.empty())
+            if (const uintptr_t Removed = WidgetFunction(Found.Widgets.front(), "OnObjectiveRemoved"))
+                NotifyWidgets(Found, Removed, S.Ours);
         Core::Log::Info("Boss-Leiste: Boss weg, Leiste entfernt");
         S.Ours = 0;
         S.Boss = 0;

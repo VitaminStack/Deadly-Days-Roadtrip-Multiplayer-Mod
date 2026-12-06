@@ -1,6 +1,6 @@
 # Reise, Karte und Rundenablauf
 
-Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](../archive/GAME_ANALYSIS.md), Abschnitte unten unter „Historie“.
+Gilt für Build `26786272`.
 
 ## Überblick
 
@@ -32,6 +32,17 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Pausiert ein Spieler, zeigt der andere nach 1 s den Hinweis „A player paused the game“: der Client, wenn der Host die Welt anhält; der Host, solange er die Pause eines Clients mit offenem Pausemenü hält (das Pausemenü des Clients meldet sich beim Host). Wer selbst sein Pausemenü offen hat, sieht keinen Hinweis. Zu zweit im randlosen Vollbild war der Hinweis beim Client nicht und beim Host erst rund 90 s später zu sehen, obwohl die Logik ihn auf beiden Seiten nach 1 s einschaltet ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
 - Beim Run-Ende (Sieg oder Niederlage) kehren beide in die MetaBase zurück; der Client übernimmt keinen fremden Run-Stand in seinen Spielstand.
 
+## Karte, Bus und Run-Ende im Einzelnen
+
+- Solange der Client seine eigene Karte erzeugt, legt er keine replizierten Child Actors an den Parzellen an; diese Objekte kommen nur vom Host. Eine `BP_PowerUpCrate_C` erzeugt beim Client kein eigenes `BP_ChaosDestructable_PowerUp_C`, das PowerUp des Hosts kommt repliziert an (`MapPatches.cpp`, `ClientGenerationActive`; `ClientPatches.cpp`).
+- Nach der PCG-Erzeugung setzen beide Seiten den Instanz-Seed jeder ISM-Komponente aus Mesh und Instanzen, damit an denselben Stellen dieselben Baumarten stehen (`SeedPcgInstances`).
+- Der Client wartet höchstens 60 s auf die Kartenwerte des Hosts und danach höchstens 5 s auf dessen PCG-Graphen. Kommen 60 s lang keine Werte, erzeugt er eine eigene Karte, statt endlos zu laden; sind sie unbrauchbar, erzeugt er wie ohne Patch (`MapPolicy.h`, `HostMapWaitMs`, `HostGraphWaitMs`).
+- Beim Client gilt die Antwort der Abfahrtsprüfung des Busses nie; die native Prüfung läuft trotzdem, damit Freigabe und Buspfeil erscheinen. `FinishMission` läuft beim Client nur beim Laden, das Rundenende kommt vom Host (`BusTakeOffMayDecide`, `MissionFinishAllowed`).
+- Der Tank ist im Spiel ein Gruppenwert: Der `UFuelMeter` am GameState repliziert nativ, jeder Kanister zählt einmal für alle; die Tanks an den PlayerStates sind ungenutzt (`FuelMeterKeepsReceivedFuel`).
+- Eine Niederlage löst beim Client nie selbst aus, sonst änderte sie seinen Meta-Stand (`RunLossAllowed`). Der Host schickt den Ausgang des Runs im Rundenende `0x401`; der Client schaltet seine native Übersicht um, bei Niederlage mit `RefreshAsGameOver` und negativem Text, bei Sieg mit positivem Text und „Fortsetzen“ für den Endlosmodus (`ShowRunEndPanel`). Beim Netz-Client laufen `OnRoundChanged` und `ResavePersistable` nicht, der Run-Stand gehört dem Host (`RunSaveChangeAllowed`).
+- Der Client startet keine eigene Reise in eine Mission oder die Basis, nur ins Hauptmenü; Ziele wählt der Host (`ClientMayStartTravel`).
+- Beim Client überspringt `UReaperComponent::BeginPlay` die Bindung an den GameMode, den er nicht hat; ein replizierter Sensenmann bleibt so ohne Absturz (`EmitReaperGameModeGuard`).
+
 ## Code
 
 | Datei | Aufgabe | Test |
@@ -40,7 +51,7 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 | `src/Game/NightAdapter.cpp`, `src/Game/NightPolicy.h`, `src/Sync/World/NightState.h` | Nacht beim Client nach dem Stand des Hosts | `tests/NetTests/NightTests.cpp` |
 | `src/Game/MapPatches.cpp`, `src/Game/MapPolicy.h`, `src/Sync/World/MapSync.cpp` | Gleiche Karte und Vegetation bei Host und Client, Wiederbeitritt | `tests/NetTests/MapTests.cpp`, `tests/GameTests/PatchTests.cpp` |
 | `src/Game/PauseAdapter.cpp`, `src/Sync/Players/PauseSync.cpp` | Pausen und Pausemenü | `tests/NetTests/PauseTests.cpp` |
-| `src/Game/ProgressAdapter.cpp`, `src/Sync/ProgressSync.cpp`, `src/Game/DayView.cpp` | Rundenphase, Tag und Fortschritt beim Client | `tests/NetTests/ProgressTests.cpp` |
+| `src/Game/ProgressAdapter.cpp`, `src/Sync/ProgressSync.cpp`, `src/Game/DayView.cpp`, `src/Game/ObjectSweepPolicy.h` | Rundenphase, Tag und Fortschritt beim Client; XP-Anzeigen in einem auf 16 Frames verteilten Durchlauf finden und `UpdateLevel` direkt an der Widget-Klasse auflösen | `tests/NetTests/ProgressTests.cpp`, `tests/GameTests/ObjectSweepPolicyTests.cpp` |
 | `src/Game/RoundStatsPatches.cpp`, `src/Game/RoundStatsPolicy.h`, `src/Sync/World/MapSync.cpp` | Werte der Rundenübersicht: Host liest, Client übernimmt sie vor dem Rundenende; Tagesstempel des Clients; eigene Werte je Spieler | `tests/GameTests/RoundStatsTests.cpp`, `tests/NetTests/MapTests.cpp` |
 | `src/Game/RouteMapPatches.cpp`, `src/Game/RouteMapPolicy.h`, `src/Sync/World/RouteSync.cpp` | Routenkarte des Hosts beim Client, Knotenwahl beim Client gesperrt | `tests/GameTests/RouteMapTests.cpp`, `tests/NetTests/RouteTests.cpp` |
 | `src/Game/WidgetPatches.cpp` | Client: Haupt-UI und ihre Widgets warten auf den GameState | – |
@@ -51,25 +62,3 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - [wiedereintritt-inventar](../faelle/wiedereintritt-inventar.md): Beim Wiederbeitritt beginnt der Client mit dem Startinventar.
 - Was im Spiel noch zu prüfen ist: [Issues mit `spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen), etwa `labyrinth-event-client`.
 - [spawn-nach-kartenaufbau](../faelle/spawn-nach-kartenaufbau.md): Spawn vor dem Kartenaufbau des Clients.
-
-## Historie
-
-Wortgleiche Befunde, nur zum Nachschlagen, nicht als Ist-Zustand lesen:
-
-- [Karte und Seed](../archive/GAME_ANALYSIS.md#karte-und-seed)
-- [Karte und replizierte Kartenobjekte](../archive/GAME_ANALYSIS.md#karte-und-replizierte-kartenobjekte)
-- [Run-Ablauf](../archive/GAME_ANALYSIS.md#run-ablauf)
-- [Wege zwischen den Karten](../archive/GAME_ANALYSIS.md#wege-zwischen-den-karten)
-- [Niederlage (`niederlage`)](../archive/GAME_ANALYSIS.md#niederlage-niederlage)
-- [Run-Ende bei Host und Client (`run-ende`)](../archive/GAME_ANALYSIS.md#run-ende-bei-host-und-client-run-ende)
-- [Was beim Kartenwechsel passiert](../archive/GAME_ANALYSIS.md#was-beim-kartenwechsel-passiert)
-- [Was beim Client laufen darf](../archive/GAME_ANALYSIS.md#was-beim-client-laufen-darf)
-- [Rundenende über Tank und Bus (`rundenende-absturz`)](../archive/GAME_ANALYSIS.md#rundenende-über-tank-und-bus-rundenende-absturz)
-- [Tank als Gruppenwert (`tank-gemeinsam`)](../archive/GAME_ANALYSIS.md#tank-als-gruppenwert-tank-gemeinsam)
-- [Busabfahrt nur beim Host (`bus-ende`)](../archive/GAME_ANALYSIS.md#busabfahrt-nur-beim-host-bus-ende)
-- [Tagesablauf: Tag, Uhr, Tank, Nacht und Ziele (`tagesablauf`)](../archive/GAME_ANALYSIS.md#tagesablauf-tag-uhr-tank-nacht-und-ziele-tagesablauf)
-- [Routenkarte beim Client (`routenkarte-client`)](../archive/GAME_ANALYSIS.md#routenkarte-beim-client-routenkarte-client)
-- [Rundenende: Befund und offene Phasenübertragung (`rundenende`)](../archive/GAME_ANALYSIS.md#rundenende-befund-und-offene-phasenübertragung-rundenende)
-- [Labyrinth-Event beim Client (`labyrinth-event-client`)](../archive/GAME_ANALYSIS.md#labyrinth-event-beim-client-labyrinth-event-client)
-- [Client-Absturz am Sensenmann (`karte-nach-labyrinth-absturz`)](../archive/GAME_ANALYSIS.md#client-absturz-am-sensenmann-karte-nach-labyrinth-absturz)
-- [Run-Ablauf auf Build 26786272 (`update-26786272-run`)](../archive/GAME_ANALYSIS.md#run-ablauf-auf-build-26786272-update-26786272-run)

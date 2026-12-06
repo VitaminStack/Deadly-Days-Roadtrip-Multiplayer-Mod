@@ -162,7 +162,7 @@ void __fastcall ProcessEventHook(uintptr_t Object, uintptr_t Function, void* Par
     TraceInventoryEvent(Object, Function, Params);
     PrepareItemAbilities(Function, Params);
     PrepareRemoteAbilityState(Object, Function);
-    if (PrepareRemoteDash(Object, Function))
+    if (PrepareRemoteDash(Object, Function, Params))
         return;
     if (FilterRewardEvent(Object, Function, Params))
         return;

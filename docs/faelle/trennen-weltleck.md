@@ -3,7 +3,7 @@
 ## Reproduktion
 
 - [Belegt, historisch] Im Ein-PC-Test auf Build `26187885` führte „Verlassen“ im Overlay des Clients in `DDDynamic_Map` einmal zum Absturz.
-  Der zweite Versuch aus derselben Karte stürzte nicht ab ([Testprotokoll](../../src/Net/README.md#im-spiel-05112026)).
+  Der zweite Versuch aus derselben Karte stürzte nicht ab ([Testprotokoll](../../src/Net/README.md#trennen-im-spiel)).
 - [Vermutung] Auf Build `26786272` kann ein vorheriger Client-Absturz mit anschließendem Wiederbeitritt den Fehler begünstigen (Nutzerhinweis).
   Hartes Prozessende bildet den Wegfall des Clients nach; der konkrete Spielzustand und die Ursache des vorausgehenden Absturzes sind unbekannt.
 

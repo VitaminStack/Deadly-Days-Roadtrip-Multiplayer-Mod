@@ -1,6 +1,6 @@
 # Inventar, Lager, Airdrop und Handel
 
-Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](../archive/GAME_ANALYSIS.md), Abschnitte unten unter „Historie“.
+Gilt für Build `26786272`.
 
 ## Überblick
 
@@ -29,9 +29,9 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
   `SetIsOpened`; die Schwelle prüft er jedes Bild (`TickMapCrateOpenings`). Danach nimmt er den leuchtenden Inhalt
   (`NS_LtBoxSquare_Opened_Common`) weg, den beim Host der Blueprint nur mit Autorität zerstört. Eine schon offene Kiste zeigt er ohne
   Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der Seltenheit,
-  die der Host im Bild mitschickt.
+  die der Host im Bild mitschickt. Das passende Seltenheits-Asset sucht der Client bei Bedarf in einem über 16 Frames verteilten Durchlauf für alle Kisten.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
-  Bei gewürfelten Kisten bekommt jeder Client eigene Choices (`airdrop-auswahl-je-spieler`, im Spiel geprüft am 02.12.2026 mit einem Client): Der Host merkt
+  Bei gewürfelten Kisten bekommt jeder Client eigene Choices (`airdrop-auswahl-je-spieler`, im Spiel mit einem Client geprüft): Der Host merkt
   die Argumente jedes nativen Wurfs und würfelt je Client mit denselben Argumenten, nur mit eigenem `SeedModifier` (`ClientRewardSeed`,
   fest je Peer). Kisten mit festen Choices und ein Wurf ohne Ergebnis bleiben bei den Choices des Hosts.
 - Rucksack-Platte beim Client (`rucksack-platte-client`): Das Panel zeichnet die Platte hinter den Feldern aus `PlacedBagWrappers`.
@@ -62,13 +62,24 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Wiederbeitritt und Hot Join (`wiedereintritt-inventar`): Der Host merkt sich das Inventar des Clients je Steam-Identität und ersetzt nach
   einer Trennung das Startinventar des neuen PlayerState damit, mit denselben nativen Funktionen wie bei einem Edit. Keine Nachricht. Der
   Schrott ist ein gemeinsames Konto der Mission und bleibt beim Host; die neue Figur beginnt mit der Rüstung ihrer Startausrüstung, und nach der Rückgabe setzt der Host die Punkte wieder so hoch, wie sie beim Trennen waren (höchstens das Maximum, er nimmt nichts weg; `ArmorPolicy.h`). Auf der Routenkarte steht die neue Figur bis zum Missionsbeginn bei 0 Rüstung, ohne Anzeige; dann füllt das Spiel auf. Schlüssel
-  ist das Steam-Konto hinter dem Peer (`Net::Transport::PeerAccount`). Powerups und Item-Modifikatoren sind nicht enthalten
+  ist das Steam-Konto hinter dem Peer (`Net::Transport::PeerAccount`).
+  Als Trennung gilt auch ein neues Inventar in derselben Welt des Hosts, ohne Lücke am Kontrollkanal (`disconnect` und `open` mit `-Tunnel Mod`, `loopback-wiederbeitritt-inventar`); ein neues Inventar in einer neuen Welt (Reise, neuer Tag) übernimmt der Host ohne Rückgabe. Powerups und Item-Modifikatoren sind nicht enthalten
   ([Fallakte](../faelle/wiedereintritt-inventar.md)).
 - Wiederbeitritt in eine offene Airdrop- oder Level-up-Auswahl, auch im selben Client-Prozess (`loopback-wiederbeitritt-offene-auswahl`):
   - Eine lokale Bearbeitung gilt nur in ihrer Welt. Wechselt der Client die Welt, vergisst er Bearbeitung und Auswahl (`OutlivedWorld`); sonst verwürfe er die Server-RPCs seiner neuen Figur.
   - `ServerShortTimeout` geht immer an den Host. Ohne diesen Aufruf kam der Client in der Pause nicht herein.
   - Der Client öffnet die Auswahl erst, wenn sein Rucksack Felder hat, spätestens nach 5 s (`MayOpenChoice`).
   - Bekommt er vom Host noch sein gemerktes Inventar zurück, folgt das Angebot erst danach, höchstens 20 s später (`HoldOffer`). Andersherum nähme die Rückgabe das gewählte Item wieder weg.
+
+## Schrott, Seltenheit und Bearbeitung im Einzelnen
+
+- Schrott-Haufen bucht nur der Host. Sammelt die Client-Figur einen ein, laufen beim Client nur Anziehen, Klang und Delegates; den Kontostand bekommt er über `0x309` (`InventoryPatches.cpp`, `ScrapLootMayCredit`). Während einer Bearbeitung zeigt der Client den Stand des Hosts plus eigene Erlöse minus eigene Kosten. Fehlt im Lager beim Bestätigen Schrott, bestätigt er nicht; ein zweites Bestätigen ohne genug Schrott nimmt die Bearbeitung zurück. Nach einer Ablehnung oder einem Abbruch gilt sofort der letzte Stand des Hosts (`InventoryEditPlan.h`, `ScrapCovers`, `OnLagerConfirm`).
+- Seltenheit repliziert nicht. Der Host schickt die Seltenheiten des Client-Inventars als `0x308`, der Client setzt sie nur, wenn weder eine Bearbeitung offen noch ein Edit unterwegs ist. Ohne sie würde das Panel beim Ablegen auf ein gleiches Item nie aufwerten (`RewardPatches.cpp`, `ApplyRarities`).
+- Im Lager beginnt schon der erste Inventar-RPC des Clients die lokale Bearbeitung, auch Ablegen, Drehen oder Feldbelegung. Eine Aufwertung, ein Verkauf oder eine Reparatur nach dem Bereit nimmt das Bereit zurück und beginnt eine neue Bearbeitung (`ClientReopensLager`). Beim Zurückrollen verwirft der Client fremde RPCs, seine eigenen laufen nur lokal (Phase `Reverting`); Pivot und Drehung von Items außerhalb des Rucksacks setzt er auf den Ausgangsstand zurück (`InventoryEdit.cpp`).
+- Ein zurückgehaltenes Bestätigen in Lager oder Airdrop-Auswahl holt die Mod nur nach, wenn das Panel noch dasselbe lebende Objekt in derselben Welt ist (Platz und Serial), sonst verwirft sie es (`HeldPanelUsable`).
+- Händler-Event: Der Client öffnet das Händler-Panel bei sich, der Host übergeht Betreten und Verlassen des POI durch die Remote-Figur. Außerhalb von Lager und Airdrop-Auswahl beginnt eine Stations-Bearbeitung mit der ersten Aufwertung, dem ersten Verkauf oder der ersten Reparatur und endet, wenn kein Inventar-Panel mehr offen ist; dann geht der Edit an den Host. Ein Kauf ohne offenes Inventar-Panel geht sofort als eigener Edit an den Host (`TryBuyHook`). Automaten (`ManuallyCallClearAndAdd`) bleiben nativ.
+- Desync-Melder: Bei offener Bearbeitung meldet der Client Inventar und Gegner nicht als stabil, der Host vergleicht sie dann nicht. Ist Airdrop-Auswahl oder Lager offen, aber nichts geändert, gilt das nur für die Gegner. Der Inventar-Hash zählt Rasterposition und Drehung nur bei Items im Rucksack (`DesyncSnapshot.h`, `StableWhileEditing`).
+- Die Rucksack-Anzeige richtet beim Client jedes Item an der oberen linken Ecke seiner belegten Felder aus, nicht am Pivot (`SnapTile`). Die Hände-Vorschau rechnet auch `ExtraHands` vor (Roboterarm, `HandPreview.h`).
 
 ## Code
 
@@ -92,24 +103,3 @@ Mehr: [src/Game/README.md](../../src/Game/README.md).
 ## Offene Fehler
 
 - Was im Spiel noch zu prüfen ist: [Issues mit `spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen), etwa `lager-edit-ablehnung` und `opt-metabase-inventar`.
-
-## Historie
-
-Wortgleiche Befunde, nur zum Nachschlagen, nicht als Ist-Zustand lesen:
-
-- [Schrott beim Aufsammeln (`opt-schrott-anzeige`)](../archive/GAME_ANALYSIS.md#schrott-beim-aufsammeln-opt-schrott-anzeige)
-- [Airdrop-Auswahl für beide Spieler (`airdrop-auswahl`)](../archive/GAME_ANALYSIS.md#airdrop-auswahl-für-beide-spieler-airdrop-auswahl)
-- [Inventar-Unterobjekte: Untersuchung `inventar`](../archive/GAME_ANALYSIS.md#inventar-unterobjekte-untersuchung-inventar)
-- [Rundenübersicht und Lager beim Client (`rundenende-client`)](../archive/GAME_ANALYSIS.md#rundenübersicht-und-lager-beim-client-rundenende-client)
-- [Seltenheit und Aufwerten beim Client (`werkbank-client`)](../archive/GAME_ANALYSIS.md#seltenheit-und-aufwerten-beim-client-werkbank-client)
-- [Heil- und Wurf-Items beim Client (`client-items-wirkung`)](../archive/GAME_ANALYSIS.md#heil--und-wurf-items-beim-client-client-items-wirkung)
-- [Desync-Melder in offenen Bearbeitungen (`opt-desync-bearbeitung`)](../archive/GAME_ANALYSIS.md#desync-melder-in-offenen-bearbeitungen-opt-desync-bearbeitung)
-- [Rasterposition außerhalb des Rucksacks im Desync-Melder (`opt-desync-pivot`)](../archive/GAME_ANALYSIS.md#rasterposition-außerhalb-des-rucksacks-im-desync-melder-opt-desync-pivot)
-- [Roboterarm beim Client (`client-roboterarm`)](../archive/GAME_ANALYSIS.md#roboterarm-beim-client-client-roboterarm)
-- [Run-Stand des Clients nach dem Run-Ende (`opt-metabase-inventar`)](../archive/GAME_ANALYSIS.md#run-stand-des-clients-nach-dem-run-ende-opt-metabase-inventar)
-- [Run-Stand des Clients beim Verlassen (`client-runstand-abbruch`)](../archive/GAME_ANALYSIS.md#run-stand-des-clients-beim-verlassen-client-runstand-abbruch)
-- [Rucksack-Überlappung beim Client (`opt-rucksack-ueberlappung`)](../archive/GAME_ANALYSIS.md#rucksack-überlappung-beim-client-opt-rucksack-ueberlappung)
-- [Händler und Werkbank im Händler-Event (`opt-haendler-client`, `opt-werkbank-station`)](../archive/GAME_ANALYSIS.md#händler-und-werkbank-im-händler-event-opt-haendler-client-opt-werkbank-station)
-- [Absturz beim Bestätigen im Lager (`lager-bestaetigen-absturz`)](../archive/GAME_ANALYSIS.md#absturz-beim-bestätigen-im-lager-lager-bestaetigen-absturz)
-- [Lager-Edit des Clients mit Reparatur und Aufwertung (`inventar-client-abweichung`)](../archive/GAME_ANALYSIS.md#lager-edit-des-clients-mit-reparatur-und-aufwertung-inventar-client-abweichung)
-- [Lager-Edit des Clients stabiler (`lager-edit-stabil`)](../archive/GAME_ANALYSIS.md#lager-edit-des-clients-stabiler-lager-edit-stabil)

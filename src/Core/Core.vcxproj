@@ -36,6 +36,7 @@
     <ClCompile Include="Hooks.cpp" />
     <ClCompile Include="Log.cpp" />
     <ClCompile Include="Protection.cpp" />
+    <ClCompile Include="ReleaseFeed.cpp" />
     <ClCompile Include="Signature.cpp" />
     <ClCompile Include="SteamStats.cpp" />
     <ClCompile Include="Version.cpp" />
@@ -66,6 +67,7 @@
     <ClInclude Include="Hooks.h" />
     <ClInclude Include="Log.h" />
     <ClInclude Include="Protection.h" />
+    <ClInclude Include="ReleaseFeed.h" />
     <ClInclude Include="Signature.h" />
     <ClInclude Include="SteamStats.h" />
     <ClInclude Include="Version.h" />

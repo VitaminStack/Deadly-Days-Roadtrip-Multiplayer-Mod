@@ -78,7 +78,7 @@ public static class FocusWatch {
         Log.WriteLine("{0:F3} vordergrund {1} pid={2} klasse={3} nutzer_vor_ms={4}{5}{6}{7}", Clock.Elapsed.TotalSeconds, Process, Owner, ClassOf(Window), Idle(),
             IsGame ? " SPIEL" : "", IsForbidden ? " VERBOTEN" : "", Suspect ? " NEU" : ""); Log.Flush();
     }
-    // Liefert: Proben, Vordergrundwechsel, davon Spiel, davon verboten, davon neu oder unbekannt, neue Fenster, Maussprünge, davon ins Spiel.
+    // Liefert: Proben, Vordergrundwechsel, davon Spiel, davon verboten, davon neu oder unbekannt, neue Fenster, Mausspruenge, davon ins Spiel.
     public static int[] Run(int Seconds, int IntervalMs, int JumpPixels, string GameName, string[] Forbid, string OutFile) {
         Names = new Dictionary<uint, string>(); Game = GameName;
         Forbidden = new HashSet<string>(Forbid, StringComparer.OrdinalIgnoreCase);

@@ -1,6 +1,6 @@
 # Sync-Bedarf: XP, Waehrungen, Rewards und UI
 
-Aufgabe `sync-bedarf`, Build `26187885`. **Architekturentwurf, keine Implementierung.**
+Aufgabe `sync-bedarf`. **Architekturentwurf, keine Implementierung.**
 Grundlage: Mission-SDK aus der eigenen Spielkopie und die bereits dokumentierte
 [Replikationsmessung](archive/GAME_ANALYSIS.md#replikation-zur-laufzeit). SDK-Header zeigen
 Schnittstellen und reflektierte Felder, nicht die gesamte native Implementierung.
@@ -144,7 +144,7 @@ RewardChest-Actors duerfen nicht als garantiert clientseitig vorhanden gelten.
 
 ## Beleg- und Testgrenze
 
-**Umsetzungsnachtrag 05.11.2026:** `client-visuell` bindet inzwischen die
+**Umsetzung:** `client-visuell` bindet inzwischen die
 gemeinsame XP-/Levelanzeige über den [Kontrollkanal](CONTROL_PROTOCOL.md) an.
 Host-Getter liefern absolute Anzeigen, der Client aktualisiert nur seine HUD.
 Native Probe: Beide Host-PlayerStates teilen das GameState-Levelsystem; die

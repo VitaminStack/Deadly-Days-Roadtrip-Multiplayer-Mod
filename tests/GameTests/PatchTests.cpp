@@ -32,6 +32,17 @@ TEST_CASE("Itemsack: Vergabe nur durch Authority ausserhalb einer Client-Welt")
     }
 }
 
+TEST_CASE("Itemsack: Flug repliziert nur der Host fuer seine eigenen Saecke, einmal")
+{
+    CHECK(ItemLootFlightReplicates(NetRole::Host, 3, false));
+    CHECK_FALSE(ItemLootFlightReplicates(NetRole::Host, 3, true));
+    CHECK_FALSE(ItemLootFlightReplicates(NetRole::Standalone, 3, false));
+    for (uint8_t Role = 0; Role <= 3; ++Role)
+        CHECK_FALSE(ItemLootFlightReplicates(NetRole::Client, Role, false));
+    for (uint8_t Role = 0; Role < 3; ++Role)
+        CHECK_FALSE(ItemLootFlightReplicates(NetRole::Host, Role, false));
+}
+
 TEST_CASE("Schrott: Haufen bucht nur Host oder Einzelspieler")
 {
     CHECK(ScrapLootMayCredit(NetRole::Standalone));
@@ -1540,6 +1551,12 @@ TEST_CASE("Bewegung: gemeldete Dodge-Richtung des Clients je Vorhersageschlüsse
     CHECK(DashWaitMs < DashInputKeepMs);
 }
 
+TEST_CASE("Bewegung: Host schiebt die Client-Figur beim Dodge nicht selbst an")
+{
+    CHECK(HostDashStrength(6500.f, true) == 0.f);
+    CHECK(HostDashStrength(6500.f, false) == 6500.f);
+}
+
 TEST_CASE("Bewegung: eigener Dodge gilt nur so lange als laufend, wie sein Schub dauert")
 {
     CHECK(DashExpectedMs(0.135f) == 195);
@@ -1692,4 +1709,14 @@ TEST_CASE("wiedereintritt-airdrop-pause: Muendungsfeuer einer Waffe ohne MuzzleP
     CHECK_FALSE(WeaponShotFxMayRun(true, 0));
     // Feld nicht aufloesbar: das Spiel entscheidet wie ohne Mod.
     CHECK(WeaponShotFxMayRun(false, 0));
+}
+
+TEST_CASE("beitritt-absturz-0x150: Anim-Instanz ohne PaperZD-Komponente wird nicht gesucht (Absturz 0x584539F)")
+{
+    using Game::Patches::PaperZdAnimInstanceLookupMayRun;
+    CHECK(PaperZdAnimInstanceLookupMayRun(true, 0x1000));
+    // SetDefaultPlayRate vor BeginPlay der Komponente: PaperZDAnimationComponent ist noch leer.
+    CHECK_FALSE(PaperZdAnimInstanceLookupMayRun(true, 0));
+    // Feld nicht aufloesbar: das Spiel entscheidet wie ohne Mod.
+    CHECK(PaperZdAnimInstanceLookupMayRun(false, 0));
 }

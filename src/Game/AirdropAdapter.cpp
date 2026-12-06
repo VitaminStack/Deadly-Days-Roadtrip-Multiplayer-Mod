@@ -11,9 +11,11 @@
 #include "Core/Log.h"
 #include "Game/AirdropPolicy.h"
 #include "Game/FmodSound.h"
+#include "Game/GameThread.h"
 #include "Game/InventoryEditPlan.h"
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
+#include "Game/ObjectSweepPolicy.h"
 #include "Game/Objects.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
@@ -99,24 +101,32 @@ uint32_t MapCrateRarity(uintptr_t Crate)
     return Value && Objects::IsA(Value, "Rarity") ? InventoryEdit::NameHash(Memory::NameOf(Value)) : 0;
 }
 
-// Client: URarity zum Namens-Hash. Die Assets sind auf beiden Seiten geladen; bei einem Fehltreffer höchstens alle 30 s neu suchen.
+// Client: Die Kisten fordern einen Durchlauf an; der Frame-Takt arbeitet ihn einmal für alle Kisten ab.
+std::map<uint32_t, Objects::Ref> Rarities;
+ObjectSweep RaritySweep;
+bool RarityScanRequested = false;
+
 uintptr_t RarityByHash(uint32_t Hash)
 {
-    static std::map<uint32_t, uintptr_t> Known;
-    static auto NextScan = std::chrono::steady_clock::time_point{};
-    auto Found = Known.find(Hash);
-    if (Found != Known.end() && Objects::IsA(Found->second, "Rarity") && InventoryEdit::NameHash(Memory::NameOf(Found->second)) == Hash)
-        return Found->second;
-    if (std::chrono::steady_clock::now() < NextScan)
-        return 0;
-    NextScan = std::chrono::steady_clock::now() + std::chrono::seconds(30);
-    Known.clear();
-    for (int32_t i = 0, Count = Objects::Count(); i < Count; ++i)
+    const auto Found = Rarities.find(Hash);
+    if (Found != Rarities.end() && Objects::IsLive(Found->second))
+        return Found->second.Object;
+    RarityScanRequested = true;
+    return 0;
+}
+
+void TickRarityScan()
+{
+    const auto Now = std::chrono::steady_clock::now().time_since_epoch();
+    const auto Step = StepSweep(RaritySweep, Objects::Count(), 16, std::chrono::duration_cast<std::chrono::milliseconds>(Now).count(), 30000);
+    if (Step.First)
+        std::erase_if(Rarities, [](const auto& Entry) { return !Objects::IsLive(Entry.second); });
+    for (int32_t i = Step.Begin; i < Step.End; ++i)
         if (const uintptr_t Object = Objects::At(i); Object && !(Memory::Read<uint32_t>(Object + Offsets::UObject::Flags).value_or(0x10) & 0x30) &&
             Objects::IsA(Object, "Rarity"))
-            Known[InventoryEdit::NameHash(Memory::NameOf(Object))] = Object;
-    Found = Known.find(Hash);
-    return Found != Known.end() ? Found->second : 0;
+            Rarities[InventoryEdit::NameHash(Memory::NameOf(Object))] = Objects::RefTo(Object);
+    if (Step.Last)
+        RarityScanRequested = false;
 }
 
 bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params)
@@ -132,7 +142,10 @@ bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params)
     static std::map<std::pair<std::string_view, std::string_view>, Objects::Ref> Functions;
     auto& Function = Functions[{Owner, Name}];
     if (!Objects::IsLive(Function))
-        Function = Objects::RefTo(Objects::FindObject(Name, Owner));
+    {
+        const uintptr_t Class = Reflection::ClassInChain(Object, Owner);
+        Function = Objects::RefTo(Reflection::FindFunction(Class, Name, Reflection::DefaultNames));
+    }
     if (!Objects::IsLive(Function))
         return false;
     Objects::ProcessEvent(Object, Function.Object, Params);
@@ -416,8 +429,16 @@ void ShowMapCrate(uintptr_t Crate, const AirdropView& Value, MapCrateCopy& Copy)
 
 void TickMapCrateOpenings()
 {
-    if (Openings.empty() || !Ready(NetRole::Client))
+    if (Openings.empty() && !RarityScanRequested)
         return;
+    if (!Ready(NetRole::Client))
+    {
+        RaritySweep = {};
+        RarityScanRequested = false;
+        return;
+    }
+    if (RarityScanRequested)
+        TickRarityScan();
     std::erase_if(Openings, [](const auto& Entry)
     {
         const auto Copy = CrateCopies.find(Entry.second);
@@ -429,9 +450,7 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
 {
     if (!Ready(NetRole::Client) || Values.size() > MaxAirdropViews || !LocalGeneration)
         return 0;
-    const auto Entries = WatchNetworkObjects(AnyCrate);
-    if (!Entries)
-        return 0;
+    const GameThread::SlowScope Watch("Airdrop-Anzeige");
     static uint64_t Generation = 0;
     static std::set<uint64_t> Controlled;
     static std::map<uint64_t, AirdropLanding> Landings;
@@ -443,6 +462,11 @@ unsigned ShowAirdropViews(const std::vector<AirdropView>& Values, uint64_t Local
         Openings.clear();
         Generation = LocalGeneration;
     }
+    if (Values.empty() && Controlled.empty())
+        return 0;
+    const auto Entries = WatchNetworkObjects(AnyCrate);
+    if (!Entries)
+        return 0;
     std::set<uint64_t> Present;
     for (const auto& Value : Values)
     {

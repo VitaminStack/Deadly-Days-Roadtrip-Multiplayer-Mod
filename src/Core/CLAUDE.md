@@ -14,6 +14,7 @@ Grundfunktionen für alle Module: Logging, Config, Hooks, Game-Thread-Dispatcher
 - `Protection`: Sperren, ohne die die Mod nicht laufen darf (nichts aus dem Mod-Betrieb an den Hersteller)
 - `Dispatcher`: Arbeit auf den Game Thread reichen
 - `CrashReports`, `ReportHosts`, `SteamStats`: Berichte, Hosts und Erfolge sperren
+- `ReleaseFeed`: signierter Release-Feed, bietet Updates nur an
 
 ## Tests
 

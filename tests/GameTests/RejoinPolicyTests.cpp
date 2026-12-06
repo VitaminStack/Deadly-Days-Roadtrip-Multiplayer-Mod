@@ -262,3 +262,83 @@ TEST_CASE("loopback-wiederbeitritt-offene-auswahl: Wiedereinsteiger bekommt erst
     CHECK_FALSE(HoldOffer(false, 1000, 1000));
     CHECK_FALSE(HoldOffer(true, 1000, 1000 + HoldOfferMs)); // nie endlos
 }
+
+TEST_CASE("loopback-wiederbeitritt-inventar: neues Inventar in derselben Mission ohne beobachtete Trennung gilt als Wiederbeitritt")
+{
+    // Nach disconnect und open bleibt der Kontrollkanal verbunden, Connected meldet keine Trennung. Die Welt des Hosts bleibt dieselbe.
+    constexpr uint64_t Mission = 7, NextDay = 8;
+    Ledger L;
+    uint64_t T = 1000;
+    const uint64_t Keys[] = {Alice};
+    L.Connected(Keys);
+    L.Tick(Alice, OldInventory, Played(), false, T += 500, Mission);
+    std::optional<Restore> R;
+    for (uint64_t Waited = 0; Waited <= SettleMs + StableMs && !R; Waited += 500)
+    {
+        L.Connected(Keys);
+        R = L.Tick(Alice, NewInventory, Start(), false, T += 500, Mission);
+        CHECK(L.HasLeft(Alice));
+        CHECK(L.Returning(Alice, NewInventory));
+    }
+    REQUIRE(R);
+    CHECK(R->Inventory == NewInventory);
+    CHECK(R->Saved == Played());
+    L.Done(Alice, true);
+    CHECK_FALSE(L.HasLeft(Alice));
+
+    // Gleich danach noch einmal: Auch nach einer Rückgabe gehört das Inventar zu dieser Mission.
+    L.Tick(Alice, NewInventory, Played(), false, T += 500, Mission);
+    R.reset();
+    for (uint64_t Waited = 0; Waited <= SettleMs + StableMs && !R; Waited += 500)
+        R = L.Tick(Alice, ThirdInventory, Start(), false, T += 500, Mission);
+    REQUIRE(R);
+    CHECK(R->Saved == Played());
+    L.Done(Alice, true);
+
+    // Reise in den nächsten Tag ohne Trennung: neue Welt, das Spiel trägt das Inventar selbst hinüber, keine Rückgabe.
+    for (uint64_t Waited = 0; Waited <= 2 * (SettleMs + StableMs); Waited += 500)
+        CHECK_FALSE(L.Tick(Alice, ThirdInventory + 1, Start(), false, T += 500, NextDay));
+    CHECK_FALSE(L.HasLeft(Alice));
+    CHECK(L.Saved(Alice) == Start());
+}
+
+TEST_CASE("loopback-wiederbeitritt-inventar: altes Inventar noch in der neuen Welt lesbar macht die Reise nicht zum Wiederbeitritt")
+{
+    constexpr uint64_t Mission = 7, NextDay = 8;
+    Ledger L;
+    uint64_t T = 0;
+    L.Tick(Alice, OldInventory, Played(), false, T += 500, Mission);
+    // Nach der Reise ist das alte Inventar ein paar Takte lang noch zu sehen, schon unter der neuen Welt.
+    L.Tick(Alice, OldInventory, Played(), false, T += 500, NextDay);
+    for (uint64_t Waited = 0; Waited <= 2 * (SettleMs + StableMs); Waited += 500)
+        CHECK_FALSE(L.Tick(Alice, NewInventory, Start(), false, T += 500, NextDay));
+    CHECK_FALSE(L.HasLeft(Alice));
+
+    // Unbekannte Welt (0): wie bisher nur nach beobachteter Trennung.
+    for (uint64_t Waited = 0; Waited <= 2 * (SettleMs + StableMs); Waited += 500)
+        CHECK_FALSE(L.Tick(Alice, ThirdInventory, Start(), false, T += 500));
+}
+
+TEST_CASE("loopback-wiederbeitritt-inventar: Hot Join nach einer Reise, danach Wiederbeitritt in derselben Mission")
+{
+    constexpr uint64_t Mission = 7, NextDay = 8;
+    Ledger L;
+    uint64_t T = 0;
+    L.Tick(Alice, OldInventory, Played(), false, T += 500, Mission);
+    Disconnect(L); // Client weg, Host reist
+    std::optional<Restore> R;
+    const uint64_t Keys[] = {Alice};
+    for (uint64_t Waited = 0; Waited <= SettleMs + StableMs && !R; Waited += 500)
+    {
+        L.Connected(Keys);
+        R = L.Tick(Alice, NewInventory, Start(), false, T += 500, NextDay);
+    }
+    REQUIRE(R);
+    L.Done(Alice, true);
+    L.Tick(Alice, NewInventory, Played(), false, T += 500, NextDay);
+    R.reset();
+    for (uint64_t Waited = 0; Waited <= SettleMs + StableMs && !R; Waited += 500)
+        R = L.Tick(Alice, ThirdInventory, Start(), false, T += 500, NextDay);
+    REQUIRE(R);
+    CHECK(R->Saved == Played());
+}

@@ -7,6 +7,8 @@
 // Doppelten, die Figur zittert und wirkt doppelt. Ein Hook auf GetVelocity ersetzt für diese Provider das Ergebnis durch das Tempo
 // über die letzten Ortswechsel (WalkVelocityPolicy.h). Nur Darstellung beim Host: keine Nachricht, Ort und CMC bleiben unberührt.
 // Befund: docs/faelle/opt-schuss-animation.md
+// beitritt-absturz-0x150, alle Rollen: Die Suche der Anim-Instanz von UPaperZDTo3DAnimationComponent läuft ohne
+// PaperZDAnimationComponent nicht (PaperZdAnimInstanceLookupMayRun). Befund: docs/faelle/beitritt-absturz-0x150.md
 #include <windows.h>
 
 #include <array>
@@ -20,6 +22,7 @@
 #include "Game/Offsets.h"
 #include "Game/PatchPolicy.h"
 #include "Game/PatchRuntime.h"
+#include "Game/Reflection.h"
 #include "Game/WalkVelocityPolicy.h"
 
 #ifdef DDCOOP_WITH_SDK
@@ -45,6 +48,13 @@ constexpr uintptr_t ActorRemoteRole = 0x60;
 constexpr uint8_t RoleAutonomousProxy = 2;
 constexpr uint32_t GarbageOrUnreachable = 0x30;
 constexpr uint64_t LogLimit = 8;
+// UPaperZDTo3DAnimationComponent: füllt den Cache PaperZDAnimInstance (+0x170) aus PaperZDAnimationComponent (+0x168), ohne
+// dieses zu prüfen. Aufrufer 0x5836C40 (unter anderem aus SetDefaultPlayRate) und 0x585D900, beide prüfen danach den Cache.
+constexpr uintptr_t ResolveAnimInstance = 0x5845380;
+constexpr Reflection::FieldSpec PaperZdAnimationComponent{"/Script/DDSurvivors", "PaperZDTo3DAnimationComponent", "PaperZDAnimationComponent",
+                                                          "ObjectProperty", 8};
+using ResolveAnimInstanceFn = void(__fastcall*)(uintptr_t Component);
+ResolveAnimInstanceFn OriginalResolveAnimInstance = nullptr;
 
 uint64_t Switched = 0;
 
@@ -90,6 +100,22 @@ WalkVelocity::Vector* __fastcall GetVelocityHook(uintptr_t Provider, WalkVelocit
         break;
     }
     return Result;
+}
+
+// Nur Game Thread: Aufrufer sind Blueprint-Funktionen und Ticks der Komponente.
+void __fastcall ResolveAnimInstanceHook(uintptr_t Component)
+{
+    static const auto Field = Reflection::Property(PaperZdAnimationComponent);
+    static uint64_t Skipped = 0;
+    const uintptr_t Animation = Field && Component ? Memory::Read<uintptr_t>(Component + Field->Offset).value_or(0) : 0;
+    if (!PaperZdAnimInstanceLookupMayRun(Field.has_value() && Component, Animation))
+    {
+        if (++Skipped == 1 || Skipped % 100 == 0)
+            Core::Log::Warn("Animation: Anim-Instanz ohne PaperZD-Komponente nicht gesucht ({:#x} {}), bisher {}", Component,
+                            Memory::NameOf(Component), Skipped);
+        return;
+    }
+    OriginalResolveAnimInstance(Component);
 }
 
 // Übernimmt den Zustand bekannter Provider, neue beginnen leer. Bei Kartenwechsel alles neu.
@@ -181,9 +207,23 @@ bool ApplyVelocity(Code::Writer&)
                                 reinterpret_cast<void**>(&OriginalGetVelocity));
 }
 
+bool CheckResolveAnimInstance()
+{
+    return Code::Expect(At(ResolveAnimInstance), {0x40, 0x57, 0x48, 0x83, 0xEC, 0x20, 0x48, 0x83, 0xB9, 0x70, 0x01, 0x00, 0x00, 0x00},
+                        "PaperZDTo3DAnimation sucht Anim-Instanz");
+}
+
+bool ApplyResolveAnimInstance(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(ResolveAnimInstance)), reinterpret_cast<void*>(&ResolveAnimInstanceHook),
+                                reinterpret_cast<void**>(&OriginalResolveAnimInstance));
+}
+
 constexpr uintptr_t VelocitySites[] = {ProviderGetVelocity};
+constexpr uintptr_t ResolveAnimInstanceSites[] = {ResolveAnimInstance};
 const Patch List[] = {
     {"Laufanimation glättet Tempo der Client-Figur", &CheckVelocity, &ApplyVelocity, VelocitySites},
+    {"Anim-Instanz ohne PaperZD-Komponente nicht suchen", &CheckResolveAnimInstance, &ApplyResolveAnimInstance, ResolveAnimInstanceSites},
 };
 }
 

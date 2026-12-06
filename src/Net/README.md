@@ -107,14 +107,14 @@ Client: Einladung annehmen oder Lobby-ID -> Lobby betreten -> Besitzer der Lobby
 Mit `-ddcoop_transport=...` bleibt die Lobby aus, beide nutzen dieselben Ports. `Start-Session.ps1 -Mod -Tunnel Lobby` braucht die
 Schalter nicht mehr: Es erstellt und betritt die Lobby nach dem Laden des Spikes über das Overlay, siehe [Testen](../../docs/TESTING.md).
 
-### Lobby im Spiel (04.11.2026)
+### Lobby im Spiel
 
-Build `26187885`, ein PC, ein Konto, `Start-Session.ps1 -Mod -Tunnel Lobby` mit Spike und CrashGuard, Release-Build der Mod.
+Ein PC, ein Konto, `Start-Session.ps1 -Mod -Tunnel Lobby` mit Spike und CrashGuard, Release-Build der Mod.
 
 | Schritt | Ergebnis |
 |---|---|
 | Lobby erstellen | Nach etwa 0,3 s erstellt, Host-Tunnel lauscht, `ExecuteConsoleCommand` macht den Host zum Listen-Server in der MetaBase |
-| Beitritt per Lobby-ID, ohne Spike beim Beitritt | Lobby betreten, Besitzer ist das eigene Konto, Weg über 127.0.0.1, Tunnel nach 20 ms, Client lädt die MetaBase. Dann Absturz: erst Host `0x5901CE8`, im zweiten Lauf Client `0x56B16D9`. Beides sind bekannte Abstürze, die der Spike patcht, Übernahme in die Mod ist `patches` |
+| Beitritt per Lobby-ID, ohne Spike beim Beitritt | Lobby betreten, Besitzer ist das eigene Konto, Weg über 127.0.0.1, Tunnel nach 20 ms, Client lädt die MetaBase. Dann Absturz beim Host bzw. Client; beide Abstürze patcht der Spike, seit `patches` auch die Mod |
 | Mit `-ddcoop_lobby_delay`, Spike vor dem Beitritt | Beide in der MetaBase mit 2 Spielern, ohne Spike-Befehl verbunden |
 | `Start-Run.ps1 -Seed 20795`, `Travel-Day.ps1 62 213` | Beide in `DDDynamic_Map` mit 2 Spielern, Inventare vollständig und gleich, zurück auf der Routenkarte |
 | Verkehr | rund 10 000 Pakete je Richtung, Ping 0 ms, Qualität 1,00, verworfen 0. Keine Fehler im Mod-Log |
@@ -136,14 +136,14 @@ Handshake stehen, aber die Engine des Clients findet keinen Listen-Server.
   Erstellen im Hauptmenü bleibt möglich, die Mod lädt dann die MetaBase als Listen-Server.
 - **Geschlossene Lobby:** Ein Beitritt endet mit „Die Lobby gibt es nicht mehr, der Host hat sie geschlossen“ (Steam-Antwort 2).
 
-Im Spiel (05.11.2026, ein PC, `Start-Session.ps1 -Build -Mod -Tunnel Lobby`): Host per Konsole `open /Game/Maps/MainMenu` aus der
+Im Spiel (ein PC, `Start-Session.ps1 -Build -Mod -Tunnel Lobby`): Host per Konsole `open /Game/Maps/MainMenu` aus der
 MetaBase. Lobby nach 2,0 s geschlossen, Client 2 ms danach „Der Host hat die Sitzung verlassen“ statt nach 30 s „Verbindung verloren“.
 Beitritt in die alte Lobby: sofort die neue Meldung in beiden Overlays. Neue Lobby im Hauptmenü erstellt: Host wird Listen-Server, die
 Lobby bleibt offen, Client wieder in der MetaBase mit 2 Spielern. Kein Absturz.
 
-### Zwei PCs, nur Mod (05.11.2026)
+### Zwei PCs, nur Mod
 
-Build `26187885`, zwei PCs mit eigenen Steam-Konten, beide normal über Steam gestartet, nur `DDCoop.dll` aus `main` `64acf6f`
+Zwei PCs mit eigenen Steam-Konten, beide normal über Steam gestartet, nur `DDCoop.dll` aus `main` `64acf6f`
 (kein Spike, kein CrashGuard). VitaminStack Host, Lobby über das Overlay, Beitritt per Lobby-ID. Gemessen auf der Client-Seite aus dem
 Mod-Log; die Host-Seite wertet VitaminStack getrennt aus.
 
@@ -202,9 +202,9 @@ Lobby-Liste`, `Lobby-Liste unbrauchbar …` und vor einer Trennung `Mitspieler f
 
 Geprüft in `AuthorizationTests.cpp` und `SessionTests.cpp` mit nachgebautem Steam: Mitglied verbindet, Fremder, fehlende
 Identität, keine Lobby, verspätete Mitgliedschaft, Fremder vor dem Freund, zweites Mitglied, Verlassen der Lobby, erneuter
-Beitritt, leere und veraltete Listen, Fremder bei unbrauchbarer Liste, Neubeitritt des Clients (dazu `LobbyMembershipTests.cpp`), falsche Mod-Version, 127.0.0.1 mit und ohne Testmodus, viele Fremdversuche. Im Spiel am 05.11.2026 mit
+Beitritt, leere und veraltete Listen, Fremder bei unbrauchbarer Liste, Neubeitritt des Clients (dazu `LobbyMembershipTests.cpp`), falsche Mod-Version, 127.0.0.1 mit und ohne Testmodus, viele Fremdversuche. Im Spiel mit
 `Start-Session.ps1 -Mod -Tunnel Lobby -NoSpike`: Host meldet den Testmodus, nimmt den Client über 127.0.0.1 an, beide in der
-MetaBase. Mit getrennten Steam-Konten auf zwei PCs am 07.11.2026 bestätigt: Mitglied verbindet, Konto außerhalb der Lobby bekommt 1005
+MetaBase. Mit getrennten Steam-Konten auf zwei PCs bestätigt: Mitglied verbindet, Konto außerhalb der Lobby bekommt 1005
 und keinen Platz, nach dem Verlassen gibt der Host den Platz frei, siehe [Lobby-Abnahme](../../docs/archive/GAME_ANALYSIS.md#lobby-abnahme-auf-zwei-pcs-am-07112026-lobby-auth-live-lobby-live-rest).
 
 ## Fehlerbehandlung (`net-fehler`)
@@ -239,9 +239,9 @@ Der Host bleibt danach offen, das Overlay sagt bis zum nächsten Mitspieler, war
 Die letzten beiden fragen über den Hook `GameConnectedToHost` die Rolle der Welt ab (`Game::ReadWorld`). Ohne lesbare Welt,
 etwa beim Laden einer Karte, zählt das nicht als getrennt. 30 s sind großzügig, damit ein Kartenwechsel nicht auslöst.
 
-### Im Spiel (05.11.2026)
+### Trennen im Spiel
 
-Build `26187885`, ein PC, ein Konto, `Start-Session.ps1 -Build -Mod -Tunnel Lobby` mit Spike und CrashGuard, Release-Build der Mod.
+Ein PC, ein Konto, `Start-Session.ps1 -Build -Mod -Tunnel Lobby` mit Spike und CrashGuard, Release-Build der Mod.
 „Verlassen“, „Lobby erstellen“ und „Beitreten“ im Overlay wurden per `WM_COMMAND` an das Overlay-Fenster ausgelöst, die Meldung
 im Overlay alle 0,5 s ausgelesen. Zeiten ab der Aktion.
 
@@ -273,9 +273,9 @@ Maskieren von Adressen. `SessionTests.cpp` prüft die Sitzung mit nachgebauten L
 Einladen, Beitritt per P2P und über 127.0.0.1, Verlassen von beiden Seiten, fremde Lobby, andere Version, Host antwortet nicht,
 abgelehntes Erstellen, angenommene Einladung während einer Sitzung, `+connect_lobby`. Läuft über `Build-Mod.ps1 -Test` und in der CI.
 
-### Im Spiel (04.11.2026)
+### Transport im Spiel
 
-Build `26187885`, ein PC, ein Konto, `Start-Session.ps1 -Mod -Tunnel Mod` mit Spike und CrashGuard, Release-Build der Mod.
+Ein PC, ein Konto, `Start-Session.ps1 -Mod -Tunnel Mod` mit Spike und CrashGuard, Release-Build der Mod.
 
 | Schritt | Ergebnis |
 |---|---|

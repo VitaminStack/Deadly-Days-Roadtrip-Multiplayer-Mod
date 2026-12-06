@@ -18,6 +18,7 @@ struct OverlayModel::SharedState
     std::vector<DevStatRequest> StatRequests;
     std::string Diagnostics = "Desync: waiting for control channel/mission world";
     std::string Notice;
+    std::string Update;
     DevView Dev;
 };
 
@@ -46,13 +47,19 @@ void OverlayModel::Publish(OverlayStatus Status)
 OverlaySnapshot OverlayModel::Snapshot() const
 {
     const std::lock_guard Lock(State->Mutex);
-    return { State->Status, static_cast<bool>(State->Handler), State->Pending, State->Diagnostics, State->Notice, State->Dev };
+    return { State->Status, static_cast<bool>(State->Handler), State->Pending, State->Diagnostics, State->Notice, State->Dev, State->Update };
 }
 
 void OverlayModel::PublishNotice(std::string Text)
 {
     const std::lock_guard Lock(State->Mutex);
     State->Notice = Text.substr(0, 256);
+}
+
+void OverlayModel::PublishUpdate(std::string Text)
+{
+    const std::lock_guard Lock(State->Mutex);
+    State->Update = Text.substr(0, 64);
 }
 
 void OverlayModel::PublishDev(DevView View)

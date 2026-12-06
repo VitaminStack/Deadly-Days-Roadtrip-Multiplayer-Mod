@@ -1,47 +1,29 @@
 # Offsets für Build 26786272
 
-Der Quelltext (`src/`, Spike, `tools/spike`) nennt seit `spiel-update-26786272` (21.11.2026) RVAs von Steam-Build `26786272` (Patch 1.0.3),
-Exe `DDSurvivors-Win64-Shipping.exe`; die Mod unterstützt nur diesen Build. **Die Abschnitte dieser Datei sind zu ihrem jeweiligen Stand
-entstanden und nennen die RVAs des damaligen Builds** (`26495302`, davor `26187885`); sie sind nicht umgeschrieben. Umrechnung:
-[Referenz-Build 26786272](archive/OFFSETS-ALTE-BUILDS.md#referenz-build-26786272-spiel-update-26786272). Feld-Offsets sind gleich geblieben, außer wo vermerkt.
-Nach einem Spiel-Update müssen sie neu bestimmt werden, siehe [Spiel-Updates](../CONTRIBUTING.md#spiel-updates).
-Sie sind hier zum Nachschlagen gesammelt, damit niemand sie erneut suchen muss. Wer neue findet, trägt sie hier ein.
+Alle RVAs und Offsets gelten für Steam-Build `26786272` (Patch 1.0.3), Exe `DDSurvivors-Win64-Shipping.exe`; die Mod unterstützt nur
+diesen Build. Werte aus früheren Builds sind mit `tools/rva_map.py` umgerechnet; wo das nicht eindeutig ging, steht `–`, der alte Wert in
+[Offsets alter Spiel-Builds](archive/OFFSETS-ALTE-BUILDS.md#nicht-umgerechnete-werte-doku-rest-ist-zustand). Wer eine solche Stelle braucht,
+bestimmt sie neu. Nach einem Spiel-Update müssen alle Werte neu bestimmt werden, siehe [Spiel-Updates](../CONTRIBUTING.md#spiel-updates).
+Wer neue Werte findet, trägt sie hier ein.
 
 RVAs sind relativ zur Image-Base `0x140000000`. Die Patchstellen stehen als Konstanten am Anfang der jeweiligen
 [Spike-Datei](../research/spikes/a-connect/README.md#dateien), ihre Bedeutung in der [Patch-Tabelle](../research/spikes/a-connect/README.md#patches).
 Die Spielfehler-Fixes nutzt auch die Mod, mit denselben Werten am Anfang von `src/Game/*Patches.cpp`, siehe [Patches der Mod](../src/Game/README.md#patches).
+Maßgeblich sind die Konstanten in `src/` und `src/Game/PatchSignatures.inc`.
 
 ## Dumper-7 liest hinter das Image-Ende (`dumper7-image-ende`)
 
-Stand 21.11.2026. Der Absturz des Dumpers auf `26669225` ist belegt und behoben.
-
-- **Ursache:** `PlatformWindows::FindStringInRange` liest jede Bytefolge `48 8D` / `4C 8D` in `.text` als `lea`, rechnet das Ziel aus
-  und prüft nur dessen **erstes** Byte (`IsAddressInProcessRange`, lesbare Sektion oder `IsBadReadPtr`). Danach vergleicht `wcsncmp` ab
-  dort. In der Exe von `26669225` zeigt eine solche Bytefolge bei RVA `0x6E757B8` (mitten in einem anderen Befehl) auf `0xB749FFF`, das
-  letzte Byte des Images (SizeOfImage `0xB74A000`). Schon das erste 2-Byte-Zeichen reicht damit ein Byte über das Image hinaus.
-  Jede Suche, die diese Stelle erreicht, bevor sie einen Treffer hat, stürzt ab, wenn die Seite dahinter frei ist.
-- **Zählung über die Exes** (alle `lea`-Kandidaten in ausführbaren Sektionen mit Ziel im Image, je rund 1,19 Millionen): Ziel in den
-  letzten `0x41` Byte des Images hat nur `26669225` (genau der eine Kandidat). `26187885`, `26495302` und `26786272` haben keinen. Das
-  erklärt, warum der Absturz nur auf `26669225` auftrat. **[Vermutung]** Auf `26786272` trifft der Fehler den unveränderten Dumper
-  nicht: Die Zählung erfasst nur Ziele im Image der Exe (der Dumper nimmt auch Ziele in anderen geladenen Modulen an), und der Stand
-  `2570b5b` lief dort nie im Spiel. Der Fehler kann mit jedem neuen Build wiederkommen.
-- **Fix:** Vor dem Vergleich prüft die neue Hilfsfunktion `IsRangeReadable` das erste **und** das letzte Byte des gelesenen Bereichs
-  (Länge der gesuchten Zeichenkette samt Abschluss, mindestens 8 Byte für die Zeigerprüfung `bCheckIfLeaIsStrPtr`); dasselbe für den
-  Zeiger, den diese Variante danach liest. Der 32-Bit-Zweig (`push`) ist nicht angefasst. Der Fix liegt als
+- **Ursache:** `PlatformWindows::FindStringInRange` liest jede Bytefolge `48 8D` / `4C 8D` in `.text` als `lea` und prüft vom Ziel nur das
+  **erste** Byte. `wcsncmp` liest danach über das Image-Ende hinaus, wenn ein Ziel in dessen letzten Bytes liegt, und stürzt ab, wenn die
+  Seite dahinter frei ist. Die Exe von `26786272` hat kein solches Ziel im Image; der Fehler kann mit jedem neuen Build wiederkommen.
+- **Fix:** `IsRangeReadable` prüft das erste **und** das letzte Byte des gelesenen Bereichs (mindestens 8 Byte für `bCheckIfLeaIsStrPtr`),
+  ebenso den danach gelesenen Zeiger; der 32-Bit-Zweig (`push`) ist nicht angefasst. Der Fix liegt als
   [`tools/dumper7/image-ende.patch`](../tools/dumper7/image-ende.patch) im Repo; `Build-Dumper7.ps1` wendet ihn auf seine Baukopie an,
-  solange der Fork ihn nicht enthält. **Das Submodul zeigt unverändert auf `2570b5b`**, in den Fork ist nichts gepusht.
-- **Nachweis:** Ein Testprogramm (nicht im Repo) blendet die Exe nur als Image ein und ruft `FindByStringInAllSections` des Dumpers
-  auf. Auf `26669225` enden Suchen ohne frühen Treffer mit Stand `2570b5b` mit Zugriffsfehler bei Image+`0xB74A000`, mit Patch nicht;
-  `26495302` und `26786272` liefern mit und ohne Patch dieselben Treffer ohne Fehler. **[Vermutung]** Am 16.11. lief die Suche nach
-  `L"ByteProperty"` für GNames über die Stelle. Ein voller Suchlauf ohne Treffer dauert mit Patch 2,5 s statt 1,5 s.
-- **Spieltest 21.11.2026** (ein PC, `26786272`): Dumper mit Patch in den Host geladen, SDK in rund 4 s, Host und Client liefen weiter.
-  `Basic.hpp`, `Engine_classes.hpp` und `DDSurvivors_classes.hpp` sind bytegleich zum SDK vom 20.11. **Nicht geprüft:** `2570b5b`
-  ohne Patch im Spiel auf `26786272`.
+  solange der Fork ihn nicht enthält. **Das Submodul zeigt auf `2570b5b`**, in den Fork ist nichts gepusht. Mit Patch läuft der Dumper
+  auf `26786272` im Spiel durch.
 - **Offen, braucht einen Menschen:** den Commit in den Fork `VitaminStack/Dumper-7` übernehmen (derselbe Inhalt wie der Patch), danach
-  das Submodul auf den neuen Stand stellen und `image-ende.patch` samt dem Schritt im Skript entfernen. Bis dahin baut das Skript den
-  Fix über den Patch ein.
-- **Nicht geprüft:** ein Dump im Spiel auf `26669225` (der Build wird seit `spiel-update-26786272` nicht mehr gestartet), der
-  32-Bit-Zweig, andere Spiele.
+  das Submodul auf den neuen Stand stellen und `image-ende.patch` samt dem Schritt im Skript entfernen.
+- **Nicht geprüft:** der 32-Bit-Zweig, andere Spiele.
 
 ## Diagnoseadapter (`desync-melder`)
 
@@ -67,8 +49,8 @@ Daran erkennt die Versionsprüfung in `src/Core/Version.cpp` den Build, Werte au
 
 | Feld | Wert |
 |---|---|
-| `TimeDateStamp` | `0x32C34474` |
-| `SizeOfImage` | `0x0B742000` |
+| `TimeDateStamp` | `0x260774D7` |
+| `SizeOfImage` | `0x0B750000` |
 
 `TimeDateStamp` ist kein Datum, sondern ein Hash des deterministischen Builds.
 
@@ -76,37 +58,29 @@ Daran erkennt die Versionsprüfung in `src/Core/Version.cpp` den Build, Werte au
 
 | Name | RVA | Hinweis |
 |---|---|---|
-| `GObjects` | `0x0AA61B00` | Eintrag `0x18` groß, Objekt bei +8, Seriennummer für schwache Verweise bei +0x10, `0x10000` Einträge je Chunk |
-| `GNames` | `0x0A993AC0` | Blöcke ab +0x10, Stride 2, Header `len >> 6`, Bit 0 = Wide |
-| `GWorld` | `0x0AAE46F0` | |
-| `GEngine` | `0x0AAE7408` | |
-| `ProcessEvent` | `0x160C040` | Vtable-Index `0x4A` |
+| `GObjects` | `0x0AA6FC80` | Eintrag `0x18` groß, Objekt bei +8, Seriennummer für schwache Verweise bei +0x10, `0x10000` Einträge je Chunk |
+| `GNames` | `0x0A9A1C40` | Blöcke ab +0x10, Stride 2, Header `len >> 6`, Bit 0 = Wide |
+| `GWorld` | `0x0AAF2870` | |
+| `GEngine` | `0x0AAF5588` | |
+| `ProcessEvent` | `0x160C220` | Vtable-Index `0x4A` |
 
 ## Native Funktionen
 
-Statische Gegenprüfung durch Aufgabe `andockpunkte` (02.11.2026): Die bekannten
-RVAs für `ProcessEvent`, `SetClientTravel` und `SeamlessTravelToLevel` werden von
-den drei Mustern in `research/spikes/andockpunkte/audit.py` jeweils eindeutig
-gefunden. Geprüfte Exe, SHA-256:
-`3afbf18e051fbceb1fec17a8da20165ba64e0f6c3c88cbe88cb046704a4eefb5`.
-Keine neuen RVAs und keine Bestätigung eines direkten nativen C++-Prototyps. Nur
-dieser Build ist geprüft. Nachtrag: alle drei Muster auch in den geladenen
-ausführbaren Sektionen auf Host und Client je eindeutig gefunden; der kleine
-ProcessEvent-VTable-Test mit Rückgabeprüfung und Slot-Wiederherstellung bestand.
-Fremde Änderungen an den Einsprungbytes müssen weiterhin zur Ablehnung führen.
+Die drei Muster in `research/spikes/andockpunkte/audit.py` finden `ProcessEvent`, `SetClientTravel` und `SeamlessTravelToLevel` je
+eindeutig. Fremde Änderungen an den Einsprungbytes müssen zur Ablehnung führen.
 
 | Funktion | RVA |
 |---|---|
-| `SetClientTravel` | `0x3262830` |
-| `SeamlessTravelToLevel` | `0x5976AD0` (Settings: Paket-`FName` bei +0x10) |
-| `LoadLevelByObjectReference` | `0x596B9F0` |
-| `LoadMapByInformation` | `0x5B11170` |
-| Exec-Thunks | `0x57359D0`, `0x5733B60`, `0x5694050`, `0x5694260`, `0x5734200`, `0x56C30B0` |
-| `UInventoryComponent::ReplicateSubobjects` | `0x5974C30`, Vtable `+0x2D0`; sendet Items und Slots über `UActorChannel` |
-| `UInventoryComponent::ReadyForReplication` | `0x5969750`, Vtable `+0x3D8`; ursprünglicher Sprung nach `0x2819AA0` |
-| UObject-Standard `IsSupportedForNetworking` | `0x1512250`, Vtable `+0x200`; delegiert an `IsFullNameStableForNetworking` |
-| `CreateItemInstance`, `CreateSlotInstance` | `0x5959700`, `0x5959900`; nur im Diagnoseversuch gehookt, nicht im Teilfix |
-| `AItemLoot::Loot` (nativer Interface-Pfad) | `0x59AB040`; `this` ist `Actor+0x2A8`, ItemData bei `Actor+0x2E0`, Role bei `Actor+0x168`. Exec-Thunk `0x57145E0`, Item-Erzeugung bei `0x59AB0AE`. Bytegeprüfter Hook in `InventoryPatches.cpp`, [Befund](../research/spikes/itemsack-absturz/README.md) |
+| `SetClientTravel` | `0x3262A00` |
+| `SeamlessTravelToLevel` | `0x597D860` (Settings: Paket-`FName` bei +0x10) |
+| `LoadLevelByObjectReference` | `0x5972710` |
+| `LoadMapByInformation` | `0x5B1B260` |
+| Exec-Thunks | –, –, `0x5695090`, `0x56952A0`, –, `0x56C30B0` |
+| `UInventoryComponent::ReplicateSubobjects` | `0x597B9C0`, Vtable `+0x2D0`; sendet Items und Slots über `UActorChannel` |
+| `UInventoryComponent::ReadyForReplication` | `0x59702D0`, Vtable `+0x3D8`; ursprünglicher Sprung nach `0x2819C70` |
+| UObject-Standard `IsSupportedForNetworking` | `0x1512430`, Vtable `+0x200`; delegiert an `IsFullNameStableForNetworking` |
+| `CreateItemInstance`, `CreateSlotInstance` | `0x595FB80`, `0x595FD80`; nur im Diagnoseversuch gehookt, nicht im Teilfix |
+| `AItemLoot::Loot` (nativer Interface-Pfad) | `0x59B1F50`; `this` ist `Actor+0x2A8`, ItemData bei `Actor+0x2E0`, Role bei `Actor+0x168`. Exec-Thunk `0x5715D60`, Item-Erzeugung bei `0x59B1FBE`. Bytegeprüfter Hook in `InventoryPatches.cpp`, [Befund](../research/spikes/itemsack-absturz/README.md) |
 
 `26786272` ([coop-nacht-fehlt](faelle/coop-nacht-fehlt.md)): SeamlessTravelToLevel `0x597D860`, Reiseschritt `0x5983540`,
 Gefahr-Takt `0x5932890`; `UNightModeComponent`: Cache `0x168`, Zeitgeber `0x170`.
@@ -117,10 +91,10 @@ Ablauf siehe [Trennen ins Hauptmenü](archive/GAME_ANALYSIS.md#trennen-ins-haupt
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| `AActor::EndPlay` | `0x25E3350` | Ruft `EndPlay` der gestarteten Komponenten (Vtable `+0x3F0`) |
-| `UInventoryComponent::EndPlay` | `0x595BBD0` | Vtable `0x94BA3F0` `+0x3F0`, Schleife über `MyItems` ab `0x595C01A` |
-| `UInventoryComponent::RemoveAllItemEffects` | `0x5971BB0` | Exec-Thunk `0x5717A90`, aufgerufen von `LoadMapByInformation` |
-| Zustandsobjekte eines Items durchgehen | `0x5975A40` | Ohne Null-Prüfung, Absturzstelle `0x5975A6A` liest `Item+0x340` |
+| `AActor::EndPlay` | `0x25E3530` | Ruft `EndPlay` der gestarteten Komponenten (Vtable `+0x3F0`) |
+| `UInventoryComponent::EndPlay` | – | Vtable `0x94C5D00` `+0x3F0`, Schleife über `MyItems` ab `0x59789BA` |
+| `UInventoryComponent::RemoveAllItemEffects` | – | Exec-Thunk `0x5719320`, aufgerufen von `LoadMapByInformation` |
+| Zustandsobjekte eines Items durchgehen | `0x597C7D0` | Ohne Null-Prüfung, Absturzstelle `0x597C7FA` liest `Item+0x340` |
 | Weltleck-Bericht | `0x15E85B0` | Log-Aufruf `0x15E8AC6` (`0x13FA5E0`) gehookt, Fatal `0x15E8B5C` |
 
 ### Kamera
@@ -129,12 +103,12 @@ Ablauf siehe [Kamera und Sichtbereich](themen/SPIELER_UND_KAMERA.md).
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| `CalculateViewportEdgesInWorldSpace` | `0x5B02DD0` | Über alle Controller in `SpawnedPlayers`, Rückgabe 4 Bodenpunkte |
-| Bildecken eines Controllers auf den Boden projizieren | `0x5B028D0` | `GetViewportSize` (`0x2E722B0`), `DeprojectScreenPositionToWorld` (`0x2A6CD50`) |
-| Spawnort des Gegner-Spawners | `0x58AA0F0` | Prüft `UseViewportEdgesForSpawningPositions` |
-| Spieler der Kamera aus `SpawnedPlayers` | `0x5A0DA90` | Spike-Patch beim Client |
-| `UInViewportMovementRestrictor::PreProcessMovementInput` | `0x5A17AB0` | Interface-Vtable `0x94C8678` Slot 2, Absturzstelle `0x5A17ACC` (`cmp [rax+2C8h],1; jle 0x5A17B88`, weiter bei `0x5A17AD9`), Mod-Wächter dort; Exec-Thunk `0x57525C0` |
-| `UInViewportMovementRestrictor::BeginPlay` | `0x5A03C20` | Vtable `0x94C8138` Slot 129, setzt `MissionGameState` aus `World->GameState` |
+| `CalculateViewportEdgesInWorldSpace` | `0x5B0C550` | Über alle Controller in `SpawnedPlayers`, Rückgabe 4 Bodenpunkte |
+| Bildecken eines Controllers auf den Boden projizieren | `0x5B0C050` | `GetViewportSize` (`0x2E72480`), `DeprojectScreenPositionToWorld` (`0x2A6CF20`) |
+| Spawnort des Gegner-Spawners | – | Prüft `UseViewportEdgesForSpawningPositions` |
+| Spieler der Kamera aus `SpawnedPlayers` | `0x5A144D0` | Spike-Patch beim Client |
+| `UInViewportMovementRestrictor::PreProcessMovementInput` | `0x5A1E750` | Interface-Vtable – Slot 2, Absturzstelle `0x5A1E76C` (`cmp [rax+2C8h],1; jle 0x5A1E828`, weiter bei `0x5A1E779`), Mod-Wächter dort; Exec-Thunk `0x5753C00` |
+| `UInViewportMovementRestrictor::BeginPlay` | `0x5A0A350` | Vtable – Slot 129, setzt `MissionGameState` aus `World->GameState` |
 
 ### Gegner
 
@@ -142,16 +116,16 @@ Ablauf siehe [Gegner-Spawning und Pooling](archive/GAME_ANALYSIS.md#gegner-spawn
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| Spawn-Schleife des `AEnemySpawner` | `0x58CECE0` | Spielerwahl, `RecycleArray`, Spawn je Gegner |
-| Blockaden-Laden abgeschlossen | `0x58BB360` | Gemeinsames `UBlockadeEventComponent::OnLoadingFinished`, Exec-Thunk `0x5666F90`; legt Timer an `+0x118` an. Client darf hier keinen Host-Ablauf starten (`guidcache`) |
-| Verzögerter Blockadenstart | `0x58AA5F0` | Timeradapter ruft VTable-Byteoffset `0x4E8`; Highway-Implementierung `0x58B4E40`, spezifischer Spawn `0x58C9180` |
-| GameMode-Mengen-Kopie im Spawner | `0x58CED42`, `0x58CED70`, `0x58CED7B` | Lädt `EnemySpawner+0x3C8`, addiert `SpawnedPlayers+0x388`, ruft Kopierer `0x56B16C0`. Null-GameMode führt bei `0x56B16D9` zu Lesen `0x3D0` |
-| `AEnemySpawner::TrySpawnFreshEnemy` | `0x58CE600` | Exec-Thunk `0x56EE100` |
-| `AEnemySpawner::SpawnSpecificEnemy` | `0x58C8A30` | Exec-Thunk `0x56ED7F0` |
-| `AEnemySpawner::ForceSpawnWave` | `0x58B2780` | Exec-Thunk `0x56E4C90` |
-| Initialisierung des Spawners, leert `RecycleArray` | `0x58A58E0` | VTable `0x94710D8`, Slot 213 |
-| `PlaceCharacterOnGroundAtPosition` | `0x5B12DB0` | Versetzt recycelte Gegner |
-| `PooledDestroy` (Blueprint-Helfer) | `0x5B12E10` | Exec-Thunk `0x5697410` |
+| Spawn-Schleife des `AEnemySpawner` | `0x58D0EE0` | Spielerwahl, `RecycleArray`, Spawn je Gegner |
+| Blockaden-Laden abgeschlossen | `0x58BD200` | Gemeinsames `UBlockadeEventComponent::OnLoadingFinished`, Exec-Thunk –; legt Timer an `+0x118` an. Client darf hier keinen Host-Ablauf starten (`guidcache`) |
+| Verzögerter Blockadenstart | `0x58ACDF0` | Timeradapter ruft VTable-Byteoffset `0x4E8`; Highway-Implementierung `0x58B6E70`, spezifischer Spawn `0x58CAE80` |
+| GameMode-Mengen-Kopie im Spawner | `0x58D0F42`, `0x58D0F70`, `0x58D0F7B` | Lädt `EnemySpawner+0x3C8`, addiert `SpawnedPlayers+0x388`, ruft Kopierer –. Null-GameMode führt bei – zu Lesen `0x3D0` |
+| `AEnemySpawner::TrySpawnFreshEnemy` | `0x58D0800` | Exec-Thunk `0x56EF510` |
+| `AEnemySpawner::SpawnSpecificEnemy` | `0x58CA730` | Exec-Thunk `0x56EEC00` |
+| `AEnemySpawner::ForceSpawnWave` | `0x58B4990` | Exec-Thunk – |
+| Initialisierung des Spawners, leert `RecycleArray` | `0x58A7DB0` | VTable `0x947C5B8`, Slot 213 |
+| `PlaceCharacterOnGroundAtPosition` | `0x5B1CF40` | Versetzt recycelte Gegner |
+| `PooledDestroy` (Blueprint-Helfer) | `0x5B1D0C0` | Exec-Thunk – |
 
 ### Karte
 
@@ -159,23 +133,23 @@ Ablauf siehe [Karte und Seed](archive/GAME_ANALYSIS.md#karte-und-seed).
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| Aufbau: Profil, `MapSeed`, Start | `0x58F7710` | Aufgerufen von `0x58D9F40`, VTable `0x9522280` (`MapGenProfileInjectorAndBuildTrigger`) Slot 125 |
-| `AMapGenerator::StartMapGeneration` | `0x59EF6D0` | Exec-Thunk `0x57560E0`, Zufalls-Seed bei `MapSeed == 0` (`0x59EF79A`) |
-| `AMapGenerator::StartMapGenerationWithRetryAttempts` | `0x59EFE00` | Exec-Thunk `0x5756100` |
-| `AMapGenerator::TryToRegenerate` | `0x59F4210` | Exec-Thunk `0x5756A60` |
-| `UDDMissionGameInstance::GetCurrentMissionSeed` | `0x58EABF0` | Exec-Thunk `0x56BC5E0` |
-| `UDDMissionGameInstance::DD_SetCurrentRunSeed` | `0x58E1B90` | Exec-Befehl, Exec-Thunk `0x56BAB80` |
-| `UDDMissionGameInstance::DD_ForceStartRunSeed` | `0x58DF7A0` | Exec-Befehl, Exec-Thunk `0x56BA490` |
-| `UGameplayStatics::BeginDeferredActorSpawnFromClass` | `0x2A678F0` | Exec-Thunk `0x2A95230`; Spike-Patch beim Client gegen doppelte PowerUp-Objekte |
-| `UChildActorComponent::CreateChildActor` | `0x288B510` | Vtable `0x87DAC90` Slot 202, Spike-Patch beim Client |
-| Child-Klasse repliziert (Prüfung in `CreateChildActor`) | `0x289DB60` | Wahr, wenn das Default-Objekt von `ChildActorClass` (`+0x250`) oder die Vorlage `ChildActorTemplate` (`+0x260`, gleiche Klasse) `bReplicates` hat |
-| `UChildActorComponent::SetChildActorClass` | `0x28A86C0` | Benennt die Vorlage `%s_%s_CAT` |
-| `FSoftObjectPtr::LoadSynchronous` | `0x15E9550` | Lädt im Starter das Profil |
-| IAT der Exe: WS2_32 `sendto` (Ordinal 20), `recvfrom` (Ordinal 17) | `0x82786F8`, `0x8278710` | Spike-Patch für die Lastmessung |
-| `UPCGVolumeGenerator`, Slot 85: PCG-Volume spawnen, Graph wählen | `0x59EE6A0` | Vtable `0x95626D8`, Spike-Patch |
-| `UPCGVolumeGenerator`, Slot 86: Graph laden, PCG starten | `0x59D95E0` | Asynchron mit Callback |
-| Kartengenerator: Erzeugung fortsetzen, aus einem Timer | `0x59F0C30` | Ruft `StartMapGeneration` und `0x59D9090` |
-| Kartengenerator: Schritt nach `StartMapGeneration` | `0x59D9090` | Absturzort nach der Reise auf Tag 3 |
+| Aufbau: Profil, `MapSeed`, Start | `0x58FB8C0` | Aufgerufen von `0x58DCD50`, VTable – (`MapGenProfileInjectorAndBuildTrigger`) Slot 125 |
+| `AMapGenerator::StartMapGeneration` | `0x59F7220` | Exec-Thunk `0x5757720`, Zufalls-Seed bei `MapSeed == 0` (`0x59F72EA`) |
+| `AMapGenerator::StartMapGenerationWithRetryAttempts` | – | Exec-Thunk – |
+| `AMapGenerator::TryToRegenerate` | `0x59FB270` | Exec-Thunk `0x57580A0` |
+| `UDDMissionGameInstance::GetCurrentMissionSeed` | `0x58EE960` | Exec-Thunk `0x56BD850` |
+| `UDDMissionGameInstance::DD_SetCurrentRunSeed` | `0x58E5030` | Exec-Befehl, Exec-Thunk – |
+| `UDDMissionGameInstance::DD_ForceStartRunSeed` | `0x58E2610` | Exec-Befehl, Exec-Thunk – |
+| `UGameplayStatics::BeginDeferredActorSpawnFromClass` | `0x2A67AC0` | Exec-Thunk `0x2A95400`; Spike-Patch beim Client gegen doppelte PowerUp-Objekte |
+| `UChildActorComponent::CreateChildActor` | `0x288B6E0` | Vtable – Slot 202, Spike-Patch beim Client |
+| Child-Klasse repliziert (Prüfung in `CreateChildActor`) | `0x289DD30` | Wahr, wenn das Default-Objekt von `ChildActorClass` (`+0x250`) oder die Vorlage `ChildActorTemplate` (`+0x260`, gleiche Klasse) `bReplicates` hat |
+| `UChildActorComponent::SetChildActorClass` | `0x28A8890` | Benennt die Vorlage `%s_%s_CAT` |
+| `FSoftObjectPtr::LoadSynchronous` | `0x15E9730` | Lädt im Starter das Profil |
+| IAT der Exe: WS2_32 `sendto` (Ordinal 20), `recvfrom` (Ordinal 17) | `0x82836F8`, `0x8283710` | Spike-Patch für die Lastmessung |
+| `UPCGVolumeGenerator`, Slot 85: PCG-Volume spawnen, Graph wählen | `0x59F61F0` | Vtable `0x956D518`, Spike-Patch |
+| `UPCGVolumeGenerator`, Slot 86: Graph laden, PCG starten | `0x59E1130` | Asynchron mit Callback |
+| Kartengenerator: Erzeugung fortsetzen, aus einem Timer | `0x59F7C90` | Ruft `StartMapGeneration` und `0x59E0BE0` |
+| Kartengenerator: Schritt nach `StartMapGeneration` | `0x59E0BE0` | Absturzort nach der Reise auf Tag 3 |
 
 ### Airdrop-Auswahl
 
@@ -194,10 +168,10 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `InventoryPanel`, Init | `0x5A92AD0`, Flag `+0x35D` | setzt das Flag auch ohne PlayerState und Inventar |
 | `DefaultFocusableButton.ParentPanel` | `+0x3A8` | Panel des Knopfs (UUserWidget); der Bestätigen-Knopf des Inventar-Panels heißt `MainButton`, gefärbt über `UserWidget.SetColorAndOpacity` (`bestaetigen-alle`) |
 | `InventoryPanel.SnapRepresentationToTile` | `0x5A9AB50`, Thunk `0x571CEF0` | richtet UI und Pixel-Cache an einem Feld aus (Feld x 66 px, Ausgleich nur bei Drehung 1 und 3), erwartet die Ecke oben links; castet `Widget.Slot` ungeprüft auf CanvasPanelSlot, sonst liest `SetPosition` (`0x3F59380`) bei `0x80`; Parameter: Anzeige `+0`, FIntVector2 `+8`, CanvasPanel `+0x10` |
-| `UItemRepresentation`, Größe aus der Itemform | `0x5AB5120` | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
-| `InventoryComponent::CreateItemInstance` | `0x5959700` | `(this, ItemData, FlagAsNew, Rarity)`, nativ; UFunction `BlueprintAuthorityOnly` |
-| `URewardQueueComponent::OpenNextReward` | `0x59ADAC0` | Exec-Thunk `0x57975F0` |
-| `URewardQueueComponent::RegisterReward` | `0x59B07B0` | Exec-Thunk `0x5797F10` |
+| `UItemRepresentation`, Größe aus der Itemform | – | `void(this)`; liest `ItemInstance` (`+0xA28`), davon `ItemData` (`+0xE0`) und Form (`+0xE8`) ohne Prüfung, setzt die Größe des Canvas-Slots (`+0x30`) auf je 66 px minus 3; neun direkte Aufrufer. Hook in `InventoryPatches.cpp` (`lager-absturz-client`) |
+| `InventoryComponent::CreateItemInstance` | `0x595FB80` | `(this, ItemData, FlagAsNew, Rarity)`, nativ; UFunction `BlueprintAuthorityOnly` |
+| `URewardQueueComponent::OpenNextReward` | – | Exec-Thunk `0x57975F0` |
+| `URewardQueueComponent::RegisterReward` | `0x59B76C0` | Exec-Thunk – |
 | `BP_DD_Character_C.RewardQueue` | `+0x980` | |
 | `URewardQueueComponent` Kiste offen, aktuelle Kiste | `+0x108`, `+0x10C` | Byte; schwacher Zeiger |
 | `ARewardChest.CanBeOpened` | `+0x2E1` | |
@@ -207,30 +181,30 @@ Aufgabe `airdrop-auswahl`, Ablauf in [Airdrop-Auswahl](archive/GAME_ANALYSIS.md#
 | `UBackpackSlot` `Coordinates`, `Occupier` | `+0x28`, `+0x30` | |
 | `UInventoryComponent.PlacedBagWrappers` | `+0x150`, je `0x48` | nicht repliziert; Bild `+0x140`, Delegate `+0x210`, Bau `0x5973280`, Kopie `0x59528C0` |
 | `UInventoryComponent` Feld-Delegate | `+0x110` | ohne SDK-Namen, trägt die Feld-Widgets |
-| `InventoryComponent.OnRep_Slots` | `0x596D970`, Exec-Thunk `0x5716370` | ruft nur `Broadcast` von `+0x110`; Parameter OldValue (TArray, `0x10`) (`ausruestung-felder`) |
-| `InventoryComponent.Server_CreateSlotsFromBagItem` | Exec-Thunk `0x57192F0` | Implementierung Vtable `+0x510`; löst `OnRep_Slots` nicht aus |
+| `InventoryComponent.OnRep_Slots` | `0x59747F0`, Exec-Thunk – | ruft nur `Broadcast` von `+0x110`; Parameter OldValue (TArray, `0x10`) (`ausruestung-felder`) |
+| `InventoryComponent.Server_CreateSlotsFromBagItem` | Exec-Thunk `0x571AB80` | Implementierung Vtable `+0x510`; löst `OnRep_Slots` nicht aus |
 | `InventoryComponent.RemoveFromInventory` Parameter | Item `+0`, Context `+8`, Destroy `+9`, Größe `0x10` | `inventar-lokal` |
 | `InventoryComponent.AddToInventory` Parameter | Item `+0`, SystemAdd `+8`, Position `+0xC`, AllowP2Reserve `+0x10`, Größe `0x18` | |
 | `InventoryComponent.OccupyBackpackSlots` Parameter | Item `+0`, TArray Slots `+8`, Größe `0x18` | |
 | `InventoryComponent.TryGetSlotWithCoordinates` Parameter | X `+0`, Y `+4`, Slot `+8`, Found `+0x10`, Größe `0x18` | |
 | `UFunction` `FunctionFlags`, `ParmsSize` | `+0xB0`, `+0xB6` | `FUNC_Net` = `0x40`, `FUNC_NetServer` = `0x200000` |
 | `AController` `PlayerState`, `Pawn` | `+0x2B0`, `+0x2E8` | |
-| `InventoryComponent::UpgradeItems` | `0x5980AE0`, Exec-Thunk `0x571DA70` | `(this, TArray* Inputs, Data, Rarity, FlagAsNew, Position)`, nativ; ruft `CreateItemInstance` und `AddToInventory` (`werkbank-client`) |
-| Aufrufer von `UpgradeItems` | `0x5A98843` in `InventoryPanel.UpgradeDroppedItem` (`0x5A98490`), `0x5A5A7CE` Werkbank, `0x5980A0B` in `UpgradeItemToNextLevelAndReEquip` (`0x5980900`) | Rücksprungadressen |
+| `InventoryComponent::UpgradeItems` | `0x59878D0`, Exec-Thunk `0x571F300` | `(this, TArray* Inputs, Data, Rarity, FlagAsNew, Position)`, nativ; ruft `CreateItemInstance` und `AddToInventory` (`werkbank-client`) |
+| Aufrufer von `UpgradeItems` | – in `InventoryPanel.UpgradeDroppedItem` (`0x5AA1000`), – Werkbank, `0x59877FB` in `UpgradeItemToNextLevelAndReEquip` (`0x59876F0`) | Rücksprungadressen |
 | `URarity.NextUpgradableRarity` | `+0x58` | Ziel beim Ablegen auf ein gleiches Item |
 | `UInventoryItemInstance.ItemRarity` | `+0x118` | **nicht repliziert**, beim Client null für replizierte Items |
 | `UDataTable` `RowStruct`, `RowMap` | `+0x28`, `+0x30` | `RowMap` als TSet: Elemente `0x18` Byte (Wert bei `+8`), Anzahl `+0x38`, Belegungsbits ab `+0x40` oder Zeiger `+0x50`, freie Plätze `+0x64` |
 | `FRecipeTableRow` `OutputItem`, `OutputRarityOverride`, `RequiredItems` | `+0x18`, `+0x20`, `+0x28` | `RequiredItems` je `0x10`: Item, RequiredRarityOverride; Tabelle `DT_RecipeTable` |
 | `InventoryPanel.WorkbenchUnlock` | `+0x4D0` | `OnetimeUnlock_Workbench` |
-| `InventoryComponent::HandleItemSold` | `0x5967900` (`26495302`: `0x596BA70`), Exec-Thunk `0x57128B0` | `(this, Item)`, nativ; `RemoveFromBackpack`, `UnoccupyBackpackSlots`, `RemoveFromInventory(SoldForScrap)`, `RefreshItemEffects` (`lager-handel-client`) |
+| `InventoryComponent::HandleItemSold` | `0x596E480` | `(this, Item)`, nativ; `RemoveFromBackpack`, `UnoccupyBackpackSlots`, `RemoveFromInventory(SoldForScrap)`, `RefreshItemEffects` (`lager-handel-client`) |
 | `ShopPanelItem::TryBuyItem` (`opt-haendler-client`) | `0x58CFD10` | `(this)`, nativ; Preis aus `CostDisplay` (`+0x850`, Wert `+0x384`), zahlt lokal, dann `AddToInventory` mit `ItemInstance` (`+0x868`); `ManuallyCallClearAndAdd` `+0x848` |
 | `CopyShopPanel::FinalizeCopyItem` | `0x58B4250` | `opt-kopierladen`; Preis `+0x398` (int32, nicht reflektiert) |
-| `InventoryPanel.ConfirmAllStagedIngredients` | `26495302`: `0x5A5F060`, Exec-Thunk `0x570B460` | Rezept bestätigen, ruft `UpgradeItems` (`opt-werkbank-station`); nicht gepatcht |
-| `ItemRepresentation.ConfirmSell`, `.ConfirmRepair` | `0x5AA2F60`, `0x5AA2DB0` (`26495302`: `0x5AA7E50`, `0x5AA7CA0`) | buchen Schrott lokal über `AddAmount`, dann `HandleItemSold` bzw. Server-RPC `RepairItem` |
+| `InventoryPanel.ConfirmAllStagedIngredients` | Exec-Thunk `0x570BE40` | Rezept bestätigen, ruft `UpgradeItems` (`opt-werkbank-station`); nicht gepatcht |
+| `ItemRepresentation.ConfirmSell`, `.ConfirmRepair` | `0x5AABAC0`, – | buchen Schrott lokal über `AddAmount`, dann `HandleItemSold` bzw. Server-RPC `RepairItem` |
 | `ADDMissionGameState.ScrapWallet`, `UAbstractCurrency.CurrencyAmount` | `+0x3C0`, `+0x100` | nicht repliziert; `AddAmount` begrenzt auf 0 bis INT32_MAX und löst `OnCurrencyChanged` aus |
-| `UAbstractCurrency::AddAmount` (nativ) | `26495302`: `0x586B2B0`, Exec-Thunk `0x5662130` | `(this, Delta)`; schreibt `+0x100`, Broadcast `+0xC8` (`opt-schrott-anzeige`) |
-| `AScrapLoot::Loot_Implementation`, `ALootBase::Loot_Implementation` | `26495302`: `0x59AF660`, `0x59AF3F0` | `(ILootableInterface* = Actor + 0x2A8, ULootAttractor*)`; ScrapLoot liest `ScrapAmount` (`+0x2D0`), bucht ohne Rollenprüfung über `AddAmount` und springt in die Basis (Klang-RPC, Delegate). Beim Client gesperrt (`opt-schrott-anzeige`) |
-| `UInventoryItemInstance.GetDynamicRepairPrice` | `26495302`: `0x5965960` | Seltenheit `+0x54` mal Faktor, mal `DDGameStatsSubsystem +0xD0 / 8 + 1` |
+| `UAbstractCurrency::AddAmount` (nativ) | `0x586C400` | `(this, Delta)`; schreibt `+0x100`, Broadcast `+0xC8` (`opt-schrott-anzeige`) |
+| `AScrapLoot::Loot_Implementation`, `ALootBase::Loot_Implementation` | `0x59B23B0`, `0x59B2140` | `(ILootableInterface* = Actor + 0x2A8, ULootAttractor*)`; ScrapLoot liest `ScrapAmount` (`+0x2D0`), bucht ohne Rollenprüfung über `AddAmount` und springt in die Basis (Klang-RPC, Delegate). Beim Client gesperrt (`opt-schrott-anzeige`) |
+| `UInventoryItemInstance.GetDynamicRepairPrice` | `0x5967E40` | Seltenheit `+0x54` mal Faktor, mal `DDGameStatsSubsystem +0xD0 / 8 + 1` |
 
 ### Coop
 
@@ -239,38 +213,38 @@ Funktionen von `ULocalCoopSubsystem` und ihre Aufrufer, Ablauf siehe [Coop-Ablau
 | Funktion | RVA | Hinweis |
 |---|---|---|
 | `SetCoopEnabled` | `0x5905600` | Exec-Thunk `0x57376E0` |
-| `SetMaxLocalPlayers` | `0x5900770` | Exec-Thunk `0x57363C0` |
-| `SpawnLocalPlayer` | `0x5901E90` | Exec-Thunk `0x57374E0`; in der Mod `LocalDevicePatches.cpp` |
+| `SetMaxLocalPlayers` | `0x5905990` | Exec-Thunk – |
+| `SpawnLocalPlayer` | `0x59070B0` | Exec-Thunk –; in der Mod `LocalDevicePatches.cpp` |
 | `GetPlayerController(Index)` | `0x58F1F10` | |
 | `GetActivePlayerCount` | `0x58EC4A0` | Belegte Controller 0, 1 |
 | `GetSharedPlayerCount` | `0x5B15D30` | Koop `MaxLocalPlayers`, sonst 1. XP `0x5835B6B`, `0x5835BBE`, `0x584763C`, `0x584AFB9` |
-| `ActivePlayers`: natives Map-Add | `0x58D1940` | `Map, int32*-Schlüssel, WeakController*-Wert`; benutzt in `SpawnLocalPlayer` bei `0x590214E` |
-| `ActivePlayers`: nativer SparseArray-Entferner | `0x1344470` | Elemente `0x14` Byte, `Map, Index, Count`; Hash-Link vorher aushängen, nicht der `SpawnedPlayers`-Entferner für `0x10`-Byte-Elemente |
-| Lokale P2-Gerätepflicht im Reconnect-Update | `0x59072AA` | In der Mod `RemoteP2Patches.cpp`. Ersetzt nur fehlende P2-Bindung bei echtem aktuellem Remote-P2; P1-Test davor, Solo-Verlusttest ab `0x59072AF`, Reconnect-Pfad ab `0x59072B4` |
-| Script-Multicast-Broadcast | `0x24E9410` | `OnPlayerJoined`: Delegate an `LocalCoopSubsystem+0x38`, Parameter Index bei `+0`, Controller bei `+8`, Größe `0x10`; [Probe](../research/spikes/a-connect/RemoteP2.md) |
-| `GetPlayerIndex` | `0x58EE2A0` | ohne `LocalPlayer` |
-| `IsSecondaryPlayer` | `0x58F47C0` | ohne `LocalPlayer` |
-| `ApplyDeviceAssignmentDraftAndJoin` | `0x58D8AA0` | Ruft `SpawnLocalPlayer(1)` |
-| `ApplyDeviceAssignmentDraft` | `0x58D8720` | Exec-Thunk `0x5730E90` |
-| `AssignPhysicalDevice(DeviceId, PlayerIndex)` | `0x58D93B0` | Exec-Thunk `0x5731400`; Index 0 bis 1. In der Mod `LocalDevicePatches.cpp` |
-| `DraftAssignPhysicalDevice(DeviceId, PlayerIndex)` | `0x58E5690` | Exec-Thunk `0x5731AD0`; Index -1 bis 1, nur bei offenem Entwurf (`+0x188`). In der Mod `LocalDevicePatches.cpp` |
-| Run-Zustand laden (`IRunPersistable`) | `0x58F5330` | VTable des Subsystems `0x94ED340`, Slot 91 |
-| P2 nach Kartenwechsel neu anlegen | `0x58D9810` | VTable von `ADDMissionGameMode` `0x9430630`, Slot 111 |
-| Figur spawnen | `0x5901C60` | Gleiche VTable, Slot 234, Spike-Patch bei `0x5901CE8` |
-| Moduswechsel: Coop aus und Coop wieder an | `0x5914B30`, `0x593BCA0` | |
-| `APlayerController::GetLocalPlayer` | `0x2E706D0` | |
-| `DDMissionGameInstance.TriggerEndRound` (Implementierung) | `0x5907ED0` | `(this, ERoundChangeReason)`: `NewDay` 1, `Win` 2, `Lose` 3. Aufrufer `FinishMission` und Exec-Thunk. Hook `run-ende`: Host meldet die Niederlage, Client führt sie nie aus |
-| `DDMissionGameInstance.TriggerStartRun` | `0x5908150` | Exec-Thunk `0x56CB140`; ruft zuerst `PrepareForNewRun`, am Ende `0x591F1D0` am `RunPersistencyManager` (`opt-metabase-inventar`) |
-| `DDMissionGameInstance.PrepareForNewRun` | `0x58FB3E0` | Exec-Thunk `0x56C6BF0`; leert `PendingGameStateComponentTravelStates` (`+0x248`, Helfer `0x58FEA50`), `+0x298` (Wort, samt `LastRoundChangeReason`), Seed aus `+0x398`. Leert den Run-Container nicht |
-| `DDMissionGameInstance.FinalizeRunStart` | `0x58E9D80` | Exec-Thunk `0x56BC230`, nur aus Blueprints |
-| `URunPersistencyManager::OnRoundChanged` | `0x5936BE0` | Exec-Thunk `0x57974E0`. `NewDay`: Container `+0x80` neu, `RunDataState` (`+0x88`) `EndOfDay`, Persistables serialisieren, speichern. `Win`/`Lose`: Container leeren (`0x591F280`), `OriginalVersion` (`+0x148`) −2, speichern. Einziger Aufrufer ist der Thunk. Hook der Mod: Bei einem Netz-Client läuft es nicht (`client-runstand-abbruch`) |
-| `URunPersistencyManager::ResavePersistable` | `0x593EBA0` | Exec-Thunk `0x57989A0`, dazu fünf native Aufrufer (`0x5854E11`, `0x5854E9F`, `0x59076BE`, `0x595DA0E`, `0x5A02907`). `(this, TScriptInterface&)`: Nur wenn `RunDataState` (`+0x88`) nicht 0 ist, serialisiert die Komponente in den Container (`+0x80`) und speichert. Hook der Mod wie bei `OnRoundChanged` |
-| Native-Tabelle `{Name, Exec-Thunk}` von `URunPersistencyManager` | Thunks `0x5792500` bis `0x579B3B0` | 18 Einträge, darunter `RegisterPersistable` (Rumpf `0x593CE40`), `LoadRunData` (`0x5934760`), `SaveRun`, `TryContinueRun`, `IsSavedRunCoop` (`0x5934010`). `ERunDataState` im Spielstand: ohne Feld (leer), `BeginOfDay`, `EndOfDay` |
-| `URunPersistencyManager.ClearRunData` | `0x591FD50` | Exec-Thunk `0x57927A0`; nativ nur von `DD_CleanRunSave` (`0x58DF610`) aufgerufen |
-| Handler je Controller beim Run-Ende | `0x584CD20` | `GetLocalPlayer()` und `+0x330` ohne Nullprüfung bei `0x584CD82`, weiter bei `0x584CD90`. Spike-Patch `RunEnd.cpp` |
-| `UGameInstance::CreateLocalPlayer` | `0x2A6B5B0` | |
-| `UGameplayStatics::GetPlayerController` | `0x2A76140` | |
-| Tabelle `{Name, Exec-Thunk}` von `LocalCoopSubsystem` | um `0x94F6EE0` bis `0x94F7190` | Einträge `0x10` groß |
+| `ActivePlayers`: natives Map-Add | `0x58D3530` | `Map, int32*-Schlüssel, WeakController*-Wert`; benutzt in `SpawnLocalPlayer` bei `0x590736E` |
+| `ActivePlayers`: nativer SparseArray-Entferner | `0x1344650` | Elemente `0x14` Byte, `Map, Index, Count`; Hash-Link vorher aushängen, nicht der `SpawnedPlayers`-Entferner für `0x10`-Byte-Elemente |
+| Lokale P2-Gerätepflicht im Reconnect-Update | – | In der Mod `RemoteP2Patches.cpp`. Ersetzt nur fehlende P2-Bindung bei echtem aktuellem Remote-P2; P1-Test davor, Solo-Verlusttest ab –, Reconnect-Pfad ab `0x590D3C4` |
+| Script-Multicast-Broadcast | `0x24E95F0` | `OnPlayerJoined`: Delegate an `LocalCoopSubsystem+0x38`, Parameter Index bei `+0`, Controller bei `+8`, Größe `0x10`; [Probe](../research/spikes/a-connect/RemoteP2.md) |
+| `GetPlayerIndex` | `0x58F20E0` | ohne `LocalPlayer` |
+| `IsSecondaryPlayer` | `0x58F8860` | ohne `LocalPlayer` |
+| `ApplyDeviceAssignmentDraftAndJoin` | `0x58DB450` | Ruft `SpawnLocalPlayer(1)` |
+| `ApplyDeviceAssignmentDraft` | `0x58DB0D0` | Exec-Thunk – |
+| `AssignPhysicalDevice(DeviceId, PlayerIndex)` | `0x58DBF90` | Exec-Thunk –; Index 0 bis 1. In der Mod `LocalDevicePatches.cpp` |
+| `DraftAssignPhysicalDevice(DeviceId, PlayerIndex)` | `0x58E91A0` | Exec-Thunk –; Index -1 bis 1, nur bei offenem Entwurf (`+0x188`). In der Mod `LocalDevicePatches.cpp` |
+| Run-Zustand laden (`IRunPersistable`) | `0x58F94E0` | VTable des Subsystems `0x94F8DF0`, Slot 91 |
+| P2 nach Kartenwechsel neu anlegen | `0x58DC5A0` | VTable von `ADDMissionGameMode` `0x943B9B0`, Slot 111 |
+| Figur spawnen | `0x5906E80` | Gleiche VTable, Slot 234, Spike-Patch bei `0x5906F08` |
+| Moduswechsel: Coop aus und Coop wieder an | `0x591AC30`, `0x5941D00` | |
+| `APlayerController::GetLocalPlayer` | `0x2E708A0` | |
+| `DDMissionGameInstance.TriggerEndRound` (Implementierung) | `0x5909FE0` | `(this, ERoundChangeReason)`: `NewDay` 1, `Win` 2, `Lose` 3. Aufrufer `FinishMission` und Exec-Thunk. Hook `run-ende`: Host meldet die Niederlage, Client führt sie nie aus |
+| `DDMissionGameInstance.TriggerStartRun` | `0x590A260` | Exec-Thunk –; ruft zuerst `PrepareForNewRun`, am Ende `0x59212E0` am `RunPersistencyManager` (`opt-metabase-inventar`) |
+| `DDMissionGameInstance.PrepareForNewRun` | `0x58FD320` | Exec-Thunk `0x56C74B0`; leert `PendingGameStateComponentTravelStates` (`+0x248`, Helfer –), `+0x298` (Wort, samt `LastRoundChangeReason`), Seed aus `+0x398`. Leert den Run-Container nicht |
+| `DDMissionGameInstance.FinalizeRunStart` | `0x58EBC60` | Exec-Thunk `0x56BCAF0`, nur aus Blueprints |
+| `URunPersistencyManager::OnRoundChanged` | `0x5938CF0` | Exec-Thunk –. `NewDay`: Container `+0x80` neu, `RunDataState` (`+0x88`) `EndOfDay`, Persistables serialisieren, speichern. `Win`/`Lose`: Container leeren (`0x5921390`), `OriginalVersion` (`+0x148`) −2, speichern. Einziger Aufrufer ist der Thunk. Hook der Mod: Bei einem Netz-Client läuft es nicht (`client-runstand-abbruch`) |
+| `URunPersistencyManager::ResavePersistable` | `0x5940CB0` | Exec-Thunk –, dazu fünf native Aufrufer (`0x5855F61`, `0x5855FEF`, `0x59097CE`, `0x595FB6E`, `0x5A05687`). `(this, TScriptInterface&)`: Nur wenn `RunDataState` (`+0x88`) nicht 0 ist, serialisiert die Komponente in den Container (`+0x80`) und speichert. Hook der Mod wie bei `OnRoundChanged` |
+| Native-Tabelle `{Name, Exec-Thunk}` von `URunPersistencyManager` | Thunks – bis – | 18 Einträge, darunter `RegisterPersistable` (Rumpf `0x593EF50`), `LoadRunData` (`0x5936870`), `SaveRun`, `TryContinueRun`, `IsSavedRunCoop` (`0x5936120`). `ERunDataState` im Spielstand: ohne Feld (leer), `BeginOfDay`, `EndOfDay` |
+| `URunPersistencyManager.ClearRunData` | `0x5921E60` | Exec-Thunk –; nativ nur von `DD_CleanRunSave` (`0x58E13D0`) aufgerufen |
+| Handler je Controller beim Run-Ende | `0x584F020` | `GetLocalPlayer()` und `+0x330` ohne Nullprüfung bei –, weiter bei `0x584F090`. Spike-Patch `RunEnd.cpp` |
+| `UGameInstance::CreateLocalPlayer` | `0x2A6B780` | |
+| `UGameplayStatics::GetPlayerController` | `0x2A76310` | |
+| Tabelle `{Name, Exec-Thunk}` von `LocalCoopSubsystem` | um – bis – | Einträge `0x10` groß |
 
 ### Absturzberichte
 
@@ -278,8 +252,8 @@ Ablauf siehe [Crash-Reporter](../research/spikes/a-connect/README.md#sperre-in-m
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| Start des Crash-Reporters nach einem Absturz | `0x145DD6E` | Baut die Kommandozeile, ` -Unattended` bei unattended oder `bImplicitSend` |
-| `FPlatformProcess::CreateProc` | `0x144D740` | Ruft `CreateProcessW` über den Import |
+| Start des Crash-Reporters nach einem Absturz | `0x145DF4E` | Baut die Kommandozeile, ` -Unattended` bei unattended oder `bImplicitSend` |
+| `FPlatformProcess::CreateProc` | `0x144D920` | Ruft `CreateProcessW` über den Import |
 | Import `KERNEL32!CreateProcessW` | `0x82774D8` | Eintrag in der Importtabelle, Spike-Patch |
 
 ### Laden, Zeitanfragen und Busplatz (`testumgebung`)
@@ -288,11 +262,11 @@ Ablauf siehe [Pausierte Welt und Busplatz](archive/GAME_ANALYSIS.md#pausierte-we
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| `UTimescaleManager::ClearAllRequests(TArray<UObject*>)` | `0x46A5320` | Exec-Thunk `0x46A4830` |
-| `UTimescaleManager::RequestTimescale` | `0x46A5980` | |
-| `UCommonAttributeSet::OnRep_Health`, `OnRep_MaxHealth` | `0x57DC840`, `0x57DCEA0` | Implementierungen hinter den exec-Thunks `0x5696760`, `0x56968C0`; Spike-Hook `HealthBars.cpp` |
-| `BusSpawnPositionGenerator`, Bus und Figuren setzen | `0x59A6CE0` | VTable-Slot 86, indirekt aus dem Timer `0x59D9090` |
-| Spawnplatz freiräumen | `0x5991B70` | `(const TArray<AActor*>* Keep, ctx)`, schont Keep und deren Besitzer-Kette über `AActor+0x158`. Spike-Hook, Einsprung `48 89 5C 24 18` |
+| `UTimescaleManager::ClearAllRequests(TArray<UObject*>)` | `0x46A5590` | Exec-Thunk – |
+| `UTimescaleManager::RequestTimescale` | `0x46A5BF0` | |
+| `UCommonAttributeSet::OnRep_Health`, `OnRep_MaxHealth` | –, – | Implementierungen hinter den exec-Thunks –, –; Spike-Hook `HealthBars.cpp` |
+| `BusSpawnPositionGenerator`, Bus und Figuren setzen | `0x59ADBF0` | VTable-Slot 86, indirekt aus dem Timer `0x59E0BE0` |
+| Spawnplatz freiräumen | `0x5998940` | `(const TArray<AActor*>* Keep, ctx)`, schont Keep und deren Besitzer-Kette über `AActor+0x158`. Spike-Hook, Einsprung `48 89 5C 24 18` |
 
 | Klasse | Feld | Offset |
 |---|---|---|
@@ -335,14 +309,14 @@ Was die Mod nutzt, steht zusätzlich in `src/Game/Offsets.h` und wird dort beim 
 | `APlayerController` | Player, AcknowledgedPawn, NetConnection | `0x348`, `0x350`, `0x520` |
 | `APlayerState` | PawnPrivate | `0x320` |
 | `ADDPlayerController` | LastMovementInput (`FVector2D`, Doubles, gelesen von `GetLastNormalizedMovementInput`; beim Host für Client-Controller jeden Frame (0, 0), `ausweichen-client`) | `0x910` |
-| `GA_Dash_C` | CachedCharacter, laufende `ApplyRootMotionConstantForce`-Aufgabe (erst nach dem Start gesetzt) | `0x3B0`, `0x400` |
+| `GA_Dash_C` | CachedCharacter, DashStrength (float, vor dem Start gelesen; beim Host für die Client-Figur 0, `opt-dash-ruecksprung-host`), laufende `ApplyRootMotionConstantForce`-Aufgabe (erst nach dem Start gesetzt) | `0x3B0`, `0x3F0`, `0x400` |
 | `UGameplayAbility` | Schlüssel der Aktivierung (`CurrentActivationInfo` `0xD4` + `PredictionKeyWhenActivated` `0x04` + `FPredictionKey.Current`, int16; beim Client und beim Host gleich, `dodge-client-live`), bIsActive | `0xD8`, `0x388` |
 | `UAbilityTask_ApplyRootMotionConstantForce` | FinishVelocityMode, WorldDirection, Strength, Duration | `0x88`, `0xD0`, `0xE8`, `0xEC` |
 | `BP_DD_Character_C` | Attributset mit Ausdauer; darin MaxStamina, Stamina (`FGameplayAttributeData`, CurrentValue je `+0x0C`) | `0x7D8`; `0x30`, `0x50` |
 | `APlayerController` | CheatManager, CheatClass | `0x410`, `0x418` |
 | `UBossSpawnLookup` | BossSpawnInfos (je `0x68`: BossID `0x00`, IsEndBoss `0x08`, BossEnemyType `0x10`, SpawnPointClass `0x38`) | `0x28` |
-| `UDDBossObjective` | MaxHealth `0xD0` (int64, per Reflexion aufgelöst, `BossBarAdapter`); `UDDObjectiveWidget.ObjectiveManager` `0x378`, `DescriptionText` `0x338`, `ProgressText` `0x340`, `ProgressBar` `0x348` (`26786272`, per Reflexion, `boss-leiste-wiederbeitritt`); `UCommonAttributeSet` MaxHealth `0x30`, Health `0xA0` (FGameplayAttributeData, Wert bei `+0xC`) | Build `26495302` gemessen, `gegner-alle` |
-| `FBossSpawnInfo.BossEnemyType` (weicher Verweis) | Paketpfad als FName bei Eintrag `+0x18`, Assetname bei `+0x20` (Build `26495302` gemessen, `gegner-alle`); Zeiger `LoadObjectByPath(Paket.Asset)` lädt den `EnemyType` | |
+| `UDDBossObjective` | MaxHealth `0xD0` (int64, per Reflexion aufgelöst, `BossBarAdapter`); `UDDObjectiveWidget.ObjectiveManager` `0x378`, `DescriptionText` `0x338`, `ProgressText` `0x340`, `ProgressBar` `0x348` (per Reflexion, `boss-leiste-wiederbeitritt`); `UCommonAttributeSet` MaxHealth `0x30`, Health `0xA0` (FGameplayAttributeData, Wert bei `+0xC`) | `gegner-alle` |
+| `FBossSpawnInfo.BossEnemyType` (weicher Verweis) | Paketpfad als FName bei Eintrag `+0x18`, Assetname bei `+0x20` (`gegner-alle`); Zeiger `LoadObjectByPath(Paket.Asset)` lädt den `EnemyType` | |
 | `UEnemyType` | EnemyBlueprint (`TSoftClassPtr`) | `0x128` |
 | `ACharacter` | CharacterMovement, BasedMovement, ReplicatedMovement-Block | `0x330`, `0x340`, `0x398` |
 | `ACharacter` (Spiel) | AttributeSet | `0x7D8` |
@@ -353,7 +327,7 @@ Was die Mod nutzt, steht zusätzlich in `src/Game/Offsets.h` und wird dort beim 
 | `UHandBarDisplay` | PlayerIndex, CachedCharacter | `0x328`, `0x348` |
 | `FDamageInformation` | Damage, DamagedActor, InstigatedBy, DamageCauser (je `TWeakObjectPtr`) | `0x00`, `0x04`, `0x14`, `0x1C` |
 | `FBasedMovementInfo` | MovementBase, Location | `0x10`, `0x18` |
-| `UCharacterMovementComponent` | Velocity, MovementMode, MaxWalkSpeed, MaxAcceleration, Acceleration; Handler `0x5819000` setzt MaxWalkSpeed = MovementSpeed und MaxAcceleration × 3,5 (`0x8A1E460`) | `0xD8`, `0x241`, `0x288`, `0x29C`, `0x338` |
+| `UCharacterMovementComponent` | Velocity, MovementMode, MaxWalkSpeed, MaxAcceleration, Acceleration; Handler `0x5819000` setzt MaxWalkSpeed = MovementSpeed und MaxAcceleration × 3,5 (–) | `0xD8`, `0x241`, `0x288`, `0x29C`, `0x338` |
 | `UCharacterMovementComponent` | Flags: Bit 1 `bIgnoreClientMovementErrorChecksAndCorrection`, Bit 3 `bServerAcceptClientAuthoritativePosition` | `0x579` |
 | `UWorld` | PersistentLevel, NetDriver, GameMode, GameState, GameInstance | `0x30`, `0x38`, `0x1A8`, `0x1B0`, `0x228` |
 | `AGameStateBase` | PlayerArray | `0x2C0` |
@@ -369,9 +343,9 @@ Was die Mod nutzt, steht zusätzlich in `src/Game/Offsets.h` und wird dort beim 
 | Controller-TSet | Eintrag / HashNext / HashIndex | Stride `0x10`, Felder `+0`, `+8`, `+0xC` |
 | Controller-TSet | Allokationsbits / sekundäre Bits / Bitanzahl | Inline `+0x10`, Zeiger `+0x20`, Anzahl `+0x28` |
 | Controller-TSet | FirstFree / NumFree / Hash | `+0x30` / `+0x34`; Inline-Hash `+0x38`, sekundär `+0x40`, Größe `+0x48` |
-| Controller-TSet | Nativer Add-Helfer (RVA) | `0x57BD5E0`, `(Set*, int32* ResultIndex, Controller* const*, bool* AlreadyPresent)` |
-| `ADDMissionGameMode` | Nativer Controller-Registrierungsweg (RVA) | `0x58FB020`, `(GameMode*, Controller*)`; TSet-Add bei `0x58FB11D`, danach Broadcast bei `0x58FB133`. Hook hängt **nach** dem Original an, ohne erneuten Registrierungsaufruf. Travel-Abdeckung offen. |
-| Controller-TSet | Nativer SparseArray-RemoveAt-Helfer (RVA) | `0x12D6BA0`, `(Set*, int32 Index, int32 Count)`; Hash vorher aushängen |
+| Controller-TSet | Nativer Add-Helfer (RVA) | `0x57BED90`, `(Set*, int32* ResultIndex, Controller* const*, bool* AlreadyPresent)` |
+| `ADDMissionGameMode` | Nativer Controller-Registrierungsweg (RVA) | `0x58FF2E0`, `(GameMode*, Controller*)`; TSet-Add bei `0x58FF3DD`, danach Broadcast bei `0x58FF3F3`. Hook hängt **nach** dem Original an, ohne erneuten Registrierungsaufruf. Travel-Abdeckung offen. |
+| Controller-TSet | Nativer SparseArray-RemoveAt-Helfer (RVA) | `0x12D6D80`, `(Set*, int32 Index, int32 Count)`; Hash vorher aushängen |
 | TSet | Data, Num, FirstFree, NumFree, Element-Stride | `+0`, `+8`, `+0x30`, `+0x34`, `0x10` |
 | GameInstance | PendingGameStateComponentTravelStates, LastRoundChangeReason | `0x248`, `0x299` |
 | GameInstance | CurrentRunInfo (`FCurrentRunInfo`, `0xE8` Byte), Felder siehe [Routenkarte](#routenkarte-opt-routenkarte) | `0x2A0` |
@@ -381,10 +355,10 @@ Was die Mod nutzt, steht zusätzlich in `src/Game/Offsets.h` und wird dort beim 
 | `UAbstractPanel` | AnimationContainer | `0x330`; im `rundenende`-Test nicht als zuverlässiger Phasenindikator lesbar |
 | `UPanelAnimationContainer` | IsOpen | `0x328`; nur lokaler Containerzustand, keine Netz-/Sichtbarkeitszusage |
 | `UInventoryComponent` | Slots, MyItems | `0x100`, `0x120` |
-| `UInventoryComponent` | Vtable-RVA | `0x94BA3F0` |
+| `UInventoryComponent` | Vtable-RVA | `0x94C5D00` |
 | `UActorComponent` | `bReplicateUsingRegisteredSubObjectList` | `0x98`, Bit 6 (`0x40`) |
-| `UBackpackSlot` | Vtable-RVA; Coordinates, Occupier, ComponentOwnerPrivate | `0x939CE08`; `0x28`, `0x30`, `0x38` |
-| `UInventoryItemInstance` | Vtable-RVA; ZeroPivotTile, Turns, ItemData | `0x94B46E8`; `0x28`, `0xD8`, `0xE0` |
+| `UBackpackSlot` | Vtable-RVA; Coordinates, Occupier, ComponentOwnerPrivate | –; `0x28`, `0x30`, `0x38` |
+| `UInventoryItemInstance` | Vtable-RVA; ZeroPivotTile, Turns, ItemData | `0x94BFFF0`; `0x28`, `0xD8`, `0xE0` |
 | `UInventoryItemInstance` | StateObjectLookup (`TMap`, Belegungsbits-Anzahl bei `+0x340`) | `0x318` |
 | `UInventoryItemInstance` | Broken, IsInBackpack, IsReward, IsTrash | `0x110`, `0x180`, `0x182`, `0x184` |
 | `APlayerState` | PlayerId (numerischer Replikationsschlüssel, keine Steam-ID) | `0x2AC` |
@@ -430,7 +404,7 @@ In einem TSet ist ein freier Platz daran zu erkennen, dass der Wert hohe Bits ge
 
 ### Darstellungsdiagnose (`client-visuell`)
 
-Ergänzung vom 04.11.2026 für Build `26187885`, aus dem lokalen SDK und begrenzten
+Aus dem lokalen SDK und begrenzten
 lesenden Laufzeitvergleichen. Keine zusätzlichen Produktionspatches.
 
 | Klasse | Feld | Offset |
@@ -455,14 +429,14 @@ lesenden Laufzeitvergleichen. Keine zusätzlichen Produktionspatches.
 | `WP_PlayerOverlay_C` | ExperienceProgressBar, ExperienceProgress, TargetExpProgress | `0x3D0`, `0x3E8`, `0x3F0` |
 | `WP_PlayerOverlay_C` | OverlayWidgetController | `0x418` |
 
-Ergänzung 05.11.2026: XP-Anzeige liest native Levelsystem-Getter und ändert nur
+XP-Anzeige liest native Levelsystem-Getter und ändert nur
 HUD-Zustand. Gegen stale Widgets werden PlayerState-Zugehörigkeit zur aktuellen
 GameState-PlayerArray sowie lokale Objektindex-/Serial-Identität geprüft. Letztere
 bleibt lokal. Die Weltzuordnung im Snapshot verwendet die originale GameState-
 NetGUID aus dem unten beschriebenen Cache; vor dessen Verfügbarkeit kein Apply.
 Die neuen SDK-Felder haben optionale `static_assert`s in `ProgressAdapter.cpp`.
 
-Airdrop-Anbindung, RVAs auf `26786272`, 05.11.2026: lokale SDK-Deklarationen und
+Airdrop-Anbindung: lokale SDK-Deklarationen und
 begrenzte Laufzeitprüfung der nativen Einstiegspunkte; keine generierten Körper
 übernommen. `AirdropAdapter.cpp` prüft die SDK-Felder optional beim Bauen.
 
@@ -484,17 +458,17 @@ nicht `OpenCrate`/`OpenAirdropChoices`. Kartenkisten (`ACrate` ohne `ARewardChes
 nur `bIsOpened` (`0x2A8`), weitere Felder per Reflexion. Fehlende Host-Actors werden nur verborgen,
 nicht zur Erzeugung von Rewards oder künstlichen Öffnungsereignissen benutzt.
 
-XP-Bälle, Build `26187885`, 05.11.2026, aus Aufrufzielen und Laufzeitprüfung:
+XP-Bälle, aus Aufrufzielen und Laufzeitprüfung:
 
 | Objekt | Funktion | RVA |
 |---|---|---|
-| `UExpSubsystem` | Spawn-Anfrage, gemeinsamer Kern aller Ausstöße (rcx Subsystem, rdx Anfrage) | `0x58C1030` |
-| `UExpSubsystem` | RequestExpSpawning, nativer Einstieg (ruft `0x58C1030`) | `0x58C1260` |
-| `UExpSubsystem` | ReceiveExp, nativer Einstieg | `0x58BE8B0` |
-| `AExpEmissionHandler` | Sichtbereich aktualisieren (CPU-Grenze und Niagara-Variable) | `0x58BE7C0` |
-| `DDBlueprintHelperFunctions` | native vier Viewport-Bodenecken; rcx Ausgabe (4 FVector), rdx Controller, r8 CameraComponent, r9 Ausgabe Spielerposition | `0x5B028D0` |
-| `DDBlueprintHelperFunctions` | Mehrspieler-Viewport-Ecken über GameMode.SpawnedPlayers / BoundsAroundPlayers | `0x5B02DD0` / `0x5B0C210` |
-| `UExpSubsystem` | exec-Thunks RequestExpSpawning / ReceiveExp | `0x56EAD70` / `0x56EA930` |
+| `UExpSubsystem` | Spawn-Anfrage, gemeinsamer Kern aller Ausstöße (rcx Subsystem, rdx Anfrage) | `0x58C3590` |
+| `UExpSubsystem` | RequestExpSpawning, nativer Einstieg (ruft `0x58C3590`) | `0x58C37C0` |
+| `UExpSubsystem` | ReceiveExp, nativer Einstieg | `0x58C0C90` |
+| `AExpEmissionHandler` | Sichtbereich aktualisieren (CPU-Grenze und Niagara-Variable) | `0x58C0BA0` |
+| `DDBlueprintHelperFunctions` | native vier Viewport-Bodenecken; rcx Ausgabe (4 FVector), rdx Controller, r8 CameraComponent, r9 Ausgabe Spielerposition | – |
+| `DDBlueprintHelperFunctions` | Mehrspieler-Viewport-Ecken über GameMode.SpawnedPlayers / BoundsAroundPlayers | `0x5B0C550` / `0x5B16040` |
+| `UExpSubsystem` | exec-Thunks RequestExpSpawning / ReceiveExp | `0x56EC180` / – |
 
 Spawn-Anfrage, 0x58 Byte: Menge `int32` @0x00, Start `3×double` @0x08, Ziel `3×double` @0x20,
 Farbe `4×float` @0x38, Zusatz `double` @0x48, Zusatz `float` @0x50. Die beiden Zusatzwerte sind
@@ -509,14 +483,11 @@ Projektile: Der Host erfasst neue Projektile am Ende von `Level->Actors` und sch
 Arraygrößen sind gespeicherte CPU-Daten, keine lebenden GPU-Partikelzahlen.
 [Beobachtungen und verworfener Schalterversuch](../research/spikes/client-visuell/README.md).
 
-Nachtrag 03.11.2026: Grenzpruefung fuer 42 Funktionen und 25 Eventgraph-Einspruenge
-sowie gezielte Runtime-Traces bestanden; keine neuen nativen RVAs. Zusaetzlich
-im Mission-SDK nachgeschlagen: `Projectile.BulletSize` bei `0x2FC` (nicht Net),
-`BP_Effect_Add_ImpactEffect_Template.ApplyToSelf` bei `0x48`. Der Effekt-Guard wurde
-am frisch erzeugten Testobjekt mit beiden Werten ausgefuehrt. Keine SDK-Dateien
-oder Script-Rohbytes gespeichert; [Testgrenzen](../research/spikes/blueprint-logik/README.md#nachtrag-03112026-grenzpruefung-und-ereignistests).
+Grenzprüfung für 42 Funktionen und 25 Eventgraph-Einsprünge sowie gezielte Runtime-Traces bestanden; keine neuen nativen RVAs.
+Im Mission-SDK: `Projectile.BulletSize` bei `0x2FC` (nicht Net), `BP_Effect_Add_ImpactEffect_Template.ApplyToSelf` bei `0x48`. Der
+Effekt-Guard ist am frisch erzeugten Testobjekt mit beiden Werten geprüft; [Testgrenzen](../research/spikes/blueprint-logik/README.md#nachtrag-03112026-grenzpruefung-und-ereignistests).
 
-Ergaenzung aus Mission-SDK/lesender Pruefung von Build `26187885`:
+Aus dem Mission-SDK, lesend geprüft:
 
 | Klasse | Feld | Offset |
 |---|---|---|
@@ -542,7 +513,7 @@ Das Vorhandensein eines Multicast-Flags beweist keine Zustellung.
 | `FCoopUISession` | SessionId, ParentSessionId, AuthorityPlayerIndex, bBlocksGameplay | `0x00`, `0x04`, `0x10`, `0x1A` (Größe `0x1C`) |
 | `AWorldSettings` | TimeDilation, CinematicTimeDilation, PauserPlayerState | `0x3E0`, `0x3E4`, `0x4A8` |
 
-Aus dem lokal erzeugten Mission-SDK von Build `26187885`; die genannten
+Aus dem lokal erzeugten Mission-SDK; die genannten
 Timescale-/Sitzungs-/Weltzustände wurden lesend verglichen. Nicht alle
 Panel-Öffnungspfade und nicht jedes Feld wurden durch gezielte Änderung bestätigt.
 
@@ -556,50 +527,9 @@ Panel-Öffnungspfade und nicht jedes Feld wurden durch gezielte Änderung bestä
 | `URerollCurrency` | OnRerolled, RerollCountsPerContext | `0x148`, `0x158` |
 | `UCoopInventoryCoordinatorComponent` | OnRewardSessionChanged, RewardSession, QueuedRewards | `0xC0`, `0x170`, `0x268` |
 
-Nur SDK-Nachschlagewerte von Build `26187885`, hier nicht durch Mutation getestet.
+Nur SDK-Nachschlagewerte, nicht durch Mutation getestet.
 Fuer rohe XP-/Level-Interna ist kein neuer Offset bestimmt worden. Keine
 Speicherbereiche aus dem Padding als Protokollquelle behandeln.
-`inventar`-Testgrenze: Reise auf Tag 3 führte zweimal beim Host in den Callback `0x57CC390` (Fehler bei `0x57CC395`/`0x57CC398`, indirekter Aufruf `+0x490`; nächster Stack-Eintrag `0x315A764`). `tag3` ordnet ihn nun `HitByEnemyTypeAchievementDetectorComponent` zu. Ein nachfolgender Client-Absturz lag bei `0x57D080C`; im neuen direkten Traveltest bei `0x178BA90` (Lesen `0x8C`).
-
-Timer-Lebensdauerfix `tag3`, nur Build `26187885`:
-
-| Stelle | RVA / Layout | Befund |
-|---|---|---|
-| Detector-Vtable | `0x94C1758`, BeginPlay `+0x3E8`, EndPlay `+0x3F0` | BeginPlay `0x57CB220`, EndPlay `0x57D0A40` |
-| Next-Tick-Timer registrieren | CALL `0x57CB3C5` → `0x314D4D0` | `(TimerManager*, uint64* ResultHandle, TFunction*)`, roher Capture bei `TFunction+0x18` |
-| FindTimer | `0x31471C0` | `(TimerManager*, const uint64* Handle)`; vollständigen Handle vor Clear prüfen |
-| Timer intern löschen | `0x314D0B0` | `(TimerManager*, uint64 Handle)`; nativer K2_ClearTimerHandle-Pfad |
-
-Neuer Client-Folgefehler: Spawner-Initialisierung `0x58A58E0`, Aufruf `0x58A6060` → Aggregationsschleife `0x58B4160`, dort Aufruf `0x58B41A6` → Attribut-Getter `0x178BA90`. `Character+0x7D8` wird ohne Prüfung genutzt, Attribut `+0x80`, Getter-Lesefeld `+0xC`; fehlendes AttributeSet ergibt `0x8C`. Inzwischen behoben über den Einstieg `0x58B4160`, siehe unten.
-
-Route bis Tag 4, `tag3`, nur Build `26187885`:
-
-| Stelle | RVA / Layout | Befund |
-|---|---|---|
-| MapGen-Lambda | Vtable `0x9613280`, Execute `+0x0` = `0x59CAE70`, ExecuteIfSafe `+0x8` = `0x59CB020` | Capture: Generator `+0x18`, `&CurrentGenData` `+0x20`; Schritt `0x59D9090` |
-| Exp-Aggregation | `0x58B4160`, Figuren-Snapshot `0x5B07680`, Array freigeben `0x12F8400` | Ergebnis bei Handler `+0x314`; Aufrufer `0x58A6060` (BeginPlay), `0x58B0F6E` (Update) |
-| AbilitySystem-Suche | `0x4B68180`, Lesen `[rcx+0x1080]` bei `+0x15` | ohne Prüfung; `tageswechsel` prüft `rcx` am Einstieg |
-| Suche im Attribut-Tick | Call `0x59B7E17`, Ausgang `0x59B858A` | Client ohne PlayerState |
-| Kartengenerator-Schritt | Funktion `0x59DFC70`, Lesen `+0xC8` bei `0x59DFD5A`, Ausgang `0x59DFE07` | `+0xC8` nur beim Host |
-| Dritter Aufrufer | Rücksprung `0x59A4B90` | Aufrufer von `0x4B68180` mit leerem Besitzer, Tag 4; durch den Einstieg gedeckt |
-
-NetGUID-Cache und neue Actors, `tageswechsel`, nur Build `26187885`:
-
-| Stelle | RVA / Layout | Befund |
-|---|---|---|
-| `SerializeNewActor` | `0x2D09B90` (PackageMap-Vtable `+0x2C0`), Archetyp-Prüfung `0x2D0A426` (`cmp qword [rsp+38h],0`) | `Archive+0x28 & 1` = Laden; Spawn-Aufruf `0x2BFB580` |
-| `UActorChannel::ProcessBunch` | IsValid-Prüfung `0x2995F58`, Broken `0x2995F7B`, `NMT_ActorChannelFailure` `0x29A2310` | Host ignoriert die Meldung |
-| UChannel | Connection `+0x28`, Flags `+0x30` (OpenAcked `0x1`, Broken `0x20`, OpenedLocally `0x1000`), Index `+0x34` | UActorChannel: Actor `+0x68`, ActorNetGUID `+0x70` |
-| `FNetGUIDCache` | `NetDriver+0x1C8` = `PackageMapClient+0x310` (Connection `+0x68`) | ObjectLookup: Daten `+0x8`, Num `+0x10`, Max `+0x14`, Bits `+0x18` inline oder Zeiger `+0x28`, FirstFree/NumFree `+0x38`/`+0x3C`; NetGUIDLookup `+0x58` |
-| ObjectLookup-Element | `0x40` Bytes | Schlüssel `+0x0` (Maske `0x3FFFFFFFFFFFFF`, statisch = ungerade), Weak-Pointer `+0x8` (Index, Serial), OuterGUID `+0x10`, Pfad-FName `+0x18`, Prüfsumme `+0x20`, Stempel `+0x28` (double), Flags `+0x30` (1 NoLoad, 2 IgnoreWhenMissing, 4 Pending, 8 Broken), HashNext `+0x38` |
-| `CleanReferences` | `0x2CF34B0`, Stempel lesen `0x2CF3622`, Ablauf `0x2CF362E`, Löschen `0x2CF363F`, Schleife weiter `0x2CF3C38`, Stempel setzen `0x2CF3C33` | Ablauf 90 s, Weak-Pointer gültig? `0x1643520` |
-| Test-Invincibility | `DDCharacter.DD_ToggleInvincible` Exec `0x56BB350`, Implementierung `0x5809390`; Tag `0xAC61FE8` | Laufzeitdekodierung ergibt `State.Invincible`; Character-ASC `+0x6E0`, Tag-Interface `ASC+0x148`, Query-VTable `+0x18`; Loose-Tag-Delta `0x4B7D7D0(ASC, Tag*, Delta, 0)`. Nur Spike-Testhilfe, nicht allgemeiner Damage-Fix |
-| `FNetGUIDCache` eigener NetDriver | `+0x150` | Derselbe Driver wie `World+0x38`; Rückverweis über `Driver+0x1C8` prüfen. `GWorld` kann während Travel-GC null sein und eignet sich dann nicht zur Cache-Rollenprüfung |
-| `SneakApproachComponent` Tick / Zustandsabfrage | `0x58CBBB0`, `0x58C5D40` | Tick-VTable `0x95D1428`, Slot 128; Zustandsabfrage dereferenziert PlayerCharacterMesh bei `0x58C5D8B` (`+0xA8`) |
-| Sneak-Zielinitialisierung / Wiederverwendung | `0x58A51F0`, Same-Target-Zweig `0x58A5266` | CachedPlayer `+0xE0`, Mesh `+0xE8`, PlayerState `+0xD8`; normale Initialisierung `0x58A526C`, vollständiger Erfolg `0x58A530D`. Wiederverwendung muss die Abhängigkeiten erneut prüfen |
-| `ObjectLookup.Remove` | `0x2D05470`, Aufrufer `0x2D04C2D`, `0x2D04CB9` in `0x2D04BE0` | SparseArray `RemoveAt` `0x15B44B0` |
-| Einfügen mit Ersetzen | `0x2CE9BA0`, Ersetzen `0x2CE9D42`, Aufruf `0x2D04B94` | noch nicht untersucht |
-| GUObjectArray-Element | `0x18` Bytes | Flags `+0x0`, interne Flags `+0x4` (Garbage `0x00200000`, Unreachable `0x10000000`, RootSet `0x40000000`), Objekt `+0x8`, Serial `+0x10` |
 
 ## Enums
 
@@ -622,37 +552,30 @@ NetGUID-Cache und neue Actors, `tageswechsel`, nur Build `26187885`:
 
 ## Ausdauerbalken (`opt-ausdauerbalken`)
 
-Build `26495302`, Exec-Thunks `0x56C6000` und `0x56C54E0`, im Spieltest vom 10.11.2026 belegt.
+Im Spieltest belegt.
 
 | Stelle | Wert |
 |---|---|
-| `OnRep_Stamina` | `0x57DDE40`, Prolog wie `OnRep_Health` |
-| `OnRep_MaxStamina` | `0x57DD080`, Prolog wie `OnRep_Health` |
+| `OnRep_Stamina` | `0x57DEF80`, Prolog wie `OnRep_Health` |
+| `OnRep_MaxStamina` | –, Prolog wie `OnRep_Health` |
 | `UDDCharacterAttributeSet` | `MaxStamina` `0x30`, `OnMaxStaminaChanged` `0x40`, `Stamina` `0x50`, `OnStaminaChanged` `0x60` |
 
 ## Rüstung (`opt-astronaut-ruestung`)
 
-Stand 18.11.2026, beide Builds offline aus der Exe gelesen: `OnRep_*` über die Exec-Thunks der `FNameNativePtrPair`-Tabelle (gleiche Tabelle
-wie `OnRep_Health`), Feld-Offsets aus den Eigenschaftsparametern der Reflection (`FPropertyParamsBase`, Wort `ArrayDim | Offset << 16`).
-Felder und Delegates sind auf beiden Builds gleich. Befund in [Rüstung beim Client](archive/GAME_ANALYSIS.md#rüstung-beim-client-opt-astronaut-ruestung).
+`OnRep_*` über die Exec-Thunks der `FNameNativePtrPair`-Tabelle (gleiche Tabelle wie `OnRep_Health`), Feld-Offsets aus den
+Eigenschaftsparametern der Reflection (`FPropertyParamsBase`, Wort `ArrayDim | Offset << 16`). Hooks und Prüfbytes in `HealthBarPatches.cpp`.
+Befund in [Rüstung beim Client](archive/GAME_ANALYSIS.md#rüstung-beim-client-opt-astronaut-ruestung).
 
-| Stelle | 26495302 | 26669225 |
-|---|---|---|
-| Exec-Thunk `OnRep_Armor` | `0x5696C20` | `0x56973B0` |
-| Exec-Thunk `OnRep_MaxArmor` | `0x5696F90` | `0x5697720` |
-| `UCommonAttributeSet::OnRep_Armor` | `0x57DBA40`, Prolog wie `OnRep_Health`, liest `+0x1B0` | `0x57DC250` |
-| `UCommonAttributeSet::OnRep_MaxArmor` | `0x57DCD60`, Prolog wie `OnRep_Health`, liest `+0x190` | `0x57DD570` |
-| `UCommonAttributeSet` | `MaxArmor` `0x190`, `OnMaxArmorChanged` `0x1A0`, `Armor` `0x1B0`, `OnArmorChanged` `0x1C0` | gleich |
-| `UCommonAttributeSet::PostAttributeChange` (vtable-Platz 88, `+0x2C0`) | `0x57DF690` | `0x57DFE50` |
-| darin `call FGameplayAttribute::SetNumericValueChecked` (Klemmung auf ein gesunkenes Maximum, für Rüstung und Leben) | `0x57DF8EB` | `0x57E00AB` |
-| `FGameplayAttribute::SetNumericValueChecked` | `0x4BDDD80` | `0x4BDE540` |
-| `UCommonAttributeSet::GetArmorAttribute` (statisches Attribut, Name „Armor“) | `0x57D48A0` | `0x57D50B0` |
-| `UCommonAttributeSet::PreAttributeChange` (vtable-Platz 87) | – | `0x57E14A0` |
-| `UAbilitySystemComponent::ActiveGameplayEffects` | `ASC+0x8D8`, Elemente `GameplayEffects_Internal` bei `+0x130`, je `0x328` Byte, `Spec` `+0x20`, `PredictionKey` `+0x270` | gleich |
-
-Stand 19.11.2026: Platz 88 und die Aufrufstelle aus der vtable des laufenden `26669225` gelesen und disassembliert, auf `26495302` über
-denselben Befehlsablauf gefunden, `tools/rva_map.py` bestätigt die Zuordnung (`eindeutig`). Die Elementgröße der aktiven Effekte stammt
-aus der Reflection (`ActiveGameplayEffect`, `PropertiesSize`) im laufenden Spiel.
+| Stelle | Wert |
+|---|---|
+| `UCommonAttributeSet::OnRep_Armor`, `OnRep_MaxArmor` | `0x57DCB80`, `0x57DDEA0`, Prolog wie `OnRep_Health`, lesen `+0x1B0` bzw. `+0x190` |
+| `UCommonAttributeSet` | `MaxArmor` `0x190`, `OnMaxArmorChanged` `0x1A0`, `Armor` `0x1B0`, `OnArmorChanged` `0x1C0` |
+| `UCommonAttributeSet::PostAttributeChange` (vtable-Platz 88, `+0x2C0`) | `0x57E1870` |
+| darin `call FGameplayAttribute::SetNumericValueChecked` (Klemmung auf ein gesunkenes Maximum, für Rüstung und Leben) | `0x57E09DB` |
+| `FGameplayAttribute::SetNumericValueChecked` | `0x4BDE5E0` |
+| `UCommonAttributeSet::GetArmorAttribute` (statisches Attribut, Name „Armor“) | `0x57D59E0` |
+| `UCommonAttributeSet::PreAttributeChange` (vtable-Platz 87) | `0x57E2590` |
+| `UAbilitySystemComponent::ActiveGameplayEffects` | `ASC+0x8D8`, Elemente `GameplayEffects_Internal` bei `+0x130`, je `0x328` Byte, `Spec` `+0x20`, `PredictionKey` `+0x270` |
 
 - Ein zweiter Satz Delegates `OnHealthChanged` `0x40` bis `OnMaxArmorChanged` `0x90` (Leben, Ausdauer, Rüstung, je Wert und Maximum) gehört zu
   einer anderen Klasse mit eigener Delegate-Signatur; welche, ist offline nicht bestimmt. **[Vermutung]** Ein Hörer am ASC für die HUD-Leiste.
@@ -671,7 +594,7 @@ Build `26786272`, Befund in [Schadenszahlen beim Client](archive/GAME_ANALYSIS.m
 
 ## Dev-Tab (`opt-dev-tab`, Entwicklerwerkzeug)
 
-Feldoffsets aus dem SDK, Aufrufe per `ProcessEvent`. Im Spieltest vom 09.11.2026 belegt.
+Feldoffsets aus dem SDK, Aufrufe per `ProcessEvent`. Im Spieltest belegt.
 
 | Stelle | Wert |
 |---|---|
@@ -683,8 +606,8 @@ Feldoffsets aus dem SDK, Aufrufe per `ProcessEvent`. Im Spieltest vom 09.11.2026
 | `BP_EnvironmentObjectLootspot_C` | `Widget` `0x3A8`, `Progress` `0x3C0` (double, Net), `IsLooting` `0x3C8` (RepNotify); Funktion `Update Progress Indicator(double)` mit Leerzeichen im Namen ([Lootbalken](archive/GAME_ANALYSIS.md#lootbalken-beim-client-opt-lootbalken)) |
 | `UAbstractProgressWidget` | `Progress` `0x328` |
 | `UObject` | `InternalIndex` `0x0C` |
-| `UGameplayCueManager::ExecuteGameplayCue_NonReplicated` | `0x4BC58D0`, statisch (Ziel, Tag als FName in einem Register, Parameter); ohne Rollenprüfung ([Körperteile](archive/GAME_ANALYSIS.md#körperteile-beim-client-opt-koerperteile)) |
-| `UGameplayCueFunctionLibrary::ExecuteGameplayCueOnActor` | Exec `0x4BE04C0`; mit ASC nur bei `AActor::Role` `0x168` = Autorität |
+| `UGameplayCueManager::ExecuteGameplayCue_NonReplicated` | `0x4BC6130`, statisch (Ziel, Tag als FName in einem Register, Parameter); ohne Rollenprüfung ([Körperteile](archive/GAME_ANALYSIS.md#körperteile-beim-client-opt-koerperteile)) |
+| `UGameplayCueFunctionLibrary::ExecuteGameplayCueOnActor` | Exec `0x4BE0D20`; mit ASC nur bei `AActor::Role` `0x168` = Autorität |
 | `ADDCharacterBase` | `StartupAbilities` `0x708` (TArray) |
 | `UEnemyDyingAbility` | `ChaosDestructionCueTag` `0x3A8` (FGameplayTag), `DestroyDelay` `0x3B0` |
 | `UChaosDestructionProxyGameplayCue` | `ProxyActorClass` `0x40` |
@@ -694,7 +617,7 @@ Feldoffsets aus dem SDK, Aufrufe per `ProcessEvent`. Im Spieltest vom 09.11.2026
 
 ## Blickrichtung (`opt-blickrichtung-client`)
 
-Build `26495302`, SDK und Disassembly, im Spieltest vom 11.11.2026 belegt ([Blickrichtung](archive/GAME_ANALYSIS.md#blickrichtung-beim-client-opt-blickrichtung-client)).
+SDK und Disassembly, im Spieltest belegt ([Blickrichtung](archive/GAME_ANALYSIS.md#blickrichtung-beim-client-opt-blickrichtung-client)).
 
 | Stelle | Wert |
 |---|---|
@@ -703,27 +626,28 @@ Build `26495302`, SDK und Disassembly, im Spieltest vom 11.11.2026 belegt ([Blic
 | `UDirectionalCharacterMesh` | `UseHandsDirection` `0x700`, `Mode` `0x703`, `Hands` `0x750`, `VelocityProvider` `0x768`, `FacingRight`/`FacingDown` `0x7F0`/`0x7F1`, gemerkter Winkel `0x7F4` |
 | `AHands` | Blickwinkel (float, Grad, nicht repliziert) `0x31C`, `ParentCharacter` `0x320` (beim Client leer) |
 | `USceneComponent` | `ComponentToWorld.Rotation` (FQuat, 4 double) `0x1F0` |
-| Richtung des Mesh aus `Hands+0x31C` | `0x586BE20` |
-| Drehung der Hände zum Ziel (schreibt `+0x31C`) | `0x593FDD0`, erreicht über `ProxyRotateTowards`-Implementierung `0x581A1E0` (VTable `0xA20`), Exec-Thunk `0x56C6D50` |
-| Autoritätszweig von `ADDCharacter` (setzt `+0x7E0`, `+0x7B0`, `SetParentCharacter`) | `0x58022A0` |
-| `Hands::SetParentCharacter` | Implementierung `0x5942290`, Exec-Thunk `0x571B240` |
+| Richtung des Mesh aus `Hands+0x31C` | `0x586CF70` |
+| Drehung der Hände zum Ziel (schreibt `+0x31C`) | `0x5941EE0`, erreicht über `ProxyRotateTowards`-Implementierung `0x581B310` (VTable `0xA20`), Exec-Thunk `0x56C7610` |
+| Autoritätszweig von `ADDCharacter` (setzt `+0x7E0`, `+0x7B0`, `SetParentCharacter`) | `0x58031B0` |
+| `Hands::SetParentCharacter` | Implementierung `0x59443A0`, Exec-Thunk – |
 
 ## Laufanimation (`opt-laufanimation-client`)
 
-Build `26495302`, [Befund](archive/GAME_ANALYSIS.md#laufanimation-beim-client-opt-laufanimation-client).
+[Befund](archive/GAME_ANALYSIS.md#laufanimation-beim-client-opt-laufanimation-client).
 
 | Stelle | Wert |
 |---|---|
 | `BP_DD_Character_C` | `PlayerAnimationVelocityProvider` `0x910` (nicht `0x768`: das ist `UDirectionalCharacterMesh.VelocityProvider`) |
 | `ADDCharacter` | `WobbleAnimation` `0x780` |
 | `UWobbleAnimationComponent` | `Progress` `0x258`, `MaxInputVelocity` `0x25C`, `VelocityToProgressFactor` `0x260`, `MaxSpeed` `0x264`, `OverrideVelocity` `0x268`, `OverrideVelocityToProgressFactor` `0x26C`, `VelocityProvider` `0x288`, `bCanStretch` `0x308` |
-| `UPlayerAnimationVelocityProvider` (0xF8 Byte) | Schalter „manuell“ `0xC0` (bool), gemessenes Tempo `0xC8` (FVector), letzter Ort `0xE0` (FVector); Owner `0xA8` |
+| `UPlayerAnimationVelocityProvider` (0xF8 Byte) | Schalter „manuell“ `0xC0` (bool), gemessenes Tempo `0xC8`, letzter Ort `0xE0` (je FVector); Owner `0xA8` |
 | RVA `0x58495A0` (Build `26786272`, Hook) | `GetVelocity(FVector* Out)`: manuell `+0xC8`, sonst `Owner->GetVelocity()`; Aufrufer Exec-Thunk `0x5771C93`, Richtungs-Mesh `0x586D067`, Wackeln `0x5B2182B` |
-| RVA `0x5857890` | natives `SetManualTrackingActive`: setzt `+0xC0`, `+0xE0` = Ort der Root-Komponente (`+0x210`), dann vtable `+0x410`; einziger Aufrufer ist der Exec-Thunk `0x57761F0` |
+| RVA `0x58589E0` | natives `SetManualTrackingActive` setzt `+0xC0`, `+0xE0` = Root-Ort (`+0x210`), dann vtable `+0x410`; nur aus Exec-Thunk – |
+| RVA `0x5845380` (`26786272`, Hook) | PaperZD `+0x168` ungeprüft |
 
 ## Schuss-Animation (`opt-schuss-animation`)
 
-Build `26495302`, SDK, im Spieltest vom 13.11.2026 gelesen ([Befund](archive/GAME_ANALYSIS.md#schuss-animation-und-geisterwaffen-opt-schuss-animation)).
+SDK, im Spieltest gelesen ([Befund](archive/GAME_ANALYSIS.md#schuss-animation-und-geisterwaffen-opt-schuss-animation)).
 Das SDK stammt vom Vorgänger-Build; die Werte unten lieferten im Spiel plausible Listen, Klassen und Namen.
 
 | Stelle | Wert |
@@ -735,12 +659,12 @@ Das SDK stammt vom Vorgänger-Build; die Werte unten lieferten im Spiel plausibl
 | `UChildActorComponent` | `ChildActor` `0x258` (Net) |
 | `USceneComponent` | `AttachParent` `0xD0`, `AttachSocketName` `0xD8`, `AttachChildren` `0xE8`, `RelativeLocation`/`Rotation`/`Scale3D` `0x148`/`0x160`/`0x178`, `bVisible` `0x1A8` Bit 5, `bHiddenInGame` `0x1A9` Bit 3, `ComponentToWorld.Translation` `0x210` |
 | `UDDCharacterAttributeSet` | `ExtraHands` `0x100` (`BaseValue` `+0x8`, `CurrentValue` `+0xC`) |
-| `InventoryPanel.UpgradeDroppedItem` | `0x5A9D370`, Exec-Thunk `0x571E400`; ruft `UpgradeItems` (`0x5984CD0`) bei `0x5A9D71E` |
-| Exec-Thunks | `RemoveFromBackpack` `0x5718980`, `UnoccupyBackpackSlots` `0x56627D0`, `RemoveEquippedWeapon` `0x56C6F80` (Implementierung `0x581C860`), `AddEquippedWeapon` `0x56B9050` (`0x57FE920`) |
+| `InventoryPanel.UpgradeDroppedItem` | `0x5AA1000`, Exec-Thunk –; ruft `UpgradeItems` (`0x59878D0`) bei `0x5AA13AE` |
+| Exec-Thunks | `RemoveFromBackpack` –, `UnoccupyBackpackSlots` –, `RemoveEquippedWeapon` – (Implementierung `0x581D990`), `AddEquippedWeapon` – (`0x57FF830`) |
 
 ## Charakterwahl (`charakter-wahl`, `client-raumanzug`)
 
-Build `26786272`, Disassembly, SDK und Spieltest 01.12.2026.
+Disassembly, SDK und Spieltest.
 
 | Stelle | Wert |
 |---|---|
@@ -768,8 +692,8 @@ Build `26786272`, Disassembly der Exec-Thunks (`UFunction::ExecFunction` `+0xD8`
 
 ## Boss-Parzelle (`endboss-spawn`)
 
-Build `26495302`, im laufenden Spiel gemessen (Tag-8-Karte `MGP_Burger_Boss_Nature`, `BP_Parcel_BurgerBoss_01_C`) und per Frida
-beobachtet, 13.11.2026. Der BossSelector liegt gegenüber dem SDK verschoben. Siehe
+Im laufenden Spiel gemessen (Tag-8-Karte `MGP_Burger_Boss_Nature`, `BP_Parcel_BurgerBoss_01_C`) und per Frida
+beobachtet. Der BossSelector liegt gegenüber dem SDK verschoben. Siehe
 [Boss erscheint nicht](archive/GAME_ANALYSIS.md#endboss-erscheint-nicht-endboss-spawn).
 
 | Stelle | Wert |
@@ -778,27 +702,27 @@ beobachtet, 13.11.2026. Der BossSelector liegt gegenüber dem SDK verschoben. Si
 | `UBossSelectorComponent` | `DA_BossSpawnLookup` `0xC8`, `NumBossesBeforeEndBoss` `0xD0` (3), `BossProgressSubsystem` `0xD8`, `SpecialRunSubsystem` `0xE0`, `EndlessModeSubsystem` `0xE8`, `BossfightSpawnPoint` `0xF0`, `EnemySpawnBounds` `0xF8`, `BossProxyLocation` `0x108`, `BossSpawnerLocation` `0x110`, Kandidaten `0x1E8` (TArray, je `0x68`) |
 | `ABossfightSpawnPoint` | `SpawnedBoss` `0x498` |
 | `ADDMissionGameState` | `OnMissionStarted` `0x328` (TArray `FScriptDelegate` je `0x10`: Objektindex, FName), `OnMissionFinishing` `0x338`, `SecondsSinceMissionStart` `0x38C` |
-| `ABossMapTileParcel::OnBossfightTriggerZoneBeginOverlap` | Thunk `0x5666A90`, Implementierung `0x59AFFF0` (vtable `0x778`); ohne `BossfightSpawnPoint` kein Kampf |
-| `ABossMapTileParcel::OnMissionStarted` | Thunk `0x56677B0`, Implementierung `0x59B09A0` (vtable `0x770`); plant einen Timer, dessen Lambda (`0x599FD30`) mit `rcx = Parcel+0x378` die Selector-Funktion `0x58C3370` ruft, die `BossfightSpawnPoint` setzt |
-| `ABossMapTileParcel::OnLoadingFinished` | Thunk `0x56676C0`, nativ leer (`0x468AAB0`, vtable `0x768`) |
-| Statischer FName `OnMissionStarted` | global `0x4AC558E0`, angelegt in `0x11E4170` (UTF-16-Text `0x9387630`) |
+| `ABossMapTileParcel::OnBossfightTriggerZoneBeginOverlap` | Thunk –, Implementierung `0x59B2D40` (vtable `0x778`); ohne `BossfightSpawnPoint` kein Kampf |
+| `ABossMapTileParcel::OnMissionStarted` | Thunk –, Implementierung `0x59B36F0` (vtable `0x770`); plant einen Timer, dessen Lambda (`0x59A2A80`) mit `rcx = Parcel+0x378` die Selector-Funktion `0x58C4DF0` ruft, die `BossfightSpawnPoint` setzt |
+| `ABossMapTileParcel::OnLoadingFinished` | Thunk `0x5667F80`, nativ leer (`0x468AB20`, vtable `0x768`) |
+| Statischer FName `OnMissionStarted` | global `0x4AC558E0`, angelegt in `0x11E4170` (UTF-16-Text –) |
 
 ## Kamera-Folger und Controller-Liste (`host-absturz-start`)
 
-Build `26495302`, Disassembly und Klassenregistrierung, 13.11.2026. Siehe
+Disassembly und Klassenregistrierung. Siehe
 [Host-Absturz beim Rundenstart](archive/GAME_ANALYSIS.md#host-absturz-beim-rundenstart-host-absturz-start).
 
 | Stelle | Wert |
 |---|---|
-| `UAttachToCameraComponent` | Größe `0xE0`, Vtable `0x93A09D0`, Versatz (FVector) `0xC0`, Ziel (CameraManager) `0xD8`, Actor `0xA8` |
-| `UAttachToCameraComponent::TickComponent` | `0x585AEA0` (Vtable `0x400`), liest `[Ziel+0x1B8]` ohne Nullprüfung |
-| `UAttachToCameraComponent::BeginPlay` | `0x583B2D0` (Vtable `0x3E8`), setzt das Ziel einmal aus `GetFirstPlayerController()` |
-| `UAttachToCameraComponent` Registrierung | `GetPrivateStaticClass` `0x5655980`, Name `0x93A0EF0`, `InternalConstructor` `0x5658430`, Konstruktor `0x5830DC0` |
+| `UAttachToCameraComponent` | Größe `0xE0`, Vtable –, Versatz (FVector) `0xC0`, Ziel (CameraManager) `0xD8`, Actor `0xA8` |
+| `UAttachToCameraComponent::TickComponent` | `0x585BFF0` (Vtable `0x400`), liest `[Ziel+0x1B8]` ohne Nullprüfung |
+| `UAttachToCameraComponent::BeginPlay` | `0x583C420` (Vtable `0x3E8`), setzt das Ziel einmal aus `GetFirstPlayerController()` |
+| `UAttachToCameraComponent` Registrierung | `GetPrivateStaticClass` –, Name –, `InternalConstructor` `0x5658CF0`, Konstruktor `0x5831F10` |
 | `UWorld::GetFirstPlayerController` | `0x31B9600` |
 | `UWorld` | `PlayerControllerList` `0x268` (TArray `TWeakObjectPtr`, Num `0x270`) |
 | `APlayerController` | PlayerCameraManager `0x360` (wie oben), Player `0x348` |
 | Wetter mit Kamera-Folger | `BP_Rain_C` unter `/Game/RetroParticles/Particles/Systems/WeatherEffects/BP_Rain`, dazu `BP_Snow_C`, `BP_BaseWeatherEffect_C` |
-| Client-Absturz bei der dritten Reise (eigener Fehler) | RIP `0x163B33F` lesend an `0xD8`, Aufrufer `0x58DE4B1` |
+| Client-Absturz bei der dritten Reise (eigener Fehler) | RIP `0x163B33F` lesend an `0xD8`, Aufrufer `0x58E0221` |
 
 ## Bedrohungsstufe (`opt-bedrohung-sound`)
 
@@ -814,14 +738,14 @@ Die Mod nutzt davon nur die Funktionen, die Offsets sind Belege.
 
 ## Aufsammelsound (`opt-item-sound`)
 
-Build `26495302`, Disassembly, siehe [Aufsammelsound](archive/GAME_ANALYSIS.md#aufsammelsound-von-benzin-und-items-beim-client-opt-item-sound).
+Disassembly, siehe [Aufsammelsound](archive/GAME_ANALYSIS.md#aufsammelsound-von-benzin-und-items-beim-client-opt-item-sound).
 
 | Stelle | Wert |
 |---|---|
-| `ALootBase::Loot_Implementation` | `0x59AF3F0(LootableInterface, Looter)`, Actor = Interface − `0x2A8`; ruft das Ereignis `Client_PlaySound` (`0x572F970`, Aufruf `0x59AF417`) und gibt das Objekt an den Pool zurück (Pool-Rückgabe korrigiert, siehe `opt-loot-aufnahme-client` unten) |
-| `AItemLoot::Loot_Implementation` | `0x59AF200`, ruft zuerst die Basis `0x59AF3F0` |
-| `0x59AF480` | ruft zuerst die Basis `0x59AF3F0`, dann `0x5834880` mit einem Wert aus `this+0x28`; **Vermutung:** `AFuelLoot::Loot_Implementation` (Tank) |
-| `LootBase.Client_PlaySound` | NetClient-RPC, beim Client vom Netz über `exe+299CFFB` (ProcessEvent), lokal aus `0x59AF417` |
+| `ALootBase::Loot_Implementation` | `0x59B2140(LootableInterface, Looter)`, Actor = Interface − `0x2A8`; ruft das Ereignis `Client_PlaySound` (`0x57306A0`, Aufruf `0x59B2167`) und gibt das Objekt an den Pool zurück (Pool-Rückgabe korrigiert, siehe `opt-loot-aufnahme-client` unten) |
+| `AItemLoot::Loot_Implementation` | `0x59B1F50`, ruft zuerst die Basis `0x59B2140` |
+| `0x59B21D0` | ruft zuerst die Basis `0x59B2140`, dann `0x58359D0` mit einem Wert aus `this+0x28`; **Vermutung:** `AFuelLoot::Loot_Implementation` (Tank) |
+| `LootBase.Client_PlaySound` | NetClient-RPC, beim Client vom Netz über `exe+299CFFB` (ProcessEvent), lokal aus – |
 | `LootBlueprintFunctionLibrary.DropRequiredFuel` | Parameter 0x30 Byte: `World` `0x0`, `FuelClass` `0x8`, `Location` `0x10`, `Radius` `0x28`, `AdditionalFuel` `0x2C` (Spike-Testhilfe `!fx fuel`) |
 
 ## Gegner-Sounds (`opt-gegner-sound`)
@@ -856,7 +780,7 @@ Build `26786272`, Reflexion zur Laufzeit (nur gelesen) und Disassembly, siehe
 
 ## Waffensounds (`opt-waffen-sound`)
 
-Build `26495302`, siehe [Waffensounds beim Client](archive/GAME_ANALYSIS.md#waffensounds-beim-client-opt-waffen-sound).
+Siehe [Waffensounds beim Client](archive/GAME_ANALYSIS.md#waffensounds-beim-client-opt-waffen-sound).
 Hooks: `PlayReloadSound` (Host), `TriggerWeaponShotFX`; sonst Felder und Reflexion.
 
 | Stelle | Wert |
@@ -864,11 +788,11 @@ Hooks: `PlayReloadSound` (Host), `TriggerWeaponShotFX`; sonst Felder und Reflexi
 | `UWeaponData` | `ClipSize` `0x6C`, `ProjectileClass` `0x80`, `ProjectileCount` `0x88`, `WeaponActorToSpawn` `0xB0`, `FireWeaponSoundEvent` `0xB8`, `ReloadWeaponSoundEvent` `0xC0` |
 | `AHands` | `DefaultReloadSound` `0x330`, `AutoFire` `0x378` (Net), `CurrentRangedWeapons` `0x3B0`; ohne Reflexion: Feuern aktiv `0x318` |
 | `UWeaponInstanceBase` | `WeaponData` `0x40` (ohne Reflexion gelesen in `FireIfPossible`) |
-| `AHands::FireIfPossible` | `0x59278C0(Hands)`, Thunk `0x570D150`; startet bei `0x5927FE0` den Schusssound über `0x47B98D0` |
-| `AHands::PlayReloadSound` (Event-Wrapper) | `0x5707870(Hands, Override)`, Prolog `48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B FA`; ohne Blueprint-Überschreibung `jmp [vtable+0x740]`, sonst `ProcessEvent`; Aufrufer `0x5A45F5C` (Nachladen der Waffeninstanz, `WeaponData+0xC0` als Override) |
-| `AHands::PlayReloadSound_Implementation` | `0x5939AA0(Hands, Override)`, vfunc `+0x740`, Thunk `0x5666D80`; `Override`, sonst `DefaultReloadSound`, am Ort der Root-Komponente |
-| `AWeapon::TriggerWeaponShotFX_Implementation` | `0x5B1C760(Weapon)`, vfunc `+0x738` (`BP_Pistol_C`), Thunk `0x5667BE0`; Multicast; `26786272`: `0x5B22250`, gehookt, liest `MuzzlePosition` ungeprüft |
-| `UFMODBlueprintStatics::PlayEventAtLocation` | nativ `0x47B98D0(WorldContext, Event, const FTransform*, bAutoPlay)`; Parameter der UFunction 0x80 Byte, `Location` `0x10`, `bAutoPlay` `0x70`, Rückgabe `0x78` |
+| `AHands::FireIfPossible` | `0x59299D0(Hands)`, Thunk –; startet bei `0x592A0F0` den Schusssound über `0x47B9D90` |
+| `AHands::PlayReloadSound` (Event-Wrapper) | `–(Hands, Override)`, Prolog `48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B FA`; ohne Blueprint-Überschreibung `jmp [vtable+0x740]`, sonst `ProcessEvent`; Aufrufer – (Nachladen der Waffeninstanz, `WeaponData+0xC0` als Override) |
+| `AHands::PlayReloadSound_Implementation` | `0x593BBB0(Hands, Override)`, vfunc `+0x740`, Thunk –; `Override`, sonst `DefaultReloadSound`, am Ort der Root-Komponente |
+| `AWeapon::TriggerWeaponShotFX_Implementation` | `0x5B22250(Weapon)`, vfunc `+0x738` (`BP_Pistol_C`), Thunk `0x56684A0`; Multicast; `26786272`: `0x5B22250`, gehookt, liest `MuzzlePosition` ungeprüft |
+| `UFMODBlueprintStatics::PlayEventAtLocation` | nativ `0x47B9D90(WorldContext, Event, const FTransform*, bAutoPlay)`; Parameter der UFunction 0x80 Byte, `Location` `0x10`, `bAutoPlay` `0x70`, Rückgabe `0x78` |
 
 ## Item-Fähigkeiten (`client-items-wirkung`)
 
@@ -913,34 +837,33 @@ Felder aus dem SDK von Build `26786272`, im Spiel gelesen. Keine Code-Stelle, ke
 
 ## Zeitanfragen und Weltzeit (`boss-client-einfrieren`)
 
-Build `26495302`, Disassembly und Speicherlesen am 19.11.2026. Ablauf siehe
+Disassembly und Speicherlesen. Ablauf siehe
 [Stillstand des Clients nach dem Bosstod](archive/GAME_ANALYSIS.md#stillstand-des-clients-nach-dem-bosstod-boss-client-einfrieren). Die Mod
 ruft `ClearAllRequests` und liest die Felder über Namen (Reflection), die RVAs dienen nur der Analyse.
 
 | Funktion | RVA | Hinweis |
 |---|---|---|
-| `UTimescaleManager::RemoveRequest` | `0x46A5920` | Exec-Thunk `0x46A4BA0`. Entfernt den Eintrag; ist die Liste danach leer (`+0x50` gleich `+0x7C`), setzt es `ActiveRequester` auf null und wendet die Standardanfrage `+0x9C` an. Sonst Neuwahl, aber nur, wenn der Entfernte der aktive Anfragende war |
-| Neuwahl der aktiven Anfrage | `0x46A6160` | `ActiveRequester = null`, beste Anfrage suchen, ohne Treffer Rückkehr ohne Anwenden |
-| Beste gültige Anfrage suchen | `0x46A5F70` | Prüft je Eintrag den Weak-Zeiger (`0x1643700`), entfernt ungültige, sonst höchste Priorität (`+0x0C` im Element) |
-| Anfrage anwenden | `0x46A62C0` | Faktor zwischen `AWorldSettings` `+0x3EC` und `+0x3F0` begrenzen, Zeitfaktor setzen (`0x2A8D080`), bei Pause oder kleinstem Faktor die Pause setzen (`0x2A8CFF0`), Zustand in `+0x98` |
-| `UTimescaleManager::ClearAllRequests` | Exec-Thunk `0x46A4A30` | ruft `0x46A5520` |
-| `UTimescaleManager::RequestTimescale` | Exec-Thunk `0x46A4C30` | **[Vermutung]** native Funktion `0x46A5B80` (liegt direkt hinter `RemoveRequest`, vergleicht die Priorität mit der aktiven Anfrage) |
+| `UTimescaleManager::RemoveRequest` | `0x46A5990` | Exec-Thunk –. Entfernt den Eintrag; ist die Liste danach leer (`+0x50` gleich `+0x7C`), setzt es `ActiveRequester` auf null und wendet die Standardanfrage `+0x9C` an. Sonst Neuwahl, aber nur, wenn der Entfernte der aktive Anfragende war |
+| Neuwahl der aktiven Anfrage | `0x46A61D0` | `ActiveRequester = null`, beste Anfrage suchen, ohne Treffer Rückkehr ohne Anwenden |
+| Beste gültige Anfrage suchen | `0x46A5FE0` | Prüft je Eintrag den Weak-Zeiger (`0x1643700`), entfernt ungültige, sonst höchste Priorität (`+0x0C` im Element) |
+| Anfrage anwenden | `0x46A6330` | Faktor zwischen `AWorldSettings` `+0x3EC` und `+0x3F0` begrenzen, Zeitfaktor setzen (`0x2A8D050`), bei Pause oder kleinstem Faktor die Pause setzen (`0x2A8CFC0`), Zustand in `+0x98` |
+| `UTimescaleManager::ClearAllRequests` | Exec-Thunk – | ruft `0x46A5590` |
+| `UTimescaleManager::RequestTimescale` | Exec-Thunk `0x46A4CA0` | **[Vermutung]** native Funktion `0x46A5BF0` (liegt direkt hinter `RemoveRequest`, vergleicht die Priorität mit der aktiven Anfrage) |
 
 | Klasse | Feld | Offset |
 |---|---|---|
 | `UTimescaleManager` | ActiveRequester, TimeRequests (Daten, Plätze), Belegungsbits (inline, ausgelagert), freie Plätze | `0x40`, `0x48`, `0x50`, `0x58`, `0x68`, `0x7C` |
 | `UTimescaleManager` | Pausenzustand, Standardanfrage (`FTimeRequest`) | `0x98`, `0x9C` |
 | Element von `TimeRequests` | Weak-Zeiger (Objektindex, Seriennummer), Faktor, Priorität, Pause | `0x00`, `0x04`, `0x08`, `0x0C`, `0x10` (Größe `0x1C`) |
-| `UWorld` | TimeSeconds, UnpausedTimeSeconds, RealTimeSeconds, AudioTimeSeconds | `0x858`, `0x860`, `0x868`, `0x870` (`double`). **[Vermutung]** Zuordnung nach der üblichen Reihenfolge und dem Verhalten: Bei pausierter Welt steht `0x858`, `0x868` läuft immer. Auf `26669225` dieselben Offsets gemessen |
+| `UWorld` | TimeSeconds, UnpausedTimeSeconds, RealTimeSeconds, AudioTimeSeconds | `0x858`, `0x860`, `0x868`, `0x870` (`double`). **[Vermutung]** Zuordnung nach der üblichen Reihenfolge und dem Verhalten: Bei pausierter Welt steht `0x858`, `0x868` läuft immer. |
 | `UObject` | Index im Objekt-Array | `0x0C` (`int32`), damit löst `pause_state.py` den Weak-Zeiger auf, ohne die Seriennummer zu prüfen |
 
-Die Felder `0x48`, `0x50`, `0x58`, `0x68` und `0x7C` gelten nach der Kontrolle am Rundenende (je zwei Anfragen, `GS_DDMissionState_C`
-und `WP_Round_Stats`) auch auf `26669225`. Ein verwaister Eintrag erscheint in `pause_state.py` mit dem Namen des Objekts, das den
+Ein verwaister Eintrag erscheint in `pause_state.py` mit dem Namen des Objekts, das den
 Platz im Objekt-Array inzwischen belegt (gesehen: eine `Function`, ein `BorderSlot`).
 
 ## Phasenbezogene Boss-Leiste (`opt-boss-phasenleiste`)
 
-Build `26786272`, per Reflexion und Disassembly im laufenden Spiel gelesen (21.11.2026). Die Mod löst die reflektierten Felder zur
+Per Reflexion und Disassembly im laufenden Spiel gelesen. Die Mod löst die reflektierten Felder zur
 Laufzeit auf; fest sind nur die mit „fest“ markierten Stellen.
 
 | Stelle | Wert |
@@ -958,7 +881,7 @@ Laufzeit auf; fest sind nur die mit „fest“ markierten Stellen.
 
 ## Boss-Leiste aller Bosse (`opt-endboss-leiste`)
 
-Per Reflexion im laufenden Spiel gelesen, auf beiden Builds (`26495302`, `26669225`) gleich. Die Mod nutzt davon nur die bisherigen Felder
+Per Reflexion im laufenden Spiel gelesen. Die Mod nutzt davon nur die bisherigen Felder
 aus `gegner-alle` (oben); der Rest ist Befund für `tools/spike/boss_hp.py` und spätere Arbeit an der Phasenanzeige.
 
 | Stelle | Wert |
@@ -966,11 +889,10 @@ aus `gegner-alle` (oben); der Rest ist Befund für `tools/spike/boss_hp.py` und 
 | `UDDObjective` | `OnProgressChanged` `0x28`, `TargetValue` `0x68`, `CurrentValue` `0x70` (int64), `CachedWorld` `0x78` |
 | `UDDBossObjective` | `TrackedBosses` `0xA0`, `WeakBossComponent` `0xB0`, `PhaseMarkers` `0xB8` (`TArray<float>`, Anteil am Maximum), `bUseAlternateBar` `0xC8`, `MaxHealth` `0xD0`; UFunction `OnPhaseChanged(LastPhase, NewPhase)` |
 | `UDDObjectiveSubsystem` | `CurrentObjective` `0x60`, `ObjectiveInstances` `0x68`, `ObjectiveTypeToInstanceMap` `0x78` |
-| `UBlockadeEventComponent` (`26786272`, per Reflexion) | `ObjectiveClass` `0xC8`, `ObjectiveSubsystem` `0x100`, `ObjectiveInstance` `0x108` (nur beim Host gesetzt), `CachedSpawner` `0x128`; `UDDObjectiveWidget.CurrentObjective` `0x380` |
+| `UBlockadeEventComponent` (per Reflexion) | `ObjectiveClass` `0xC8`, `ObjectiveSubsystem` `0x100`, `ObjectiveInstance` `0x108` (nur beim Host gesetzt), `CachedSpawner` `0x128`; `UDDObjectiveWidget.CurrentObjective` `0x380` |
 | `UBossComponent` | `OnNextPhase` `0xC0`, `HealthCeilValue` `0xE0`, `EnemyBase` `0x118`, `BossAIController` `0x180` (nur Host), `PhasePercentages` `0x220` (`TArray<float>`) |
 | `UDDEnemyAttributeSet` | `Phase` `0x40` (`FGameplayAttributeData`, Wert bei `+0xC`) |
 | Phasenmarken je Boss | SpikeBoss 0,5; Ballerina 0,5; Frankenstein 0,65; BlobBall 0,7; HQ-Endboss 0,8 und 0,4 |
-| `CreateAndStartObjective` (Thunk) | `26669225`: `0x56BAB70`, ruft `0x58DED20`, das ruft `0x163B300` mit einem `FStaticConstructObjectParameters`-artigen Block (Klasse bei `+0x0`, Outer bei `+0x8`); dort liest `+0x163B33F` `[Klasse+0xD8]`. **[Vermutung]** `StaticConstructObject_Internal` und `ClassFlags`, ohne Symbole nicht belegt |
 
 ## Spielerliste des Sensenmanns (`opt-host-absturz-trennung`)
 
@@ -1017,12 +939,16 @@ Referenz-Build; die Adressen stehen direkt hier und in `src/Game/ClientPatches.c
 | `UReaperComponent` | Reaper (`AEnemyBase`), ReaperASC, Players, GameMode, PlayerCameraWorldSubsystem | `0x168`, `0x170`, `0x178`, `0x188`, `0x190` |
 | `ADDMissionGameMode` | OnNewPlayerSpawned, OnPlayerDespawned (Delegatlisten) | `0x340`, `0x350` |
 | `AReaperSpawner` | SpawnAfterMinutes (Float, 12), ReaperEnemyType, PlayerLocations | `0x4A8`, `0x4F8`, `0x518` |
-| `AReaperSpawner` | ShouldSpawnReaper, WasReaperSpawned (aus den Exec-Funktionen `0x5795DB0`, `0x579C4A0`) | `0x528`, `0x529`; `0x529` in `Offsets.h` (`AReaperSpawner::WasReaperSpawned`), nicht reflektiert |
+| `AReaperSpawner` | ShouldSpawnReaper, WasReaperSpawned (aus den Exec-Funktionen –, –) | `0x528`, `0x529`; `0x529` in `Offsets.h` (`AReaperSpawner::WasReaperSpawned`), nicht reflektiert |
 | `AReaperSpawner` | OnReaperSpawned, ReaperSpawnedSpeech, ReaperSpawnedSoundEvent (reflektiert, die Mod liest sie über `Reflection`) | `0x498`, `0x4F0`, `0x500` |
 | `WBP_Stopwatch_C` | IsReaperActive (nur Lesewerkzeug `tools/spike/reaper_state.py`) | `0x484` |
 | `UEventMapSetupGenerator` | DisableReaperSpawning | `0x29` |
-| Dieselbe Aufrufkette je Build (Absturz-Stack, `boss-karte-absturz`) | `26495302`: `+163b33f`, `+58de4b1`, `+56ba4bb`; `26669225`: `+163b33f`, `+58deda1`, `+56bac4b`; `26786272` (21.11.2026): `+163b33f`, `+58e0221`, `+56bad7b`. Darüber auf `26495302` und `26786272` `+1527c28`, `+160c55b` und die Rahmen der Mod (für `26669225` sind nur die ersten drei notiert) |
+| Dieselbe Aufrufkette (Absturz-Stack, `boss-karte-absturz`) | `+163b33f`, `+58e0221`, `+56bad7b`, darüber `+1527c28`, `+160c55b` und die Rahmen der Mod |
 | Outer und Flags (`26786272`, gemessen) | `DDObjectiveSubsystem` einmal, Outer `GI_DDMissionGameInstance_C`; jedes `DD_BaseBossObjective_C` hat das Subsystem als Outer und bleibt über Reisen liegen; `WI_ObjectiveDisplay_C` der laufenden Welt hat Outer `WidgetTree` < `WP_UI_C` < GameInstance, `ObjectiveManager` `0x378` gesetzt; die Vorlage im `WidgetTree` der Klasse `WP_UI_C` (Flags `0x280008`) hat keinen Manager |
+
+## Boss-Komponente (`reise-absturz-endplay`)
+
+`UDDBossAttackComponent`: BeginPlay `0x5870B90` meldet `DD.ToggleBossAttackWeightLogging` an (`+0x318`), außer `jne` bei `0x5870C03` springt; EndPlay `0x5878930`.
 
 ## HUD-Porträt (`opt-portraet`)
 
@@ -1041,7 +967,7 @@ Build `26786272`, SDK und Speicherlesen. Lesewerkzeug `tools/spike/portraits.py`
 
 ## Routenkarte (`opt-routenkarte`)
 
-Reflexion und Disassembly am 26.11.2026, [Fallakte](faelle/opt-routenkarte.md). Die Mod löst die Felder per Reflexion auf.
+Reflexion und Disassembly, [Fallakte](faelle/opt-routenkarte.md). Die Mod löst die Felder per Reflexion auf.
 
 | Stelle | RVA oder Offset | Hinweis |
 |---|---|---|

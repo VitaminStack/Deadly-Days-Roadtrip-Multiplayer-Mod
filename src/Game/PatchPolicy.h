@@ -18,6 +18,13 @@ constexpr bool ItemLootMayGrant(uint8_t ActorRole, NetRole WorldRole)
     return ActorRole == 3 && WorldRole != NetRole::Client;
 }
 
+// opt-itemsack-flug: Den Ausstoß-Bogen eines Itemsacks bewegt nur der Host, der Sack repliziert nativ ohne Bewegung. Der Host
+// schaltet darum je eigenem Sack beim Spawn die native Bewegungsreplikation ein; der Client zeigt dann Flug und Landeort des Hosts.
+constexpr bool ItemLootFlightReplicates(NetRole WorldRole, uint8_t ActorRole, bool ReplicatesMovement)
+{
+    return WorldRole == NetRole::Host && ActorRole == 3 && !ReplicatesMovement;
+}
+
 // opt-schrott-anzeige: Schrott aus einem Haufen bucht nur, wer das Konto führt. Beim Client kommt der Stand vom Host (0x309).
 constexpr bool ScrapLootMayCredit(NetRole WorldRole)
 {
@@ -598,6 +605,14 @@ constexpr bool HostHoldsRoundEndConfirm(uint64_t End, uint64_t Done, bool Remote
 constexpr bool WeaponShotFxMayRun(bool FieldKnown, uintptr_t MuzzlePosition)
 {
     return !FieldKnown || MuzzlePosition != 0;
+}
+
+// beitritt-absturz-0x150: UPaperZDTo3DAnimationComponent sucht seine Anim-Instanz (Cache +0x170) über PaperZDAnimationComponent
+// (+0x168) ohne Prüfung. Das Feld setzt erst BeginPlay der Komponente; ruft ein Blueprint vorher SetDefaultPlayRate, liest das
+// Spiel 0x150. Ohne Komponente bleibt der Cache leer, wie wenn die Anim-Instanz fehlt; beide Aufrufer prüfen das. Nur Darstellung.
+constexpr bool PaperZdAnimInstanceLookupMayRun(bool FieldKnown, uintptr_t AnimationComponent)
+{
+    return !FieldKnown || AnimationComponent != 0;
 }
 
 // Client: Sein Bestätigen wartet nur, wenn der Host gerade dasselbe Rundenende meldet. Ohne frischen Stand des Hosts läuft

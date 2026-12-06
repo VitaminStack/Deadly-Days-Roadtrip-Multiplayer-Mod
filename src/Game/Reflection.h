@@ -49,6 +49,9 @@ std::optional<Field> FindField(uintptr_t Struct, const FieldSpec& Spec, NameRead
 // UFunction mit dem Namen in Struct oder einer Oberklasse, 0 wenn nicht gefunden.
 uintptr_t FindFunction(uintptr_t Struct, std::string_view Name, NameReader Names);
 
+// Benannte Klasse in der Kette des konkreten Objekts, ohne Suche im globalen Objekt-Array.
+uintptr_t ClassInChain(uintptr_t Object, std::string_view Name);
+
 // Text zu FieldError für Logmeldungen.
 const char* ToString(FieldError Error);
 
@@ -60,6 +63,9 @@ std::string DefaultNames(int32_t ComparisonIndex, int32_t Number);
 // Fehlt die Klasse noch, wird beim nächsten Aufruf neu gesucht. Fehlt das Feld oder passt es nicht, bleibt das Ergebnis
 // leer, mit einer einzigen Logmeldung. Der Aufrufer schaltet dann nur seinen eigenen Adapter ab.
 std::optional<Field> Property(const FieldSpec& Spec);
+
+// Exakter Treffer in den expliziten Gameplay-Tags einer AbilitySystemComponent; nullopt bei unlesbarer Liste.
+std::optional<bool> HasExplicitGameplayTag(uintptr_t Component, std::string_view Tag);
 
 // UFunction Name in Class (Paket wie bei FieldSpec), gecacht. 0, wenn sie fehlt; dann eine Logmeldung.
 uintptr_t Function(std::string_view Package, std::string_view Class, std::string_view Name);

@@ -1,6 +1,6 @@
 # Netzwerk, Lobby und Verbindung
 
-Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](../archive/GAME_ANALYSIS.md), Abschnitte unten unter „Historie“.
+Gilt für Build `26786272`.
 
 ## Überblick
 
@@ -24,7 +24,7 @@ Gegner ruckelten, neue Gegner erschienen bis 7,8 s später (`opt-gegner-spawnver
   Log nennt die zugestandene Rate („Steam-Senderate“, aus `m_nSendRateBytesPerSecond`).
 - Auch der Test auf einem PC läuft über Steam Networking Sockets an 127.0.0.1; beide Grenzen gelten dort.
 
-Messung auf einem PC (30.11.2026, Bedrohungsstufe 60, 360 bis 500 Gegner, Figur bewegt, je 20 s ohne Pause):
+Messung auf einem PC (Bedrohungsstufe 60, 360 bis 500 Gegner, Figur bewegt, je 20 s ohne Pause):
 
 | Rate B/s | gesendet | Host-FPS | Anteil der Ortsänderungen beim Client | Spawnverzug höchstens |
 |---|---|---|---|---|
@@ -53,6 +53,16 @@ Sie steht in `ObjectLookup` im GUID-Cache des NetDrivers, Layout in [OFFSETS](..
 - Nur lesend von außen: `py tools/spike/guidcache.py <pid>` zeigt Einträge und Slots.
 - Gemessen im Lasttest auf einem PC (02.12.2026, Host bis 82 278 Slots): ein Durchlauf im Mittel 0,06 ms unter 10 000 Slots und 0,64 ms bei 80 000, rund vier Durchläufe je Sekunde; bis zu 1800 Abfragen in 10 s ohne eigenen Durchlauf. Einzelne Durchläufe dauerten bis 24 ms, wenn der Cache gerade gewachsen war.
 
+## Transport und Sitzung
+
+- Das Spiel hat keinen Steam-NetDriver und nutzt den `IpNetDriver`. Ein eigener Tunnel leitet jedes UDP-Paket unverändert über Steam P2P weiter, unzuverlässig und ohne Nagle; die Zuverlässigkeit übernimmt die Engine. Weg des Clients: UDP `127.0.0.1:7778` → Tunnel → Steam → Tunnel → UDP `127.0.0.1:7777` beim Host, der je Client einen eigenen UDP-Socket öffnet. Auf einem PC mit einem Konto läuft der Client über `127.0.0.1:7790`, weil Steam P2P zum eigenen Konto ablehnt (`src/Net/Transport.h`).
+- Die erste Nachricht beider Seiten ist `Hello` mit Protokollversion, Spiel-Build, `ModVersion` und Rolle. Weichen die Werte ab oder haben beide dieselbe Rolle, lehnt die Gegenseite ab; Log und Overlay nennen Grund und beide Versionen (`src/Net/Protocol.h`).
+- Beitreten geht per Steam-Einladung oder Freundesliste (`GameLobbyJoinRequested`, eine laufende Sitzung endet zuerst), bei geschlossenem Spiel über `+connect_lobby <id>` (Beitritt, sobald die erste Welt geladen ist) oder per Lobby-ID im Overlay (`src/Net/SteamLobbyApi.cpp`, `src/Mod/Lobby.cpp`).
+- Der Host schließt seine Lobby selbst, wenn sein Spiel keinen Server mehr anbietet: 2 s im Hauptmenü (`HostGameLost`) oder binnen 60 s nach dem Erstellen kein Listen-Server (`HostListen`). Der Tunnel sendet dann Grund 1001 (`HostLeft`); der Client meldet „Der Host hat die Sitzung verlassen“, trennt mit `disconnect` und landet im Hauptmenü. Ein Beitritt zur geschlossenen Lobby endet mit einer Meldung (`src/Net/Session.h`, `src/Net/SteamSockets.h`).
+- Der Tunnel loggt keine SteamIDs und keine IP-Adressen, Routen und Steam-Meldungen laufen durch `MaskAddresses`. `Stats` liefert Zustand, Clients, Ping, Qualität, Pakete und Route (`Relay fra` oder `ohne Relay`). Endet die Verbindung, meldet der Client `Failed` mit Grund und verlässt die Lobby (`src/Net/Transport.cpp`).
+- Fällt der Client ohne Abmeldung weg, bliebe seine Figur in der `Players`-Liste jedes `UReaperComponent` und der Zeitgeber des Sensenmanns läse beim Host einen Nullzeiger. Darum nimmt der Host im selben Tick, in dem die Remote-Figur abgebaut ist, alle null- oder abgebauten Einträge heraus (`TickReaperPlayers`, `RemoveDeadPlayers`). Grenze: Läuft die Garbage Collection im selben Frame vor dem Tick der Mod, kommt der Schutz zu spät.
+- Jeder Patch-Tick misst seine Dauer mit `GameThread::SlowScope`, ab 8 ms steht „Takt: <Name> hielt den Frame <ms> ms auf“ im Log. Abgleiche im Sekundentakt lesen die Actor-Liste des Levels (`Objects::ForEachLevelActor`) statt des ganzen Objekt-Arrays; `Memory::CachedRva` merkt sich die Adressen von `GObjects` und `GNames`, `IsA` sein Ergebnis je Klasse.
+
 ## Code
 
 | Datei | Aufgabe | Test |
@@ -72,19 +82,3 @@ Mehr zum Aufbau: [src/Net/README.md](../../src/Net/README.md).
 
 - [lobby-rauswurf](../faelle/lobby-rauswurf.md): Host trennt einen gesunden Client wegen „nicht mehr in der Lobby“. Fix und Logzeilen sind drin, die Ursache belegt erst der nächste Live-Test auf zwei PCs (Vermutung: Steam nimmt den Client aus der Lobby oder liefert dem Host keine gültige Liste).
 - [trennen-weltleck](../faelle/trennen-weltleck.md): Client-Absturz beim Verlassen einer Mission; der Besitzer der Referenz auf die alte Welt ist offen.
-
-## Historie
-
-Wortgleiche Befunde, nur zum Nachschlagen, nicht als Ist-Zustand lesen:
-
-- [Netzwerk](../archive/GAME_ANALYSIS.md#netzwerk)
-- [Technische Andockpunkte: neue statische Prüfung](../archive/GAME_ANALYSIS.md#technische-andockpunkte-neue-statische-prüfung)
-- [Vorhandene Netzwerkbefunde](../archive/GAME_ANALYSIS.md#vorhandene-netzwerkbefunde)
-- [Konfiguration](../archive/GAME_ANALYSIS.md#konfiguration)
-- [Verbindungstest](../archive/GAME_ANALYSIS.md#verbindungstest)
-- [Replikation zur Laufzeit](../archive/GAME_ANALYSIS.md#replikation-zur-laufzeit)
-- [Ergaenzung: SDK-Schnittstellen fuer eigenen Sync](../archive/GAME_ANALYSIS.md#ergaenzung-sdk-schnittstellen-fuer-eigenen-sync)
-- [Trennen ins Hauptmenü (`trennen`)](../archive/GAME_ANALYSIS.md#trennen-ins-hauptmenü-trennen)
-- [Host-Absturz nach hartem Wegfall des Clients (`opt-host-absturz-trennung`)](../archive/GAME_ANALYSIS.md#host-absturz-nach-hartem-wegfall-des-clients-opt-host-absturz-trennung)
-- [Steam-Lobby über das Internet (`lobby-live`)](../archive/GAME_ANALYSIS.md#steam-lobby-über-das-internet-lobby-live)
-- [Sekündlicher Ruckler beim Host (`host-lagspike`)](../archive/GAME_ANALYSIS.md#sekündlicher-ruckler-beim-host-host-lagspike)

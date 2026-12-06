@@ -53,6 +53,8 @@ constexpr uintptr_t ReaperGameModeStore = 0x5872149;
 constexpr uintptr_t ReaperBindContinue = 0x5872150;
 constexpr uintptr_t ReaperBindSkip = 0x587219B;
 constexpr uintptr_t ReaperSpawn = 0x58C9E20; // AReaperSpawner: Sensenmann erzeugen (Ablauf des Zeitgebers)
+// UDDBossAttackComponent::BeginPlay: meldet den Debug-Befehl DD.ToggleBossAttackWeightLogging an, wenn +318h leer ist (jne).
+constexpr uintptr_t BossAttackCommandBranch = 0x5870C03;
 constexpr uintptr_t NightThreatTick = 0x5932890; // UNightModeComponent: Gefahr der Nacht erhöhen (Zeitgeber, Abstand NightThreatIncreaseInterval)
 constexpr uint32_t RfBeginDestroyed = 0x8000, RfFinishDestroyed = 0x10000; // EObjectFlags
 
@@ -583,6 +585,22 @@ bool ApplyReaperSpawn(Code::Writer&)
                                 reinterpret_cast<void**>(&OriginalReaperSpawn));
 }
 
+bool CheckBossAttackCommand()
+{
+    return Code::Expect(At(BossAttackCommandBranch), {0x0F, 0x85, 0xF4, 0x00, 0x00, 0x00, 0x48, 0x8B, 0x1D},
+                        "in BossAttackComponent.BeginPlay, Debug-Befehl anmelden");
+}
+
+// reise-absturz-endplay: Jede Boss-Komponente meldet denselben Konsolenbefehl an und merkt ihn in +318h. Der Konsolen-Manager
+// ersetzt dabei den Befehl der älteren Komponente und gibt ihn frei; deren EndPlay meldet den freien Zeiger ab und stürzt ab,
+// sobald der Speicher neu belegt ist. Ohne Anmeldung bleibt +318h leer, EndPlay prüft das selbst. Der Befehl dient nur der
+// Diagnose der Angriffsgewichte.
+bool ApplyBossAttackCommand(Code::Writer&)
+{
+    const uint8_t Jump[] = {0x90, 0xE9}; // nop; jmp mit derselben rel32, endet an derselben Stelle wie jne
+    return Code::WriteCode(At(BossAttackCommandBranch), Jump, sizeof(Jump));
+}
+
 bool CheckNightThreat()
 {
     return Code::Expect(At(NightThreatTick), {0x4C, 0x8B, 0xDC, 0x49, 0x89, 0x5B, 0x20, 0x57, 0x48, 0x83, 0xEC, 0x30}, "NightModeComponent, Gefahr-Takt") &&
@@ -599,6 +617,7 @@ bool ApplyNightThreat(Code::Writer&)
 constexpr uintptr_t ReaperSites[] = {ReaperGameModeStore, ReaperBindContinue, ReaperBindSkip};
 constexpr uintptr_t ReaperSpawnSites[] = {ReaperSpawn};
 constexpr uintptr_t NightThreatSites[] = {NightThreatTick};
+constexpr uintptr_t BossAttackCommandSites[] = {BossAttackCommandBranch};
 constexpr uintptr_t ClientRefreshSites[] = {ClientRefreshCallSite, ClientRefreshFunction};
 constexpr uintptr_t AttributeTickSites[] = {AttributeLookupFunction, AttributeLookupCallSite, AttributeTickExit};
 constexpr uintptr_t AttributeLookupSites[] = {AttributeLookupFunction};
@@ -633,6 +652,7 @@ const Patch List[] = {
     {"Sensenmann ohne GameMode", &CheckReaper, &ApplyReaper, ReaperSites},
     {"Sensenmann erzeugt nur der Host", &CheckReaperSpawn, &ApplyReaperSpawn, ReaperSpawnSites},
     {"Gefahr der Nacht bucht nur der Host", &CheckNightThreat, &ApplyNightThreat, NightThreatSites},
+    {"Boss-Komponente ohne Debug-Befehl", &CheckBossAttackCommand, &ApplyBossAttackCommand, BossAttackCommandSites},
 };
 }
 

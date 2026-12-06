@@ -59,12 +59,14 @@
 {0x0583C03C, 0, "48 8B 07 48 8D 54 24 60 48 8B CF FF 90 D8 06 00 00", 0, "ComponentControllerRead"}, // ClientPatches.cpp
 {0x0583C1B0, 0, "48 8B 9C 24 B8 00 00 00 48 81 C4 90 00 00 00 5F 5E 5D C3 CC CC CC CC CC CC CC CC CC CC CC CC CC 48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B F1", 0, "ComponentControllerExit"}, // ClientPatches.cpp
 {0x05841F40, 0, "48 89 5C 24 10 48 89 74 24 18 55 57 41 54 41 56 41 57 48 8D 6C 24 C9 48 81 EC B0 00 00 00 48 8B 05 ?? ?? ?? ?? 48 33 C4 48 89 45 27 4C 8B FA 48 8B D9 45 33 E4 4C 39 A1 18 01 00 00", 0, "ApplyDefinition"}, // CharacterPatches.cpp
+{0x05845380, 0, "40 57 48 83 EC 20 48 83 B9 70 01 00 00 00", 0, "ResolveAnimInstance"}, // WalkAnimationPatches.cpp
 {0x0584763C, 0, "E8 ?? ?? ?? ?? 48 98 48 0F AF C3 48 8B 5C 24 30", 0, "XpRequired"}, // CoopScalingPatches.cpp
 {0x058495A0, 0, "40 53 48 83 EC 40 80 B9 C0 00 00 00 00", 0, "ProviderGetVelocity"}, // WalkAnimationPatches.cpp
 {0x0584AFB9, 0, "E8 ?? ?? ?? ?? 48 63 D0 48 8D 8F E0 00 00 00", 0, "XpSubtract"}, // CoopScalingPatches.cpp
 {0x0584F082, 0, "48 8B C8 48 8B 00 FF 90 30 03 00 00 8B E8", 0, "RunEndLocalPlayerSite"}, // PlayerPatches.cpp
 {0x0584F090, 0, "48 8B BE E8 00 00 00 8B D5 48 8B CF", 0, "RunEndContinue"}, // PlayerPatches.cpp
 {0x0585BFF0, 0, "40 53 48 83 EC 60 48 8B D9 E8 ?? ?? ?? ?? 48 8B 83 D8 00 00 00 45 33 C9", 0, "CameraFollowTick"}, // PlayerPatches.cpp
+{0x05870C03, 0, "0F 85 ?? ?? ?? ?? 48 8B 1D ?? ?? ?? ?? 48 85 DB 75 ?? E8 ?? ?? ?? ?? 48 8B 1D ?? ?? ?? ?? 48 8B 03 48 8B A8 C8 00 00 00 4C 89 74 24 30 44 89 74 24 38 C7 44 24 70 01 00 00 00 48 8D 44 24 30", 0, "BossAttackCommandBranch"}, // ClientPatches.cpp
 {0x05872149, 0, "48 89 9F 88 01 00 00 48 8D 15 ?? ?? ?? ?? 48 8D 4D 40", 0, "ReaperGameModeStore"}, // ClientPatches.cpp
 {0x05872150, 0, "48 8D 15 ?? ?? ?? ?? 48 8D 4D 40 E8 ?? ?? ?? ?? 48 8D 8B 40 03 00 00", 0, "ReaperBindContinue"}, // ClientPatches.cpp
 {0x0587219B, 0, "48 8B 87 B0 00 00 00 48 85 C0 75 ?? 48 8B CF E8 ?? ?? ?? ?? 48 8B C8 E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 48 89 4D F0 44 89 65 F8 0F 28 45 F0 66 0F 7F 45 F0", 0, "ReaperBindSkip"}, // ClientPatches.cpp
