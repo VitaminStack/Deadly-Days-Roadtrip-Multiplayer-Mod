@@ -23,5 +23,6 @@ struct SharedProgress
 // Ausschliesslich auf dem Game Thread. Keine XP-/Reward-/Save-Mutation.
 std::optional<ProgressContext> ReadProgressContext();
 std::optional<SharedProgress> ReadSharedProgress();
+void TickProgressWidgetScan();
 unsigned ShowSharedProgress(const SharedProgress& Value);
 }

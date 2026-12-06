@@ -1,5 +1,7 @@
 #include "Game/Objects.h"
 
+#include <array>
+#include <cstddef>
 #include <cstring>
 #include <functional>
 #include <optional>
@@ -9,10 +11,15 @@
 #include "Game/Memory.h"
 #include "Game/Offsets.h"
 #include "Game/PatchPolicy.h"
+#include "Game/Reflection.h"
 
 namespace Game::Objects
 {
-uintptr_t LoadAsset(std::string_view Path)
+namespace
+{
+using AssetReference = std::array<uint8_t, 0x28>;
+
+AssetReference MakeReference(std::string_view Path, uintptr_t Library, uintptr_t MakePath, uintptr_t ToReference)
 {
     struct FString
     {
@@ -20,12 +27,6 @@ uintptr_t LoadAsset(std::string_view Path)
         int32_t Num;
         int32_t Max;
     };
-    const uintptr_t Library = FindNamed("Default__KismetSystemLibrary");
-    const uintptr_t MakePath = FindObject("MakeSoftObjectPath", "KismetSystemLibrary");
-    const uintptr_t ToReference = FindObject("Conv_SoftObjPathToSoftObjRef", "KismetSystemLibrary");
-    const uintptr_t Load = FindObject("LoadAsset_Blocking", "KismetSystemLibrary");
-    if (!Library || !MakePath || !ToReference || !Load)
-        return 0;
     const std::wstring Wide(Path.begin(), Path.end());
     const int32_t Size = static_cast<int32_t>(Wide.size() + 1);
     struct
@@ -37,18 +38,64 @@ uintptr_t LoadAsset(std::string_view Path)
     struct
     {
         uint8_t SoftObjectPath[0x20];
-        uint8_t ReturnValue[0x28];
+        AssetReference ReturnValue;
     } ReferenceParams{};
     memcpy(ReferenceParams.SoftObjectPath, MakeParams.ReturnValue, sizeof(MakeParams.ReturnValue));
     ProcessEvent(Library, ToReference, &ReferenceParams);
+    return ReferenceParams.ReturnValue;
+}
+}
+
+uintptr_t LoadAsset(std::string_view Path)
+{
+    const uintptr_t Library = FindNamed("Default__KismetSystemLibrary");
+    const uintptr_t MakePath = FindObject("MakeSoftObjectPath", "KismetSystemLibrary");
+    const uintptr_t ToReference = FindObject("Conv_SoftObjPathToSoftObjRef", "KismetSystemLibrary");
+    const uintptr_t Load = FindObject("LoadAsset_Blocking", "KismetSystemLibrary");
+    if (!Library || !MakePath || !ToReference || !Load)
+        return 0;
     struct
     {
-        uint8_t Asset[0x28];
+        AssetReference Asset;
         uintptr_t ReturnValue;
-    } LoadParams{};
-    memcpy(LoadParams.Asset, ReferenceParams.ReturnValue, sizeof(ReferenceParams.ReturnValue));
+    } LoadParams{MakeReference(Path, Library, MakePath, ToReference), 0};
     ProcessEvent(Library, Load, &LoadParams);
     return LoadParams.ReturnValue;
+}
+
+bool RequestAsset(std::string_view Path, uintptr_t Library, uintptr_t World)
+{
+    const auto Class = Library ? Memory::ReadPointer(Library + Offsets::UObject::Class) : std::nullopt;
+    if (!Class || !World)
+        return false;
+    const uintptr_t MakePath = Reflection::FindFunction(*Class, "MakeSoftObjectPath", Reflection::DefaultNames);
+    const uintptr_t ToReference = Reflection::FindFunction(*Class, "Conv_SoftObjPathToSoftObjRef", Reflection::DefaultNames);
+    const uintptr_t Load = Reflection::FindFunction(*Class, "LoadAsset", Reflection::DefaultNames);
+    if (!MakePath || !ToReference || !Load)
+        return false;
+
+    // LoadAsset (26786272): Leeres Delegate und Linkage -1 unterdrücken den Blueprint-Rückruf.
+    // Die Anfrage gehört zur aktuellen Welt; der Aufrufer wartet auf das Asset im Objekt-Array.
+    struct Params
+    {
+        uintptr_t WorldContext;
+        AssetReference Asset;
+        std::array<uint8_t, 0x10> OnLoaded;
+        int32_t Linkage;
+        uint32_t Id;
+        uint64_t ExecutionFunction;
+        uintptr_t CallbackTarget;
+    };
+    const auto Asset = Reflection::FindField(Load, {{}, {}, "Asset", "SoftObjectProperty", 0x28}, Reflection::DefaultNames);
+    const auto Delegate = Reflection::FindField(Load, {{}, {}, "OnLoaded", "DelegateProperty", 0x10}, Reflection::DefaultNames);
+    const auto Latent = Reflection::FindField(Load, {{}, {}, "LatentInfo", "StructProperty", 0x18}, Reflection::DefaultNames);
+    if (!Asset || Asset->Offset != offsetof(Params, Asset) || !Delegate || Delegate->Offset != offsetof(Params, OnLoaded) ||
+        !Latent || Latent->Offset != offsetof(Params, Linkage))
+        return false;
+    static uint32_t NextId = 0x44444300;
+    Params LoadParams{World, MakeReference(Path, Library, MakePath, ToReference), {}, -1, ++NextId, 0, World};
+    ProcessEvent(Library, Load, &LoadParams);
+    return true;
 }
 
 uintptr_t At(int32_t Index)
