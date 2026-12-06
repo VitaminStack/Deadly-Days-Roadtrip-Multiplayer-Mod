@@ -40,7 +40,7 @@ DEFAULT_LIMIT = 60_000
 # setzt ihre Datei auf die neue Groesse (auf 1000 aufgerundet) oder entfernt den Eintrag.
 LIMITS = {
     'CLAUDE.md': 4_000,
-    'docs/OFFSETS.md': 99_000,
+    'docs/OFFSETS.md': 94_000,
     'docs/PROZESS.md': 6_000,  # Ablauf jeder Aufgabe, wird in jeder Sitzung gelesen
     'src/Game/README.md': 81_000,
 }

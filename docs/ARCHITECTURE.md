@@ -54,9 +54,9 @@ Imports. Der kleine Proxy-/ProcessEvent-End-to-End-Test auf Host und Client
 ist erfolgt. Das inzwischen separat entwickelte [Loader-Grundgerüst](../src/Loader/README.md)
 ist nicht Gegenstand dieses Spike-Nachweises.
 
-### Technische Andockpunkte (Build 26187885)
+### Technische Andockpunkte
 
-Stand 02.11.2026, Aufgabe `andockpunkte`. Reproduzierbarer Versuch:
+Aufgabe `andockpunkte`. Reproduzierbarer Versuch:
 [Proxy- und Signatur-Spike](../research/spikes/andockpunkte/README.md).
 
 **Laden:** Die Exe importiert `VERSION.dll` regulär (nicht nur verzögert):
@@ -170,7 +170,7 @@ Vorgeschlagene Regeln fuer die Umsetzung:
 Diese Regeln sind ein Entwurf. Der Referenzscan rekonstruiert keine Guards oder
 Reihenfolge und ersetzt keine Tests konkreter Events auf Host und Client.
 
-**Nachgetestet 03.11.2026:** Der begrenzte Kismet-Reader validiert nun fuer die
+**Nachgetestet:** Der begrenzte Kismet-Reader validiert nun fuer die
 Stichprobe 42 Funktionen samt statischen Sprunggrenzen und 25 Eventgraph-Einspruengen
 auf beiden Seiten. Gezielte Traces bestaetigen Kistenschaden → Host-Loot und
 Client-ShowEffect, Airdrop-Ankunft/Oeffnung ohne Client-Actor sowie Eigen-/Fremditem-
@@ -186,7 +186,7 @@ Testgrenzen im [Nachtrag](../research/spikes/blueprint-logik/README.md#nachtrag-
 
 ## Pausen und blockierende UI (Untersuchung `pausen`)
 
-Nachgetestet am 03.11.2026: Host-Pause erreicht die Client-Welt, Client-Pause
+Nachgetestet: Host-Pause erreicht die Client-Welt, Client-Pause
 stoppt den Host dagegen nicht. Inventar im Pausemenue erzeugt eine blockierende
 Kind-Sitzung, keinen nachgewiesenen eigenen Zeitrequest. Host-Fortsetzen kann den
 Client-Weltzustand trotz noch offener Client-Sitzung freigeben. Deshalb braucht

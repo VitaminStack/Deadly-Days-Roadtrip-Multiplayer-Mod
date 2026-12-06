@@ -1,7 +1,6 @@
 # Projektweiter Audit: lokal zuerst, minimal synchronisieren
 
-Nutzervorgabe und Quellcodeprüfung vom **05.11.2026**, Aufgabe `client-lokal-audit`,
-Basiscommit `066fdba`, unterstützter Spiel-Build `26187885`.
+Nutzervorgabe vom **05.11.2026** und Quellcodeprüfung, Aufgabe `client-lokal-audit`.
 
 ## Auftrag und Grenze
 
@@ -59,7 +58,7 @@ Vergleichen: Besitz, Verbrauch, Feldkoordinaten, Belegung und Itemeffekte; keine
 **Zuständig:** `airdrop-rucksack` und `inventar-lokal` (erledigt), Werkbank in `werkbank-client`.
 Kein neuer paralleler Inventar-Sync neben diesen Aufgaben.
 
-**Umgesetzt in `inventar-lokal` (06.11.2026, noch ohne Spieltest):** Server-RPCs des Inventars laufen bei offenem Panel lokal,
+**Umgesetzt in `inventar-lokal`:** Server-RPCs des Inventars laufen bei offenem Panel lokal,
 beim Bestätigen geht ein Edit mit dem Endzustand der geänderten Items, der Wahl und den neuen Feldern an den Host, der ihn ganz
 übernimmt oder ablehnt; der Client rollt bei Ablehnung zurück. `DropLocal`, `RememberPlacement` und `PlaceForClient` sind entfernt.
 Ablauf: [Inventar lokal bearbeiten](../src/Game/README.md#inventar-lokal-bearbeiten).
@@ -146,18 +145,18 @@ Bewegung/Pool/Kollision sind dafür noch kein nachgewiesen deterministischer Ver
 **Abnahme:** Wiederverwendung, Größe, erste Bewegung, einmalige Treffer-/Soundeffekte bei Latenz,
 unveränderte Treffer/HP. **Zuständig:** `kampf`, `vfx-sound`, `opt-client-visuell`, `opt-blut`.
 
-**Ergänzung 05.11.2026 (`kampf`):** Drei weitere lokale Wege, alle ohne neue Spielwirkung beim Client:
+**`kampf`:** Drei weitere lokale Wege, alle ohne neue Spielwirkung beim Client:
 
 - **Schadenszahlen und Treffereffekte aus `OnRep_Health`.** Der Client sieht jede HP-Änderung schon über
   `HealthBarPatches.cpp`. Aus der Differenz kann er Schadenszahl und Treffer-VFX aus seinem eigenen Pool zeigen,
   ohne eine Nachricht. Nie einen Damage-Actor nachspawnen. **Zuständig:** `opt-blut`, `vfx-sound`.
-  **Stand 11.11.2026 (`opt-schadenszahlen`):** Für normale Gegner trägt das nicht, ihre HP sind beim Client 0/0 und
+  **`opt-schadenszahlen`:** Für normale Gegner trägt das nicht, ihre HP sind beim Client 0/0 und
   `OnRep_Health` meldet keine Treffer. Die Schadenszahlen kommen darum über die kleine Nachricht `0xA00` mit Ziel und Betrag,
   angezeigt vom nativen Handler des Client-Controllers, siehe
   [Schadenszahlen beim Client](archive/GAME_ANALYSIS.md#schadenszahlen-beim-client-opt-schadenszahlen).
 - **Tote Gegner sofort ausblenden.** Beim Client bleiben sie rund 15 s als Objekte stehen. Bei HP 0 lokal
   verstecken und Kollision lösen, das Zerstören bleibt Sache der Replikation. **Zuständig:** `gegnertyp`, `opt-gegnerzahl`.
-  **Ergebnis `gegnertyp` (06.11.2026): nicht nötig.** Die stehenden Objekte haben schon `bActorIsBeingDestroyed`, sind aus
+  **Ergebnis `gegnertyp`: nicht nötig.** Die stehenden Objekte haben schon `bActorIsBeingDestroyed`, sind aus
   `Level->Actors` entfernt und unsichtbar; der Host behält seine genauso bis zur Garbage Collection. Gegner-HP repliziert beim
   Client gar nicht (dort 0/0), ein HP-0-Auslöser wäre also falsch. [Befund](archive/GAME_ANALYSIS.md#ein-gegnertyp-synchron-gegnertyp)
 - **Eigene Schüsse sofort anzeigen.** Eine rein kosmetische Vorhersage des eigenen Projektils beim Client, bis das
@@ -216,7 +215,7 @@ vergleichen und ausstehende Vorschau getrennt kennzeichnen. Kein legitimes Previ
 falsches Inventar werten; echte Feldabweichungen nicht durch pauschales Ausschließen verdecken.
 **Abnahme:** offene Vorschau ohne Fehlalarm, absichtlich falscher bestätigter Slot mit Alarm,
 Ablehnung/Travel/Disconnect. **Zuständig:** `opt-desync-pivot` und `werkbank-client`, mit vorhandener Diagnose.
-**Stand 21.11.2026:** Offene Vorschau ohne Fehlalarm über `opt-desync-bearbeitung`, Position und Drehung außerhalb des Rucksacks
+Offene Vorschau ohne Fehlalarm über `opt-desync-bearbeitung`, Position und Drehung außerhalb des Rucksacks
 nicht mehr im Messfeld über `opt-desync-pivot`, [Befunde](archive/GAME_ANALYSIS.md#desync-melder-in-offenen-bearbeitungen-opt-desync-bearbeitung).
 
 ## Keine unnötigen Umbauten
