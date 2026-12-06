@@ -13,6 +13,7 @@
 
 #include "Core/Log.h"
 #include "Game/BossBarPolicy.h"
+#include "Game/GameThread.h"
 #include "Game/Memory.h"
 #include "Game/ObjectSweepPolicy.h"
 #include "Game/Objects.h"
@@ -219,14 +220,8 @@ uintptr_t DefaultsOf(uintptr_t Class)
 
 uintptr_t WidgetFunction(uintptr_t Widget, std::string_view Name)
 {
-    auto Class = ClassOf(Widget);
-    for (int Depth = 0; Class && Depth < 64; ++Depth)
-    {
-        if (Memory::NameOf(Class) == "DDObjectiveWidget")
-            return Reflection::FindFunction(Class, Name, Reflection::DefaultNames);
-        Class = Memory::ReadPointer(Class + Offsets::UStruct::SuperStruct).value_or(0);
-    }
-    return 0;
+    const uintptr_t Class = Reflection::ClassInChain(Widget, "DDObjectiveWidget");
+    return Reflection::FindFunction(Class, Name, Reflection::DefaultNames);
 }
 
 uintptr_t LoadedAsset(const Scan& Found, std::string_view Path)
@@ -251,7 +246,13 @@ std::optional<uintptr_t> GetOrRequestAsset(const Scan& Found, const std::string&
     if (const auto Entry = Deadlines.find(Path); Entry != Deadlines.end())
         return Now < Entry->second ? std::nullopt : std::optional<uintptr_t>{0};
     const uintptr_t Library = DefaultsOf(LiveObject(Found.AssetLibrary));
-    const bool Requested = Objects::RequestAsset(Path, Library, World);
+    bool Requested = false;
+    {
+        const GameThread::SlowScope Watch("Boss-Asset-Anfrage");
+        Requested = Objects::RequestAsset(Path, Library, World);
+    }
+    if (Requested)
+        Core::Log::Info("Boss-Leiste: Asset angefordert ({})", Path);
     Deadlines.emplace(Path, Requested ? Now + 3000 : Now);
     return Requested ? std::nullopt : std::optional<uintptr_t>{0};
 }
@@ -721,12 +722,18 @@ void TickBossBar()
         Partial = {};
         Held.clear();
     }
-    ScanObjects(S.Ours, Fields, Step.Begin, Step.End, Partial, Held);
+    {
+        const GameThread::SlowScope Watch("Boss-Objektsuche");
+        ScanObjects(S.Ours, Fields, Step.Begin, Step.End, Partial, Held);
+    }
     if (!Step.Last)
         return;
     Scan Found = std::move(Partial);
     Partial = {};
-    DropDead(Found, Held, Fields);
+    {
+        const GameThread::SlowScope Watch("Boss-Trefferprüfung");
+        DropDead(Found, Held, Fields);
+    }
     Held.clear();
     // Ein fremdes Objective (etwa vom Spiel selbst angelegt) lassen wir in Ruhe.
     if (Found.Objective && Found.Objective != S.Ours)

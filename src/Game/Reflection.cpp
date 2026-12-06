@@ -102,6 +102,15 @@ uintptr_t FindFunction(uintptr_t Struct, std::string_view Name, NameReader Names
     return 0;
 }
 
+uintptr_t ClassInChain(uintptr_t Object, std::string_view Name)
+{
+    auto Class = Object ? Memory::ReadPointer(Object + Offsets::UObject::Class) : std::nullopt;
+    for (int Depth = 0; Class && Depth < 64; ++Depth, Class = Memory::ReadPointer(*Class + Offsets::UStruct::SuperStruct))
+        if (Memory::NameOf(*Class) == Name)
+            return *Class;
+    return 0;
+}
+
 const char* ToString(FieldError Error)
 {
     switch (Error)

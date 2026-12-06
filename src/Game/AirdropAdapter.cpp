@@ -142,7 +142,10 @@ bool Call(uintptr_t Object, const char* Owner, const char* Name, void* Params)
     static std::map<std::pair<std::string_view, std::string_view>, Objects::Ref> Functions;
     auto& Function = Functions[{Owner, Name}];
     if (!Objects::IsLive(Function))
-        Function = Objects::RefTo(Objects::FindObject(Name, Owner));
+    {
+        const uintptr_t Class = Reflection::ClassInChain(Object, Owner);
+        Function = Objects::RefTo(Reflection::FindFunction(Class, Name, Reflection::DefaultNames));
+    }
     if (!Objects::IsLive(Function))
         return false;
     Objects::ProcessEvent(Object, Function.Object, Params);
