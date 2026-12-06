@@ -61,7 +61,7 @@ Kein neuer paralleler Inventar-Sync neben diesen Aufgaben.
 **Umgesetzt in `inventar-lokal`:** Server-RPCs des Inventars laufen bei offenem Panel lokal,
 beim Bestätigen geht ein Edit mit dem Endzustand der geänderten Items, der Wahl und den neuen Feldern an den Host, der ihn ganz
 übernimmt oder ablehnt; der Client rollt bei Ablehnung zurück. `DropLocal`, `RememberPlacement` und `PlaceForClient` sind entfernt.
-Ablauf: [Inventar lokal bearbeiten](../src/Game/README.md#inventar-lokal-bearbeiten).
+Ablauf: [Inventar lokal bearbeiten](../src/Game/README-AUSWAHL.md#inventar-lokal-bearbeiten).
 
 ### 2. Pause, Rundenphasen und blockierende UI — P0/P1, fehlende Integration
 

@@ -2357,7 +2357,7 @@ Stand 06.11.2026, Build `26187885`, ein PC, Mod mit Spike über die Lobby, Godmo
 - **[Belegt] Im Lager keine sichtbare Replikation:** Nach der Übernahme eines Edits mit Aufwertungen kamen die neuen Items des Hosts beim
   Client weder im Lager noch auf der Routenkarte an, er behielt seine lokalen Ausgaben. Nach der Reise in den nächsten Tag standen die
   replizierten Objekte in der Reihenfolge des Hosts da, die lokalen waren weg. Passt zu `rundenende-client`. Ablauf in
-  [Werkbank und Aufwerten beim Client](../../src/Game/README.md#werkbank-und-aufwerten-beim-client).
+  [Werkbank und Aufwerten beim Client](../../src/Game/README-HANDEL.md#werkbank-und-aufwerten-beim-client).
 
 ### Rundenende: Befund und offene Phasenübertragung (`rundenende`)
 
@@ -2453,7 +2453,7 @@ Ausgewertet: Mod-Logs beider Seiten, Overlay-Verlauf, `crashes.py` beider Seiten
 - **[Belegt] Inventar kurz abweichend.** Der Desync-Melder meldete dreimal `ABWEICHUNG Inventar`, jeweils während einer Airdrop-Auswahl
   oder beim Umlegen im Lager, und war nach etwa 10 s wieder `OK`. Keine dauerhafte Abweichung wie am 06.11.
 - **[Gemeldet] Verkaufen und Reparieren im Lager gehen beim Client nicht**, beim Host schon. Items verschieben geht. Am Rundenende lassen
-  sich beim Client nicht reparierte Items nicht ausrüsten. Offen, ob das Spiel kaputte Items auch beim Host sperrt. Neue Aufgabe `lager-handel-client`. **Nachtrag (`lager-handel-client`):** Behoben, das Spiel sperrt kaputte Items auch beim Host; siehe [Verkaufen und Reparieren beim Client](../../src/Game/README.md#verkaufen-und-reparieren-beim-client).
+  sich beim Client nicht reparierte Items nicht ausrüsten. Offen, ob das Spiel kaputte Items auch beim Host sperrt. Neue Aufgabe `lager-handel-client`. **Nachtrag (`lager-handel-client`):** Behoben, das Spiel sperrt kaputte Items auch beim Host; siehe [Verkaufen und Reparieren beim Client](../../src/Game/README-HANDEL.md#verkaufen-und-reparieren-beim-client).
 - **[Belegt] Client im Lager hart beendet.** 11:43:41 Prozess des Clients beendet. Der Host erkannte den stummen Client um 11:43:50 und
   wartete; auch nach seinem eigenen Bestätigen (11:43:56) meldete er nicht „alle bereit“. Beim Verbindungsabbau (Timeout 11:43:58,
   Grund 4001) löste der Host die P2-Bindung und holte sein Bestätigen nach („Client nicht mehr im Lager“), reiste aber nicht ab: Laut

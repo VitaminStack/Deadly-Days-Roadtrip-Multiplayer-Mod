@@ -1,4 +1,4 @@
-// Lokale Inventarbearbeitung des Clients (inventar-lokal), siehe src/Game/README.md#inventar-lokal-bearbeiten.
+// Lokale Inventarbearbeitung des Clients (inventar-lokal), siehe src/Game/README-AUSWAHL.md#inventar-lokal-bearbeiten.
 //
 // Solange der Client sein Inventar-Panel bearbeitet, laufen dessen Inventar-RPCs (Ablegen, Feldbelegung, Rucksackausbau,
 // Pivot, Belohnungs- und Lagerflags) mit der nativen Implementierung lokal statt als Server-RPC. Beim Bestätigen wird

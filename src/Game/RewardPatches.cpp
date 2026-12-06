@@ -1,4 +1,4 @@
-// Airdrop-Auswahl für Host und Client ohne Koop-Modus, siehe src/Game/README.md#airdrop-auswahl.
+// Airdrop-Auswahl für Host und Client ohne Koop-Modus, siehe src/Game/README-AUSWAHL.md#airdrop-auswahl.
 //
 // Host: Die Kiste läuft wie im Solo-Spiel, öffnet sie der Remote-Spieler, bekommt die Figur des Hosts die Auswahl.
 // UInventoryComponent::SetRewardItems (0x59808C0) zeigt die Choices im nativen Panel; die Mod merkt sie sich als
