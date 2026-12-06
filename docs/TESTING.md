@@ -46,7 +46,7 @@ unter demselben Konto über 127.0.0.1 an, siehe [Zugriffskontrolle](../src/Net/R
 das Overlay der Mod und wird selbst Listen-Server in der MetaBase, der Client tritt ebenso mit der Lobby-ID bei (`Overlay.ps1`).
 Mit `-Clients 2` oder `-Clients 3` starten weitere Clients mit eigenem Testordner und Tunnel-Port (`-ddcoop_clientport`), siehe
 [Bis zu vier Spieler](MEHR_SPIELER.md#test-mit-mehreren-instanzen). `Run-Route.ps1` läuft auch mit diesen Sitzungen.
-Die Abstürze beim Beitritt ohne Spike (Host `0x5901CE8`, Client `0x56B16D9`, 04.11.2026) verhindert inzwischen die Mod selbst,
+Die früheren Abstürze beim Beitritt ohne Spike verhindert inzwischen die Mod selbst,
 siehe [Nur Mod, ohne Spike](#nur-mod-ohne-spike). Die Schalter `-ddcoop_lobby` und `-ddcoop_lobby_delay` der Mod gibt es weiter, das Skript braucht sie nicht.
 Auf zwei PCs: Host mit `-Role Host -Tunnel Lobby`, die Ausgabe nennt die Lobby-ID, Client mit `-Role Client -Tunnel Lobby -Peer <Lobby-ID>`.
 Die Lobby-ID gehört zu keinem Konto und verfällt mit der Lobby. Einladungen über Steam prüft man nur mit zwei Konten: Overlay
@@ -74,7 +74,7 @@ also nur `-Tunnel Lobby` und die MetaBase als Ziel, kein `-Godmode`, kein fester
 in der ersten Mission. Ein frischer Test-Spielstand fährt nach „So wird gespielt“ ohne Routenkarte direkt los, sonst sucht das Skript den
 Knoten für Tag 1 in der linken Spalte. `Send-SpikeCommand` bricht in so einer Sitzung mit einer klaren Meldung ab.
 
-Ohne `!finish` endet der Tag nur durch Spielen: im Host-Fenster den Tag zu Ende spielen, zum Bus, dann Rundenübersicht, Lager und Routenkarte. Am 24.11.2026 auf `26786272` (ein PC) lief das bis Tag 2 ohne Absturz, mit Rundenübersicht, Lager und Routenkarte beim Client, siehe [Spike](../src/Game/README.md#spike).
+Ohne `!finish` endet der Tag nur durch Spielen: im Host-Fenster den Tag zu Ende spielen, zum Bus, dann Rundenübersicht, Lager und Routenkarte. Auf einem PC läuft das bis Tag 2 ohne Absturz, mit Rundenübersicht, Lager und Routenkarte beim Client, siehe [Spike](../src/Game/README.md#spike).
 
 ### Mod-Overlay prüfen
 
@@ -109,7 +109,7 @@ Pro PC läuft nur eine Sitzung, Spielzeit ist der Engpass. Darum:
   und mindestens 130 s beobachten, der Absturz kam erst mit der nächsten Garbage Collection. Wer eine Prüfung zum zweiten Mal von
   Hand macht, schreibt dafür ein Skript.
 
-| Start (05.11.2026, ein PC) | Vorher | Jetzt |
+| Start (ein PC) | Vorher | Jetzt |
 |---|---|---|
 | `-Mod -Tunnel Lobby` bis MetaBase | 220 s (mit erstem Mod-Build) | 28 s |
 | `-Mod` bis MetaBase | 100 s | 42 s |
@@ -143,7 +143,7 @@ Sitzungen die Pipe statt `netstate.py`, Overlay-Fenster und Befehlsdatei und geb
 (Spiel startet noch), liest `Get-NetState` wie bisher den Speicher. Die Sync-Anzeige für `Test-Desync.ps1` gibt es nur im Fenster
 (`Get-OverlayState -Window`). Ohne Mod und beim Start über Steam (`-SteamLaunch`) bleiben die alten Wege.
 
-Gemessen am 07.11.2026, ein PC, Build 26495302: `Start-Session.ps1 -Mod -Tunnel Lobby -NoSpike` 27 s bis zur MetaBase mit beiden Spielern
+Gemessen auf einem PC: `Start-Session.ps1 -Mod -Tunnel Lobby -NoSpike` 27 s bis zur MetaBase mit beiden Spielern
 (vorher 28 s), `Restart-Instance.ps1` 16 s (vorher 20 s), `Test-NetEnd.ps1` 50 s mit allen Fällen bestanden (vorher rund eine Minute).
 Spike-Befehle wie `!finish`, `!round`, `!god` und `!tunnel` kennt der Kanal nicht, sie bleiben Sache des Spikes.
 
@@ -170,7 +170,7 @@ Der Nutzer arbeitet während der Tests am selben PC.
   Die Skripte verschieben und vergrößern Fenster nur mit `SWP_NOACTIVATE`.
 - **Tests aktivieren keine Fenster.** `Build-Mod.ps1 -Test` (C++- und Python-Tests) bringt kein Fenster nach vorn.
   Die UI-Tests lösen Knöpfe mit `WM_COMMAND`/`BN_CLICKED` aus, nie mit `BM_CLICK`, das einen Mausklick nachahmt und das Overlay aktiviert; `WindowTests.cpp` prüft, dass der Overlay-Thread danach weder aktives Fenster noch Fokus hat.
-  Testfenster bleiben verborgen oder tragen `WS_EX_NOACTIVATE`. Belegt am 30.11.2026 mit `Watch-Focus.ps1` während eines vollständigen Laufs.
+  Testfenster bleiben verborgen oder tragen `WS_EX_NOACTIVATE`. Belegt mit `Watch-Focus.ps1` während eines vollständigen Laufs.
 - **Nachmessen:** `Watch-Focus.ps1` meldet jeden Wechsel des Vordergrundfensters per `SetWinEventHook`, auch einen von wenigen Millisekunden, mit Prozess und Fensterklasse.
   Es zählt Wechsel auf ein Spielfenster, auf ein Testprogramm (`-Forbid`, Vorgabe `UITests`, `CoreTests`, `GameTests`, `NetTests`) und auf Prozesse, die erst während der Messung entstanden.
   Dazu protokolliert es neue Fenster solcher Prozesse und liest alle 20 ms `GetCursorPos` für Maussprünge in ein Spielfenster.
@@ -226,7 +226,7 @@ schaltet das Warten für den Gegentest ab. Dann fehlt beim Wiederbeitritt der Bu
 betreten, mindestens 15 s warten, `Test-Rejoin.ps1 -Rounds 5`. Die Zeilen `Busort: Freiräumung des Clients …` nennen bei jedem
 Busplatz des Clients Schonliste und Ort des Busses. Der Host ignoriert den Schalter.
 
-**Blockade-Zonen ohne Eingaben** (gemessen am 26.11.2026 auf `26786272`, `opt-zonenziel-anzeige`): Profil
+**Blockade-Zonen ohne Eingaben** (`opt-zonenziel-anzeige`): Profil
 `/Game/Map_Generation/Blueprints/MapEvents/TitanBlockage/MGP_TitanBlockage.MGP_TitanBlockage` („Töte alle Titanen!“, 10 Titanen). Mit
 `-Godmode` sterben sie ohne Eingaben in rund 80 s, dann schließt der Host das Ziel ab; für den nächsten Durchlauf neu in die Karte
 reisen. `…/MapEvents/HighwayBlockage/MGP_HighwayBlockage.MGP_HighwayBlockage` zeigt das Ziel der Autobahn-Blockade, Fortschritt braucht
@@ -249,7 +249,7 @@ und Pfeil-Anforderungen; bei vollem Tank müssen beide Seiten gleich viele haben
 `!shop confirm 0` und `!shop confirm 1` erst beim Host, danach beim Client. Für den nächsten Knoten `!shop callat <n> …` wie unten
 der Reihe nach probieren, bis im Host-Log „Reise umgeleitet“ steht (gemessen: Index 14 und 16 nach Tag 1).
 
-**Routenknoten ohne echte Eingaben** (mit Spike, gemessen auf beiden Builds am 17.11.2026). Damit stehen Biom, PCG-Graph und Tags
+**Routenknoten ohne echte Eingaben** (mit Spike). Damit stehen Biom, PCG-Graph und Tags
 wie in einem echten Run zur Verfügung, ohne Klicks und Tasten:
 
 ```powershell
@@ -265,7 +265,7 @@ ist, darum bei Bedarf wiederholen. `callat <n>` wählt den n-ten Knoten in der R
 Läufen Tag 1, oberer Knoten. Den Tag zeigt `MissionRouteInfo.RouteMissionStructureIdentifier` (+0xAF8 im `UMissionChoiceElement`).
 `!shop go 3` gilt für die MetaBase beider Builds; `!shop poi` listet die POIs.
 
-Grenzen (gemessen am 18.11.2026, `client-runstand-abbruch`): Die Nummern gelten nur für die erste MetaBase eines Prozesses. Nach einer
+Grenzen (`client-runstand-abbruch`): Die Nummern gelten nur für die erste MetaBase eines Prozesses. Nach einer
 Rückkehr oder wenn ein früherer Client selbst hostet, lag der Startring auf POI 6 und der erste wählbare Knoten auf Index 6 bis 17;
 dann POIs und Knoten der Reihe nach probieren, bis `state` eine andere Welt meldet. Beim zweiten Besuch fehlt der Dialog „So wird
 gespielt“, die Routenkarte steht sofort offen. Verlassen wie über das Pausemenü, beim Client:
@@ -275,7 +275,7 @@ Send-SpikeCommand <client-pid> '!shop call WP_PauseMenu_C BndEvt__WP_PauseMenu_B
 Send-SpikeCommand <client-pid> '!shop call WP_PauseMenu_C ContinueReturnToMainMenu'
 ```
 
-**Mehrere Tage ohne echte Eingaben** (gemessen am 21.11.2026 auf `26786272`, `boss-karte-absturz`, drei Tage am Stück): Nach der
+**Mehrere Tage ohne echte Eingaben** (`boss-karte-absturz`, drei Tage am Stück): Nach der
 Mission `!finish` beim Host, rund 7 s warten, dann die Rundenübersicht beim Client und beim Host schließen
 (`!shop call WP_Round_Stats_C BndEvt__WP_Round_Stats_ContinueButton_K2Node_ComponentBoundEvent_6_OnClickResponse__DelegateSignature`).
 Im Lager je Instanz `!shop panels` senden: Das Spike-Log nennt je Panel Index und Adresse. Bestätigt wird nur das Panel, dessen
@@ -287,21 +287,21 @@ steht. Das Boss-Profil für den Testschalter heißt
 Einen Händler-Besuch beendet der Client ohne Eingaben über den Zurück-Knopf
 (`!shop call WI_MerchantPanel_C BndEvt__WI_MerchantPanel_WP_Button_With_Glyph_1_K2Node_ComponentBoundEvent_0_OnClickResponse__DelegateSignature`)
 und `!shop confirm <n>` am Panel, dessen Outer-Kette `WI_MerchantPanel_C` enthält; dazwischen läuft `!shop upgrade` wie an der Werkbank
-(gemessen am 23.11.2026, `update-26786272-run`).
+(`update-26786272-run`).
 
-**Werkbank-Rezepte ohne Eingaben** (gemessen am 28.11.2026 auf `26786272`, `lager-rezepte-client`): Zutaten beim Host mit
+**Werkbank-Rezepte ohne Eingaben** (`lager-rezepte-client`): Zutaten beim Host mit
 `!give <ItemData> <Rarity>` (geht an jedes Spielerinventar), `!shop recipes` listet die 20 Rezepte mit Zutaten und Vorgaben. Im Lager
 nach `!finish` beim Client `!shop craft <ItemData der Ausgabe>` je Rezept, dazu `!shop upgrade` für Ablegen; alles bleibt eine
 Bearbeitung bis `!shop confirm <n>`. Die Seltenheiten im eigenen Inventar zeigt `!shop list`. `!shop sell <n>` verkauft das n-te Item dieser Liste
 wie der Verkaufen-Knopf (`aufwertung-verkauf`: `!shop upgrade`, dann `!shop sell` auf die Ausgabe, dann bestätigen).
-Gezielt (gemessen am 01.12.2026): `!shop list` nennt je Item den Platz, `!shop upgrade <a> <b>` legt genau diese zwei zusammen, `!shop repair <n>`
+Gezielt: `!shop list` nennt je Item den Platz, `!shop upgrade <a> <b>` legt genau diese zwei zusammen, `!shop repair <n>`
 repariert genau dieses, `!shop craft <ItemData> <a> <b> [<c>]` nimmt genau diese Zutaten, ohne sie zu prüfen. `!shop bench <n> <ItemData>` bedient
 dagegen die Werkbank des Spiels am Panel `n`: Rezept anzeigen, automatisch füllen, fertigen; hier wählt und prüft das Spiel die Zutaten.
 Items vor `!finish` vergeben: Im pausierten Lager kommt beim Client kein neues Item an. `!give` legt jedes Item auch dem Host ins Lager;
 mit mehr als fünf Items dort („Lager 7/5“) bleibt sein Bestätigen gesperrt und `run confirm` meldet „MainButton ist deaktiviert“. Eine offene Airdrop-Auswahl (`DD_OpenAirdrop`) vorher ganz
 abschließen, sonst öffnet sich nach dem Lager keine Routenkarte.
 
-**Hände je Waffe ohne Eingaben** (gemessen am 29.11.2026 auf `26786272`, `opt-haende-vorschau-items`): Beim Host `!cheats` und `!give <ItemData>`,
+**Hände je Waffe ohne Eingaben** (`opt-haende-vorschau-items`): Beim Host `!cheats` und `!give <ItemData>`,
 dann `Send-GameConsole <host-pid> 'DD_OpenAirdrop 1'` für eine Bearbeitung des Clients. `!shop place <ItemData> <x> <y> [Drehung]` legt auf
 Pivot (x, y), mit Drehung n um n mal 90 Grad gedreht; `!shop take <ItemData>` nimmt heraus. Danach `!shop choose 0` und `!shop confirm 0` beim
 Client, dann beim Host. `!shop hands` schreibt je Inventar die belegten Hände, den Abzug je Feld, die freien Felder, die Selektorfelder je Item,
@@ -311,24 +311,24 @@ Rucksacks die Form der Items. Beim Host frischt `DD_CheatAddExperience <n>` (Lev
 die Mod muss sie beim Ausrichten auslassen (`airdrop-rucksack-absturz`, Log „nicht ausgerichtet“).
 Der Start-Rucksack hat 8 Felder; eine Zwei-Hand-Waffe auf ein Feld der Hantel passt nur gedreht (`!shop place ItemData_Shotgun 0 0 1`, Hantel `1 1`).
 
-**Kopierladen ohne Eingaben** (gemessen am 26.11.2026 auf `26786272`, `opt-kopierladen`): Profil
+**Kopierladen ohne Eingaben** (`opt-kopierladen`): Profil
 `/Game/Map_Generation/Blueprints/MapEvents/MGP_CopyShopEvent.MGP_CopyShopEvent`. `!shop go 0` erreicht den POI nicht, die Tür blockiert;
 erst `!shop to 2300 4700` vor den Laden, dann den Dialog mit `!shop call WBP_DialogOverlayWidget_C StopCurrentSpeech` weiterschalten, bis
 er weg ist, danach `!shop to 2686 4755` und `!shop to 2703 4868`; das Panel geht auf. `!shop copy <ItemData>` zweimal senden: Das erste
 öffnet die Auswahl, das zweite wählt das Item und drückt „Item kopieren“. Jede Instanz hat ihren eigenen POI; nach einer Kopie ist er weg,
 für die nächste Kopie neu in die Karte reisen. Die Koordinaten gelten für dieses Profil, bei anderer Lage `!shop poi` lesen.
 
-**Power-ups ohne Eingaben** (gemessen am 27.11.2026 auf `26786272`, `opt-powerups-client`): Die Client-Figur zuerst mit `!shop to <x> <y>`
+**Power-ups ohne Eingaben** (`opt-powerups-client`): Die Client-Figur zuerst mit `!shop to <x> <y>`
 beim Client weit von der Host-Figur wegstellen, beide stehen sonst am selben Ort. Beim Host legt `!shop powerup <Klasse> <Index> 200` ein
 Power-up an die Figur (Index im PlayerArray, die Client-Figur war 1), beim Client löst `!shop powerup try 0` den eigenen Slot aus wie die
 Taste. `py tools/spike/powerups.py <host-pid> <client-pid>` zeigt Leben, Regeneration, Loot-Radius und Slots; der Staubsauger wirkt nur 5 s.
 
-**HP und MaxHP ohne Eingaben** (gemessen am 29.11.2026 auf `26786272`, `lager-hp-abweichung`): `!cheats` beim Host, dann `DD_DamagePlayerAtIndex <Schaden> <Index>` oder
+**HP und MaxHP ohne Eingaben** (`lager-hp-abweichung`): `!cheats` beim Host, dann `DD_DamagePlayerAtIndex <Schaden> <Index>` oder
 `DD_SetAttribute Health <Wert> <Index>` (ohne Index wirkt es nicht). Items mit MaxHP-Wirkung (`ItemData_RottenHeart`, `ItemData_PizzaSlice`) per `!give`;
 `!equip` legt sie sofort an, `!shop place` im Lager wirkt erst mit dem Bestätigen. `py tools/spike/health.py <host-pid> <client-pid> [--watch <s>]`
 zeigt je Spieler (nach PlayerId) Basis und aktuellen Wert von HP und MaxHP, wie der Desync-Melder sie liest; `--items` listet Items mit Wirkung auf Health.
 
-**Dash ohne Eingaben** (gemessen am 28.11.2026 auf `26786272`, `opt-dash-aufprall`): `!shop dash <x> <y>` dodgt die eigene Figur wie die
+**Dash ohne Eingaben** (`opt-dash-aufprall`): `!shop dash <x> <y>` dodgt die eigene Figur wie die
 Leertaste, beim Client mit Meldung an den Host. In der Mission gilt (1, 0) als Welt +Y und (0, 1) als +X, ein Dash reicht rund 1000 Einheiten.
 Vor ein Objekt stellen mit `!shop to <x> <y> 100`, rund 500 Einheiten davor; ohne Höhe behält die Figur ihre eigene und kann über einem Loch
 fallen. Beide Figuren nah beieinander halten: Die Kamera ist gemeinsam, und ein Bruch außerhalb des Bildes bleibt nativ stumm. Gezählt
@@ -343,7 +343,7 @@ Arbeitsteilung: Alles, was sich über Konsole, Befehle oder Skripte lesen oder s
 Belohnungen wählen. Er springt dort ein, wo der Agent sonst erst eine Schnittstelle oder ein Skript bauen müsste.
 
 **Der Mensch bedient keine Konsole.** Er schaut zu oder spielt, Rückmeldung gibt er im Chat. Starten, Schritte bestätigen, Prüfen und
-Auswerten macht der Agent. Am 05.11.2026 wartete ein Tag-1-Test bei Schritt 3 auf Enter in der Konsole des Menschen. Seitdem bestätigt
+Auswerten macht der Agent. Früher wartete ein Tag-1-Test bei Schritt 3 auf Enter in der Konsole des Menschen. Seitdem bestätigt
 der Agent die Spielschritte selbst:
 
 1. Der Agent startet `Guided-Test.ps1` im Hintergrund und beobachtet die Ausgabe.
@@ -555,10 +555,10 @@ powershell -ExecutionPolicy Bypass -File tools/spike/Start-Session.ps1 -Build -M
 ```
 
 Die Lobby-ID gehört zu keinem Konto, verfällt mit der Lobby und kommt trotzdem nicht ins Repo. Beide brauchen denselben Stand von
-`main` und denselben Build. Der Spike läuft auf beiden Builds; `-NoSpike` bleibt für Läufe wie im Release. Bei unvollständiger Portierung eines neuen Builds kommt
+`main` und denselben Build. `-NoSpike` bleibt für Läufe wie im Release. Bei unvollständiger Portierung eines neuen Builds kommt
 `-PartialPatches`; ohne Spike gibt es keine Konsolenbefehle wie `!finish`. Ein Rundenende geht dann über vollen Tank und Busflucht,
-den Tank füllt `py tools/spike/fuel.py <host-pid> --fill`. Ohne Eingabe geht es mit „Full Tank“ des Dev-Tabs, solange beide Figuren am Bus stehen, siehe [Rundenende auf 26669225](archive/OFFSETS-ALTE-BUILDS.md#rundenende-auf-26669225-rundenende-1-0-2). Ablauf und Ergebnisse eines solchen Termins:
-[Live-Test 07.11.](archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-07112026-livetest-0711).
+den Tank füllt `py tools/spike/fuel.py <host-pid> --fill`. Ohne Eingabe geht es mit „Full Tank“ des Dev-Tabs, solange beide Figuren am Bus stehen. Ablauf und Ergebnisse eines solchen Termins:
+[Live-Test auf zwei PCs](archive/GAME_ANALYSIS.md#live-test-auf-zwei-pcs-am-07112026-livetest-0711).
 
 ### Von Hand oder in Teilen
 
@@ -585,7 +585,7 @@ Ohne Tunnel verbindet `-Role Client -Peer <Adresse>:7777` direkt, dafür muss de
 
 ### Live-Protokoll (live-protokoll)
 
-Damit sich Probleme eines Live-Tests im Nachhinein zuordnen lassen, schreiben beide Seiten seit dem 22.11.2026 zusätzlich (nur lokal,
+Damit sich Probleme eines Live-Tests im Nachhinein zuordnen lassen, schreiben beide Seiten zusätzlich (nur lokal,
 keine Nachricht, kein Format):
 
 - `Mod gestartet, Mod-Version N, Spiel-Build B` beim Start.
@@ -598,7 +598,7 @@ keine Nachricht, kein Format):
 
 Nach dem Test packt `tools/spike/Collect-Logs.ps1` Mod-Logs, Absturzberichte der Testinstanzen und Absturzereignisse ohne Bericht
 (Windows-Ereignis 1000) in ein Zip unter `research/local/livetest`. So fehlen die Absturzdaten des Hosts nicht mehr, die sonst auf
-seinem PC unter `Saved/Crashes` liegen bleiben. Beleg 22.11.2026, ein PC, zwei Instanzen, `26786272`: Zeilen auf beiden Seiten bei
+seinem PC unter `Saved/Crashes` liegen bleiben. Beleg: ein PC, zwei Instanzen: Zeilen auf beiden Seiten bei
 Hauptmenü, MetaBase und Mission, eine Zeile je Minute, Marke über F9 beim Client. Checkliste: [Live-Test](LIVETEST_CHECKLISTE.md).
 
 ### Flugschreiber (dev-flugschreiber, nur Dev-Build)

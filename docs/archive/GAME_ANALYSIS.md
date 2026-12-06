@@ -2164,7 +2164,7 @@ Die Mod macht dasselbe in `src/Game/TutorialAdapter.cpp` (`tutorial-aus`): Als H
 Stand 05.11.2026, Build `26187885`, ein PC, Mod mit Spike über die Lobby, Seed `20795`, Tag 1.
 
 - **Rundenende:** Eine Runde endet regulär, wenn der Tank voll ist und die Spieler mit dem Bus flüchten (Nutzerangabe). Der Absturz
-  „rund 12,5 Minuten nach Missionsstart“ aus dem [Desync-Lauf](../DESYNC.md#langzeitmessung-im-spiel-05112026-nach-merge-von-main) lag
+  „rund 12,5 Minuten nach Missionsstart“ aus dem [Desync-Lauf](../DESYNC.md#langzeitmessung-im-spiel) lag
   davor und war deshalb kein Rundenende.
 - **[Belegt] Rundenende über den Bus:** Tank beim Host per Speicherschreiben auf 118 von 120 (`UFuelMeter.CurrentFuel` am
   `GS_DDMissionState_C`, `+0xF8`), der Client übernahm den Wert über die Replikation. Der Nutzer sammelte einen Kanister (128) und flüchtete

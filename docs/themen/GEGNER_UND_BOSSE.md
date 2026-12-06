@@ -57,7 +57,7 @@ ein Abgang nach 10 s.
   und XP-Anteil vom Host.
 - Den Aufschlag setzt der Host über `ThreatLevel.AddAdditionalModifier` (additiv verrechnet), das plant auch die Neuberechnung bei
   geänderter Spielerzahl ein. Steht die Weltzeit (Pause), folgt die Stufe erst danach.
-- Gemessen am 02.12.2026 auf einem PC (Host, Clients als eigene Instanzen): N = 2, Level 4/5 → Stufe 4/6. N = 3, Level 6 → Stufe 9
+- Gemessen auf einem PC (Host, Clients als eigene Instanzen): N = 2, Level 4/5 → Stufe 4/6. N = 3, Level 6 → Stufe 9
   plus Aufschlag 1 = 10. Solo 1000 XP → Level 4, zu zweit dafür 2000 XP. Abgang: nach 10,5 s N = 1, Stufe 4.
 - „Max. Gefahrenlevel“ bucht das Spiel am Tagesende aus der aktuellen Stufe (`0x5909151`, Stat-Typ 0 als Maximum). Beim Host liefert
   die Mod dort das Maximum des Tages, damit ein Abgang kurz vor Schluss den Wert nicht senkt (gemessen: 5 statt 4).

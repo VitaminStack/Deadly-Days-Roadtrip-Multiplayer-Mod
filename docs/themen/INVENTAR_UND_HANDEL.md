@@ -31,7 +31,7 @@ Gilt für Build `26786272`.
   Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der Seltenheit,
   die der Host im Bild mitschickt.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
-  Bei gewürfelten Kisten bekommt jeder Client eigene Choices (`airdrop-auswahl-je-spieler`, im Spiel geprüft am 02.12.2026 mit einem Client): Der Host merkt
+  Bei gewürfelten Kisten bekommt jeder Client eigene Choices (`airdrop-auswahl-je-spieler`, im Spiel mit einem Client geprüft): Der Host merkt
   die Argumente jedes nativen Wurfs und würfelt je Client mit denselben Argumenten, nur mit eigenem `SeedModifier` (`ClientRewardSeed`,
   fest je Peer). Kisten mit festen Choices und ein Wurf ohne Ergebnis bleiben bei den Choices des Hosts.
 - Rucksack-Platte beim Client (`rucksack-platte-client`): Das Panel zeichnet die Platte hinter den Feldern aus `PlacedBagWrappers`.

@@ -65,7 +65,7 @@ Wiedereintritt (`RejoinPolicy.h`) führt je Steam-Konto einen Eintrag; wer in `L
 Alle Instanzen laufen unter einem Steam-Konto über den Loopback-Testmodus (`-ddcoop_localtest`); jeder Loopback-Link bekommt ein eigenes Pseudokonto.
 Die weiteren Clients heißen in den Skripten `Client2` und `Client3` (`Game-Input.ps1`, `Get-Status.ps1`). `Run-Route.ps1` prüft mit `check_round.py --players` die Spielerzahl der Sitzung und bestätigt das Lager bei allen Instanzen.
 
-Geprüft am 25.11.2026 auf einem PC mit Host und drei Clients (`Run-Route.ps1 -Days 2 -Godmode`): MetaBase, Tag 1, Rundenende, Lager, Tag 2, ohne Abweichung und ohne Absturz.
+Geprüft auf einem PC mit Host und drei Clients (`Run-Route.ps1 -Days 2 -Godmode`): MetaBase, Tag 1, Rundenende, Lager, Tag 2, ohne Abweichung und ohne Absturz.
 Der Host wartete im Lager auf jeden der drei Clients und holte sein Bestätigen erst nach dem letzten Bereit nach.
 
 ## Grenzen

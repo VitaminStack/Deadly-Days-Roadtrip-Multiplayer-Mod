@@ -68,7 +68,7 @@ Core::Hooks::Install(reinterpret_cast<ProcessEventFn>(Target), &Detour, &Origina
 
 - `Install` meldet einen Fehlschlag mit `false` und loggt ihn. Der Aufrufer lässt seine Funktion dann aus, statt weiterzulaufen.
 - `Original` steht fest, bevor der Hook aktiv wird.
-- Detours laufen auf dem Thread des Aufrufers. Eng filtern und das Original genau einmal rufen, siehe [Andockpunkte](../../docs/ARCHITECTURE.md#technische-andockpunkte-build-26187885).
+- Detours laufen auf dem Thread des Aufrufers. Eng filtern und das Original genau einmal rufen, siehe [Andockpunkte](../../docs/ARCHITECTURE.md#technische-andockpunkte).
 
 ## Absturzberichte: `Core/CrashReports.h`
 
