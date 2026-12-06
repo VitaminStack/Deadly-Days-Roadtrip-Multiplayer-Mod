@@ -231,6 +231,14 @@ inline uint64_t DashExpectedMs(std::optional<float> DurationSeconds)
 // Spielpaket mit der Aktivierung unzuverlässig; es kann sie überholen, mit Ping-Schwankung um einige zehn Millisekunden.
 // Danach startet der Dodge mit der geschätzten Richtung, damit er nie hängen bleibt.
 inline constexpr uint64_t DashWaitMs = 250;
+
+// Host: Schubstärke von GA_Dash vor dem Start (`opt-dash-ruecksprung-host`). Für die Client-Figur 0: Ihren Ort übernimmt der
+// Host vom Client, ein eigener Schub lief den Client-Orten voraus und die Kopie sprang danach bis zu 250 Einheiten zurück.
+// Kosten, Unverwundbarkeit und Ende laufen weiter nativ.
+constexpr float HostDashStrength(float Strength, bool ClientFigure)
+{
+    return ClientFigure ? 0.f : Strength;
+}
 // Gemeldete Richtungen ohne passende Aktivierung verfallen danach, etwa wenn der Host die Aktivierung ablehnt.
 inline constexpr uint64_t DashInputKeepMs = 2000;
 

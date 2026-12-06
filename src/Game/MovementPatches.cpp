@@ -76,6 +76,8 @@ constexpr uintptr_t AbilityActivationKey = 0xD8;
 constexpr uintptr_t AbilityIsActive = 0x388; // UGameplayAbility.bIsActive
 constexpr uintptr_t DashTaskOffset = 0x400;     // GA_Dash_C.DashTask, erst nach dem Start gesetzt
 constexpr uintptr_t RootMotionDuration = 0xEC;  // UAbilityTask_ApplyRootMotionConstantForce.Duration (float, s)
+constexpr uintptr_t RootMotionStrength = 0xE8;  // UAbilityTask_ApplyRootMotionConstantForce.Strength (float)
+constexpr uintptr_t DashStrengthOffset = 0x3F0; // GA_Dash_C.DashStrength (float), vor dem Start gelesen
 constexpr uintptr_t MovementMaxWalkSpeed = 0x288;           // UCharacterMovementComponent.MaxWalkSpeed (float)
 constexpr uintptr_t MovementMaxAcceleration = 0x29C;        // UCharacterMovementComponent.MaxAcceleration (float)
 constexpr uintptr_t CharacterCommonAttributeSet = 0x700;    // ADDCharacterBase.CommonAttributeSet
@@ -544,16 +546,33 @@ PlanarDirection EstimatedInput(const Figure& Entry, uint64_t Now)
     return RemoteMovementInput(Entry.LastMoving, Entry.LastMovingAt ? Now - Entry.LastMovingAt : UINT64_MAX);
 }
 
-// Host: angehaltene Aktivierung mit der Eingabe starten. Die Fähigkeit läuft dann nativ: Kosten, Schub, Ende.
+uint64_t StartedRemoteDashes = 0;
+
+// Host: Client-Dodge mit der Eingabe starten. Die Fähigkeit läuft dann nativ: Kosten, Unverwundbarkeit, Ende. Den Schub
+// setzt die Mod vorher auf 0 (HostDashStrength), den Ort der Figur bringt der Client.
+void StartRemoteDash(uintptr_t Ability, uintptr_t Character, PlanarDirection Input, void* Params)
+{
+    if (const uintptr_t Controller = RemoteController(Character))
+        WriteControllerInput(Controller, Input);
+    if (const auto Strength = Memory::Read<float>(Ability + DashStrengthOffset))
+    {
+        const float Muted = HostDashStrength(*Strength, true);
+        Memory::WriteBytes(Ability + DashStrengthOffset, &Muted, sizeof(Muted));
+    }
+    RunningDashes.push_back({Ability, Character, GetTickCount64()});
+    ResumingDash = true;
+    Objects::ProcessEvent(Ability, DashActivateFunction, Params);
+    ResumingDash = false;
+    const uintptr_t Task = Memory::ReadPointer(Ability + DashTaskOffset).value_or(0);
+    if (++StartedRemoteDashes <= WalkSpeedLogLimit)
+        Core::Log::Info("Bewegung: Client-Dodge beim Host ohne eigenen Schub gestartet (Schub der Aufgabe {:.0f}, {}. Mal)",
+                        Task && Alive(Task) ? Memory::Read<float>(Task + RootMotionStrength).value_or(-1.f) : -1.f, StartedRemoteDashes);
+}
+
 void ResumeDash(const HeldDash& Held, PlanarDirection Input)
 {
-    if (const uintptr_t Controller = RemoteController(Held.Character))
-        WriteControllerInput(Controller, Input);
-    RunningDashes.push_back({Held.Ability, Held.Character, GetTickCount64()});
     uint8_t Params[16]{};
-    ResumingDash = true;
-    Objects::ProcessEvent(Held.Ability, DashActivateFunction, Params);
-    ResumingDash = false;
+    StartRemoteDash(Held.Ability, Held.Character, Input, Params);
 }
 
 void TickHeldDashes(uint64_t Now)
@@ -608,7 +627,7 @@ void ReceiveReportedDashInput(uintptr_t Controller, const DashInput& Value)
         ReportedInputs[Controller].Add(Value, GetTickCount64());
 }
 
-bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function)
+bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function, void* Params)
 {
     if (!Object || !Function || ResumingDash || (Function != DashActivateFunction && Function != DashEndFunction))
         return false;
@@ -674,10 +693,9 @@ bool PrepareRemoteDash(uintptr_t Object, uintptr_t Function)
     const uint64_t Now = GetTickCount64();
     if (const auto Reported = ReportedInputs[Controller].Take(Key, Now))
     {
-        WriteControllerInput(Controller, {Reported->X, Reported->Y});
-        RunningDashes.push_back({Object, Entry->Character, Now});
         Core::Log::Info("Bewegung: Client-Dodge (Schluessel {}) mit gemeldeter Richtung ({:.2f},{:.2f})", Key, Reported->X, Reported->Y);
-        return false;
+        StartRemoteDash(Object, Entry->Character, {Reported->X, Reported->Y}, Params);
+        return true;
     }
     // Die Meldung ist noch unterwegs: Aktivierung anhalten, der Takt startet sie mit der Richtung oder nach DashWaitMs.
     HeldDashes.push_back({Object, Entry->Character, Key, Now});

@@ -1551,6 +1551,12 @@ TEST_CASE("Bewegung: gemeldete Dodge-Richtung des Clients je Vorhersageschlüsse
     CHECK(DashWaitMs < DashInputKeepMs);
 }
 
+TEST_CASE("Bewegung: Host schiebt die Client-Figur beim Dodge nicht selbst an")
+{
+    CHECK(HostDashStrength(6500.f, true) == 0.f);
+    CHECK(HostDashStrength(6500.f, false) == 6500.f);
+}
+
 TEST_CASE("Bewegung: eigener Dodge gilt nur so lange als laufend, wie sein Schub dauert")
 {
     CHECK(DashExpectedMs(0.135f) == 195);

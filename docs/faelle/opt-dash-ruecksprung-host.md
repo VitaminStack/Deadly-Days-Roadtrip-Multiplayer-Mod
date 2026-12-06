@@ -19,17 +19,33 @@ oder `py tools/spike/camera_jitter.py <host-pid> <client-pid> --seconds N`.
   danach auf die verspäteten Orte vom Client zurück: Rücksprung um 244 und 234 Einheiten in zwei von zwei Läufen. Beim Client läuft
   derselbe Dodge glatt. Im Host-Log `Client-Dodge (Schluessel 1) mit gemeldeter Richtung …`.
 - [Belegt, ein PC] Der Blickort des Hosts glättet diese Sprünge stark, er kehrt nicht um. Ob der Mensch sie als Ruck sieht, ist offen.
+- [Belegt, ein PC, `-NetProfile Internet`, Dev-Build, mit Fix] 8 Client-Dodges vom Menschen (5 einzeln, 3 in Ketten; ab dem dritten
+  Dodge einer Kette lehnt die Ausdauer ab, 6 Ablehnungen im Client-Log), alle beim Host mit „Schub der Aufgabe 0“. Die Kopie der
+  Client-Figur beim Host lief im Dodge-Abschnitt (24 s) höchstens mit Tempo 1000 (vorher 6500), ohne Rücksprung ab 50 Einheiten
+  (`camera_jitter.py --back 50`); der Blickort kehrte nie um. Zwei Host-Dodges liefen normal. Eine Reparatur „Dodge der Client-Figur
+  beim Host abgebrochen“ nach einem 230 ms verspäteten Start, wie vorgesehen.
+- [Belegt, ebenda] Außerhalb der Dodges sprang die stehende Kopie alle ~24 s um 110 bis 215 Einheiten (Tempo um 5000 ohne Eingabe):
+  eigene Ursache, `opt-kopie-ruhe-ruecksprung` (#459).
 
 ## Hypothesen
 
-- [Vermutung] Doppelter Schub: eigener `GA_Dash` beim Host plus übernommene Client-Orte (`bServerAcceptClientAuthoritativePosition`
-  in `src/Game/PlayerPatches.cpp`). Über zwei PCs mit echter Latenz läuft die Kopie weiter voraus. Prüfidee: beim Host den Schub des
-  eigenen `GA_Dash` für die Client-Figur abschalten oder dämpfen und den Rücksprung erneut messen.
+- [Belegt, Messung oben] Doppelter Schub: eigener `GA_Dash` beim Host plus übernommene Client-Orte (`bServerAcceptClientAuthoritativePosition`
+  in `src/Game/PlayerPatches.cpp`). Über zwei PCs mit echter Latenz läuft die Kopie weiter voraus.
+- [Belegt, Code] `GA_Dash_C` schiebt über `UAbilityTask_ApplyRootMotionConstantForce`; die Stärke liest es beim Start aus dem
+  reflektierten Feld `DashStrength` (`0x3F0`) seiner Instanz (eine Instanz je Ausführung).
+
+## Umsetzung
+
+Beim Host startet jeder Client-Dodge über `StartRemoteDash` (`src/Game/MovementPatches.cpp`), auch wenn die Richtung schon da ist:
+Eingabe eintragen, `DashStrength` per `HostDashStrength` auf 0, dann `K2_ActivateAbility` nativ. Kosten, Unverwundbarkeit, Reibung,
+Schwerkraft und Ende laufen unverändert, nur die Kopie schiebt nicht mehr selbst. Die Host-Figur bleibt unberührt
+(`RemoteController` ist 0). Das Log meldet die ersten 20 Starts mit der Stärke der Aufgabe („ohne eigenen Schub gestartet (Schub
+der Aufgabe 0 …)“); steht dort nicht 0, liest das Blueprint die Stärke anders und die Hypothese ist so nicht geprüft.
 
 ## Nächster Schritt
 
-Nach dem Fix für den Kachelwechsel in der nächsten Live-Sitzung fragen, ob beim Dash des Clients noch ein Ruck zu sehen ist; F9
-drücken, beide Seiten mit Dev-Build. Ist er sichtbar, die Hypothese oben prüfen.
+In der nächsten Live-Sitzung zu zweit (beide Seiten Dev-Build, F9) fragen, ob beim Dash des Clients noch ein Ruck der Host-Kamera zu
+sehen ist. Bleibt er aus, Fallakte löschen; die Themen-Datei ist schon aktuell.
 
 ## Abnahme
 
