@@ -230,31 +230,54 @@ uintptr_t LoadedAsset(const Scan& Found, std::string_view Path)
     return Entry == Found.Assets.end() ? 0 : LiveObject(Entry->second);
 }
 
-// nullopt: noch in Arbeit; 0: Anfrage fehlgeschlagen oder beim nächsten Durchlauf noch nicht rechtzeitig sichtbar.
+struct BossAssetRequests
+{
+    Objects::Ref World, Library;
+    std::string Pending;
+    std::unordered_map<std::string, ULONGLONG> Deadlines;
+} AssetRequests;
+
+// Der native Start der asynchronen Anfrage bekommt einen eigenen Frame. Der Suchabschluss und seine Trefferprüfung laufen
+// dadurch nicht zusammen mit dem Start der Engine-Arbeit über das Budget.
+bool DispatchAssetRequest(ULONGLONG Now)
+{
+    if (AssetRequests.Pending.empty())
+        return false;
+    const auto World = Memory::ReadPointer(Memory::Rva(Offsets::GWorld));
+    const auto Info = ReadWorld();
+    if (!World || !Info || Info->Role != NetRole::Client || *World != LiveObject(AssetRequests.World))
+    {
+        AssetRequests = {};
+        return false;
+    }
+    const auto Path = std::exchange(AssetRequests.Pending, {});
+    const uintptr_t Library = DefaultsOf(LiveObject(AssetRequests.Library));
+    bool Requested = false;
+    {
+        const GameThread::SlowScope Watch("Boss-Asset-Anfrage");
+        Requested = Objects::RequestAsset(Path, Library, *World);
+    }
+    if (Requested)
+        Core::Log::Info("Boss-Leiste: Asset angefordert ({})", Path);
+    AssetRequests.Deadlines.emplace(Path, Requested ? Now + 3000 : Now);
+    return true;
+}
+
+// nullopt: noch in Arbeit; 0: Anfrage fehlgeschlagen oder nach der Wartezeit nicht sichtbar.
 std::optional<uintptr_t> GetOrRequestAsset(const Scan& Found, const std::string& Path, uintptr_t World)
 {
     if (const uintptr_t Asset = LoadedAsset(Found, Path))
         return Asset;
-    static Objects::Ref RequestWorld;
-    static std::unordered_map<std::string, ULONGLONG> Deadlines;
-    if (RequestWorld.Object != World || !Objects::IsLive(RequestWorld))
+    if (World != LiveObject(AssetRequests.World))
     {
-        RequestWorld = Objects::RefTo(World);
-        Deadlines.clear();
+        AssetRequests = {};
+        AssetRequests.World = Objects::RefTo(World);
     }
-    const ULONGLONG Now = GetTickCount64();
-    if (const auto Entry = Deadlines.find(Path); Entry != Deadlines.end())
-        return Now < Entry->second ? std::nullopt : std::optional<uintptr_t>{0};
-    const uintptr_t Library = DefaultsOf(LiveObject(Found.AssetLibrary));
-    bool Requested = false;
-    {
-        const GameThread::SlowScope Watch("Boss-Asset-Anfrage");
-        Requested = Objects::RequestAsset(Path, Library, World);
-    }
-    if (Requested)
-        Core::Log::Info("Boss-Leiste: Asset angefordert ({})", Path);
-    Deadlines.emplace(Path, Requested ? Now + 3000 : Now);
-    return Requested ? std::nullopt : std::optional<uintptr_t>{0};
+    if (const auto Entry = AssetRequests.Deadlines.find(Path); Entry != AssetRequests.Deadlines.end())
+        return GetTickCount64() < Entry->second ? std::nullopt : std::optional<uintptr_t>{0};
+    AssetRequests.Library = Found.AssetLibrary;
+    AssetRequests.Pending = Path;
+    return std::nullopt;
 }
 
 // Alle je von uns angelegten Objectives. Das Spiel entfernt sie beim Client nie (das Subsystem der GameInstance hält sie), und sie
@@ -686,7 +709,7 @@ void TickBossBar()
     static Scan Partial;
     static std::vector<HeldObject> Held;
     const ULONGLONG Now = GetTickCount64();
-    if (SweepResting(Sweep, Now, CheckIntervalMs))
+    if (DispatchAssetRequest(Now) || SweepResting(Sweep, Now, CheckIntervalMs))
         return;
 
     const auto World = ReadWorld();

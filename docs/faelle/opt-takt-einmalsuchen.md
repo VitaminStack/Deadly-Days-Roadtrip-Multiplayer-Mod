@@ -9,6 +9,7 @@
 - [Belegt] Die Laufzeitreflexion für Build `26786272` bestätigt die Parameter von `KismetSystemLibrary.LoadAsset`: Weltkontext, Soft-Verweis, Delegate und `LatentActionInfo`. Die Boss-Leiste wartet nach einer asynchronen Anfrage auf das Asset in einem späteren Objektdurchlauf.
 - [Belegt] Mit asynchronem Laden wurde die Leiste des SpikeBoss mit 80.000 HP und zwei Anzeigen angelegt, ohne `Boss-Leiste`-Taktmeldung. Der Sammelscope `Sync-Fortschritt` meldete noch 8,9 und 11,7 ms.
 - [Belegt] Mit in 16 Frames verteilter XP-Suche: Tag 1 mit SpikeBoss vom Kartenstart bis zur Rundenübersicht, Boss-Leiste angelegt, HP gespiegelt, nach dem Tod entfernt. Keine Warnung für `XP-Widget-Suche` oder `XP-Anzeige`. Ein `Boss-Leiste`-Takt mit 14,6 ms vor dem Anlegen und ein `Airdrop-Anzeige`-Takt mit 12,2 ms bei der ersten Actor-Zuordnung bleiben. `Kartenkisten` meldete keine Überschreitung.
+- [Belegt] Nach direkter Auflösung der Kistenfunktionen: Tag mit Frankenstein bis zur Rundenübersicht, Boss-Leiste zeigte beide Phasen und verschwand nach dem Tod. XP und Airdrop-Zuordnung ohne Taktwarnung. Der 14,9-ms-Takt fiel mit dem Start der Spawnpunkt-Anfrage zusammen; kein einzelner Subscope überschritt 8 ms.
 
 ## Abnahme
 
@@ -16,4 +17,4 @@ Auf Build `26786272` einen vollständigen Tag mit Boss im Client-Log prüfen. Ka
 
 ## Nächster Schritt
 
-Den Boss-Tag nach direkter Auflösung der Kistenfunktionen an deren Klassen erneut messen. Die getrennten Boss-Takte zeigen, ob Suche, Trefferprüfung oder Start der Asset-Anfrage noch zu lange dauert. Auch die Kartenkistenfarbe im Client prüfen.
+Den Boss-Tag mit der Asset-Anfrage in einem eigenen Frame erneut messen. Auch die Kartenkistenfarbe im Client prüfen.
