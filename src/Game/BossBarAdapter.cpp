@@ -267,19 +267,29 @@ void ScanObjects(uintptr_t Current, const WidgetFields& Fields, int32_t Begin, i
 }
 
 // Am Ende eines Durchlaufs: Treffer, die seit ihrem Stück abgebaut wurden, fallen heraus, bevor irgendetwas sie liest oder aufruft.
-// Boss und Anzeige werden noch einmal wie beim Fund geprüft, weil sie sich in den Takten dazwischen ändern können.
+// Boss und Anzeige werden noch einmal wie beim Fund geprüft, weil sie sich in den Takten dazwischen ändern können, und die Rolle jeder
+// Klasse wird mit neuer ScanNumber neu bestätigt, damit eine inzwischen wiederverwendete Klassenadresse nicht durchrutscht.
 void DropDead(Scan& Found, const std::vector<HeldObject>& Held, const WidgetFields& Fields)
 {
+    if (++ScanNumber == 0)
+        ScanNumber = 1;
     std::unordered_set<uintptr_t> Dead;
     for (const auto& [Object, Ref] : Held)
         if (!Objects::IsLive(Ref)) // auch, wenn RefTo das Objekt schon beim Fund nicht im Array fand
             Dead.insert(Object);
-    const auto Gone = [&Dead](uintptr_t Object) { return Dead.contains(Object); };
-    std::erase_if(Found.Bosses, [&](uintptr_t Boss) { return Gone(Boss) || !BossAlive(Boss); });
-    std::erase_if(Found.Widgets, [&](uintptr_t Widget) { return Gone(Widget) || !WidgetReady(Widget, Fields); });
-    std::erase_if(Found.Sets, [&](const auto& Entry) { return Gone(Entry.second); });
-    std::erase_if(Found.Abilities, [&](const auto& Entry) { return Gone(Entry.second); });
-    if (Gone(Found.Objective))
+    // Erst Dead prüfen: nur dann ist der Kopf des Objekts noch sicher lesbar.
+    const auto Gone = [&Dead](uintptr_t Object, Kind Expected)
+    {
+        if (Dead.contains(Object))
+            return true;
+        const auto Class = Memory::ReadPointer(Object + Offsets::UObject::Class);
+        return !Class || KindOf(*Class) != Expected;
+    };
+    std::erase_if(Found.Bosses, [&](uintptr_t Boss) { return Gone(Boss, Kind::Boss) || !BossAlive(Boss); });
+    std::erase_if(Found.Widgets, [&](uintptr_t Widget) { return Gone(Widget, Kind::Widget) || !WidgetReady(Widget, Fields); });
+    std::erase_if(Found.Sets, [&](const auto& Entry) { return Gone(Entry.second, Kind::AttributeSet); });
+    std::erase_if(Found.Abilities, [&](const auto& Entry) { return Gone(Entry.second, Kind::Abilities); });
+    if (Found.Objective && Gone(Found.Objective, Kind::Objective))
         Found.Objective = 0;
 }
 
@@ -539,7 +549,7 @@ void TickBossBar()
     static Scan Partial;
     static std::vector<HeldObject> Held;
     const ULONGLONG Now = GetTickCount64();
-    if (!Sweep.Running && Sweep.Started && Now - Sweep.StartMs < CheckIntervalMs)
+    if (SweepResting(Sweep, Now, CheckIntervalMs))
         return;
 
     const auto World = ReadWorld();
@@ -548,7 +558,7 @@ void TickBossBar()
         S = {};
         Partial = {};
         Held.clear();
-        Sweep = {0, false, true, Now}; // Host und Menü prüfen weiter nur einmal je Sekunde
+        RestSweep(Sweep, Now); // Host und Menü prüfen weiter nur einmal je Sekunde
         return;
     }
     const auto ManagerField = Reflection::Property(WidgetManager);
@@ -559,7 +569,10 @@ void TickBossBar()
     const auto ProgressTextField = Reflection::Property(WidgetProgressText);
     const auto ProgressBarField = Reflection::Property(WidgetProgressBar);
     if (!ManagerField || !SetMaxField || !SetHealthField || !ObjectiveMaxField || !DescriptionField || !ProgressTextField || !ProgressBarField)
+    {
+        RestSweep(Sweep, Now);
         return;
+    }
     const auto MaxOffset = static_cast<uintptr_t>(ObjectiveMaxField->Offset);
     const WidgetFields Fields{static_cast<uintptr_t>(ManagerField->Offset), static_cast<uintptr_t>(DescriptionField->Offset),
                               static_cast<uintptr_t>(ProgressTextField->Offset), static_cast<uintptr_t>(ProgressBarField->Offset)};

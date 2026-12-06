@@ -38,6 +38,21 @@ TEST_CASE("Objekt-Durchlauf: neuer Durchlauf erst nach dem Intervall, Zurueckset
     CHECK(StepSweep(Sweep, 10, 1, 6001, 1000).First);
 }
 
+TEST_CASE("Objekt-Durchlauf: Ruhe ohne Suche haelt den naechsten Durchlauf ein Intervall zurueck")
+{
+    ObjectSweep Sweep;
+    CHECK_FALSE(Game::SweepResting(Sweep, 0, 1000));
+    Game::RestSweep(Sweep, 2000);
+    CHECK(Game::SweepResting(Sweep, 2999, 1000));
+    CHECK_FALSE(Game::SweepResting(Sweep, 3000, 1000));
+    // Ein laufender Durchlauf ruht nie und bricht beim Ausruhen ab.
+    CHECK_FALSE(StepSweep(Sweep, 100, 4, 3000, 1000).Last);
+    CHECK_FALSE(Game::SweepResting(Sweep, 3001, 1000));
+    Game::RestSweep(Sweep, 3001);
+    CHECK(Game::SweepResting(Sweep, 3500, 1000));
+    CHECK(StepSweep(Sweep, 100, 4, 4001, 1000).Begin == 0);
+}
+
 TEST_CASE("Objekt-Durchlauf: Array waechst oder schrumpft mitten im Durchlauf")
 {
     ObjectSweep Sweep;

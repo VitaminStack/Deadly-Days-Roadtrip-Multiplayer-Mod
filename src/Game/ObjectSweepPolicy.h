@@ -23,6 +23,19 @@ struct SweepStep
     bool Last = false;          // mit diesem Stück ist der Durchlauf fertig
 };
 
+// Wahr, solange kein Durchlauf läuft und der letzte vor weniger als IntervalMs begann: dann ist in diesem Takt nichts zu tun.
+constexpr bool SweepResting(const ObjectSweep& Sweep, uint64_t NowMs, uint64_t IntervalMs)
+{
+    return !Sweep.Running && Sweep.Started && NowMs - Sweep.StartMs < IntervalMs;
+}
+
+// Ohne Suche geprüft (etwa beim Host oder ohne nötige Felder): der nächste Durchlauf beginnt frühestens IntervalMs später, ein
+// laufender bricht ab.
+constexpr void RestSweep(ObjectSweep& Sweep, uint64_t NowMs)
+{
+    Sweep = {0, false, true, NowMs};
+}
+
 // Nächstes Stück bei Total Plätzen. Slices Stücke je Durchlauf, aus dem aktuellen Total berechnet; wächst oder schrumpft das Array
 // mitten im Durchlauf, endet er am neuen Ende.
 constexpr SweepStep StepSweep(ObjectSweep& Sweep, int32_t Total, int32_t Slices, uint64_t NowMs, uint64_t IntervalMs)
@@ -30,7 +43,7 @@ constexpr SweepStep StepSweep(ObjectSweep& Sweep, int32_t Total, int32_t Slices,
     SweepStep Step;
     if (!Sweep.Running)
     {
-        if (Sweep.Started && NowMs - Sweep.StartMs < IntervalMs)
+        if (SweepResting(Sweep, NowMs, IntervalMs))
             return Step;
         Sweep = {0, true, true, NowMs};
         Step.First = true;
