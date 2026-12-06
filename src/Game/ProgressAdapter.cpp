@@ -1,5 +1,6 @@
 #include "Game/ProgressAdapter.h"
 
+#include <algorithm>
 #include <cmath>
 #include <chrono>
 #include <optional>
@@ -7,6 +8,7 @@
 #include <vector>
 #include "Core/Dispatcher.h"
 #include "Core/Log.h"
+#include "Game/GameThread.h"
 #include "Game/Memory.h"
 #include "Game/NetworkObjects.h"
 #include "Game/NetworkObjectsPolicy.h"
@@ -101,12 +103,44 @@ std::string Narrow(const std::u16string& Text)
         Result += Char < 0x80 ? char(Char) : '?';
     return Result;
 }
+
+struct WidgetRef { uintptr_t Object; uint64_t Life; int32_t Level = -1; };
+std::vector<WidgetRef> Widgets;
+uint64_t WidgetState = 0;
+ObjectSweep WidgetSweep;
+}
+
+void TickProgressWidgetScan()
+{
+    const uint64_t Now = NowMs();
+    if (!WidgetState || SweepResting(WidgetSweep, Now, 1000))
+        return;
+    if (Lifetime(MissionState()) != WidgetState)
+    {
+        WidgetState = 0;
+        Widgets.clear();
+        WidgetSweep = {};
+        return;
+    }
+    const auto Step = StepSweep(WidgetSweep, Objects::Count(), 16, Now, 1000);
+    if (Step.First)
+        std::erase_if(Widgets, [](const auto& Ref) { return Lifetime(Ref.Object) != Ref.Life || !Live(Ref.Object); });
+    for (int32_t Index = Step.Begin; Index < Step.End; ++Index)
+    {
+        const uintptr_t Object = Objects::At(Index);
+        if (!Object || !Live(Object) || !Objects::IsA(Object, "WP_PlayerOverlay_C"))
+            continue;
+        const uint64_t Life = Lifetime(Object);
+        if (Life && std::ranges::none_of(Widgets, [Object, Life](const auto& Ref) { return Ref.Object == Object && Ref.Life == Life; }))
+            Widgets.push_back({Object, Life});
+    }
 }
 
 std::optional<ProgressContext> ReadProgressContext()
 {
     if (!Core::GameThread().IsDrainThread())
         return std::nullopt;
+    const GameThread::SlowScope Watch("Fortschrittskontext");
     // Diagnose: warum Fortschritt und Airdrops ohne Kontext bleiben, nur bei Wechsel. Ohne Mission ist das normal.
     static const char* LastMiss = "";
     const auto Miss = [](const char* Reason)
@@ -179,42 +213,18 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
     const uintptr_t State = MissionState();
     const uintptr_t Players = State ? Memory::ReadPointer(State + Offsets::AGameStateBase::PlayerArray).value_or(0) : 0;
     const int32_t Count = State ? Memory::Read<int32_t>(State + Offsets::AGameStateBase::PlayerArray + 8).value_or(-1) : -1;
-    // Widgets suchen, verteilt ueber Takte (opt-client-takt): je Aufruf (alle 250 ms) ein Viertel des Objekt-Arrays, ein Durchlauf
-    // je Sekunde. Zwischendurch schwache Index/Serial-Identitaeten pruefen.
-    struct WidgetRef { uintptr_t Object; uint64_t Life; int32_t Level = -1; };
-    static std::vector<WidgetRef> Widgets;
-    static uint64_t LastState = 0;
-    static ObjectSweep Sweep;
-    // SetPercent ist nativ und bleibt geladen. UpdateLevel gehoert zum Blueprint und gilt nur je Spielzustand.
-    static uintptr_t PercentFunction = 0, UpdateLevel = 0;
+    // SetPercent ist nativ. UpdateLevel gehört zur konkreten Widget-Klasse und wird am Widget aufgelöst.
+    static uintptr_t SetPercent = 0;
     const uint64_t CurrentState = Lifetime(State);
-    if (LastState != CurrentState)
+    if (WidgetState != CurrentState)
     {
         Widgets.clear();
-        LastState = CurrentState;
-        Sweep = {};
-        UpdateLevel = 0;
+        WidgetState = CurrentState;
+        WidgetSweep = {};
     }
-    const uintptr_t SetPercent = NativeFunction("SetPercent", "ProgressBar", PercentFunction);
-    if (!UpdateLevel)
-        UpdateLevel = Objects::FindObject("UpdateLevel", "WP_PlayerOverlay_C");
-    if (!Players || Count < 1 || Count > MaxPlayers || !SetPercent || !UpdateLevel)
+    if (!Players || Count < 1 || Count > MaxPlayers)
         return 0;
-    const auto Text = Reflection::Property(OverlayDisplayLevel);
-    const auto Step = StepSweep(Sweep, Objects::Count(), 4, NowMs(), 1000);
-    if (Step.First)
-        std::erase_if(Widgets, [](const auto& Ref) { return Lifetime(Ref.Object) != Ref.Life || !Live(Ref.Object); });
-    for (int32_t Index = Step.Begin; Index < Step.End; ++Index)
-    {
-        const uintptr_t Object = Objects::At(Index);
-        if (!Object || !Live(Object) || !Objects::IsA(Object, "WP_PlayerOverlay_C"))
-            continue;
-        bool Known = false;
-        for (const auto& Ref : Widgets)
-            Known |= Ref.Object == Object;
-        if (!Known)
-            Widgets.push_back({Object, Lifetime(Object)});
-    }
+    const GameThread::SlowScope Watch("XP-Anzeige");
     unsigned Shown = 0;
     for (auto& Ref : Widgets)
     {
@@ -229,6 +239,16 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
         const uintptr_t Bar = Memory::ReadPointer(Widget + 0x3D0).value_or(0);
         if (!Current || !Objects::IsA(Bar, "ProgressBar"))
             continue; // Keine HUD einer alten Welt anfassen.
+        const auto WidgetClass = Memory::ReadPointer(Widget + Offsets::UObject::Class);
+        const auto BarClass = Memory::ReadPointer(Bar + Offsets::UObject::Class);
+        if (!SetPercent && BarClass)
+            SetPercent = Reflection::FindFunction(*BarClass, "SetPercent", Reflection::DefaultNames);
+        if (!WidgetClass || !SetPercent)
+            continue;
+        const uintptr_t UpdateLevel = Reflection::FindFunction(*WidgetClass, "UpdateLevel", Reflection::DefaultNames);
+        if (!UpdateLevel)
+            continue;
+        const auto Text = Reflection::FindField(*WidgetClass, OverlayDisplayLevel, Reflection::DefaultNames);
         const double Fraction = Value.Fraction;
         Memory::WriteBytes(Widget + 0x3E8, &Fraction, sizeof(Fraction));
         Memory::WriteBytes(Widget + 0x3F0, &Fraction, sizeof(Fraction));
