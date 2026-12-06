@@ -51,4 +51,6 @@ void ProcessEvent(uintptr_t Object, uintptr_t Function, void* Params);
 // Lädt ein Asset über seinen Pfad (etwa "/Game/.../BP_X.BP_X_C") wie der Starter des Spiels, über die Blueprint-Bibliothek:
 // Pfad, Soft-Verweis, Laden. Liefert das Objekt, 0 bei Fehler.
 uintptr_t LoadAsset(std::string_view Path);
+// Startet Kismets asynchronen Ladevorgang ohne Blueprint-Rückruf, damit ein späterer Scan das Asset finden kann.
+bool RequestAsset(std::string_view Path, uintptr_t Library, uintptr_t World);
 }

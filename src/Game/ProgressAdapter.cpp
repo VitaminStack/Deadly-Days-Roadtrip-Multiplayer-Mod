@@ -185,22 +185,17 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
     static std::vector<WidgetRef> Widgets;
     static uint64_t LastState = 0;
     static ObjectSweep Sweep;
-    // SetPercent ist nativ und bleibt geladen. UpdateLevel gehoert zum Blueprint und gilt nur je Spielzustand.
-    static uintptr_t PercentFunction = 0, UpdateLevel = 0;
+    // SetPercent ist nativ. UpdateLevel gehört zur konkreten Widget-Klasse und wird am Widget aufgelöst.
+    static uintptr_t SetPercent = 0;
     const uint64_t CurrentState = Lifetime(State);
     if (LastState != CurrentState)
     {
         Widgets.clear();
         LastState = CurrentState;
         Sweep = {};
-        UpdateLevel = 0;
     }
-    const uintptr_t SetPercent = NativeFunction("SetPercent", "ProgressBar", PercentFunction);
-    if (!UpdateLevel)
-        UpdateLevel = Objects::FindObject("UpdateLevel", "WP_PlayerOverlay_C");
-    if (!Players || Count < 1 || Count > MaxPlayers || !SetPercent || !UpdateLevel)
+    if (!Players || Count < 1 || Count > MaxPlayers)
         return 0;
-    const auto Text = Reflection::Property(OverlayDisplayLevel);
     const auto Step = StepSweep(Sweep, Objects::Count(), 4, NowMs(), 1000);
     if (Step.First)
         std::erase_if(Widgets, [](const auto& Ref) { return Lifetime(Ref.Object) != Ref.Life || !Live(Ref.Object); });
@@ -229,6 +224,16 @@ unsigned ShowSharedProgress(const SharedProgress& Value)
         const uintptr_t Bar = Memory::ReadPointer(Widget + 0x3D0).value_or(0);
         if (!Current || !Objects::IsA(Bar, "ProgressBar"))
             continue; // Keine HUD einer alten Welt anfassen.
+        const auto WidgetClass = Memory::ReadPointer(Widget + Offsets::UObject::Class);
+        const auto BarClass = Memory::ReadPointer(Bar + Offsets::UObject::Class);
+        if (!SetPercent && BarClass)
+            SetPercent = Reflection::FindFunction(*BarClass, "SetPercent", Reflection::DefaultNames);
+        if (!WidgetClass || !SetPercent)
+            continue;
+        const uintptr_t UpdateLevel = Reflection::FindFunction(*WidgetClass, "UpdateLevel", Reflection::DefaultNames);
+        if (!UpdateLevel)
+            continue;
+        const auto Text = Reflection::FindField(*WidgetClass, OverlayDisplayLevel, Reflection::DefaultNames);
         const double Fraction = Value.Fraction;
         Memory::WriteBytes(Widget + 0x3E8, &Fraction, sizeof(Fraction));
         Memory::WriteBytes(Widget + 0x3F0, &Fraction, sizeof(Fraction));

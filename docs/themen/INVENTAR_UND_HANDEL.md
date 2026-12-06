@@ -29,7 +29,7 @@ Gilt für Build `26786272`.
   `SetIsOpened`; die Schwelle prüft er jedes Bild (`TickMapCrateOpenings`). Danach nimmt er den leuchtenden Inhalt
   (`NS_LtBoxSquare_Opened_Common`) weg, den beim Host der Blueprint nur mit Autorität zerstört. Eine schon offene Kiste zeigt er ohne
   Animation offen. Den Seltenheitsschimmer der geschlossenen Kiste (Niagara-Parameter `RarityColor`) färbt der Client mit der Seltenheit,
-  die der Host im Bild mitschickt.
+  die der Host im Bild mitschickt. Das passende Seltenheits-Asset sucht der Client bei Bedarf in einem über 16 Frames verteilten Durchlauf für alle Kisten.
 - Die Airdrop-Auswahl läuft ohne Koop-Modus für beide: Der Host schickt das Sitzungsbild, der Client wählt lokal.
   Bei gewürfelten Kisten bekommt jeder Client eigene Choices (`airdrop-auswahl-je-spieler`, im Spiel geprüft am 02.12.2026 mit einem Client): Der Host merkt
   die Argumente jedes nativen Wurfs und würfelt je Client mit denselben Argumenten, nur mit eigenem `SeedModifier` (`ClientRewardSeed`,
