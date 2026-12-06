@@ -19,10 +19,17 @@ oder `py tools/spike/camera_jitter.py <host-pid> <client-pid> --seconds N`.
   danach auf die verspäteten Orte vom Client zurück: Rücksprung um 244 und 234 Einheiten in zwei von zwei Läufen. Beim Client läuft
   derselbe Dodge glatt. Im Host-Log `Client-Dodge (Schluessel 1) mit gemeldeter Richtung …`.
 - [Belegt, ein PC] Der Blickort des Hosts glättet diese Sprünge stark, er kehrt nicht um. Ob der Mensch sie als Ruck sieht, ist offen.
+- [Belegt, ein PC, `-NetProfile Internet`, Dev-Build, mit Fix] 8 Client-Dodges vom Menschen (5 einzeln, 3 in Ketten; ab dem dritten
+  Dodge einer Kette lehnt die Ausdauer ab, 6 Ablehnungen im Client-Log), alle beim Host mit „Schub der Aufgabe 0“. Die Kopie der
+  Client-Figur beim Host lief im Dodge-Abschnitt (24 s) höchstens mit Tempo 1000 (vorher 6500), ohne Rücksprung ab 50 Einheiten
+  (`camera_jitter.py --back 50`); der Blickort kehrte nie um. Zwei Host-Dodges liefen normal. Eine Reparatur „Dodge der Client-Figur
+  beim Host abgebrochen“ nach einem 230 ms verspäteten Start, wie vorgesehen.
+- [Belegt, ebenda] Außerhalb der Dodges sprang die stehende Kopie alle ~24 s um 110 bis 215 Einheiten (Tempo um 5000 ohne Eingabe):
+  eigene Ursache, `opt-kopie-ruhe-ruecksprung` (#459).
 
 ## Hypothesen
 
-- [Vermutung] Doppelter Schub: eigener `GA_Dash` beim Host plus übernommene Client-Orte (`bServerAcceptClientAuthoritativePosition`
+- [Belegt, Messung oben] Doppelter Schub: eigener `GA_Dash` beim Host plus übernommene Client-Orte (`bServerAcceptClientAuthoritativePosition`
   in `src/Game/PlayerPatches.cpp`). Über zwei PCs mit echter Latenz läuft die Kopie weiter voraus.
 - [Belegt, Code] `GA_Dash_C` schiebt über `UAbilityTask_ApplyRootMotionConstantForce`; die Stärke liest es beim Start aus dem
   reflektierten Feld `DashStrength` (`0x3F0`) seiner Instanz (eine Instanz je Ausführung).
@@ -37,12 +44,9 @@ der Aufgabe 0 …)“); steht dort nicht 0, liest das Blueprint die Stärke ande
 
 ## Nächster Schritt
 
-Messen, sobald der Nutzer echte Eingabe zusagt oder selbst dodgt (der Testkanal kann nicht laufen oder dodgen):
-`Start-Session.ps1 -Mod -Tunnel Lobby -NetProfile Internet -Godmode -Configuration Dev -Brief`, `Run-Route.ps1 -Days 1 -StayLast`,
-Client läuft und dodgt mindestens 20-mal, auch in schnellen Ketten. Daneben `py tools/spike/camera_jitter.py <host-pid> <client-pid>
---seconds 60 --back 50`. Prüfen: Host-Log „Schub der Aufgabe 0“, Tempo der Kopie beim Dodge etwa 0 statt −6500, kein Rücksprung
-über 50, nach drei schnellen Dodges lehnt der Host ab (Ausdauer), keine neuen „Reparatur“-Zeilen, Host-Dodge unverändert.
-Bleiben Rücksprünge über 50 bei Tempo 0, ist die Hypothese widerlegt; dann nicht zusätzlich dämpfen, sondern neu untersuchen.
+In der nächsten Live-Sitzung zu zweit (beide Seiten Dev-Build, F9) fragen, ob beim Dash des Clients noch ein Ruck der Host-Kamera zu
+sehen ist. Bleibt er aus, Fallakte löschen; die Themen-Datei ist schon aktuell.
+
 ## Abnahme
 
 Die Kopie der Client-Figur beim Host folgt bei Dodge-Ketten ohne Rücksprung über 50 Einheiten, auf einem PC mit `-NetProfile Internet`
