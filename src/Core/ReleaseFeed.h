@@ -58,10 +58,14 @@ std::optional<Feed> Verify(std::string_view Text, PublicKey Key);
 Result Evaluate(const Local& Self, std::optional<std::string_view> Fetched, std::optional<std::string_view> Cached, PublicKey Key,
                 int64_t Now);
 
+// Wertet eine bereits abgerufene Antwort aus und aktualisiert den lokalen Cache vor einer Freigabe.
+Result ApplyResponse(const Local& Self, const std::filesystem::path& Cache, std::optional<std::string_view> Fetched, PublicKey Key,
+                     int64_t Now);
+
 // Kurzer Text für die Statuszeile der Mod, leer wenn es nichts zu melden gibt.
 std::string Describe(const Result& Value);
 
-// Prüft einmal im Hintergrund, blockiert den Aufrufer nie. Ohne eingetragenen Schlüssel und Feed-Adresse passiert nichts.
-// Cache ist die Datei mit dem zuletzt gültigen Feed, Notice bekommt Describe, falls nicht leer, auf dem Prüf-Thread.
+// Prüft einmal im Hintergrund. Ohne Schlüssel und Feed-Adresse meldet Notice sofort den unbekannten Status.
+// Cache ist die Datei mit dem zuletzt gültigen Feed, Notice bekommt Describe, falls nicht leer.
 void Start(const Local& Self, std::filesystem::path Cache, std::function<void(std::string)> Notice);
 }

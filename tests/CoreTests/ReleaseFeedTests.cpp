@@ -3,6 +3,8 @@
 
 #include <array>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -188,12 +190,25 @@ TEST_CASE("Release-Feed: veraltete und zurückgespielte Antworten gelten nicht")
         CHECK_FALSE(Value.Store);
         CHECK(Value.Revoked);
     }
-    SUBCASE("gleiche Sequenz gilt, wird aber nicht erneut gespeichert")
+    SUBCASE("gleiche Sequenz und gleicher Inhalt gelten auch mit einer neuen Signatur")
     {
-        const auto Feed = Key.Sign(FeedBody(5, Now + 3600, ReleaseLine(35, Line)));
-        const auto Value = Evaluate(Self, View(Feed), View(Feed), Key.Public, Now);
+        const auto Body = FeedBody(5, Now + 3600, ReleaseLine(35, Line));
+        const auto Cached = Key.Sign(Body);
+        auto Fetched = Key.Sign(Body);
+        Fetched.pop_back(); // Das optionale Zeilenende nach der Signatur gehört nicht zum Inhalt.
+        const auto Value = Evaluate(Self, View(Fetched), View(Cached), Key.Public, Now);
         CHECK(Value.State == Status::Available);
         CHECK_FALSE(Value.Store);
+    }
+    SUBCASE("gleiche Sequenz mit anderem Inhalt behält nur die Rücknahme aus dem Cache")
+    {
+        const auto Cached = Key.Sign(FeedBody(5, Now - 10, "revoke 34\n"));
+        const auto Fetched = Key.Sign(FeedBody(5, Now + 3600, ReleaseLine(35, Line)));
+        const auto Value = Evaluate(Self, View(Fetched), View(Cached), Key.Public, Now);
+        CHECK(Value.State == Status::Unknown);
+        CHECK_FALSE(Value.Offer);
+        CHECK_FALSE(Value.Store);
+        CHECK(Value.Revoked);
     }
     SUBCASE("neuere Sequenz ersetzt den Cache und hebt eine Rücknahme auf")
     {
@@ -215,7 +230,7 @@ TEST_CASE("Release-Feed: Netzausfall lässt den Status unbekannt und vergisst ke
         CHECK(Value.State == Status::Unknown);
         CHECK_FALSE(Value.Offer);
         CHECK_FALSE(Value.Revoked);
-        CHECK(Describe(Value).empty());
+        CHECK(Describe(Value) == "update unknown");
     }
     SUBCASE("abgelaufener Cache mit Rücknahme und Angebot")
     {
@@ -225,7 +240,7 @@ TEST_CASE("Release-Feed: Netzausfall lässt den Status unbekannt und vergisst ke
         CHECK_FALSE(Value.Offer);
         CHECK(Value.Revoked);
         CHECK_FALSE(Value.Store);
-        CHECK(Describe(Value) == "withdrawn");
+        CHECK(Describe(Value) == "withdrawn, update unknown");
     }
     SUBCASE("manipulierter Cache zählt nicht")
     {
@@ -234,4 +249,62 @@ TEST_CASE("Release-Feed: Netzausfall lässt den Status unbekannt und vergisst ke
         const auto Value = Evaluate(Self, std::nullopt, View(Cached), Key.Public, Now);
         CHECK_FALSE(Value.Revoked);
     }
+}
+
+TEST_CASE("Release-Feed: Cache hält Rücknahmen und die Sequenzgrenze über mehrere Prüfungen")
+{
+    const Signer Key;
+    const auto File = std::filesystem::temp_directory_path() / std::format("ddcoop-feed-{}.txt", GetCurrentProcessId());
+    struct RemoveCache
+    {
+        std::filesystem::path File;
+        ~RemoveCache()
+        {
+            std::error_code Ignored;
+            std::filesystem::remove(File, Ignored);
+        }
+    };
+    const RemoveCache Cleanup{File};
+    REQUIRE_FALSE(std::filesystem::exists(File));
+
+    const auto Fetched = Key.Sign(FeedBody(5, Now + 60, "revoke 34\n" + ReleaseLine(35, std::to_string(Build))));
+    const auto First = ApplyResponse(Self, File, View(Fetched), Key.Public, Now);
+    REQUIRE(First.Store);
+    REQUIRE(First.Offer);
+    CHECK(First.Offer->Mod == 35);
+    CHECK(First.Revoked);
+    {
+        std::ifstream In(File, std::ios::binary);
+        REQUIRE(In);
+        CHECK(std::string(std::istreambuf_iterator<char>(In), {}) == Fetched);
+    }
+
+    const auto Forged = Key.Sign(FeedBody(5, Now + 3600, ReleaseLine(36, std::to_string(Build))));
+    const auto Conflict = ApplyResponse(Self, File, View(Forged), Key.Public, Now + 60);
+    CHECK(Conflict.State == Status::Unknown);
+    CHECK_FALSE(Conflict.Offer);
+    CHECK(Conflict.Revoked);
+
+    const auto Offline = ApplyResponse(Self, File, std::nullopt, Key.Public, Now + 60);
+    CHECK(Offline.State == Status::Unknown);
+    CHECK_FALSE(Offline.Offer);
+    CHECK(Offline.Revoked);
+
+    const auto Newer = Key.Sign(FeedBody(6, Now + 3600, ""));
+    {
+        auto Lock = File;
+        Lock += L".lock";
+        const HANDLE Held = CreateFileW(Lock.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_NEW, FILE_FLAG_DELETE_ON_CLOSE, nullptr);
+        REQUIRE(Held != INVALID_HANDLE_VALUE);
+        const auto Contended = ApplyResponse(Self, File, View(Newer), Key.Public, Now + 60);
+        CloseHandle(Held);
+        CHECK(Contended.State == Status::Unknown);
+        CHECK_FALSE(Contended.Store);
+        CHECK(Contended.Revoked);
+    }
+    const auto Updated = ApplyResponse(Self, File, View(Newer), Key.Public, Now + 60);
+    CHECK(Updated.State == Status::Current);
+    CHECK_FALSE(Updated.Revoked);
+    CHECK(Updated.Store);
+    CHECK_FALSE(ApplyResponse(Self, File, std::nullopt, Key.Public, Now + 60).Revoked);
 }

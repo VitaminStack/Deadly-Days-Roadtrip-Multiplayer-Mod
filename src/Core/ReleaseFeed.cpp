@@ -178,18 +178,17 @@ std::optional<std::string> ReadCache(const std::filesystem::path& File)
     return Text;
 }
 
-void WriteCache(const std::filesystem::path& File, std::string_view Text)
+bool WriteCache(const std::filesystem::path& File, std::string_view Text)
 {
     auto Temp = File;
     Temp += L".tmp";
-    {
-        std::ofstream Out(Temp, std::ios::binary | std::ios::trunc);
-        Out.write(Text.data(), static_cast<std::streamsize>(Text.size()));
-        if (!Out.flush())
-            return;
-    }
-    if (!MoveFileExW(Temp.c_str(), File.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
-        Log::Warn("Release-Feed: Cache nicht gespeichert ({})", GetLastError());
+    std::ofstream Out(Temp, std::ios::binary | std::ios::trunc);
+    Out.write(Text.data(), static_cast<std::streamsize>(Text.size()));
+    Out.close();
+    if (Out && MoveFileExW(Temp.c_str(), File.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+        return true;
+    DeleteFileW(Temp.c_str());
+    return false;
 }
 
 // Ein GET, nur https, feste Zeitgrenzen. Nichts bei jedem Fehler, auch bei mehr als MaxFeedBytes.
@@ -214,8 +213,10 @@ std::optional<std::string> Fetch(std::wstring_view Url)
         return std::nullopt;
     const Handle Connection{WinHttpConnect(Session.Value, Host.c_str(), Parts.nPort, 0)};
     const Handle Request{Connection.Value ? WinHttpOpenRequest(Connection.Value, L"GET", Path.c_str(), nullptr, WINHTTP_NO_REFERER,
-                                                               WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr};
-    if (!Request.Value || !WinHttpSendRequest(Request.Value, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
+                                                                WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE) : nullptr};
+    DWORD Redirects = WINHTTP_OPTION_REDIRECT_POLICY_DISALLOW_HTTPS_TO_HTTP;
+    if (!Request.Value || !WinHttpSetOption(Request.Value, WINHTTP_OPTION_REDIRECT_POLICY, &Redirects, sizeof(Redirects)) ||
+        !WinHttpSendRequest(Request.Value, WINHTTP_NO_ADDITIONAL_HEADERS, 0, WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
         !WinHttpReceiveResponse(Request.Value, nullptr))
         return std::nullopt;
     DWORD Code = 0, CodeSize = sizeof(Code);
@@ -225,13 +226,15 @@ std::optional<std::string> Fetch(std::wstring_view Url)
     std::string Body;
     char Buffer[4096];
     DWORD Read = 0;
-    while (WinHttpReadData(Request.Value, Buffer, sizeof(Buffer), &Read) && Read)
+    while (WinHttpReadData(Request.Value, Buffer, sizeof(Buffer), &Read))
     {
+        if (!Read)
+            return Body;
         Body.append(Buffer, Read);
         if (Body.size() > MaxFeedBytes)
             return std::nullopt;
     }
-    return Read == 0 ? std::optional(Body) : std::nullopt;
+    return std::nullopt;
 }
 }
 
@@ -267,6 +270,9 @@ Result Evaluate(const Local& Self, std::optional<std::string_view> Fetched, std:
         Out.Reason = "abgelaufen";
     else if (Old && Candidate->Sequence < Old->Sequence)
         Out.Reason = "älter als der gespeicherte Feed";
+    else if (Old && Candidate->Sequence == Old->Sequence &&
+             Fetched->substr(0, Fetched->rfind(SignaturePrefix)) != Cached->substr(0, Cached->rfind(SignaturePrefix)))
+        Out.Reason = "abweichender Inhalt bei gleicher Sequenz";
     else
     {
         Out.Store = !Old || Candidate->Sequence > Old->Sequence;
@@ -292,13 +298,50 @@ Result Evaluate(const Local& Self, std::optional<std::string_view> Fetched, std:
     return Out;
 }
 
+Result ApplyResponse(const Local& Self, const std::filesystem::path& Cache, std::optional<std::string_view> Fetched, PublicKey Key,
+                     int64_t Now)
+{
+    // Zwei lokale Spielinstanzen teilen den Cache. Zwischen Lesen und Ersetzen darf keine andere Instanz schreiben.
+    auto LockPath = Cache;
+    LockPath += L".lock";
+    struct CacheLock
+    {
+        HANDLE Value;
+        ~CacheLock() { if (Value != INVALID_HANDLE_VALUE) CloseHandle(Value); }
+    };
+    const CacheLock Lock{Fetched ? CreateFileW(LockPath.c_str(), GENERIC_WRITE, 0, nullptr, OPEN_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, nullptr)
+                                 : INVALID_HANDLE_VALUE};
+    const auto Cached = ReadCache(Cache);
+    const auto CachedView = Cached ? std::optional<std::string_view>(*Cached) : std::nullopt;
+    if (!Fetched)
+        return Evaluate(Self, std::nullopt, CachedView, Key, Now);
+    if (Lock.Value == INVALID_HANDLE_VALUE)
+    {
+        auto Value = Evaluate(Self, std::nullopt, CachedView, Key, Now);
+        Value.Reason = "Cache konnte nicht gesperrt werden";
+        return Value;
+    }
+
+    auto Value = Evaluate(Self, Fetched, CachedView, Key, Now);
+    if (Value.Store && !WriteCache(Cache, *Fetched))
+    {
+        auto Previous = Evaluate(Self, std::nullopt, CachedView, Key, Now);
+        Previous.Revoked |= Value.Revoked;
+        Previous.Reason = "Cache konnte nicht gespeichert werden";
+        return Previous;
+    }
+    return Value;
+}
+
 std::string Describe(const Result& Value)
 {
     std::string Text;
     // Kurz, weil die Statuszeile im F8-Fenster einzeilig ist.
     if (Value.Revoked)
         Text = "withdrawn";
-    if (Value.Offer)
+    if (Value.State == Status::Unknown)
+        Text += Text.empty() ? "update unknown" : ", update unknown";
+    else if (Value.Offer)
         Text += std::format("{}update v{}", Text.empty() ? "" : ", ", Value.Offer->Mod);
     return Text;
 }
@@ -309,19 +352,17 @@ void Start(const Local& Self, std::filesystem::path Cache, std::function<void(st
     if (!Key || Key->size() != 64 || FeedUrl.empty())
     {
         Log::Info("Release-Feed: kein Schlüssel oder keine Adresse eingetragen, Update-Status unbekannt");
+        if (Notice)
+            Notice(Describe(Result{}));
         return;
     }
     std::thread([Self, Cache = std::move(Cache), Notice = std::move(Notice), Key = *Key]
     {
         try
         {
-            const auto Cached = ReadCache(Cache);
             const auto Fetched = Fetch(FeedUrl);
-            const auto Value = Evaluate(Self, Fetched ? std::optional<std::string_view>(*Fetched) : std::nullopt,
-                                        Cached ? std::optional<std::string_view>(*Cached) : std::nullopt, Key,
-                                        static_cast<int64_t>(std::time(nullptr)));
-            if (Value.Store)
-                WriteCache(Cache, *Fetched);
+            const auto Value = ApplyResponse(Self, Cache, Fetched ? std::optional<std::string_view>(*Fetched) : std::nullopt, Key,
+                                             static_cast<int64_t>(std::time(nullptr)));
             if (Value.State == Status::Unknown)
                 Log::Info("Release-Feed: Update-Status unbekannt ({})", Value.Reason);
             else if (Value.Offer)

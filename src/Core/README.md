@@ -66,9 +66,9 @@ signature <ECDSA P-256 über SHA-256, r||s als 128 Hex-Zeichen>
 - Zeilen enden mit LF, höchstens 16 KiB. Die Signatur deckt alle Bytes vor der Zeile `signature `. Erst prüft `Verify` sie, dann liest es streng: unbekannte Zeilen, Großbuchstaben im Hash, Vorzeichen oder CR lehnen den ganzen Feed ab.
 - `release <mod> <protokoll> <build>[,<build>…] <sha256>`; `revoke <mod>` nimmt genau diese Version zurück.
 - `Evaluate` bietet das höchste nicht zurückgenommene Release an, das neuer als die laufende Version ist und den geprüften Build nennt. Eine ältere, nicht genannte Version bleibt unberührt.
-- Netzausfall, ungültige Signatur oder Form, `expires` erreicht oder eine kleinere `sequence` als im gespeicherten Feed: Status `Unknown`, kein Angebot. Rücknahmen aus dem gespeicherten Feed gelten weiter, auch wenn er abgelaufen ist; nur ein neuerer gültiger Feed hebt sie auf.
-- `Start` prüft einmal auf eigenem Thread mit WinHTTP (nur https, je 5 s Zeitgrenze) und speichert einen neueren gültigen Feed als `releasefeed.txt` neben der Mod. Das Ergebnis steht in der Statuszeile des Overlays (`UI::OverlayModel::PublishUpdate`) und im Log.
-- Öffentlicher Schlüssel und Feed-Adresse stehen fest in `Core/ReleaseFeed.cpp` und sind noch leer: Schlüsselverwaltung und Hosting sind nicht entschieden. Solange bleibt die Prüfung aus, ohne Netzzugriff.
+- Netzausfall, ungültige Signatur oder Form, erreichtes `expires`, kleinere `sequence` als im Cache oder abweichende signierte Bytes bei gleicher Sequenz: `Unknown`, kein Angebot. Rücknahmen aus dem gespeicherten Feed gelten weiter, auch wenn er abgelaufen ist; nur ein neuerer gültiger Feed hebt sie auf.
+- `Start` prüft einmal auf eigenem Thread mit WinHTTP (HTTPS, je 5 s Zeitgrenze). Ein neuerer Feed wird vor der Freigabe atomar als `releasefeed.txt` neben der Mod gespeichert. Eine Sperrdatei schützt den Wechsel, wenn zwei Instanzen denselben Cache verwenden. Das Overlay zeigt bei unbekanntem Status `update unknown`, auch neben einer bekannten Rücknahme.
+- Für den Betrieb braucht `Core/ReleaseFeed.cpp` die freigegebene HTTPS-Adresse und den öffentlichen P-256-Schlüssel als 128 Hex-Zeichen (`X||Y`). Der zugehörige private Schlüssel bleibt beim verantwortlichen Signierer. Jede Änderung des signierten Inhalts braucht eine höhere Sequenz; Paket-Hashes beziehen sich auf die veröffentlichten Archive. Adresse und Schlüssel sind noch leer, daher bleibt der Abruf deaktiviert.
 
 ## Hooks: `Core/Hooks.h`
 
