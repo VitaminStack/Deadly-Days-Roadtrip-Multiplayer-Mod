@@ -600,6 +600,14 @@ constexpr bool WeaponShotFxMayRun(bool FieldKnown, uintptr_t MuzzlePosition)
     return !FieldKnown || MuzzlePosition != 0;
 }
 
+// beitritt-absturz-0x150: UPaperZDTo3DAnimationComponent sucht seine Anim-Instanz (Cache +0x170) über PaperZDAnimationComponent
+// (+0x168) ohne Prüfung. Das Feld setzt erst BeginPlay der Komponente; ruft ein Blueprint vorher SetDefaultPlayRate, liest das
+// Spiel 0x150. Ohne Komponente bleibt der Cache leer, wie wenn die Anim-Instanz fehlt; beide Aufrufer prüfen das. Nur Darstellung.
+constexpr bool PaperZdAnimInstanceLookupMayRun(bool FieldKnown, uintptr_t AnimationComponent)
+{
+    return !FieldKnown || AnimationComponent != 0;
+}
+
 // Client: Sein Bestätigen wartet nur, wenn der Host gerade dasselbe Rundenende meldet. Ohne frischen Stand des Hosts läuft
 // es nativ wie bisher.
 constexpr bool ClientHoldsRoundEndConfirm(uint64_t End, uint64_t Done, uint64_t HostStatusId)
