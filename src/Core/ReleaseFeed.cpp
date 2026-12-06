@@ -295,12 +295,11 @@ Result Evaluate(const Local& Self, std::optional<std::string_view> Fetched, std:
 std::string Describe(const Result& Value)
 {
     std::string Text;
+    // Kurz, weil die Statuszeile im F8-Fenster einzeilig ist.
     if (Value.Revoked)
-        Text = "this version was withdrawn";
+        Text = "withdrawn";
     if (Value.Offer)
-        Text += std::format("{}update v{} available", Text.empty() ? "" : ", ", Value.Offer->Mod);
-    else if (Value.Revoked)
-        Text += ", update the mod";
+        Text += std::format("{}update v{}", Text.empty() ? "" : ", ", Value.Offer->Mod);
     return Text;
 }
 

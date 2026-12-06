@@ -303,9 +303,9 @@ TEST_CASE("Update status is separate from the notice and bounded")
     Core::Dispatcher Dispatcher;
     UI::OverlayModel Model(Dispatcher);
     CHECK(Model.Snapshot().Update.empty());
-    Model.PublishUpdate("update v35 available");
+    Model.PublishUpdate("update v35");
     Model.PublishNotice("");
-    CHECK(Model.Snapshot().Update == "update v35 available");
+    CHECK(Model.Snapshot().Update == "update v35");
     Model.PublishUpdate(std::string(100, 'x'));
     CHECK(Model.Snapshot().Update.size() == 64);
 }

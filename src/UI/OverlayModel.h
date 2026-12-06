@@ -89,7 +89,7 @@ struct OverlaySnapshot
     // Hinweis über dem Spielbild, unabhängig von F8. Leer: kein Hinweis.
     std::string Notice;
     DevView Dev;
-    // Ergebnis des Release-Feeds für die Statuszeile, etwa "update v35 available". Leer: nichts zu melden.
+    // Ergebnis des Release-Feeds für die Statuszeile, etwa "update v35" oder "withdrawn". Leer: nichts zu melden.
     std::string Update;
 };
 

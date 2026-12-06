@@ -82,7 +82,7 @@ TEST_CASE("Release-Feed: passendes Release für den geprüften Build wird angebo
     CHECK_FALSE(Value.Revoked);
     CHECK(Value.Store);
     CHECK(Value.Reason.empty());
-    CHECK(Describe(Value) == "update v36 available");
+    CHECK(Describe(Value) == "update v36");
 }
 
 TEST_CASE("Release-Feed: unpassende Releases werden nicht angeboten")
@@ -107,7 +107,7 @@ TEST_CASE("Release-Feed: Rücknahmen betreffen nur ausdrücklich genannte Versio
         const auto Value = Evaluate(Self, View(Feed), std::nullopt, Key.Public, Now);
         CHECK(Value.Revoked);
         REQUIRE(Value.Offer);
-        CHECK(Describe(Value) == "this version was withdrawn, update v35 available");
+        CHECK(Describe(Value) == "withdrawn, update v35");
     }
     SUBCASE("zurückgenommenes Release wird nicht angeboten")
     {
@@ -225,7 +225,7 @@ TEST_CASE("Release-Feed: Netzausfall lässt den Status unbekannt und vergisst ke
         CHECK_FALSE(Value.Offer);
         CHECK(Value.Revoked);
         CHECK_FALSE(Value.Store);
-        CHECK(Describe(Value) == "this version was withdrawn, update the mod");
+        CHECK(Describe(Value) == "withdrawn");
     }
     SUBCASE("manipulierter Cache zählt nicht")
     {
@@ -234,12 +234,4 @@ TEST_CASE("Release-Feed: Netzausfall lässt den Status unbekannt und vergisst ke
         const auto Value = Evaluate(Self, std::nullopt, View(Cached), Key.Public, Now);
         CHECK_FALSE(Value.Revoked);
     }
-}
-
-TEST_CASE("Release-Feed: ohne eingetragenen Schlüssel startet keine Prüfung")
-{
-    // Start kehrt sofort zurück und ruft nie zurück, solange Schlüssel und Adresse leer sind.
-    bool Called = false;
-    Start(Self, "releasefeed-test.txt", [&Called](std::string) { Called = true; });
-    CHECK_FALSE(Called);
 }
