@@ -16,6 +16,7 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 - Gegentest für beides: `DDCOOP_FOREIGN_HEALTH_NATIVE=1`, im Spiel noch nicht mit sichtbarem Unterschied gefahren (nach einem Neustart nur des Clients überschreibt auch das native OnRep nichts).
 - Blut, Fleisch und Körperteile beim Tod eines Gegners, XP-Bälle, Schuss- und Nachladesound, Aufsammelsound.
 - Blut bei Treffern: Der Host markiert in der Schadenszahl-Nachricht `0xA00` jeden Treffer, für den sein Treffer-Override das Blut des Gegners (`HitVfx`) spawnt, samt Skala; der Client spawnt es mit demselben nativen Spawner. Die Skala setzt er wie der Host auch für die Todeseffekte, außer nach dem Tod (der tödliche Treffer kommt nach `Multi_OnDie` an). Todeseffekte kommen eine Netzlaufzeit nach dem Host (`Multi_OnDie`). Gegentest `DDCOOP_HIT_BLOOD_NATIVE=1`, Messung mit `DDCOOP_TEST_BLOOD_TIMING=1` und `py tools/spike/blood_timing.py` ([Fallakte](../faelle/client-treffer-blut.md)).
+- Ausstoß-Bogen der Itemsäcke aus Lootstellen und `SpawnSpecificItemLoot`: Den Bogen bewegt nur der Host, der Sack repliziert nativ ohne Bewegung. Beim Spawn ruft das Spiel `ItemLoot.SetData` (BlueprintNativeEvent über ProcessEvent); dort schaltet der Host mit `SetReplicateMovement(true)` und `ForceNetUpdate` die native Bewegungsreplikation des Sacks ein (`InventoryPatches.cpp`, `ItemLootFlightReplicates`). Der Client zeigt Bogen und Landeort des Hosts, eine Netzlaufzeit später; Vergabe und Aufsammeln bleiben wie bisher. Log beim Host „Itemsack: Flug repliziert“. Schrott, Benzin und Power-ups replizieren ihre Bewegung weiter nicht.
 - Bruchton der Power-up-Kiste: Der Client spielt ihn beim empfangenen `ShowEffect` selbst, einmal je Kiste ([Fallakte](../faelle/opt-dash-aufprall.md)). Leichte Hindernisse zerbrechen beim Dash beider Figuren auf beiden Seiten und klingen nativ, aber nur, wenn sie im Bild sind.
 - Blickrichtung und Laufanimation der Figuren, HUD-Porträt der eigenen Figur.
 - Anim-Instanz der PaperZD-3D-Animation: Ruft ein Blueprint `SetDefaultPlayRate` vor `BeginPlay` der Komponente, fehlt ihr noch die PaperZD-Komponente. Die Mod lässt dann die Suche der Anim-Instanz aus, der Aufruf wirkt nicht; sonst stürzte der Client beim Wiederbeitritt ab ([Fallakte](../faelle/beitritt-absturz-0x150.md)).
@@ -23,7 +24,8 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 - Zielanzeige (`UDDObjectiveWidget`): Sie ordnet ihre Markierungen über einen Zeitgeber im nächsten Tick an und merkt sich dabei nur einen rohen Zeiger auf sich.
   In der Pause feuert er nicht, sondern erst nach dem Trennen im Hauptmenü. Die Mod lässt den Aufruf aus, wenn das Widget nicht mehr lebt; sonst stürzte der Client ab.
 - Währungsanzeigen (Meta, seltene Meta, Reroll) in HUD und Inventar: Ihr nativer Aufbau wartet beim Client, bis GameState oder PlayerState ihre Währung liefern, sonst blieben sie leer (Reroll zeigte 140000). Levelmusik der Mission über das nachgeholte Ladeende ([Fallakte](../faelle/client-ladeende.md), `py tools/spike/loading_end.py`).
-- Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für die Titanen-Zone, [Fallakte](../faelle/opt-zonenziel-anzeige.md).
+- Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für Titanen- und Highway-Zone ([opt-zonenziel-anzeige](../faelle/opt-zonenziel-anzeige.md), [opt-highway-ziel](../faelle/opt-highway-ziel.md)).
+- Highway-Zone: Die Trümmer sind replizierte Lootstellen des Hosts; räumen und zählen läuft nur beim Host, auch wenn die Client-Figur räumt.
 
 ## Wie der Client nachzeichnet
 
@@ -53,4 +55,4 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 
 ## Offene Fehler
 
-Offene Fehler der Darstellung stehen als [Issues mit Label `problem`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Aproblem), etwa `opt-schuss-animation` und `opt-itemsack-flug`.
+Offene Fehler der Darstellung stehen als [Issues mit Label `problem`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Aproblem), etwa `opt-schuss-animation`.
