@@ -1,7 +1,7 @@
 # Regeln fuer PSScriptAnalyzer, genutzt von der CI (Job scripts) und von Editoren, die die Datei im Wurzelordner finden.
-# Geprueft werden Fehler und Warnungen. Ausgenommen sind Regeln, die fuer Konsolenwerkzeuge dieses Repos nicht passen.
+# Geprueft werden Syntaxfehler (ParseError), Fehler und Warnungen. Ausgenommen sind Regeln, die fuer Konsolenwerkzeuge dieses Repos nicht passen.
 @{
-    Severity     = @('Error', 'Warning')
+    Severity     = @('ParseError', 'Error', 'Warning')
     ExcludeRules = @(
         # Die Werkzeuge sind interaktive Konsolenskripte, farbige Statuszeilen ueber Write-Host sind gewollt.
         'PSAvoidUsingWriteHost',
