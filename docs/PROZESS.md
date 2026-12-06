@@ -56,7 +56,7 @@ Abhaken muss niemand: Der Merge eines PRs von `task/<nr>-<kennung>` schließt Is
 ## Spieltests
 
 Ist eine Abnahme nur auf einem PC oder gar nicht im Spiel belegt, trägt das Issue das Label `spieltest-offen`. Es bleibt nach dem Merge am geschlossenen Issue stehen, gemergt und im Spiel bestätigt sind damit getrennt ([E-12](ENTSCHEIDUNGEN.md#e-12-bestätigungstests-sind-nur-info)).
-Wer live spielt, holt die offenen Prüfungen mit `gh issue list --state closed --label spieltest-offen`. Auswerten nach Skill `live-test-auswerten`, ein wieder geöffnetes Issue beginnt beim gemergten PR.
+Offene Prüfungen: `gh issue list --state closed --label spieltest-offen`, Auswertung nach Skill `live-test-auswerten`. Ein wieder geöffnetes Issue beginnt beim gemergten PR.
 
 ## Fallakten
 
