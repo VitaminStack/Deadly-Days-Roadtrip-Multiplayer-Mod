@@ -57,7 +57,7 @@ Startinventar. Auf einem PC: Sitzung mit `Start-Session.ps1 -Mod -Tunnel Lobby -
   Rundenwechsel geschrieben und wäre mitten in der Mission veraltet.
 - **Schlüssel:** Steam-Identität des Peers am Kontrollkanal, nicht der PlayerState-Zeiger. Sie erscheint nie im Log.
 - **Ablehnung, Wiederholung, Neuaufbau:** `Game::Rejoin::Ledger` in `src/Game/RejoinPolicy.h`, getestet in
-  `tests/GameTests/RejoinPolicyTests.cpp`: Rückgabe genau einmal je neuem Inventar und nur nach beobachteter Trennung (Reise, neuer Tag
+  `tests/GameTests/RejoinPolicyTests.cpp`: Rückgabe genau einmal je neuem Inventar und nur nach beobachteter Trennung oder neuem Inventar in derselben Welt des Hosts (Reise, neuer Tag
   und kurzer Ausfall des Kontrollkanals geben nichts); Bild eingefroren von der Trennung bis zur Rückgabe; anderes Konto bekommt das
   Startinventar; keine Rückgabe während Airdrop-Auswahl oder Lager; ein Fehlschlag versucht dasselbe Inventar nie zweimal, das Bild bleibt für
   den nächsten Beitritt; Sieg, Niederlage und Rückkehr in MetaBase oder Hauptmenü verwerfen alles. `PeerAccount` ist in
