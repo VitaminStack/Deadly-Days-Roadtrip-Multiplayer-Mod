@@ -205,37 +205,48 @@ std::optional<Reflection::Field> CharacterField(std::string_view Name, std::stri
     return Reflection::Property({Package, "BP_DD_Character_C", Name, Type, Size});
 }
 
-// Liegende Figur wiederbeleben: Blueprint-Ereignis Ressurect der Figur, nur wenn sie liegt (IsDowned). Ressurect heilt mit
-// RevivalPercentage mal MaxHealthOnDeath; den Anteil setzt das Spiel nur auf seinen eigenen Wegen (Wiederbelebungs-Item), sonst
-// bleibt er 0 und das Leben auch (dev-revive-leben). Darum setzt der Host ihn vorher (DevPolicy::ReviveShare). Das Leben
-// repliziert zum Client. Ungeprüft im Spiel (Nutzervorgabe 02.12.2026: keine Spieltests).
+std::string Health(uintptr_t Attribute)
+{
+    const auto Base = Attribute ? Memory::Read<float>(Attribute + AttributeBase) : std::nullopt;
+    const auto Current = Attribute ? Memory::Read<float>(Attribute + AttributeCurrent) : std::nullopt;
+    return DevPolicy::StatText(Base) + "/" + DevPolicy::StatText(Current);
+}
+
+// Liegende Figur wiederbeleben wie am Ende der Wiederbelebung durch einen Mitspieler: Blueprint-Ereignis OnRevived_Event der
+// Figur (vermutet als Handler von BP_Revive_Player_Interactable_C.OnRevived), nur wenn sie liegt (IsDowned). Vorher setzt der Host
+// den Heilanteil RevivalPercentage, falls das Spiel keinen gesetzt hat (DevPolicy::ReviveShare): Ressurect allein liess das Leben
+// auf 0 (dev-revive-leben). Das Leben repliziert zum Client. Ungeprueft im Spiel (Nutzervorgabe 02.12.2026: keine Spieltests);
+// das Log nennt Anteil, Leben (Basis/aktuell) und IsDowned vor und nach dem Aufruf.
 bool Revive(uintptr_t Player)
 {
     const char* Who = Player ? "die Figur des Clients" : "die eigene Figur";
     const uintptr_t Pawn = PlayerPawn(Player);
     const bool Character = Pawn && Objects::IsA(Pawn, "BP_DD_Character_C");
     const auto Downed = Character ? CharacterField("IsDowned", "BoolProperty", 1) : std::nullopt;
-    const auto Flag = Downed ? Memory::Read<uint8_t>(Pawn + Downed->Offset) : std::nullopt;
-    if (!Flag || !(*Flag & Downed->BoolMask))
+    const auto IsDowned = [&] {
+        const auto Flag = Downed ? Memory::Read<uint8_t>(Pawn + Downed->Offset) : std::nullopt;
+        return Flag && (*Flag & Downed->BoolMask);
+    };
+    if (!IsDowned())
     {
         Core::Log::Info("Dev: Wiederbeleben ausgelassen, {} liegt nicht", Who);
         return false;
     }
     const auto Share = CharacterField("RevivalPercentage", "FloatProperty", 4);
-    const auto Current = Share ? Memory::Read<float>(Pawn + Share->Offset) : std::nullopt;
-    const float Wanted = DevPolicy::ReviveShare(Current.value_or(0));
-    if (!Current || !Memory::WriteBytes(Pawn + Share->Offset, &Wanted, sizeof(Wanted)))
+    const auto Found = Share ? Memory::Read<float>(Pawn + Share->Offset) : std::nullopt;
+    const float Wanted = DevPolicy::ReviveShare(Found.value_or(0));
+    if (!Found || !Memory::WriteBytes(Pawn + Share->Offset, &Wanted, sizeof(Wanted)))
     {
         Core::Log::Warn("Dev: Wiederbeleben ausgelassen, Anteil RevivalPercentage fuer {} nicht schreibbar", Who);
         return false;
     }
     const auto MaxField = CharacterField("MaxHealthOnDeath", "DoubleProperty", 8);
     const auto MaxOnDeath = MaxField ? Memory::Read<double>(Pawn + MaxField->Offset) : std::nullopt;
-    const bool Done = Call(Pawn, "BP_DD_Character_C", "Ressurect", nullptr);
-    const uintptr_t Health = AttributeOf(Pawn, DevPolicy::Stat::Health);
-    const auto After = Health ? Memory::Read<float>(Health + AttributeCurrent) : std::nullopt;
-    Core::Log::Info("Dev: {} wiederbelebt={}, Anteil {} von {}, Leben danach {}", Who, Done, Wanted,
-                    MaxOnDeath ? *MaxOnDeath : -1.0, DevPolicy::StatText(After));
+    const uintptr_t Life = AttributeOf(Pawn, DevPolicy::Stat::Health);
+    const std::string Before = Health(Life);
+    const bool Done = Call(Pawn, "BP_DD_Character_C", "OnRevived_Event", nullptr);
+    Core::Log::Info("Dev: {} OnRevived_Event={}, Anteil {} (vorher {}) von {}, Leben {} -> {}, liegt danach {}", Who, Done, Wanted,
+                    *Found, MaxOnDeath ? *MaxOnDeath : -1.0, Before, Health(Life), IsDowned());
     return Done;
 }
 

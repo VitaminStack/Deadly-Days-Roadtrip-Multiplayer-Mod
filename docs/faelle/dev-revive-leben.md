@@ -32,6 +32,8 @@ Vor dem Fix: Host-Log `Dev: Figur des Clients wiederbelebt=true`, HP bleibt auf 
   Client-Figur bewegt sich und schießt nach „Revive“. Wenn nicht, beim Client den lokalen Zustand der Figur lesen
   (`IsDowned`, Tags), bevor ein Sync-Pfad entsteht.
 
+- [Vermutung] Alternative zum Einstieg `OnRevived_Event`: `Ressurect` (vor dem Fix benutzt) oder `RemoveDownedState`. Prüfidee: Log `liegt danach true` oder Leben 0 nach dem Knopf.
+
 ## Nächster Schritt
 
 Spieltest nach der Reproduktion oben, einmal für die Client-Figur und einmal für die Host-Figur. Host-Log und `health.py` vergleichen.
