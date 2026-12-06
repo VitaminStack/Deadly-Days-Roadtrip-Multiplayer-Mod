@@ -12,6 +12,7 @@ Gilt für Build `26786272`.
 
 - Die Mod erkennt den Build am Fingerabdruck aus dem Exe-Header (`TimeDateStamp`, `SizeOfImage`), nicht an Steam-Dateien. Ist er unbekannt, loggt sie ihn und bleibt aus (`src/Core/Version.cpp`).
 - Reihenfolge beim Start: Build-Prüfung, Hooks, Umleitung der Spielstände, dann `Core::Protection` mit Crash-Reporter-Sperre, Sperre der Berichtsziele und Steam-Sperre. Scheitert ein Schritt, bleibt die Mod aus; Game, Net, Sync und UI starten nicht (`src/Mod/Mod.cpp`, `src/Core/Protection.cpp`).
+- Nach dem Start prüft `Core::ReleaseFeed` einmal im Hintergrund einen signierten Release-Feed und nennt in der Statuszeile ein passendes Update oder eine zurückgenommene Version. Es installiert nichts und schaltet keinen Build frei. Ohne eingetragenen Schlüssel und Adresse bleibt die Prüfung aus, siehe [Core-README](../../src/Core/README.md#release-feed-corereleasefeedh).
 - Das SDK erzeugt der eigene Dumper-7-Fork aus dem Submodul `third_party/Dumper-7` mit `tools/dumper7/Build-Dumper7.ps1`; Upstream stürzt unter UE 5.8 am geänderten `FFieldClass`-Layout ab. Gedumpt wird während einer laufenden Mission, weil nur geladene Blueprint-Klassen erfasst werden.
 
 ## Sperren
@@ -33,6 +34,7 @@ Gilt für Build `26786272`.
 | `src/Game/AddressMap.h`, `src/Game/Offsets.h`, `src/Game/SdkChecks.cpp` | RVAs und Feld-Offsets für `26786272`, Prüfung gegen das lokale SDK beim Bauen | `tests/GameTests/AddressMapTests.cpp` |
 | `src/Game/PatchSignatures.inc`, `tools/patch_signatures.py`, `tools/check_patch_registry.py` | Prüfbytes jeder Patch-Stelle | `tests/test_patch_signatures.py`, `tests/test_patch_registry.py` |
 | `src/Core/CrashReports.cpp`, `src/Core/ReportHosts.cpp`, `src/Game/TelemetryAdapter.cpp` | Absturzberichte und Telemetrie an den Hersteller sperren | `tests/CoreTests/CrashReportsTests.cpp`, `tests/CoreTests/ReportHostsTests.cpp`, `tests/GameTests/TelemetryAdapterTests.cpp` |
+| `src/Core/ReleaseFeed.cpp` | Signierter Release-Feed: Update anbieten, Rücknahmen melden | `tests/CoreTests/ReleaseFeedTests.cpp` |
 | `src/Core/SteamStats.cpp` | Erfolge und Bestenlisten im Coop sperren | `tests/CoreTests/SteamStatsTests.cpp` |
 | `src/Game/SaveRedirect.cpp`, `src/Game/SavePaths.h` | Eigene Spielstände der Mod | `tests/GameTests/SavePathsTests.cpp` |
 | `src/Game/TutorialAdapter.cpp` | Tutorial-Hinweise im Coop | `tests/GameTests/TutorialAdapterTests.cpp` |

@@ -89,6 +89,8 @@ struct OverlaySnapshot
     // Hinweis über dem Spielbild, unabhängig von F8. Leer: kein Hinweis.
     std::string Notice;
     DevView Dev;
+    // Ergebnis des Release-Feeds für die Statuszeile, etwa "update v35" oder "withdrawn". Leer: nichts zu melden.
+    std::string Update;
 };
 
 // No SDK or engine pointers. Producer publishes copied values; actions only run in Dispatcher::Drain.
@@ -102,6 +104,8 @@ public:
     void PublishDiagnostics(std::string Text);
     // Thread-sicher, höchstens 256 Bytes. Der Hinweis hängt weder an Lobby-Updates noch an der Sichtbarkeit des Statusfensters.
     void PublishNotice(std::string Text);
+    // Thread-sicher, höchstens 64 Bytes.
+    void PublishUpdate(std::string Text);
     // Dev-Tab, thread-sicher; Last höchstens 128 Bytes.
     void PublishDev(DevView View);
     OverlaySnapshot Snapshot() const;

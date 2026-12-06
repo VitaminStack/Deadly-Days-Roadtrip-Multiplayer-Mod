@@ -36,6 +36,7 @@
     <ClCompile Include="LogTests.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="ProtectionTests.cpp" />
+    <ClCompile Include="ReleaseFeedTests.cpp" />
     <ClCompile Include="ReportHostsTests.cpp" />
     <ClCompile Include="SteamStatsTests.cpp" />
     <ClCompile Include="VersionTests.cpp" />
