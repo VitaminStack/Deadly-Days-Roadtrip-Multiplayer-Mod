@@ -1,6 +1,6 @@
 # Darstellung beim Client
 
-Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](../archive/GAME_ANALYSIS.md), Abschnitte unten unter „Historie“.
+Gilt für Build `26786272`.
 
 ## Überblick
 
@@ -24,6 +24,17 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 - Währungsanzeigen (Meta, seltene Meta, Reroll) in HUD und Inventar: Ihr nativer Aufbau wartet beim Client, bis GameState oder PlayerState ihre Währung liefern, sonst blieben sie leer (Reroll zeigte 140000). Levelmusik der Mission über das nachgeholte Ladeende ([Fallakte](../faelle/client-ladeende.md), `py tools/spike/loading_end.py`).
 - Zonenziel der Blockade-Zonen (etwa „Töte alle Titanen!“): Der Host meldet den Stand (`0xD00`), der Client zeigt ihn in der nativen Leiste. Auf einem PC geprüft für die Titanen-Zone, [Fallakte](../faelle/opt-zonenziel-anzeige.md).
 
+## Wie der Client nachzeichnet
+
+- Leisten über den Figuren hängen an `OnHealthChanged`, `OnMaxHealthChanged`, `OnStaminaChanged`, `OnMaxStaminaChanged`, `OnArmorChanged` und `OnMaxArmorChanged`, die das Spiel nur beim Host auslöst. Beim Client umschließt die Mod die passenden `OnRep_*` und ruft nach dem Original jeden angemeldeten Empfänger mit dem neuen Wert auf. Die Rüstung klemmt der Client nicht selbst auf ein kurz gesunkenes `MaxArmor`: Den Aufruf von `SetNumericValueChecked` in `PostAttributeChange` lässt er für `Armor` aus, der Wert kommt vom Host (`HealthBarPatches.cpp`).
+- Busbalken: Die Abfahrt gilt beim Client als gestartet, wenn der replizierte Tank voll ist und `PlayersInBusRange` alle Figuren enthält. Dann macht er das `CountDownWidget` sichtbar und treibt `UpdateBusProgress` aus der lokal gezählten Zeit; entfällt eine Bedingung, blendet er den Balken aus und setzt ihn zurück. Abfahrt und Rundenende entscheidet der Host (`BusBarPatches.cpp`, `BusBarActive`).
+- Lootbalken: `Progress` und `IsLooting` der Lootstelle replizieren nativ, nur der Aufruf ins Widget fehlt beim Client. Ein Beobachter merkt sich jede Stelle, deren `OnRep_IsLooting` läuft (höchstens 16), und gibt je Takt bei einer Änderung den replizierten `Progress` an das native `Update Progress Indicator` (`LootBarPatches.cpp`).
+- Tod eines Gegners: Kommt beim Client der zuverlässige Multicast `Multi_OnDie` an, ruft er das native `ActivateDeathVFX` auf (Blut, Fleisch). Für die Körperteile ruft er `ExecuteGameplayCue_NonReplicated` mit dem Cue-Tag der Dying-Ability, der Cue läuft mit dem eigenen Pool des Clients. Ohne Cue-Tag der Gegnerklasse bleiben die Teile aus; ihre Flugrichtung repliziert nicht (`BloodPatches.cpp`, `BodyPartPatches.cpp`).
+- Blickrichtung: Die vier Richtungs-Meshes der Figur wählen die Ansicht aus dem Gierwinkel der Hände (`Hands+0x31C`), den nativ nur der Host schreibt. Beim Client trägt die Mod je Takt den Welt-Gierwinkel des replizierten Hände-Actors für Figuren ohne Autorität ein (`FacingPatches.cpp`).
+- Laufanimation der Client-Figur beim Host: Der Host übernimmt nur ihre Position, ihr CMC-Tempo bleibt fast 0. Er schaltet am `PlayerAnimationVelocityProvider` den nativen Messmodus `SetManualTrackingActive(true)` ein, und ein Hook auf `GetVelocity` liefert das Tempo über die letzten Ortswechsel (`WalkAnimationPatches.cpp`).
+- XP-Bälle sind lokale Niagara-Partikel, die nur der Host erzeugt. Er zeichnet jede native Spawn-Anfrage auf, der Client spielt sie nur zur Anzeige nach. Beim Client ist `ReceiveExp` gesperrt, der XP-Stand kommt vom Host; den Sichtbereich des Handlers rechnet der Client aus seiner eigenen Kamera, denn ihm fehlt der GameMode (`ExpPatches.cpp`).
+- Waffensounds: Der Client spielt den Schusssound bei jedem ankommenden `TriggerWeaponShotFX` am Ort der Waffe, mehrere Aufrufe derselben Waffe kurz hintereinander zählen als ein Schuss. Den Nachladezeitpunkt meldet der Host mit `0xB00`, der Client ruft `PlayReloadSound` an den replizierten Händen auf (`WeaponSoundPatches.cpp`).
+
 ## Code
 
 | Datei | Aufgabe | Test |
@@ -42,21 +53,3 @@ Vieles zeigt das Spiel nur dort, wo die Logik läuft, also beim Host. Die Mod sp
 ## Offene Fehler
 
 Offene Fehler der Darstellung stehen als [Issues mit Label `problem`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+is%3Aopen+label%3Aproblem), etwa `opt-schuss-animation` und `opt-itemsack-flug`.
-
-## Historie
-
-Wortgleiche Befunde, nur zum Nachschlagen, nicht als Ist-Zustand lesen:
-
-- [Lebensleisten beim Client (`hp-leisten`)](../archive/GAME_ANALYSIS.md#lebensleisten-beim-client-hp-leisten)
-- [Ausdauerbalken beim Client (`opt-ausdauerbalken`)](../archive/GAME_ANALYSIS.md#ausdauerbalken-beim-client-opt-ausdauerbalken)
-- [Rüstung beim Client (`opt-astronaut-ruestung`)](../archive/GAME_ANALYSIS.md#rüstung-beim-client-opt-astronaut-ruestung)
-- [Lootbalken beim Client (`opt-lootbalken`)](../archive/GAME_ANALYSIS.md#lootbalken-beim-client-opt-lootbalken)
-- [Blut beim Client (`opt-blut`)](../archive/GAME_ANALYSIS.md#blut-beim-client-opt-blut)
-- [Blickrichtung beim Client (`opt-blickrichtung-client`)](../archive/GAME_ANALYSIS.md#blickrichtung-beim-client-opt-blickrichtung-client)
-- [Laufanimation beim Client (`opt-laufanimation-client`)](../archive/GAME_ANALYSIS.md#laufanimation-beim-client-opt-laufanimation-client)
-- [Schuss-Animation und Geisterwaffen (`opt-schuss-animation`)](../archive/GAME_ANALYSIS.md#schuss-animation-und-geisterwaffen-opt-schuss-animation)
-- [XP-Bälle beim Client (`xp-baelle`)](../archive/GAME_ANALYSIS.md#xp-bälle-beim-client-xp-baelle)
-- [HUD-Porträt (`opt-portraet`)](../archive/GAME_ANALYSIS.md#hud-porträt-opt-portraet)
-- [Sound und Effekte beim Client (`vfx-sound`)](../archive/GAME_ANALYSIS.md#sound-und-effekte-beim-client-vfx-sound)
-- [Körperteile beim Client (`opt-koerperteile`)](../archive/GAME_ANALYSIS.md#körperteile-beim-client-opt-koerperteile)
-- [Busbalken beim Client (`opt-busbalken`)](../archive/GAME_ANALYSIS.md#busbalken-beim-client-opt-busbalken)

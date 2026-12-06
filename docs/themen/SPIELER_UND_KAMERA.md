@@ -1,6 +1,6 @@
 # Spieler, Bewegung und Kamera
 
-Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](../archive/GAME_ANALYSIS.md), Abschnitte unten unter „Historie“.
+Gilt für Build `26786272`.
 
 ## Überblick
 
@@ -33,6 +33,26 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 - Das Spiel wendet eine Definition über einen Zeitgeber im nächsten Bild an, der in der Pause (Laden, Routenkarte) steht. Der Abgleich
   wendet eine ausstehende Wahl darum nicht erneut an: in der Pause gar nicht, sonst frühestens nach 10 s. Regeln in `CharacterPolicy.h`.
 
+## Kamera
+
+- Am Kamera-Actor hängt der `UInViewportMovementRestrictor`: Er bremst eine Figur ab 60 % des Weges von der Bildmitte zum Rand und stoppt sie bei 90 %, so läuft niemand aus dem gemeinsamen Bild. Die Kamera ist auf beiden Seiten ein lokaler, nicht replizierter Actor im `PersistentLevel`; jede Seite berechnet sie selbst, ein Abgleich mit dem Host ist nicht nötig (`CameraPatches.cpp`).
+- Der Restrictor liest `MissionGameState` nur in `BeginPlay`, ohne ihn stürzt die erste Bewegungseingabe ab. Beim Client behandelt ein Wächter an der Zählstelle einen fehlenden GameState wie einen einzelnen Spieler (dann bremst der Restrictor nicht), und der Client trägt jede Sekunde den aktuellen `ADDMissionGameState` nach (`RestrictorCountSite`, Log `Restrictor: MissionGameState nachgetragen`).
+- Das Spiel setzt das ViewTarget beim Possess auf die Figur. Der Client prüft darum jede Sekunde das ViewTarget seines Controllers und setzt die Kamera des aktuellen `PersistentLevel` per `SetViewTargetWithBlend` ein, wenn sie es nicht ist (`ViewThroughSharedCamera`).
+- `GetFirstPlayerController` nimmt Platz 0 der `PlayerControllerList`; nach einer Reise kann dort der alte Client-Controller ohne CameraManager stehen, woran etwa `AttachToCameraComponent` an Wetter-Actors abstürzt. Der Host schiebt seinen lokalen Controller darum beim Controller-Tausch und in jedem Frame an Platz 0 (`PlaceLocalControllerFirst`, Log `Controller-Liste: …`). Hat der Kamera-Folger trotzdem kein Ziel, setzt ein Rückfall-Hook den CameraManager des lokalen Controllers ein oder setzt den Tick aus (`CameraFollowTick`, Log `Kamera-Folger: …`).
+
+## Dodge und Bewegung
+
+- Der Host kennt die Eingabe des Clients nicht. Der Client meldet bei jedem eigenen `GA_Dash` die gelesene Eingabe mit dem Vorhersageschlüssel der Aktivierung (`0x500`), der Host trägt sie vor dem nativen Start ein. Fehlt die Meldung, hält er die Aktivierung höchstens 250 ms an und schätzt die Richtung aus der Ortsänderung; Meldungen ohne passende Aktivierung verfallen nach 2 s. Kosten, Schub, Ende und Ausdauer bleiben nativ beim Host (`MovementPatches.cpp`, `MovementPolicy.h`).
+- Endet `GA_Dash` ohne seine Aufgabe (etwa wenn der Host eine verkettete Aktivierung ablehnt), stellt das Spiel Reibung und Schwerkraft nicht zurück. Die Mod setzt sie zurück, sobald kein Dodge mehr läuft: beim Client an der eigenen Figur, beim Host an seiner Kopie der Client-Figur. Ein Dodge gilt als laufend für die Dauer seiner Schub-Aufgabe plus 60 ms, ohne lesbare Aufgabe 250 ms, höchstens 750 ms (`DashExpectedMs`, `DashLimitMs`).
+- Steht eine Figur beim Host auf einer beweglichen, nicht replizierten Unterlage, schickt die Engine ihren Ort relativ zu dieser Unterlage, die der Client nicht kennt. Seine Kopie folgt dann jeden Frame weich dem absoluten replizierten Ort; hängt sie ohne Bewegungsmodus oder steht sie weit daneben, übernimmt die Mod Ort, Tempo und Modus (`BaseUnresolved`).
+
+## Remote-P2
+
+- Die Mod trägt nur `ActivePlayers[0/1]` ein: `GetPlayerController(1)` liefert den Remote-Controller, die Zahl aktiver Spieler ist 2. `SetCoopEnabled` bleibt aus, denn mit Koop-Modus hängen Lager und Airdrop-Auswahl. Ein Patch im Reconnect-Update nimmt die lokale P2-Gerätepflicht aus, solange die Bindung vollständig ist. Fehlt der Remote-Spieler, entfernt die Mod nur ihre eigene Bindung; ein Neubeitritt bindet den neuen Controller (`RemoteP2Patches.cpp`, `AllowRemoteCoop`).
+- Betritt die Remote-Figur beim Host einen MetaBase-POI, übergeht die Mod das, sonst bliebe der Host gesperrt (`FilterRemotePoiOverlap`).
+- Lokale Geräte binden im Netzwerkspiel nur an Index 0: `AssignPhysicalDevice`, `DraftAssignPhysicalDevice` und `SpawnLocalPlayer` lehnen Index ≥ 1 ab, Log `Eingaben: … abgelehnt` (`LocalDevicePatches.cpp`).
+- Die Charakterwahl geht als Name der Definition über `0x800`, bei jeder Änderung und alle 2 s (`src/Sync/Players/CharacterSync.cpp`).
+
 ## Code
 
 | Datei | Aufgabe | Test |
@@ -51,24 +71,3 @@ Gilt für Build `26786272`. Datierte Befunde und Messungen stehen im [Archiv](..
 ## Offene Fehler
 
 - Im Labyrinth-Event nahm die Freiräumung am Busplatz die Kachel unter dem Bus weg (`BP_Labyrinth_Entrance_C`), live fielen am 01.12. beide Figuren. Ursache: Die Mod setzte auch die andere Figur auf die Schonliste, während sie noch am Startpunkt stand; die Freiräumung räumt um jeden geschonten Actor und zerstörte dabei den Eingang samt Kachel. Jetzt kommen nur Figuren nahe am Bus auf die Schonliste, den Boden schont die Mod nicht mehr (das räumte Nebel am Rand mit weg); auf einem PC alle Labyrinth-Zonen sauber, Bestätigung zu zweit offen ([busplatz-ohne-boden](../faelle/busplatz-ohne-boden.md)). Die Vermutung „Host setzt die Figuren zu früh an den Bus“ ist widerlegt, siehe [spawn-nach-kartenaufbau](../faelle/spawn-nach-kartenaufbau.md). Bearbeitet sind zwei Ursachen: [busplatz-vor-figur](../faelle/busplatz-vor-figur.md) (Erzeugung des Clients vor seiner eigenen Figur; beim Wiederbeitritt belegt und behoben, beim Zonenstart über zwei PCs weiter Vermutung) und [busplatz-ohne-boden](../faelle/busplatz-ohne-boden.md) (Boden am Bus noch ohne Kollision; auf einem PC nie gesehen, mit Testschalter nachgestellt, die Mod hält die Figur jetzt bis zum Boden).
-
-## Historie
-
-Wortgleiche Befunde, nur zum Nachschlagen, nicht als Ist-Zustand lesen:
-
-- [Kamera und Sichtbereich](../archive/GAME_ANALYSIS.md#kamera-und-sichtbereich)
-- [Gemeinsame Kamera in der Mod (`kamera-code`)](../archive/GAME_ANALYSIS.md#gemeinsame-kamera-in-der-mod-kamera-code)
-- [ViewTarget beim Client (`kamera-viewtarget`)](../archive/GAME_ANALYSIS.md#viewtarget-beim-client-kamera-viewtarget)
-- [Dodge beim Client (`bewegung`)](../archive/GAME_ANALYSIS.md#dodge-beim-client-bewegung)
-- [Dodge des Clients beim Host (`ausweichen-client`)](../archive/GAME_ANALYSIS.md#dodge-des-clients-beim-host-ausweichen-client)
-- [Dodge im Zwei-PC-Test (`dodge-client-live`)](../archive/GAME_ANALYSIS.md#dodge-im-zwei-pc-test-dodge-client-live)
-- [Tod des Clients (`tod-client`)](../archive/GAME_ANALYSIS.md#tod-des-clients-tod-client)
-- [Client-Absturz im Restrictor (`tick-absturz`)](../archive/GAME_ANALYSIS.md#client-absturz-im-restrictor-tick-absturz)
-- [Lokales Coop](../archive/GAME_ANALYSIS.md#lokales-coop)
-- [Blueprint-Stichprobe (`blueprint-logik`)](../archive/GAME_ANALYSIS.md#blueprint-stichprobe-blueprint-logik)
-- [Lokale Coop-Schnittstellen](../archive/GAME_ANALYSIS.md#lokale-coop-schnittstellen)
-- [Remote-P2: geprüfte Anbindung und Grenze der lokalen UI](../archive/GAME_ANALYSIS.md#remote-p2-geprüfte-anbindung-und-grenze-der-lokalen-ui)
-- [Eingaben getrennt (`eingaben`)](../archive/GAME_ANALYSIS.md#eingaben-getrennt-eingaben)
-- [Coop-Ablauf](../archive/GAME_ANALYSIS.md#coop-ablauf)
-- [Charakterwahl in der MetaBase (`charakter-wahl`)](../archive/GAME_ANALYSIS.md#charakterwahl-in-der-metabase-charakter-wahl)
-- [Host-Absturz beim Rundenstart (`host-absturz-start`)](../archive/GAME_ANALYSIS.md#host-absturz-beim-rundenstart-host-absturz-start)
