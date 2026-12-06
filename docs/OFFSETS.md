@@ -959,7 +959,7 @@ Laufzeit auf; fest sind nur die mit „fest“ markierten Stellen.
 
 ## Boss-Leiste aller Bosse (`opt-endboss-leiste`)
 
-Per Reflexion im laufenden Spiel gelesen, auf beiden Builds (`26495302`, `26669225`) gleich. Die Mod nutzt davon nur die bisherigen Felder
+Per Reflexion im laufenden Spiel gelesen, gleich auf `26495302` und `26669225`. Die Mod nutzt davon nur die bisherigen Felder
 aus `gegner-alle` (oben); der Rest ist Befund für `tools/spike/boss_hp.py` und spätere Arbeit an der Phasenanzeige.
 
 | Stelle | Wert |
@@ -1027,7 +1027,7 @@ Referenz-Build; die Adressen stehen direkt hier und in `src/Game/ClientPatches.c
 
 ## Boss-Komponente (`reise-absturz-endplay`)
 
-`UDDBossAttackComponent::BeginPlay` `0x5870B90` meldet `DD.ToggleBossAttackWeightLogging` an und merkt ihn in `+0x318`, `jne` bei `0x5870C03` überspringt das. EndPlay `0x5878930`.
+`UDDBossAttackComponent`: BeginPlay `0x5870B90` meldet `DD.ToggleBossAttackWeightLogging` an (`+0x318`), außer `jne` bei `0x5870C03` springt; EndPlay `0x5878930`.
 
 ## HUD-Porträt (`opt-portraet`)
 
