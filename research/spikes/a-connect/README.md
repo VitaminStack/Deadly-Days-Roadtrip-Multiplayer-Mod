@@ -2,7 +2,7 @@
 
 > **Heute nur Testwerkzeug.** Die Mod braucht den Spike im Spiel nicht mehr (Spieltest ohne Spike am 24.11.2026, siehe [src/Game/README.md](../../../src/Game/README.md#spike)). Er liefert nur noch Testbefehle wie `!finish`, Godmode, `!wave` und feste Seeds. Neue Spielfehler-Fixes gehören in die Mod. Der Rest dieser Datei ist ein datierter Stand.
 
-Stand: 02.11.2026, Build `26187885`. Wegwerfcode, die Offsets gelten nur für diesen Build.
+Stand: 02.11.2026, Build `26187885`. Wegwerfcode. RVAs in den datierten Abschnitten und Tabellen unten stammen, wo nicht anders genannt, von `26187885` und gelten auf `26786272` nicht mehr; gültige Werte stehen als `Rva(0x…)` im Quelltext (siehe [Builds](#builds)).
 
 ## Aufbau
 
@@ -89,7 +89,10 @@ Der Client schickt `ServerMovePacked`, die Pakete kommen beim Host an (gleiche Z
 
 Der Host-Absturz war immer derselbe Callstack. Das Spiel fragt beim Spawnen `GetLocalPlayer()` ab und nutzt das Ergebnis ohne Prüfung:
 
-| Seite | RVA | Problem | Spike-Patch |
+RVAs dieser Tabelle: Build `26187885`, nur historisch. Die heutigen Stellen stehen als `Rva(0x…)` im jeweiligen Quelltext, etwa
+`ProcessEvent` `0x160C220` (`Widgets.cpp`) und `SeamlessTravelToLevel` `0x597D860` (`Travel.cpp`).
+
+| Seite | RVA (`26187885`) | Problem | Spike-Patch |
 |---|---|---|---|
 | Host | `0x5901CE8` | Spawn-Logik: Remote-Controller hat keinen `LocalPlayer` | Sprung in den vorhandenen Pfad ohne Coop-Subsystem |
 | Host | `0x5B0A2E5` | Helfer Controller zu Spielerindex: gleiche Annahme | Ohne `LocalPlayer` gilt Index 1, also P2 |

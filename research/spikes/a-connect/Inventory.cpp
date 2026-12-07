@@ -1,5 +1,5 @@
 // Inventar-Unterobjekte ueber den vorhandenen klassischen Replikationspfad senden.
-// Build 26187885. Keine Schutzspruenge mehr in den Inventar-Schleifen.
+// RVAs von Build 26786272. Keine Schutzspruenge mehr in den Inventar-Schleifen.
 #include "Spike.h"
 
 namespace Spike

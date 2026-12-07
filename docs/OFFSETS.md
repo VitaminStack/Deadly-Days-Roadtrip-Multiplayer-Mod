@@ -217,6 +217,8 @@ Funktionen von `ULocalCoopSubsystem` und ihre Aufrufer, Ablauf siehe [Coop-Ablau
 | `SpawnLocalPlayer` | `0x59070B0` | Exec-Thunk –; in der Mod `LocalDevicePatches.cpp` |
 | `GetPlayerController(Index)` | `0x58F1F10` | |
 | `GetActivePlayerCount` | `0x58EC4A0` | Belegte Controller 0, 1 |
+| `DDBlueprintFunctions::GetCoopPlayerInventory(World, Index)` | `0x5B12490`, Exec-Thunk `0x568F830` | `GetPlayerController(Index)`, dann `PlayerState` (`+0x2B0`) und dessen Inventar über einen virtuellen Aufruf; Aufrufer u. a. `ClaimReward` (`0x595D660`) und `GetHiddenP2ReserveItemCount` (`0x5968D10`) des Koordinators (`coop-inventar-konzept`) |
+| Konsolenvariablen `dd.Coop.SplitBackpackView`, `dd.Coop.UIAuthorityMode`, `dd.Coop.UIHandoffMode` | Registrierung `0x11FC810`, `0x11FC860`, `0x11FC8B0` | Standardwerte 1, 0, 3 |
 | `GetSharedPlayerCount` | `0x5B15D30` | Koop `MaxLocalPlayers`, sonst 1. XP `0x5835B6B`, `0x5835BBE`, `0x584763C`, `0x584AFB9` |
 | `ActivePlayers`: natives Map-Add | `0x58D3530` | `Map, int32*-Schlüssel, WeakController*-Wert`; benutzt in `SpawnLocalPlayer` bei `0x590736E` |
 | `ActivePlayers`: nativer SparseArray-Entferner | `0x1344650` | Elemente `0x14` Byte, `Map, Index, Count`; Hash-Link vorher aushängen, nicht der `SpawnedPlayers`-Entferner für `0x10`-Byte-Elemente |
