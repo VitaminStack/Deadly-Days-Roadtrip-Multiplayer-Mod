@@ -37,7 +37,7 @@ Arbeitspläne unter `docs/superpowers/` meldet `check` immer: Pläne gehören in
 
 ## log_summary.py
 
-`py tools/log_summary.py <log> [--limit N]` kürzt ein Mod-Log auf Warnungen, Fehler, Abstürze, gesetzte und ausgelassene Patch-Listen sowie erste und letzte Zeile; gleiche Nachrichten hintereinander werden zu einer Zeile mit `(×n)`. `spike/Collect-Logs.ps1` legt die Kurzfassung je Log als `*.summary.txt` ab.
+`py tools/log_summary.py <log> [--limit N] [--out <datei>]` kürzt ein Mod-Log auf Warnungen, Fehler, Abstürze, gesetzte und ausgelassene Patch-Listen sowie erste und letzte Zeile; gleiche Nachrichten hintereinander werden zu einer Zeile mit `(×n)`. `--out` schreibt die Kurzfassung als UTF-8 in eine Datei; so legt `spike/Collect-Logs.ps1` sie je Log als `*.summary.txt` ab, denn über die Pipe verfälscht Windows PowerShell 5.1 Umlaute und `×`.
 
 ## dumper7/
 
@@ -281,7 +281,7 @@ Bauen und Testen des Spikes, die Anleitung steht in [docs/TESTING.md](../docs/TE
 | `guidcache.py` | NetGUID-Cache einer Instanz mit Pfad, Zustand und Flags, filterbar nach Pfad |
 | `pause_state.py` | Pausen, Zeitrequests und UI-Sitzungen je Instanz |
 | `blueprint_refs.py` | Referenzen geladener Blueprints, kein Decompiler |
-| `Collect-Logs.ps1` | Packt nach einem Live-Test Mod-Logs, Absturzberichte und Absturzereignisse der letzten Stunden (`-Hours`, Standard 12) in ein Zip unter `research/local/livetest` |
+| `Collect-Logs.ps1` | Packt nach einem Live-Test Mod-Logs, Absturzberichte und Absturzereignisse der letzten Stunden (`-Hours`, Standard 12) in ein Zip unter `research/local/livetest` oder unter `-OutDir` |
 | `crashes.py` | Absturzberichte der Testinstanzen mit RVAs, filterbar mit `--latest`, `--role` und `--session` |
 | `gamethread.py` | Wo der Game Thread bei einem Hänger steht |
 | `callers.py` | Direkte Aufrufer einer Funktion in der Exe |
