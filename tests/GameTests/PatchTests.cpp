@@ -32,15 +32,15 @@ TEST_CASE("Itemsack: Vergabe nur durch Authority ausserhalb einer Client-Welt")
     }
 }
 
-TEST_CASE("Itemsack: Flug repliziert nur der Host fuer seine eigenen Saecke, einmal")
+TEST_CASE("Itemsack und Benzin: Flug repliziert nur der Host fuer seine eigenen Actors, einmal")
 {
-    CHECK(ItemLootFlightReplicates(NetRole::Host, 3, false));
-    CHECK_FALSE(ItemLootFlightReplicates(NetRole::Host, 3, true));
-    CHECK_FALSE(ItemLootFlightReplicates(NetRole::Standalone, 3, false));
+    CHECK(LootFlightReplicates(NetRole::Host, 3, false));
+    CHECK_FALSE(LootFlightReplicates(NetRole::Host, 3, true));
+    CHECK_FALSE(LootFlightReplicates(NetRole::Standalone, 3, false));
     for (uint8_t Role = 0; Role <= 3; ++Role)
-        CHECK_FALSE(ItemLootFlightReplicates(NetRole::Client, Role, false));
+        CHECK_FALSE(LootFlightReplicates(NetRole::Client, Role, false));
     for (uint8_t Role = 0; Role < 3; ++Role)
-        CHECK_FALSE(ItemLootFlightReplicates(NetRole::Host, Role, false));
+        CHECK_FALSE(LootFlightReplicates(NetRole::Host, Role, false));
 }
 
 TEST_CASE("Schrott: Haufen bucht nur Host oder Einzelspieler")

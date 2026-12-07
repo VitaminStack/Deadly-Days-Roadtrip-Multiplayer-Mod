@@ -18,9 +18,10 @@ constexpr bool ItemLootMayGrant(uint8_t ActorRole, NetRole WorldRole)
     return ActorRole == 3 && WorldRole != NetRole::Client;
 }
 
-// opt-itemsack-flug: Den Ausstoß-Bogen eines Itemsacks bewegt nur der Host, der Sack repliziert nativ ohne Bewegung. Der Host
-// schaltet darum je eigenem Sack beim Spawn die native Bewegungsreplikation ein; der Client zeigt dann Flug und Landeort des Hosts.
-constexpr bool ItemLootFlightReplicates(NetRole WorldRole, uint8_t ActorRole, bool ReplicatesMovement)
+// opt-itemsack-flug, benzin-ausstoss-client: Den Ausstoß-Bogen eines Itemsacks oder Benzinkanisters bewegt nur der Host, der Actor
+// repliziert nativ ohne Bewegung. Der Host schaltet darum je eigenem Actor beim Spawn die native Bewegungsreplikation ein; der Client
+// zeigt dann Flug und Landeort des Hosts.
+constexpr bool LootFlightReplicates(NetRole WorldRole, uint8_t ActorRole, bool ReplicatesMovement)
 {
     return WorldRole == NetRole::Host && ActorRole == 3 && !ReplicatesMovement;
 }
