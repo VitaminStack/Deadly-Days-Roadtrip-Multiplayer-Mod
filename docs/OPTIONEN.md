@@ -4,29 +4,6 @@ Langtexte zu offenen Aufgaben ([Issues](https://github.com/VitaminStack/Deadly-D
 Die Zeile ist die Kurzfassung: Nennt der Abschnitt mehr Bedingungen unter „Fertig, wenn“, gilt der Abschnitt.
 Wer eine Aufgabe nimmt, liest hier nur ihren Abschnitt; mit dem Abschluss der Aufgabe wird er gelöscht.
 
-## `coop-inventar-konzept`
-
-Enthält die frühere Aufgabe `coop-inventar-analyse`: untersuchen und das Konzept schreiben.
-Keine andere Aufgabe wartet auf das Konzept. Was `coop-inventar-zwei`, `coop-modus-wahl` oder `coop-inventar-geteilt` schon gebaut oder festgelegt haben, übernimmt und prüft es.
-
-Untersuchen, ohne Mod, Referenz ist lokaler Koop mit zwei Controllern auf einem PC:
-
-- Aufbau des gemeinsamen Rucksacks mit Bereichen je Spieler (`ECoopInventoryLocationType::P1Backpack`/`P2Backpack`, `CoopP1Field`/`CoopP2Field`, `dd.Coop.SplitBackpackView`).
-- Regeln, nach denen Unterstützungs-Items über die Bereichsgrenze auf Waffen wirken, und die Zuordnung von Waffe zu Figur.
-- Ablauf von Lager, Airdrop-Wahl (`ClaimReward`, `AwaitingClaims`) und Rundenende mit `bCoopEnabled`.
-- Neu bewerten, warum `inventar-sync` den Weg über `CoopInventoryCoordinatorComponent` verworfen hat und warum das Lager mit Koop-Modus hing.
-
-Im Konzept klären, ausgelegt auf zwei bis vier Spieler:
-
-- Was bleibt lokal (Anzeige, Drag, Hervorhebung, Wirkungsberechnung), was geht über die Leitung, wer bucht.
-- Stabile Spieler-Slots statt fester P1/P2, Anordnung und Größe der Bereiche bei drei und vier Spielern, und ob ein Spieler nur im eigenen Bereich ablegt.
-- Wie beide Modi nebeneinander bestehen (gemeinsame Teile, modusabhängige Pfade, keine doppelte Buchung) und wo der Modus gewählt und festgehalten wird.
-- Beitritt, Ausstieg eines Spielers mitten im Run, Spielstand.
-- Native Wege nur nutzen, wo die Untersuchung sie trägt.
-
-**Fertig, wenn** ein Abschnitt in `docs/themen/INVENTAR_UND_HANDEL.md` Datenmodell, Wirkregeln über Bereichsgrenzen, native Andockpunkte und die Grenzen der fest auf zwei Spieler ausgelegten Typen mit Belegt/Vermutung und Bildvergleich nennt, das Konzept in `docs/` steht, die Fragen aus dem Architekturprinzip beantwortet und das Team es freigegeben hat.
-**Einstieg:** [Lokale Coop-Schnittstellen](archive/GAME_ANALYSIS.md#lokale-coop-schnittstellen), [Bis zu vier Spieler](MEHR_SPIELER.md).
-
 ## `coop-inventar-zwei`
 
 Enthält die frühere Aufgabe `coop-inventar-ablauf`.

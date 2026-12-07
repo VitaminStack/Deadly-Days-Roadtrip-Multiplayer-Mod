@@ -8,7 +8,7 @@ Gilt für Build `26786272`.
   „Shared inventory“. Der Modus steht in den Lobby-Daten (`ddcoop_mode`), jeder Client liest ihn beim Beitritt; Host und Client
   zeigen ihn im Overlay und schreiben ihn ins Log. Fest ist er ab „Create lobby“ bis zum Ende der Sitzung und während eines Runs
   (außerhalb von Hauptmenü und MetaBase). **Ist-Zustand:** Ein geteiltes Inventar gibt es noch nicht, im Modus „Geteiltes Inventar“
-  hat weiter jeder Spieler sein eigenes Inventar wie unten beschrieben. Der Modus steht nicht im Spielstand: Nach einem Neustart des
+  hat weiter jeder Spieler sein eigenes Inventar wie unten beschrieben; das Konzept dafür steht in [Geteiltes Inventar](../KOOP_INVENTAR.md). Der Modus steht nicht im Spielstand: Nach einem Neustart des
   Spiels steht er auf „Eigene Inventare“, im Hauptmenü ist er wieder wählbar. **Vermutung, nicht geprüft:** Setzt der Host einen
   gespeicherten offenen Run nach dem Hauptmenü fort, kann er ihn so mit einem anderen Modus weiterspielen
   ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#koop-modus-mod-kompatibilität-23)).
@@ -80,6 +80,49 @@ Gilt für Build `26786272`.
 - Händler-Event: Der Client öffnet das Händler-Panel bei sich, der Host übergeht Betreten und Verlassen des POI durch die Remote-Figur. Außerhalb von Lager und Airdrop-Auswahl beginnt eine Stations-Bearbeitung mit der ersten Aufwertung, dem ersten Verkauf oder der ersten Reparatur und endet, wenn kein Inventar-Panel mehr offen ist; dann geht der Edit an den Host. Ein Kauf ohne offenes Inventar-Panel geht sofort als eigener Edit an den Host (`TryBuyHook`). Automaten (`ManuallyCallClearAndAdd`) bleiben nativ.
 - Desync-Melder: Bei offener Bearbeitung meldet der Client Inventar und Gegner nicht als stabil, der Host vergleicht sie dann nicht. Ist Airdrop-Auswahl oder Lager offen, aber nichts geändert, gilt das nur für die Gegner. Der Inventar-Hash zählt Rasterposition und Drehung nur bei Items im Rucksack (`DesyncSnapshot.h`, `StableWhileEditing`).
 - Die Rucksack-Anzeige richtet beim Client jedes Item an der oberen linken Ecke seiner belegten Felder aus, nicht am Pivot (`SnapTile`). Die Hände-Vorschau rechnet auch `ExtraHands` vor (Roboterarm, `HandPreview.h`).
+
+## Natives Koop-Inventar
+
+Wie das Spiel ohne Mod im lokalen Koop (zwei Controller an einem PC) das Inventar teilt. Grundlage des [Konzepts für das geteilte Inventar online](../KOOP_INVENTAR.md).
+**Belegt (Exe)** heißt im aktuellen Build über Namen, Texte oder Disassembly nachgewiesen; **Vermutung (SDK)** stammt aus dem SDK von Build `26187885` und ist im aktuellen Build nicht geprüft.
+Offsets aus dem alten SDK stehen hier nicht; neue RVAs in [Offsets](../OFFSETS.md#coop).
+
+### Datenmodell
+
+| Befund | Markierung |
+|---|---|
+| Jeder Spieler hat seine eigene `UInventoryComponent` am PlayerState. `GetCoopPlayerInventory(Index)` holt sie über `ULocalCoopSubsystem::GetPlayerController(Index)` und den PlayerState des Controllers | Belegt (Exe) |
+| Das Inventar-Panel zeigt im Koop beide Rucksäcke nebeneinander und das gemeinsame Lager: Konsolenvariable `dd.Coop.SplitBackpackView`, Standard 1, Hilfetext „0 = nur der Rucksack des angesehenen Spielers (plus gemeinsames Lager), 1 = beide Rucksäcke nebeneinander“ | Belegt (Exe) |
+| Das gemeinsame Lager ist ein eigenes Inventar (`GetCoopStashInventory`) | Name belegt (Exe), Rolle Vermutung |
+| Das Panel führt den zweiten Bereich über `SecondaryInventoryComponent`, `P2BackpackRegionOffset`, `IsDualBackpackLayoutActive`, `RefreshBackpackRegionDecorations(P1, P2, …)` und beim Ziehen über `DragSourceInventoryComponent` und `PlacementInventoryComponent` | Namen belegt (Exe), Rolle Vermutung (SDK) |
+| P2 hat keinen eigenen Vorrat: `AddToInventory(…, bAllowP2Reserve)`, Fehler `P2ReserveProhibited`, `GetHiddenP2ReserveItemCount` | Namen belegt (Exe), Bedeutung Vermutung |
+| Wer gerade bedient, regelt eine einzige UI-Autorität mit Übergabe: `dd.Coop.UIAuthorityMode` (Standard 0: nur Geräte der Autorität), `dd.Coop.UIHandoffMode` (Standard 3: Übernahme bei bedeutsamer Eingabe) | Belegt (Exe) |
+| `CoopP1Field` und `CoopP2Field` sind Textfelder der Rundenübersicht, keine Inventarfelder | Vermutung (SDK) |
+
+### Wirkregeln über Bereichsgrenzen
+
+| Befund | Markierung |
+|---|---|
+| Jede Itemwirkung hat einen Zielbereich `TargetInventoryScope` vom Typ `EItemEffectTargetInventoryScope` mit `AllActivePlayerBackpacks` und `SourceBackpackOnly` | Belegt (Exe) |
+| Standard ist `AllActivePlayerBackpacks` (Wert 0), der Bereich sitzt im Wrapper der Itemwirkung neben den Zusatz-Selektoren | Vermutung (SDK) |
+| Die Plasmahand (`BuffOtherItems_IgnoreHandRequirements`) wirkt online ohne `bCoopEnabled` auf die Waffen beider Spieler | Belegt (gemessen, `opt-haende-vorschau-items`) |
+| Hantel und Hand des Blutes wirken über Selektorfelder im eigenen Rucksack (`GetSelectorTilePositions(Item, Inventar)`) | Belegt (gemessen, Modus Eigene Inventare) |
+| Die Selektor-Rechnung kennt mehrere Ziel-Inventare (`FSelectorCalculationData::TargetInventories`, Ergebnis je Inventar) und einen Ziel-Spieler (`FItemEffectContext::TargetCharacter`, `TargetInventoryComponent`) | Namen belegt (Exe), Rolle Vermutung |
+| Ob Selektorfelder im lokalen Koop über den Rand in den Nachbar-Rucksack reichen (gemeinsames Raster) oder je Rucksack in eigenen Koordinaten rechnen | Offen, Spieltest |
+| `IsCrossBackpackEffectsEnabled` gab es in Build `26187885`, im aktuellen Build fehlt der Name | Belegt (Exe) |
+| Zuordnung Waffe zu Figur: Eine Waffe gehört der Figur, in deren Inventar sie liegt (`UInventoryComponent::CharacterReference`, `WeaponLookup`) | Vermutung (SDK) |
+
+### Native Andockpunkte
+
+| Andockpunkt | Nutzen für online | Markierung |
+|---|---|---|
+| Geteilte Ansicht des Panels (`dd.Coop.SplitBackpackView`, `SecondaryInventoryComponent`, `IsDualBackpackLayoutActive`) | Zwei Bereiche ohne eigene Darstellung, falls sie ohne `bCoopEnabled` einschaltbar ist | Vermutung |
+| Sammelstelle der Ziel-Inventare einer Wirkung (`TargetInventories`) | Bereiche 2 und 3 in die Wirkung aufnehmen | Vermutung, Stelle nicht gefunden |
+| `GetCoopPlayerInventory`, `GetSharedPlayerCount` | Liefern höchstens zwei Inventare; auch XP und Koordinator hängen daran, darum kein Hook | Belegt (Exe) |
+| `UCoopInventoryCoordinatorComponent` (`TransferItem`, `ClaimReward`, Reward-Sitzung mit `AwaitingClaims`) | Nicht genutzt: repliziert nicht, nur zwei Spieler, braucht die lokale UI-Autorität | Namen belegt (Exe), Verhalten belegt für `26187885` ([Archiv](../archive/GAME_ANALYSIS.md#airdrop-auswahl-für-beide-spieler-airdrop-auswahl)) |
+| `bCoopEnabled` | Bleibt aus: Das Lager hing mit Remote-P2 bei „Bestätigen & Wechseln“ | Belegt für `26187885` |
+
+Noch ohne Bildvergleich: Aussehen der geteilten Ansicht, Wirkung am Rand zwischen den Rucksäcken, Ablegen im fremden Rucksack, Airdrop mit zwei Wahlen und Lager am Rundenende im lokalen Koop ([Offen vor der Umsetzung](../KOOP_INVENTAR.md#offen-vor-der-umsetzung)).
 
 ## Code
 
