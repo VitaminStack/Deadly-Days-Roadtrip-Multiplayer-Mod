@@ -422,7 +422,10 @@ powershell -ExecutionPolicy Bypass -Command ". tools/spike/Common.ps1; Invoke-Ru
 Ohne Dateinamen landen Bilder unter `research/local/session/shots/`. `Game-Input.ps1 Host pixel <x> <y>` gibt die Farbe eines Punkts als `RRGGBB` aus.
 Für den Ablauf über die Route gibt es drei Skripte, alle brauchen eine Sitzung mit `-Mod`. `Start-Run.ps1 [-Seed <n>]` geht aus der `MetaBase` bis zur Routenkarte und legt
 `research/local/session/route.png` ab. Es löst den Startring über `run start` aus, die Figur des Hosts bleibt stehen, drückt bei einem frischen Spielstand den Knopf der Seite „So wird gespielt“,
-erkennt die Routenkarte am Zustand `route` und versucht es bis zu dreimal. `Travel-Day.ps1 <x> <y>` wählt den Knoten, der dem Punkt im Bild am nächsten liegt (`Select-RouteNode`, höchstens 40 Pixel entfernt, sonst Abbruch mit der Liste der Knoten), prüft nach der Ankunft
+erkennt die Routenkarte am Zustand `route`, sobald er zwei Abfragen im Abstand von einer Sekunde hält, und versucht es bis zu dreimal.
+Bei einem frischen Spielstand steht die Karte nach `run start` rund 0,1 s offen, bevor „So wird gespielt“ sie verdeckt.
+Mit zwei lokalen Instanzen und frischem Spielstand braucht es rund 12 s.
+`Travel-Day.ps1 <x> <y>` wählt den Knoten, der dem Punkt im Bild am nächsten liegt (`Select-RouteNode`, höchstens 40 Pixel entfernt, sonst Abbruch mit der Liste der Knoten), prüft nach der Ankunft
 Prozesse, Netzzustand und Inventare, beendet den Tag mit `!finish`, löst bei jeder lokalen Instanz Fortsetzen und Bestätigen im Lager aus
 (`Complete-RoundEnd` in `Common.ps1`; der Host wartet seit `bestaetigen-rundenende` auf den Client) und legt die nächste `route.png` ab. Mit `-Stay` bleibt es
 in der Mission. Stürzt eine Instanz ab, endet es mit Exitcode 2 und dem neuesten Bericht. Tutorial-Hinweise schaltet der Spike auf beiden Seiten selbst ab.
