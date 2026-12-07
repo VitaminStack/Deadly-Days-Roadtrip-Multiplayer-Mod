@@ -47,12 +47,23 @@ std::string ClassNameOf(uintptr_t Object)
     return Class ? Memory::NameOf(Class) : std::string();
 }
 
-// UFunction Name in der Klasse Outer, einmal gesucht.
-uintptr_t Function(uintptr_t& Cache, std::string_view Name, std::string_view Outer)
+// UFunction Name in der Klasse Outer, einmal gesucht, auch wenn sie fehlt. Alle gesuchten Klassen sind nativ und ab dem Start da.
+// Ein Fehlschlag muss gemerkt werden: IsInViewport fehlt auf Build 26786272, und eine neue Suche über das ganze Objekt-Array je
+// Knopf hielt jede Abfrage des Spielablaufs vier bis fünf Sekunden auf (start-run-routenkarte).
+struct FunctionRef
 {
-    if (!Cache)
-        Cache = Objects::FindObject(Name, Outer);
-    return Cache;
+    uintptr_t Address = 0;
+    bool Searched = false;
+};
+
+uintptr_t Function(FunctionRef& Ref, std::string_view Name, std::string_view Outer)
+{
+    if (!Ref.Searched)
+    {
+        Ref.Address = Objects::FindObject(Name, Outer);
+        Ref.Searched = true;
+    }
+    return Ref.Address;
 }
 
 bool CallBool(uintptr_t Object, uintptr_t Func)
@@ -93,11 +104,13 @@ ScreenStats Stats;
 
 bool OnScreen(uintptr_t Widget)
 {
-    static uintptr_t IsVisible = 0, GetParent = 0, IsInViewport = 0, GetActiveWidget = 0;
+    static FunctionRef IsVisibleRef, GetParentRef, IsInViewportRef, GetActiveWidgetRef;
     // Beide optional: IsInViewport ist auf Build 26786272 nicht als UFunction zu finden, dann gilt das oberste UserWidget als sichtbar.
-    Function(IsInViewport, "IsInViewport", "UserWidget");
-    Function(GetActiveWidget, "GetActiveWidget", "WidgetSwitcher");
-    if (!Function(IsVisible, "IsVisible", "Widget") || !Function(GetParent, "GetParent", "Widget"))
+    const uintptr_t IsInViewport = Function(IsInViewportRef, "IsInViewport", "UserWidget");
+    const uintptr_t GetActiveWidget = Function(GetActiveWidgetRef, "GetActiveWidget", "WidgetSwitcher");
+    const uintptr_t IsVisible = Function(IsVisibleRef, "IsVisible", "Widget");
+    const uintptr_t GetParent = Function(GetParentRef, "GetParent", "Widget");
+    if (!IsVisible || !GetParent)
     {
         ++Stats.Missing;
         return false;
@@ -155,12 +168,15 @@ struct Button
 // linke obere und rechte untere Ecke. Layouts wie im SDK (FGeometry 0x38, FVector2D aus double).
 bool Place(Button& Item)
 {
-    static uintptr_t GetGeometry = 0, GetLocalSize = 0, LocalToViewport = 0, Library = 0;
+    static FunctionRef GetGeometryRef, GetLocalSizeRef, LocalToViewportRef;
+    static uintptr_t Library = 0;
     if (!Library)
         Library = Objects::FindObject("Default__SlateBlueprintLibrary", "");
+    const uintptr_t GetGeometry = Function(GetGeometryRef, "GetCachedGeometry", "Widget");
+    const uintptr_t GetLocalSize = Function(GetLocalSizeRef, "GetLocalSize", "SlateBlueprintLibrary");
+    const uintptr_t LocalToViewport = Function(LocalToViewportRef, "LocalToViewport", "SlateBlueprintLibrary");
     const uintptr_t World = Patches::CurrentWorld();
-    if (!World || !Library || !Function(GetGeometry, "GetCachedGeometry", "Widget") ||
-        !Function(GetLocalSize, "GetLocalSize", "SlateBlueprintLibrary") || !Function(LocalToViewport, "LocalToViewport", "SlateBlueprintLibrary"))
+    if (!World || !Library || !GetGeometry || !GetLocalSize || !LocalToViewport)
         return false;
     struct Vector2
     {
@@ -206,8 +222,8 @@ bool Place(Button& Item)
 // Objekt-Array, nur auf Anfrage des Testkanals.
 std::vector<Button> VisibleButtons()
 {
-    static uintptr_t GetIsEnabled = 0;
-    Function(GetIsEnabled, "GetIsEnabled", "Widget");
+    static FunctionRef GetIsEnabledRef;
+    const uintptr_t GetIsEnabled = Function(GetIsEnabledRef, "GetIsEnabled", "Widget");
     const auto ParentPanel = Reflection::Property(ButtonParentPanel);
     std::vector<Button> Result;
     const int32_t Total = Objects::Count();
@@ -308,8 +324,9 @@ FlowResult Press(const Button& Item, std::string_view What)
     if (!Called)
     {
         // Knopf ohne inneren UButton oder ohne Empfaenger: der native Einstieg des Spielknopfs.
-        static uintptr_t OnButtonClicked = 0;
-        if (!Function(OnButtonClicked, "OnButtonClicked", "DefaultFocusableButton"))
+        static FunctionRef OnButtonClickedRef;
+        const uintptr_t OnButtonClicked = Function(OnButtonClickedRef, "OnButtonClicked", "DefaultFocusableButton");
+        if (!OnButtonClicked)
             return {false, "weder UButton.OnClicked noch DefaultFocusableButton.OnButtonClicked gefunden"};
         Objects::ProcessEvent(Item.Object, OnButtonClicked, nullptr);
     }
@@ -348,9 +365,9 @@ struct Poi
 // POIs der aktuellen Welt (MetaBase): Komponente WorldspacePOI mit dem Panel, das sie öffnet.
 std::vector<Poi> WorldPois()
 {
-    static uintptr_t GetIsUsable = 0, HasActivePanel = 0;
-    Function(GetIsUsable, "GetIsUsable", "WorldspacePOI");
-    Function(HasActivePanel, "HasActivePanel", "WorldspacePOI");
+    static FunctionRef IsUsableRef, HasActivePanelRef;
+    const uintptr_t GetIsUsable = Function(IsUsableRef, "GetIsUsable", "WorldspacePOI");
+    const uintptr_t HasActivePanel = Function(HasActivePanelRef, "HasActivePanel", "WorldspacePOI");
     std::vector<Poi> Result;
     const auto PanelClass = Reflection::Property(PoiPanelClass);
     const uintptr_t World = Patches::CurrentWorld();
@@ -381,11 +398,13 @@ std::vector<Poi> WorldPois()
 
 uintptr_t LocalController()
 {
-    static uintptr_t GetPlayerController = 0, Statics = 0;
+    static FunctionRef GetPlayerControllerRef;
+    static uintptr_t Statics = 0;
     if (!Statics)
         Statics = Objects::FindObject("Default__GameplayStatics", "");
+    const uintptr_t GetPlayerController = Function(GetPlayerControllerRef, "GetPlayerController", "GameplayStatics");
     const uintptr_t World = Patches::CurrentWorld();
-    if (!World || !Statics || !Function(GetPlayerController, "GetPlayerController", "GameplayStatics"))
+    if (!World || !Statics || !GetPlayerController)
         return 0;
     struct
     {
@@ -433,8 +452,9 @@ FlowResult FlowState()
 
 FlowResult FlowStartRun()
 {
-    static uintptr_t Trigger = 0;
-    if (!Function(Trigger, "TriggerCollisionActionForPlayer", "WorldspacePOI"))
+    static FunctionRef TriggerRef;
+    const uintptr_t Trigger = Function(TriggerRef, "TriggerCollisionActionForPlayer", "WorldspacePOI");
+    if (!Trigger)
         return {false, "WorldspacePOI.TriggerCollisionActionForPlayer nicht gefunden"};
     const uintptr_t Controller = LocalController();
     if (!Controller)
