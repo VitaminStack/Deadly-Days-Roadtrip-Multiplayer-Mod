@@ -239,6 +239,14 @@ constexpr float HostDashStrength(float Strength, bool ClientFigure)
 {
     return ClientFigure ? 0.f : Strength;
 }
+
+// Host: Launch einer Figur (`ACharacter::LaunchCharacter`, etwa der Rückstoß von Gegnern) wirken lassen
+// (`opt-kopie-ruhe-ruecksprung`). Für die Client-Figur nicht: Ihren Ort übernimmt der Host vom Client, die stehende Kopie lief
+// sonst 1 bis 3 Frames mit Tempo 5000 weg und sprang dann auf den Client-Ort zurück. Beim Client wirkt der Rückstoß ohnehin nicht.
+constexpr bool HostKeepsLaunch(bool ClientFigure)
+{
+    return !ClientFigure;
+}
 // Gemeldete Richtungen ohne passende Aktivierung verfallen danach, etwa wenn der Host die Aktivierung ablehnt.
 inline constexpr uint64_t DashInputKeepMs = 2000;
 

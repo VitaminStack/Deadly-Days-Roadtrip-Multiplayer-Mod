@@ -82,6 +82,8 @@ std::span<const Patch> RouteMapPatches();
 std::span<const Patch> WalkAnimationPatches();
 // opt-schuss-animation: Client übernimmt das replizierte Tempo der Projektile (ProjectilePatches.cpp).
 std::span<const Patch> ProjectilePatches();
+// opt-kopie-ruhe-ruecksprung: Host lässt den Rückstoß an der Client-Figur aus (MovementPatches.cpp).
+std::span<const Patch> MovementPatches();
 // Host: Figur, die bei RewardChest.OpenAirdropChoices die native Auswahl bekommt (die des Hosts statt des Remote-P2).
 uintptr_t RewardCharacter(uintptr_t Character);
 // Client: Wahr, wenn ProcessEvent einen Server-RPC mit einer lokalen Anzeige-Instanz der Airdrop-Auswahl nicht senden soll.
