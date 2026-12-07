@@ -75,7 +75,7 @@ Spiel-Laden, zusätzliche dynamisch abgefragte Exporte und andere Mods sind noch
 nicht geprüft. Der Beispielproxy lädt absichtlich noch keine Mod.
 
 **Hooks:** Für reflektierte Aufrufe ist `ProcessEvent(UObject*, UFunction*, void*)`
-der vorhandene Weg (Windows-x64-ABI, RVA `0x160C040`, VTable-Slot `0x4A`).
+der vorhandene Weg (Windows-x64-ABI, RVA `0x160C220` auf `26786272`, VTable-Slot `0x4A`).
 `Widgets.cpp` zeigt den globalen Inline-Hook, `Trace.cpp` den Character-VTable-Hook.
 Letzterer verändert die gemeinsam verwendete Klassentabelle, nicht nur eine
 Instanz. Beide Wege sind im früheren Verbindungs-Spike erprobt, hier nicht erneut.

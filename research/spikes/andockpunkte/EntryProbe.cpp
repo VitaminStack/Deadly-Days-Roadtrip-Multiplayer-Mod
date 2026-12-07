@@ -139,11 +139,11 @@ DWORD WINAPI Worker(void*)
     Spike::SetLogPath(Root + Id + L".log");
     Spike::Base = reinterpret_cast<uintptr_t>(GetModuleHandleW(nullptr));
     Spike::Log("Proxy bootstrap: Attach-Worker ausserhalb DllMain; unabhaengig von VERSION-Aufrufen");
-    if (!CheckSignature("ProcessEvent", 0x160C040,
+    if (!CheckSignature("ProcessEvent", 0x160C220,
             "40 55 56 57 41 54 41 55 41 56 41 57 48 81 EC 00 01 00 00 48 8D 6C 24 30 48 89 9D 28 01 00 00 48 8B 05 ?? ?? ?? ??") ||
-        !CheckSignature("SetClientTravel", 0x3262830,
+        !CheckSignature("SetClientTravel", 0x3262A00,
             "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8B 81 B0 12 00 00 41 8B F9 48 63 89 B8 12 00 00 49 8B F0") ||
-        !CheckSignature("SeamlessTravelToLevel", 0x5976AD0,
+        !CheckSignature("SeamlessTravelToLevel", 0x597D860,
             "48 89 5C 24 18 48 89 54 24 10 55 56 57 48 8D 6C 24 B9 48 81 EC 90 00 00 00 48 8B FA 48 8B F1 80 79 30 00"))
     {
         Spike::Log("Probe deaktiviert: Signaturpruefung fehlgeschlagen");

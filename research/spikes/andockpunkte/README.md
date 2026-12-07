@@ -32,7 +32,10 @@ Pfade aus. Seine Signaturen sind keine Freigabe fuer andere Builds.
   `GetSystemDirectoryW` und einen absoluten System-DLL-Pfad und besteht den Test.
   Keine feste Laufwerksannahme im Code.
 - **[Belegt, statisch]** Alle drei Muster in `audit.py` ergeben genau einen Treffer
-  in ausfuehrbaren PE-Sektionen, jeweils an der dokumentierten RVA.
+  in ausfuehrbaren PE-Sektionen, jeweils an der dokumentierten RVA. Die RVAs in
+  `audit.py` und `EntryProbe.cpp` sind auf Build `26786272` umgestellt (ProcessEvent
+  `0x160C220`, SetClientTravel `0x3262A00`, SeamlessTravelToLevel `0x597D860`); die
+  Muster treffen dort unveraendert je genau einmal.
 - Sechs synthetische Scanner-Tests bestehen (exakt, ueberlappend, Wildcard,
   abgeschnitten, kein Treffer, ungueltige Eingabe).
 - **Nicht getestet:** Laden des Proxys durch die Spiel-Exe, weitere dynamische
@@ -47,7 +50,7 @@ fuer den Ursprung der Datei.
 
 Der bestehende Verbindungs-Spike liefert bereits zwei konkrete Wege:
 
-1. `Widgets.cpp`: globaler Inline-Hook auf `0x160C040`, HUD-Konstruktion bei fehlendem
+1. `Widgets.cpp`: globaler Inline-Hook auf `0x160C220` (Build `26786272`), HUD-Konstruktion bei fehlendem
    GameState zurueckhalten und spaeter ueber das Original nachholen.
 2. `Trace.cpp`: gemeinsamer VTable-Eintrag `0x4A` der Character-Klasse fuer RPC-Trace;
    ausserdem separate `UFunction::Func`-Hooks auf native Exec-Thunks (`+0xD8`).
