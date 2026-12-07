@@ -15,9 +15,18 @@ $HostId = Get-RolePid 'Host'
 if ($Seed) { Send-GameConsole $HostId "DD_SetCurrentRunSeed $Seed" }
 
 # Auch ein direkter Missionsstart zaehlt: Ein frischer Spielstand faehrt nach "So wird gespielt" ohne Routenkarte los.
+# Die Karte zaehlt erst, wenn sie zwei Abfragen im Abstand von einer Sekunde haelt: Nach 'run start' steht sie bei einem frischen
+# Spielstand rund 0,1 s offen, dann verdeckt sie "So wird gespielt" (gemessen, start-run-routenkarte).
 function Wait-RouteMap([int]$Seconds) {
-    for ($Wait = 0; $Wait -lt $Seconds -and -not (Test-RouteMap) -and -not (Test-HostInMission); $Wait++) { Start-Sleep -Seconds 1 }
-    (Test-RouteMap) -or (Test-HostInMission)
+    $Seen = $false
+    for ($Wait = 0; $Wait -lt $Seconds; $Wait++) {
+        Start-Sleep -Seconds 1
+        if (Test-HostInMission) { return $true }
+        $Open = Test-RouteMap
+        if ($Open -and $Seen) { return $true }
+        $Seen = $Open
+    }
+    $false
 }
 
 # Kurz nach dem Laden der MetaBase ist der Bus-POI manchmal noch nicht benutzbar, darum bis zu drei Anlaeufe.
