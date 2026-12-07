@@ -1,7 +1,11 @@
 """Zusammenfassung eines Mod-Logs fuer Agenten: Warnungen, Fehler, Abstuerze und Patch-Listen."""
+from contextlib import redirect_stderr
+import io
+from pathlib import Path
+import tempfile
 import unittest
 
-from tools.log_summary import summarize
+from tools.log_summary import main, summarize
 
 L = '2026-11-24 15:41:00.123 [42] [{lvl}] {msg}'
 
@@ -35,6 +39,21 @@ class LogSummaryTests(unittest.TestCase):
 
     def test_empty_log(self):
         self.assertEqual(summarize([]), [])
+
+
+class LogSummaryMainTests(unittest.TestCase):
+    def test_out_writes_utf8_file(self):
+        # Collect-Logs.ps1 nutzt --out: ueber die Pipe verfaelscht Windows PowerShell 5.1 "×" und Umlaute.
+        with tempfile.TemporaryDirectory() as tmp:
+            log, out = Path(tmp, 'ddcoop-1.log'), Path(tmp, 'ddcoop-1.log.summary.txt')
+            log.write_bytes(('\n'.join([L.format(lvl='WARN', msg='Prüfung')] * 2) + '\n').encode('utf-8'))
+            self.assertEqual(main([str(log), '--out', str(out)]), 0)
+            self.assertEqual(out.read_bytes().decode('utf-8').splitlines(), [L.format(lvl='WARN', msg='Prüfung') + ' (×2)'])
+
+    def test_missing_log_argument_fails(self):
+        with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as raised:
+            main([])
+        self.assertEqual(raised.exception.code, 2)
 
 
 if __name__ == '__main__':
