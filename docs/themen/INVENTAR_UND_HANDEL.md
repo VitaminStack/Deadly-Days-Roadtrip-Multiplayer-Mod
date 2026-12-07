@@ -107,6 +107,7 @@ Offsets aus dem alten SDK stehen hier nicht; neue RVAs in [Offsets](../OFFSETS.m
 | Standard ist `AllActivePlayerBackpacks` (Wert 0), der Bereich sitzt im Wrapper der Itemwirkung neben den Zusatz-Selektoren | Vermutung (SDK) |
 | Die Plasmahand (`BuffOtherItems_IgnoreHandRequirements`) wirkt online ohne `bCoopEnabled` auf die Waffen beider Spieler | Belegt (gemessen, `opt-haende-vorschau-items`) |
 | Hantel und Hand des Blutes wirken über Selektorfelder im eigenen Rucksack (`GetSelectorTilePositions(Item, Inventar)`) | Belegt (gemessen, Modus Eigene Inventare) |
+| Den Abzug je Feld führt `HandReductionTileSubsystem` mit dem Schlüssel Inventar plus Feld (`GetReductionForTile(Inventory, X, Y)`); Feldwirkungen rechnen in den Koordinaten eines Rucksacks | Belegt (`HandEffects.cpp`) |
 | Die Selektor-Rechnung kennt mehrere Ziel-Inventare (`FSelectorCalculationData::TargetInventories`, Ergebnis je Inventar) und einen Ziel-Spieler (`FItemEffectContext::TargetCharacter`, `TargetInventoryComponent`) | Namen belegt (Exe), Rolle Vermutung |
 | Ob Selektorfelder im lokalen Koop über den Rand in den Nachbar-Rucksack reichen (gemeinsames Raster) oder je Rucksack in eigenen Koordinaten rechnen | Offen, Spieltest |
 | `IsCrossBackpackEffectsEnabled` gab es in Build `26187885`, im aktuellen Build fehlt der Name | Belegt (Exe) |
