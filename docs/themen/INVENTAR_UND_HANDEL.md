@@ -119,6 +119,8 @@ Offsets aus dem alten SDK stehen hier nicht; neue RVAs in [Offsets](../OFFSETS.m
 |---|---|---|
 | Geteilte Ansicht des Panels (`dd.Coop.SplitBackpackView`, `SecondaryInventoryComponent`, `IsDualBackpackLayoutActive`) | Zwei Bereiche ohne eigene Darstellung, falls sie ohne `bCoopEnabled` einschaltbar ist | Vermutung |
 | Sammelstelle der Ziel-Inventare einer Wirkung (`TargetInventories`) | Bereiche 2 und 3 in die Wirkung aufnehmen | Vermutung, Stelle nicht gefunden |
+| `HandReductionTileSubsystem` (`AddReductionToTile`, `RemoveReductionFromTile`, `GetReductionForTile` je Inventar und Feld) | Abzug einer Feldwirkung auf Felder des Mitspielers buchen ([Regel 3](../KOOP_INVENTAR.md#wirkregeln-über-bereichsgrenzen)) | Funktionen belegt (`HandEffects.cpp`), fremdes Inventar Vermutung |
+| Abbildung der Selektorfelder (`GetSelectorTilePositions`, `SelectedTilePositions`, `ApplicableSlots`) | Felder im gemeinsamen Raster den Bereichen der Mitspieler zuordnen | Namen belegt (Exe), Stelle Vermutung |
 | `GetCoopPlayerInventory`, `GetSharedPlayerCount` | Liefern höchstens zwei Inventare; auch XP und Koordinator hängen daran, darum kein Hook | Belegt (Exe) |
 | `UCoopInventoryCoordinatorComponent` (`TransferItem`, `ClaimReward`, Reward-Sitzung mit `AwaitingClaims`) | Nicht genutzt: repliziert nicht, nur zwei Spieler, braucht die lokale UI-Autorität | Namen belegt (Exe), Verhalten belegt für `26187885` ([Archiv](../archive/GAME_ANALYSIS.md#airdrop-auswahl-für-beide-spieler-airdrop-auswahl)) |
 | `bCoopEnabled` | Bleibt aus: Das Lager hing mit Remote-P2 bei „Bestätigen & Wechseln“ | Belegt für `26187885` |

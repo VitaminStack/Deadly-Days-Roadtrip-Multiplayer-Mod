@@ -4,14 +4,16 @@ Konzept der Aufgabe `coop-inventar-konzept` für Build `26786272`. Umgesetzt wir
 Die Befunde zum nativen Koop-Inventar, auf die es sich stützt, stehen in [Natives Koop-Inventar](themen/INVENTAR_UND_HANDEL.md#natives-koop-inventar).
 **Belegt** heißt durch Code, Test, Exe oder Messung gedeckt, **Vermutung** heißt abgeleitet und nicht geprüft.
 
-**Stand:** Entwurf, Freigabe durch das Team offen. Zur Freigabe stehen: nur im eigenen Bereich ablegen, Vorrat und Lager je Spieler, Feldwirkungen nur im eigenen Rucksack, Anordnung für drei und vier Spieler, Modus neben dem gespeicherten Run. Offene Punkte, die erst ein Spieltest im lokalen Koop klärt, stehen unter [Offen vor der Umsetzung](#offen-vor-der-umsetzung).
+**Stand:** Vom Team freigegeben: nur im eigenen Bereich ablegen, Vorrat und Lager je Spieler, Anordnung für drei und vier Spieler, Modus neben dem gespeicherten Run.
+Auf Vorgabe des Teams wirken Feldwirkungen auch auf Items der Mitspieler, sofern diese im Wirkbereich liegen ([Regel 3](#wirkregeln-über-bereichsgrenzen)).
+Der Spieltest im lokalen Koop steht noch aus, siehe [Offen vor der Umsetzung](#offen-vor-der-umsetzung).
 
 ## Kurzfassung
 
 - Ein Inventar je Spieler bleibt, wie im lokalen Koop und im Modus „Eigene Inventare“: je Spieler eine native `UInventoryComponent` an seinem PlayerState, nativ repliziert. Das geteilte Inventar ist eine gemeinsame Ansicht mit einem Bereich je Spieler und Wirkregeln über die Bereichsgrenzen, kein neuer Container.
 - Jeder Spieler legt nur im eigenen Bereich ab. Damit bleibt jeder Bereich genau einem Bearbeiter und einer Buchung beim Host zugeordnet, der vorhandene Edit-Weg (`0x300`–`0x309`) trägt ohne Sperren.
 - Wirkungen von Unterstützungs-Items rechnet beim Host das Spiel selbst über alle Bereiche; der Client rechnet dieselben nativen Funktionen lokal für Anzeige und Hervorhebung. Gebucht wird nur beim Host.
-- Spieler-Slots 0 bis 3 vergibt der Host fest je Steam-Konto für den Run, nicht über P1/P2 des Spiels.
+- Feldwirkungen (Hantel, Nachbarfelder) wirken über die Bereichsgrenze auf Items der Mitspieler, sofern sie im Wirkbereich liegen. Gerechnet wird in einem gemeinsamen Raster aus den Bereichen und ihrem Versatz.
 - Der native `CoopInventoryCoordinatorComponent` und `bCoopEnabled` bleiben aus. Airdrop-Wahl, Lager und Rundenende laufen in beiden Modi über die vorhandenen Abläufe der Mod.
 
 ## Datenmodell
@@ -35,6 +37,16 @@ Der Slot ist der Schlüssel der Mod für Bereich, Anordnung und Farbe; vergeben 
   Das native Panel kennt nur einen zweiten Bereich (`P2BackpackRegionOffset`, `InventoryDecorationBackpackP2`, `SecondaryInventoryComponent`, Vermutung aus dem SDK), Slot 2 und 3 muss die Mod selbst darstellen.
   Fällt das zu teuer aus, zeigt das Panel den eigenen Bereich und einen umschaltbaren Mitspieler (nativ `SetViewingPlayerIndex`); die Wirkungen gelten trotzdem über alle Bereiche. Die Entscheidung trifft `coop-inventar-geteilt`.
 - Jeder Spieler sieht alle Bereiche, nur den eigenen kann er bearbeiten. Fremde Bereiche sind Anzeige: Überfahren zeigt Werte und Hervorhebung, Ziehen ist gesperrt.
+
+### Gemeinsames Raster
+
+Die Anordnung legt zugleich die Geometrie der Feldwirkungen fest: Was in der Ansicht nebeneinander liegt, ist auch für Wirkungen benachbart.
+
+- Jeder Bereich behält seine eigenen Feldkoordinaten (`UBackpackSlot::Coordinates`). Im gemeinsamen Raster liegt er um einen ganzzahligen Versatz in Feldern verschoben: gemeinsames Feld = eigenes Feld + Versatz des Slots.
+- Slot 0 hat den Versatz 0. Ein rechter Nachbar beginnt eine Spalte nach der rechtesten belegbaren Spalte des linken Bereichs, oben bündig an dessen oberster Zeile. Eine untere Reihe beginnt eine Zeile nach der untersten Zeile der oberen Reihe, links bündig.
+- Zwischen den Bereichen liegt keine Leerspalte. So erreicht eine Nachbarfeld-Wirkung am Rand die angrenzenden Felder des Mitspielers.
+- Der Versatz ändert sich, wenn ein Rucksack wächst oder schrumpft. Host und Clients rechnen ihn aus denselben replizierten Feldern und brauchen keine Nachricht.
+- Ob der Versatz des lokalen Koops (`P2BackpackRegionOffset`, in Pixeln) dieselbe Lage ergibt, zeigt der Spieltest. Die Regel oben gilt online unabhängig davon (Festlegung, kein Befund).
 
 ## Wer legt wo ab
 
@@ -66,21 +78,30 @@ Ein Item an einen Mitspieler geben ist eine eigene, spätere Stufe: ein Vorgang 
 
 1. Wirkungen mit `AllActivePlayerBackpacks` treffen Items in allen Bereichen, für zwei bis vier Spieler.
 2. Wirkungen mit `SourceBackpackOnly` bleiben im eigenen Bereich.
-3. Wirkungen über Selektorfelder (Nachbarfelder, Form, Abstand) bleiben wie im Spiel im Rucksack ihrer Quelle; die Mod erfindet keine Feldwirkung über die Bereichsgrenze.
-   Grundlage: Der Abzug je Feld ist im Spiel nach Inventar und Feld geführt (oben). Ob das lokale Koop-Panel trotzdem über den Rand rechnet, prüft der Spieltest; zeigt er eine Wirkung über den Rand, übernimmt das Konzept diese Regel mit dem Versatz aus der Anordnung.
-   Folge für `coop-inventar-zwei`: „Unterstützungs-Item wirkt über die Bereichsgrenze“ gilt für Items mit `AllActivePlayerBackpacks`, nicht für Feldwirkungen.
+3. Wirkungen über Selektorfelder (Nachbarfelder, Form, Abstand) wirken auch auf Items der Mitspieler, sofern deren Felder im Wirkbereich liegen (Vorgabe des Teams).
+   Der Wirkbereich wird im [gemeinsamen Raster](#gemeinsames-raster) bestimmt: die Selektorfelder der Quelle in ihren eigenen Koordinaten, plus Versatz ihres Bereichs. Jedes Feld, das dabei in einem anderen Bereich liegt, gehört zu diesem Bereich, in dessen Koordinaten zurückgerechnet (minus dessen Versatz).
+   Felder in Lücken zwischen den Bereichen oder außerhalb aller Bereiche treffen nichts, wie ein Feld außerhalb des Rucksacks heute.
+   Abstände (Manhattan, Chebyshev, Kantenabstand) rechnen ebenfalls im gemeinsamen Raster.
+   `SourceBackpackOnly` hat Vorrang: Eine Wirkung mit diesem Zielbereich bleibt auch mit Selektorfeldern im eigenen Bereich.
+   Das ist eine Erweiterung der Mod, kein Befund: Im Spiel führt der Abzug je Feld Inventar und Feld getrennt (oben), ein gemeinsames Raster gibt es dort nicht. Ob der lokale Koop über den Rand rechnet, zeigt der Spieltest; er ändert an dieser Regel nichts, liefert aber den Vergleich.
 4. Im Modus „Eigene Inventare“ bleibt alles wie heute. Dort wirkt `AllActivePlayerBackpacks` schon zwischen Host und erstem Client (Plasmahand, oben). Der geteilte Modus fügt die Spieler 3 und 4, die gemeinsame Ansicht und die Hervorhebung über alle Bereiche hinzu.
    Wie der Host heute für die Spieler 3 und 4 rechnet, ist offen: Der Spiegel des Clients (`HandEffects.cpp`) nimmt alle Spieler aus `PlayerArray`, das Spiel vermutlich nur die Indizes 0 und 1. Prüfen mit `Start-Session.ps1 -Clients 2`; weicht es ab, ist das ein Fund für den Modus „Eigene Inventare“.
 
 **Wo gerechnet wird:**
 
-- Host: Das Spiel führt die Itemwirkungen aus und bucht sie (Buffs, Werte, belegte Hände). Die Mod erweitert dort nur den Kreis der Ziel-Inventare auf die Spieler 3 und 4.
+- Host: Das Spiel führt die Itemwirkungen aus und bucht sie (Buffs, Werte, belegte Hände). Die Mod erweitert dort den Kreis der Ziel-Inventare auf die Spieler 3 und 4 und ergänzt für Feldwirkungen die Felder in fremden Bereichen.
+  Die ergänzten Wirkungen bucht der Host mit den nativen Funktionen auf das Ziel-Inventar: Abzug der Hände über `AddReductionToTile(Inventar des Mitspielers, X, Y)`, Werte und Buffs über `ApplyEffectToOther`/`ApplyEffectToBackpackSlot` mit dem Item oder Feld des Mitspielers.
+  Vermutung: Die Funktionen nehmen ein fremdes Inventar an; `HandReductionTileSubsystem` ist ein Welt-Subsystem und schlüsselt nach Inventar.
+  Beim Entfernen, Verschieben und Wachsen eines Rucksacks baut der Host die ergänzten Wirkungen ab und neu auf, wie das Spiel es für den eigenen Rucksack tut (`RefreshItemEffects`).
 - Client: dieselben nativen Funktionen, lokal, für Anzeige, Überfahr-Hervorhebung (`ShowItemsThatInfluenceItem`, `ShowSelectorPreviewForItem`) und Hände-Vorschau, wie heute `HandEffects.cpp` für die Hände.
-  Die Hervorhebung beim Client für den eigenen Rucksack baut `opt-waffen-hover` (#373, Draft-PR #464); der geteilte Modus erweitert deren Weg auf alle Bereiche und baut keinen zweiten. Abweichungen meldet der Desync-Melder; der Hash bekommt dafür die Waffenwerte aller Bereiche.
+  Die Hervorhebung beim Client für den eigenen Rucksack baut `opt-waffen-hover` (#373, Draft-PR #464); der geteilte Modus erweitert deren Weg auf alle Bereiche und baut keinen zweiten.
+  Versatz und Zuordnung der Felder zu Bereichen stehen in einer reinen Policy (`*Policy.h`), die Buchung beim Host und Spiegel beim Client gemeinsam nutzen; so rechnen beide Seiten denselben Wirkbereich. Abweichungen meldet der Desync-Melder; der Hash bekommt dafür die Waffenwerte aller Bereiche.
 
 **Andockpunkte (Vermutung, vor der Umsetzung zu belegen):**
 
 - Wo das Spiel die Ziel-Inventare einer Wirkung sammelt (`FSelectorCalculationData::TargetInventories`, `FSelectorInventoryResult`, `FItemEffectContext::TargetInventoryComponent`): hier die Inventare der Slots 2 und 3 ergänzen.
+- Wo das Spiel die Selektorfelder einer Wirkung auf Felder abbildet (`GetSelectorTilePositions(Item, Inventar)`, `FSelectorCalculationData::SelectedTilePositions`, `ApplicableSlots`): hier die Felder im gemeinsamen Raster den fremden Bereichen zuordnen.
+- `HandReductionTileSubsystem` (`AddReductionToTile`, `RemoveReductionFromTile`, `GetReductionForTile`, je Inventar und Feld; Belegt, genutzt in `HandEffects.cpp`): nimmt den Abzug auf Felder des Mitspielers auf.
 - `GetCoopPlayerInventory` und `GetSharedPlayerCount`: liefern heute höchstens zwei Inventare. Ein Hook darauf wirkt aber auch auf XP und Koordinator, darum besser die Sammelstelle selbst.
 - `IsCrossBackpackEffectsEnabled` gab es im SDK von `26187885`, im aktuellen Build fehlt der Name. Kein Andockpunkt.
 
@@ -102,7 +123,7 @@ Ein Item an einen Mitspieler geben ist eine eigene, spätere Stufe: ein Vorgang 
 - Nur „Geteiltes Inventar“: die gemeinsame Ansicht mit allen Bereichen, die Wirkungen über alle Bereiche und Slots 2 und 3, die Seltenheiten und Rucksack-Platten aller Bereiche.
 - Gewählt wird der Modus vom Host vor „Create lobby“, er steht in den Lobby-Daten und ist während der Sitzung fest (Belegt). Jeder modusabhängige Pfad fragt genau diesen Wert; es gibt keinen zweiten Schalter.
 - Keine doppelte Buchung: Der geteilte Modus fügt keinen Buchungsweg hinzu. Er ändert nur, welche Ziel-Inventare eine native Wirkung beim Host sieht und was der Client anzeigt.
-- Spielstand: Der Modus steht heute nicht im Spielstand. Vorschlag: Die Mod legt ihn neben dem gespeicherten Run ab und lehnt beim Fortsetzen einen anderen Modus ab. Entscheidung offen für das Team.
+- Spielstand: Der Modus steht heute nicht im Spielstand. Die Mod legt ihn neben dem gespeicherten Run ab und lehnt beim Fortsetzen einen anderen Modus ab (vom Team freigegeben).
 
 ## Beitritt, Ausstieg, Spielstand
 
@@ -138,11 +159,11 @@ Der Host bucht jede Bearbeitung und jede Wirkung. Clients bearbeiten nur den eig
 
 Wiederverwendet: Edit-Weg `0x300`–`0x309`, Seltenheiten `0x308` (erweitert auf alle Bereiche), Rucksack-Platten des Clients, Hände-Spiegel `HandEffects.cpp`, Airdrop-Auswahl, Lager, Rundenende, Wiederbeitritt, Koop-Modus aus der Lobby.
 Nicht genutzt: Koordinator, `bCoopEnabled`, UI-Autorität des lokalen Koops.
-Neu: Slot je Spieler, Erweiterung der Ziel-Inventare beim Host, Darstellung der Bereiche 2 und 3.
+Neu: Slot je Spieler, gemeinsames Raster, Erweiterung der Ziel-Inventare und der Feldwirkungen beim Host, Darstellung der Bereiche 2 und 3.
 
 ### Wie werden Ablehnung, Wiederholung und Zustandsneuaufbau getestet?
 
-- Unit-Tests ohne Spiel: Slot-Vergabe und Wiederbeitritt (Policy wie `RejoinPolicy.h`), Anordnung und gemeinsames Raster, Zielmenge einer Wirkung je Zielbereich und Spielerzahl.
+- Unit-Tests ohne Spiel: Slot-Vergabe und Wiederbeitritt (Policy wie `RejoinPolicy.h`), Versatz im gemeinsamen Raster bei wachsenden Rucksäcken, Zuordnung von Selektorfeldern zu fremden Bereichen (Rand, Lücke, außerhalb), Zielmenge einer Wirkung je Zielbereich und Spielerzahl.
 - Ablehnung: ein Edit, der nach einer fremden Wirkungsänderung nicht mehr passt, fällt wie heute ganz zurück (`InventoryEditTests.cpp`).
 - Zustandsneuaufbau: Wiederbeitritt mitten im Run mit Prüfung, dass die Waffenwerte aller Spieler danach bei Host und Clients gleich sind (Desync-Melder mit Waffenwerten aller Bereiche).
 - Spieltest: die Abnahmen von `coop-inventar-zwei` und `coop-inventar-geteilt`.
@@ -163,8 +184,8 @@ Neu: Slot je Spieler, Erweiterung der Ziel-Inventare beim Host, Darstellung der 
 Diese Punkte klärt nur ein Spieltest im lokalen Koop ohne Mod (zwei Controller an einem PC); sie gehen mit Bildvergleich in [Natives Koop-Inventar](themen/INVENTAR_UND_HANDEL.md#natives-koop-inventar) ein:
 
 1. Aussehen der geteilten Ansicht: Lage der beiden Rucksäcke, Vorrat, gemeinsames Lager (Bild).
-2. Wirkung über die Bereichsgrenze: Hantel am rechten Rand von P1, eine Waffe am linken Rand von P2 (Bild der Hervorhebung beim Überfahren, benötigte Hände der Waffe vorher und nachher). Entscheidet Regel 3.
+2. Wirkung über die Bereichsgrenze: Hantel am rechten Rand von P1, eine Waffe am linken Rand von P2 (Bild der Hervorhebung beim Überfahren, benötigte Hände der Waffe vorher und nachher). Vergleich zu Regel 3 und zum gemeinsamen Raster.
 3. Ablegen im fremden Bereich: Lässt das Spiel P1 im Bereich von P2 ablegen?
 4. Airdrop mit zwei Wahlen (`AwaitingClaims`) und Lager mit „Bestätigen & Wechseln“ am Rundenende.
 
-Statisch offen bleibt, wo das Spiel die Ziel-Inventare einer Wirkung sammelt; das klärt `coop-inventar-zwei` vor dem ersten Hook.
+Statisch offen bleibt, wo das Spiel die Ziel-Inventare und Selektorfelder einer Wirkung sammelt; das klärt `coop-inventar-zwei` vor dem ersten Hook.
