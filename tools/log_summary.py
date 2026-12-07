@@ -1,10 +1,11 @@
 """Kurzfassung eines Mod-Logs fuer Agenten: nur Warnungen, Fehler, Abstuerze, Patch-Listen, erste und letzte Zeile.
 
-  py tools/log_summary.py <log> [--limit N]
+  py tools/log_summary.py <log> [--limit N] [--out summary.txt]
 
 Logformat (src/Core/Log.cpp): "YYYY-MM-DD HH:MM:SS.fff [<thread>] [<LEVEL>] <text>". Gleiche Nachrichten hintereinander
 werden zu einer Zeile mit "(×n)". Das volle Log nur abschnittsweise lesen, wenn die Kurzfassung nicht reicht.
 """
+import argparse
 from pathlib import Path
 import re
 import sys
@@ -43,13 +44,19 @@ def summarize(lines, limit=200):
 
 
 def main(argv):
-    if not argv or len(argv) not in (1, 3) or (len(argv) == 3 and argv[1] != '--limit'):
-        print(__doc__.strip())
-        return 2
-    limit = int(argv[2]) if len(argv) == 3 else 200
-    text = Path(argv[0]).read_bytes().decode('utf-8', errors='replace')
-    sys.stdout.reconfigure(encoding='utf-8')
-    print('\n'.join(summarize(text.splitlines(), limit)))
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('log', type=Path)
+    parser.add_argument('--limit', type=int, default=200)
+    # Windows PowerShell 5.1 liest die Ausgabe von py in der OEM-Codepage; "×" und Umlaute kaemen verfaelscht in die Datei.
+    parser.add_argument('--out', type=Path, help='Kurzfassung als UTF-8 in diese Datei statt auf die Konsole')
+    args = parser.parse_args(argv)
+    text = args.log.read_bytes().decode('utf-8', errors='replace')
+    summary = '\n'.join(summarize(text.splitlines(), args.limit))
+    if args.out:
+        args.out.write_text(summary + '\n', encoding='utf-8')
+    else:
+        sys.stdout.reconfigure(encoding='utf-8')
+        print(summary)
     return 0
 
 
