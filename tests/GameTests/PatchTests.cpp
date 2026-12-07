@@ -1557,6 +1557,12 @@ TEST_CASE("Bewegung: Host schiebt die Client-Figur beim Dodge nicht selbst an")
     CHECK(HostDashStrength(6500.f, false) == 6500.f);
 }
 
+TEST_CASE("Bewegung: Host lässt Rückstoß nur an Figuren wirken, deren Ort er selbst bestimmt")
+{
+    CHECK_FALSE(HostKeepsLaunch(true));
+    CHECK(HostKeepsLaunch(false));
+}
+
 TEST_CASE("Bewegung: eigener Dodge gilt nur so lange als laufend, wie sein Schub dauert")
 {
     CHECK(DashExpectedMs(0.135f) == 195);

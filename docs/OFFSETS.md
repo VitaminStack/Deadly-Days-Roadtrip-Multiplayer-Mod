@@ -647,6 +647,14 @@ SDK und Disassembly, im Spieltest belegt ([Blickrichtung](archive/GAME_ANALYSIS.
 | RVA `0x58589E0` | natives `SetManualTrackingActive` setzt `+0xC0`, `+0xE0` = Root-Ort (`+0x210`), dann vtable `+0x410`; nur aus Exec-Thunk – |
 | RVA `0x5845380` (`26786272`, Hook) | PaperZD `+0x168` ungeprüft |
 
+## Rückstoß der Spielerfigur (`opt-kopie-ruhe-ruecksprung`)
+
+| Stelle | Wert |
+|---|---|
+| RVA `0x5815900` (Build `26786272`, Hook) | `LaunchCharacter(this, const FVector* Velocity, bool XYOverride, bool ZOverride)` der Spielerfigur, Vtable `0x942D928` `+0x938`; skaliert einmalig nach Schalter `+0x838`, ruft dann `ACharacter::LaunchCharacter` `0x27B2590` |
+| `ACharacter::LaunchCharacter` `0x27B2590` | `UCharacterMovementComponent::Launch` (Vtable `+0x6F8`, setzt `PendingLaunchVelocity` `0x5F0`), dann `OnLaunched` über `ProcessEvent`; `AActor::ProcessEvent` `0x25F0620` gibt Funktionen ohne `FUNC_Native` und ohne Script sofort zurück, `OnLaunched` erreicht den ProcessEvent-Hook darum nie |
+| `UDDBlueprintHelperFunctions::TryPushbackPlayers` | Exec-Thunk `0x569E0B0`, Rumpf `0x5B22830`; je Spieler Vtable `+0x938` mit `XYOverride` 1 und `ZOverride` = `!Launch2DOnly`; Aufrufer etwa `GA_ExplodeOnContact_C` |
+
 ## Schuss-Animation (`opt-schuss-animation`)
 
 SDK, im Spieltest gelesen ([Befund](archive/GAME_ANALYSIS.md#schuss-animation-und-geisterwaffen-opt-schuss-animation)).
