@@ -22,6 +22,7 @@
 #include <map>
 #include <vector>
 
+#include "Core/Hooks.h"
 #include "Core/Log.h"
 #include "Game/DashAdapter.h"
 #include "Game/Memory.h"
@@ -737,6 +738,58 @@ void TickMovement(NetRole Role, bool Second)
             Role == NetRole::Client ? CheckFigure(Entry, Now) : SampleRemoteMovement(Entry, Now);
     if (Role == NetRole::Host)
         TickHeldDashes(Now);
+}
+
+namespace
+{
+// Spielerfigur: LaunchCharacter (vtable +0x938), Überschreibung mit Startstärke vor ACharacter::LaunchCharacter. Gegner stoßen
+// Spieler darüber zurück, etwa TryPushbackPlayers (explodierende Gegner) mit Tempo 5000 ohne Höhe.
+constexpr uintptr_t CharacterLaunch = 0x5815900;
+
+using LaunchFn = void(__fastcall*)(uintptr_t Character, const void* Velocity, bool XYOverride, bool ZOverride);
+LaunchFn OriginalLaunch = nullptr;
+uint64_t SkippedLaunches = 0;
+
+// Host: Rückstoß nur an Figuren, deren Ort er selbst bestimmt (HostKeepsLaunch). Die Kopie der Client-Figur lief sonst 1 bis 3
+// Frames mit Tempo 5000 weg und sprang dann auf den Ort zurück, den der Client schickt (`opt-kopie-ruhe-ruecksprung`).
+void __fastcall LaunchHook(uintptr_t Character, const void* Velocity, bool XYOverride, bool ZOverride)
+{
+    if (CurrentRole() != NetRole::Host || HostKeepsLaunch(RemoteController(Character) != 0))
+    {
+        OriginalLaunch(Character, Velocity, XYOverride, ZOverride);
+        return;
+    }
+    if (++SkippedLaunches <= WalkSpeedLogLimit)
+    {
+        const auto* Value = static_cast<const double*>(Velocity);
+        Core::Log::Info("Bewegung: Rueckstoss der Client-Figur beim Host ausgelassen ({:.0f},{:.0f},{:.0f}; {}. Mal)", Value[0], Value[1],
+                        Value[2], SkippedLaunches);
+    }
+}
+
+bool CheckLaunch()
+{
+    return Code::Expect(At(CharacterLaunch), {0x48, 0x89, 0x5C, 0x24, 0x08, 0x48, 0x89, 0x6C, 0x24, 0x10, 0x48, 0x89, 0x74, 0x24, 0x18,
+                                              0x57, 0x48, 0x83, 0xEC, 0x40, 0x80, 0xB9, 0x38, 0x08, 0x00, 0x00, 0x00},
+                        "LaunchCharacter der Spielerfigur");
+}
+
+bool ApplyLaunch(Code::Writer&)
+{
+    return Core::Hooks::Install(reinterpret_cast<void*>(At(CharacterLaunch)), reinterpret_cast<void*>(&LaunchHook),
+                                reinterpret_cast<void**>(&OriginalLaunch));
+}
+
+// Je Patch die benutzten Adressen der Signaturtabelle, erzeugt von tools/patch_signatures.py sites.
+constexpr uintptr_t LaunchSites[] = {CharacterLaunch};
+const Patch List[] = {
+    {"Host: kein Rueckstoss an der Client-Figur", &CheckLaunch, &ApplyLaunch, LaunchSites},
+};
+}
+
+std::span<const Patch> MovementPatches()
+{
+    return List;
 }
 }
 
