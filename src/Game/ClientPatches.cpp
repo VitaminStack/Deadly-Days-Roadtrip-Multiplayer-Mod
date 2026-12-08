@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <atomic>
+#include <format>
+#include <string>
 
 #include "Core/Hooks.h"
 #include "Core/Log.h"
@@ -13,6 +15,7 @@
 #include "Game/PatchRuntime.h"
 #include "Game/Reflection.h"
 #include "Game/RewardAdapter.h"
+#include "Game/TestFlow.h"
 
 namespace Game::Patches
 {
@@ -754,13 +757,12 @@ constexpr Reflection::FieldSpec BackToBaseBox{"/Game/DDSurvivors/Widgets/WP_Roun
                                               "ObjectProperty", 8};
 constexpr Reflection::FieldSpec EndlessBox{"/Game/DDSurvivors/Widgets/WP_Round_Stats", "WP_Round_Stats_C", "SizeBox-Endlessmode",
                                            "ObjectProperty", 8};
-constexpr Reflection::FieldSpec WidgetVisibility{"/Script/UMG", "Widget", "Visibility", "EnumProperty", 1};
-constexpr uint8_t SlateHidden = 2;
 
 struct
 {
     int32_t Index = -1;
     uintptr_t Object = 0;
+    bool SawBackToBase = false; // WinPanel: „Zurück zur Basis“ war schon zu sehen, siehe KeepRunWinContinueOnly
 } LossPanel, WinPanel; // nur Game Thread
 
 void SetWidgetVisibility(uintptr_t Panel, const Reflection::FieldSpec& Spec, uint8_t Visibility)
@@ -798,16 +800,13 @@ void KeepRunLossButtonsHidden()
 
 namespace
 {
-// Sichtbar laut UWidget::Visibility; ohne Feld oder Widget gilt der Knopf als nicht sichtbar.
+// Wirklich zu sehen: die Box, alle Eltern und die Übersicht selbst (WidgetOnScreen), nicht nur die eigene Sichtbarkeit der Box.
+// Ohne Feld oder Widget gilt sie als nicht sichtbar.
 bool BoxShown(uintptr_t Panel, const Reflection::FieldSpec& Spec)
 {
     const auto Box = Reflection::Property(Spec);
-    const auto Visibility = Reflection::Property(WidgetVisibility);
     const uintptr_t Widget = Box ? Memory::ReadPointer(Panel + Box->Offset).value_or(0) : 0;
-    if (!Widget || !Visibility)
-        return false;
-    const uint8_t Shown = Memory::Read<uint8_t>(Widget + Visibility->Offset).value_or(SlateCollapsed);
-    return Shown != SlateCollapsed && Shown != SlateHidden;
+    return Widget && WidgetOnScreen(Widget);
 }
 }
 
@@ -847,12 +846,34 @@ bool FindRoundStatsPanel()
     return false;
 }
 
+std::string RunWinButtonsText()
+{
+    if (!RoundStatsPanelKnown())
+        return "keine Übersicht";
+    constexpr Reflection::FieldSpec Visibility{"/Script/UMG", "Widget", "Visibility", "EnumProperty", 1};
+    const auto Field = Reflection::Property(Visibility);
+    const auto Describe = [&Field](const Reflection::FieldSpec& Spec) {
+        const auto Box = Reflection::Property(Spec);
+        const uintptr_t Widget = Box ? Memory::ReadPointer(WinPanel.Object + Box->Offset).value_or(0) : 0;
+        if (!Widget)
+            return std::string("fehlt");
+        const int Own = Field ? Memory::Read<uint8_t>(Widget + Field->Offset).value_or(255) : 255;
+        return std::format("eigene {}, zu sehen {}", Own, WidgetOnScreen(Widget) ? "ja" : "nein");
+    };
+    return std::format("Übersicht zu sehen {}, Zurück zur Basis {}, Endlosmodus {}", WidgetOnScreen(WinPanel.Object) ? "ja" : "nein",
+                       Describe(BackToBaseBox), Describe(EndlessBox));
+}
+
 bool KeepRunWinContinueOnly()
 {
     static const uintptr_t SetContinue = Objects::FindObject("SetContinueButton", "WP_Round_Stats_C");
     if (!SetContinue || !WinPanel.Object || Objects::At(WinPanel.Index) != WinPanel.Object)
         return false;
-    const bool BackToBase = BoxShown(WinPanel.Object, BackToBaseBox), Endless = BoxShown(WinPanel.Object, EndlessBox);
+    const bool BackToBase = BoxShown(WinPanel.Object, BackToBaseBox);
+    WinPanel.SawBackToBase = WinPanel.SawBackToBase || BackToBase;
+    // client-sieg-ohne-kennung: Die Box des Endlosmodus ist auch an jedem normalen Tagesende zu sehen, nur ihr Knopf darin nicht
+    // (Test 08.12.2026). Sie zählt darum erst, wenn an dieser Übersicht schon „Zurück zur Basis“ zu sehen war.
+    const bool Endless = WinPanel.SawBackToBase && BoxShown(WinPanel.Object, EndlessBox);
     if (BackToBase)
         Objects::ProcessEvent(WinPanel.Object, SetContinue, nullptr);
     // SetContinueButton lässt den Endlosmodus stehen; dessen Dialog würde ihn beim Client allein starten.

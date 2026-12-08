@@ -1013,10 +1013,11 @@ void TickRoundEndGuard(bool Second)
         if (!FindRoundStatsPanel())
             return;
     }
+    const std::string Before = S.GuardLogged ? std::string() : RunWinButtonsText();
     if (KeepRunWinContinueOnly() && !S.GuardLogged)
     {
         S.GuardLogged = true;
-        Core::Log::Warn("Run-Ende: Übersicht zeigt „Zurück zur Basis“ ohne Sieg-Kennung des Hosts, Client behält „Fortsetzen“");
+        Core::Log::Warn("Run-Ende: Übersicht zeigt „Zurück zur Basis“ ohne Sieg-Kennung des Hosts, Client behält „Fortsetzen“ ({})", Before);
     }
 }
 

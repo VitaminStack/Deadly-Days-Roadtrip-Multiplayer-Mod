@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "Game/Patches.h"
@@ -199,6 +200,8 @@ bool KeepRunWinContinueOnly();
 bool FindRoundStatsPanel();
 // Wahr, solange die gemerkte Rundenübersicht noch lebt.
 bool RoundStatsPanelKnown();
+// Für das Log: Sichtbarkeit der gemerkten Übersicht und ihrer Knöpfe „Zurück zur Basis“ und Endlosmodus.
+std::string RunWinButtonsText();
 
 // Diagnose für inventar-transaktion: Mit der Umgebungsvariable DDCOOP_TRACE_INVENTORY=1 protokolliert jeder Aufruf einer
 // Inventar-, Item-, Rucksackfeld- oder Inventar-Panel-Funktion eine Logzeile. Sonst ohne Wirkung.

@@ -19,6 +19,7 @@ Der lokale Nachbau mit `DD_SetCurrentDay 8` und `!finish` (opt-ergebnis-werte) z
   Der Sieg kommt in diesem Zweig also erst, wenn jemand den Folgerun überspringt, Sekunden nach dem Rundenende.
 - [Belegt, Code `4d4e132`] Der Host meldete den Sieg nur direkt nach `FinishMission`. Im Folgerun-Zweig stand dort `NewDay`, das Rundenende ging mit `RunOutcome::None` hinaus und blieb so.
 - [Belegt, Code] Auch ein späteres `Won` mit derselben Id hätte der Client verworfen: `FollowRoundEnd` folgt jeder Id nur einmal.
+- [Belegt, Spiel 08.12.2026, ein PC] An jedem normalen Tagesende steht die Box `SizeBox-Endlessmode` des Clients auf sichtbar und ist samt Eltern zu sehen, ihr Knopf darin nicht; `ui buttons` zeigt dort nur „Fortsetzen“. Die Box allein ist darum kein Zeichen für das Run-Ende.
 - [Belegt, opt-ergebnis-werte] „Zurück zur Basis“ lässt den Client allein in seine MetaBase reisen; nur `KeepRunWinContinueOnly` verhinderte das, und nur mit `RunWon`.
 
 ## Hypothesen
@@ -31,24 +32,27 @@ Der lokale Nachbau mit `DD_SetCurrentDay 8` und `!finish` (opt-ergebnis-werte) z
 - **Host:** `TriggerEndRoundHook` liest nach jedem Aufruf `LastRoundChangeReason` (nicht das Argument) und meldet bei `Win` den Sieg (`NoteHostRunWon`). Das deckt alle drei Aufrufer ab.
   Das geänderte Rundenende schickt `TickHostRoundEnd` sofort erneut, gleiches Format, keine neue Mod-Version.
 - **Client, später Sieg:** `FollowLateRunWin` schaltet ein schon als Tagesende nachgezogenes Rundenende derselben Id einmal auf den Sieg um (`ClientMayApplyLateRunWin`): Run-Ende-Bildschirm, nur „Fortsetzen“, Summen-Merker.
-- **Client, unabhängig vom Host:** `TickRoundEndGuard` merkt sich nach jedem nachgezogenen Rundenende die Übersicht (`FindRoundStatsPanel`, höchstens 30 Suchen je Welt) und stellt sie jede Sekunde auf „Fortsetzen“ zurück, sobald der Blueprint „Zurück zur Basis“ oder den Endlosmodus zeigt.
+- **Client, unabhängig vom Host:** `TickRoundEndGuard` merkt sich nach jedem nachgezogenen Rundenende die Übersicht (`FindRoundStatsPanel`, höchstens 30 Suchen je Welt) und stellt sie jede Sekunde auf „Fortsetzen“ zurück, sobald „Zurück zur Basis“ zu sehen ist.
+- **Zu sehen** heißt für beide Wege: Box, alle Eltern und Übersicht sind sichtbar (`WidgetOnScreen`, dieselbe Prüfung wie `ui buttons`). Den Endlosmodus blendet der Client erst aus, wenn an derselben Übersicht schon „Zurück zur Basis“ zu sehen war.
 - Regeln in `src/Game/PatchPolicy.h`, Tests in `tests/GameTests/PatchTests.cpp`.
 
 ## Grenzen
 
 - Beim späten Sieg bleiben Route und Tagesend-Buchung des Clients die des Tagesendes. Die Summen aller Tage zeigt die Übersicht nur, wenn sie ihre Werte danach neu erzeugt.
-- Den Folgerun selbst (spielen oder überspringen) entscheidet weiter jede Seite für sich.
+- Den Folgerun selbst (spielen oder überspringen) entscheidet weiter jede Seite für sich: #481.
+- Die Knopfsperre ohne Sieg-Kennung lief im Spiel nur still (normale Tagesenden). Ein Run-Ende mit „Zurück zur Basis“, aber ohne Sieg-Kennung des Hosts, ließ sich lokal nicht herstellen.
+- Der echte Boss-Tag mit Folgerun ist nur live prüfbar: Der Zweig braucht freigeschaltete Folgeruns, ein frischer Test-Spielstand nimmt den direkten Sieg.
 
 ## Nächster Schritt
 
-Spieltest auf einem PC (`Run-Route.ps1 -Start -Days 1 -StayLast -Godmode`):
-1. Host `!finish`; Host-Log `Grund 1, gesetzt 1`, Client folgt als Tagesende.
-2. Client `!shop call SpecialRunSubsystem SkipActiveSpecialRunAndTriggerWin` (lokaler Sieg wie im Live-Test); zeigt seine Übersicht „Zurück zur Basis“, muss die Knopfsperre greifen (Bild per `Game-Input.ps1 Client shot`).
-3. Host dieselbe Funktion: Host-Log `Host meldet dem Client den Sieg`, `Ausgang 2`; Client-Log `Sieg-Kennung des Hosts kam nach dem Rundenende` und `Client zeigt den Ergebnisbildschirm (Sieg)`.
-4. Client „Fortsetzen“, Host „Zurück zur Basis“ (`!shop callat <n> WP_Round_Stats_C …BackToBaseButton…`); Client kommt mit `Spieler=2` in der MetaBase an.
-
-Danach live am Boss-Tag mit Folgerun.
+Live-Test am Boss-Tag mit Folgerun: beim Host nach dem Überspringen `Grund 2, gesetzt 2` und `Ausgang 2`, beim Client `Sieg-Kennung des Hosts kam nach dem Rundenende`, nur „Fortsetzen“, `Spieler=2` in der MetaBase.
 
 ## Abnahme
 
-Offen.
+Spiel 08.12.2026, ein PC, Host und Client, Mod über die Lobby, nur Spike-Befehle und Testkanal, drei Sitzungen:
+
+- **Später Sieg:** Tag 1, Host `!finish`: Host `Grund 1, gesetzt 1`, `Ausgang 0`, Client folgt als Tagesende. Client `!shop call SpecialRunSubsystem SkipActiveSpecialRunAndTriggerWin`: nur sein eigener Rundenwechsel mit Grund 2.
+  Host dieselbe Funktion: `Grund 2, gesetzt 2`, `Host meldet dem Client den Sieg`, `Ausgang 2`. Client: `Sieg-Kennung des Hosts kam nach dem Rundenende`, `Client zeigt den Ergebnisbildschirm (Sieg)`. Host „Zurück zur Basis“: Client als Client mit 2 Spielern in der MetaBase.
+- **Sieg an Tag 8** (`DD_SetCurrentDay 8`, `!finish`, Endstand): Host `Grund 1, gesetzt 2`, `Ausgang 2`. Client zeigt „Du hast gewonnen“; „Zurück zur Basis“ und Endlosmodus laut `ui buttons` unter 1 s zu sehen, danach nur „Fortsetzen“. Host „Zurück zur Basis“ (`ui press`): Client mit 2 Spielern in der MetaBase.
+- **Normales Tagesende** (Endstand): keine Meldung der Knopfsperre. Der erste Stand meldete an jedem Tagesende fälschlich, ausgelöst von der Box des Endlosmodus (siehe Belege).
+- `Signaturen: 200 Adressen geprüft`, `Patches: 86 gesetzt` bei beiden, kein Absturz.
