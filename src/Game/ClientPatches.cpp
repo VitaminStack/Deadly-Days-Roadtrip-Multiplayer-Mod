@@ -182,14 +182,20 @@ std::atomic<int> FinishMissionSkipped = 0;
 
 bool FollowingHost = false; // nur Game Thread
 
-// run-ende: FinishMission setzt beim letzten Tag den Grund der Runde auf Sieg, sonst steht dort das Tagesende.
-bool LastRoundWasWin()
+// run-ende: TriggerEndRound schreibt den Grund des Rundenwechsels nach LastRoundChangeReason. 0 ohne GameInstance oder Feld.
+uint8_t LastRoundChangeReason(uintptr_t GameInstance)
 {
     constexpr Reflection::FieldSpec Reason{"/Script/DDSurvivors", "DDMissionGameInstance", "LastRoundChangeReason", "EnumProperty", 1};
+    const auto Field = Reflection::Property(Reason);
+    return GameInstance && Field ? Memory::Read<uint8_t>(GameInstance + Field->Offset).value_or(0) : 0;
+}
+
+// run-ende: FinishMission ruft TriggerEndRound mit dem Tagesende; am letzten Tag wird daraus dort Sieg, sonst bleibt das Tagesende.
+bool LastRoundWasWin()
+{
     const uintptr_t World = CurrentWorld();
     const uintptr_t GameInstance = World ? Memory::ReadPointer(World + Offsets::UWorld::OwningGameInstance).value_or(0) : 0;
-    const auto Field = Reflection::Property(Reason);
-    return GameInstance && Field && Memory::Read<uint8_t>(GameInstance + Field->Offset).value_or(0) == RoundChangeWin;
+    return LastRoundChangeReason(GameInstance) == RoundChangeWin;
 }
 
 // DDMissionGameState.FinishMission(IsLoading). Zweite Sperre für jeden anderen lokalen Weg zum Rundenende beim Client. Der
@@ -215,6 +221,9 @@ std::atomic<int> RunLossSkipped = 0;
 
 // run-ende: DDMissionGameInstance.TriggerEndRound. Stirbt der letzte Spieler, ruft das Spiel es mit Niederlage auf. Der Host meldet
 // das dem Client. Beim Client läuft die Niederlage nie selbst: Im Test änderte sie seinen Meta-Stand und öffnete keinen Bildschirm.
+// client-sieg-ohne-kennung: Den Sieg liest der Host nach jedem Aufruf aus dem gespeicherten Grund, nicht aus dem Argument. Am letzten Tag
+// macht TriggerEndRound aus dem Tagesende von FinishMission selbst einen Sieg, oder es startet einen Boss-Folgerun und bleibt beim
+// Tagesende; dann kommt der Sieg erst später über SkipActiveSpecialRunAndTriggerWin, nachdem das Rundenende schon gesendet ist.
 void __fastcall TriggerEndRoundHook(uintptr_t GameInstance, uint8_t Reason)
 {
     const NetRole Role = CurrentRole();
@@ -226,6 +235,12 @@ void __fastcall TriggerEndRoundHook(uintptr_t GameInstance, uint8_t Reason)
     if (Role == NetRole::Host && Reason == RoundChangeLose)
         NoteHostRoundEnd(true);
     OriginalTriggerEndRound(GameInstance, Reason);
+    if (Role != NetRole::Host)
+        return;
+    const uint8_t Stored = LastRoundChangeReason(GameInstance);
+    Core::Log::Info("Run-Ende: Host Rundenwechsel mit Grund {}, gesetzt {}", Reason, Stored);
+    if (Stored == RoundChangeWin)
+        NoteHostRunWon();
 }
 
 // client-runstand-abbruch: Der Run-Stand gehört dem, der den Run hostet (RunSaveChangeAllowed). Zwei Stellen schreiben ihn:
@@ -796,6 +811,42 @@ bool BoxShown(uintptr_t Panel, const Reflection::FieldSpec& Spec)
 }
 }
 
+namespace
+{
+// Eine Rundenübersicht des laufenden Spiels: keine Vorlage, nicht im Abbau. Die offene hängt, teils über das WI_BusScreen, an der
+// GameInstance. Die Vorlage im Paket hat keinen Besitzer und stürzt ab.
+bool IsOpenRoundStats(uintptr_t Object)
+{
+    if (!Object || !IsA(Object, "WP_Round_Stats_C"))
+        return false;
+    if (Memory::Read<uint32_t>(Object + Offsets::UObject::Flags).value_or(Offsets::UObject::ClassDefaultObjectFlag) &
+        (Offsets::UObject::ClassDefaultObjectFlag | RfBeginDestroyed | RfFinishDestroyed))
+        return false;
+    return OwnedByGameInstance(Object);
+}
+}
+
+bool RoundStatsPanelKnown()
+{
+    return WinPanel.Object && Objects::At(WinPanel.Index) == WinPanel.Object;
+}
+
+bool FindRoundStatsPanel()
+{
+    WinPanel = {};
+    const int32_t Count = Objects::Count();
+    for (int32_t Index = 0; Index < Count; ++Index)
+    {
+        const uintptr_t Object = Objects::At(Index);
+        if (!IsOpenRoundStats(Object))
+            continue;
+        WinPanel.Index = Index;
+        WinPanel.Object = Object;
+        return true;
+    }
+    return false;
+}
+
 bool KeepRunWinContinueOnly()
 {
     static const uintptr_t SetContinue = Objects::FindObject("SetContinueButton", "WP_Round_Stats_C");
@@ -825,13 +876,7 @@ bool ShowRunEndPanel(bool Won)
     for (int32_t Index = 0; Index < Count; ++Index)
     {
         const uintptr_t Object = Objects::At(Index);
-        if (!Object || !IsA(Object, "WP_Round_Stats_C"))
-            continue;
-        if (Memory::Read<uint32_t>(Object + Offsets::UObject::Flags).value_or(Offsets::UObject::ClassDefaultObjectFlag) &
-            (Offsets::UObject::ClassDefaultObjectFlag | RfBeginDestroyed | RfFinishDestroyed))
-            continue;
-        // Die offene Übersicht hängt, teils über das WI_BusScreen, an der GameInstance. Die Vorlage im Paket hat keinen Besitzer und stürzt ab.
-        if (!OwnedByGameInstance(Object))
+        if (!IsOpenRoundStats(Object))
             continue;
         // Beim Sieg ohne RefreshAsGameOver: Der Knopf Fortsetzen muss für den Endlosmodus unverändert bleiben.
         if (!Won)

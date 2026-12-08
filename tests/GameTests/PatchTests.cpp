@@ -1409,6 +1409,25 @@ TEST_CASE("Rundenende: Client zieht das Ende des Hosts nur für dieselbe Karte u
     CHECK_FALSE(ClientMayFollowRoundEnd(0, 0, false));
 }
 
+TEST_CASE("Run-Ende: Ein später gemeldeter Sieg schaltet das schon nachgezogene Rundenende einmal um")
+{
+    // Boss-Tag: Rundenende 42 kam als Tagesende, der Sieg des Hosts danach mit derselben Id.
+    CHECK(ClientMayApplyLateRunWin(true, 42, true, 0));
+    CHECK_FALSE(ClientMayApplyLateRunWin(true, 42, true, 42)); // schon umgeschaltet oder gleich als Sieg nachgezogen
+    CHECK(ClientMayApplyLateRunWin(true, 42, true, 41));       // ein älteres Ende war ein Sieg, dieses noch nicht
+    CHECK_FALSE(ClientMayApplyLateRunWin(false, 42, true, 0)); // Tagesende oder Niederlage
+    CHECK_FALSE(ClientMayApplyLateRunWin(true, 42, false, 0)); // nicht nachgezogen oder Welt schon verlassen
+    CHECK_FALSE(ClientMayApplyLateRunWin(true, 0, true, 0));
+}
+
+TEST_CASE("Run-Ende: Die Übersicht nach einem Rundenende wird nur begrenzt gesucht")
+{
+    CHECK(ShouldScanRoundStats(false, 0, 30));
+    CHECK(ShouldScanRoundStats(false, 29, 30));
+    CHECK_FALSE(ShouldScanRoundStats(false, 30, 30));
+    CHECK_FALSE(ShouldScanRoundStats(true, 0, 30)); // gemerkte Übersicht lebt noch
+}
+
 TEST_CASE("Run-Ende: Eine Niederlage löst der Client nur auf Meldung des Hosts aus")
 {
     CHECK(RunLossAllowed(false, RoundChangeLose)); // Host und Solo

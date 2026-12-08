@@ -561,6 +561,21 @@ constexpr bool ClientMayFollowRoundEnd(uint64_t HostMapId, uint64_t ClientMapId,
     return HostMapId != 0 && HostMapId == ClientMapId && !AlreadyFollowed;
 }
 
+// client-sieg-ohne-kennung: Am Boss-Tag meldet der Host den Sieg teils erst, nachdem der Client dasselbe Rundenende (gleiche Id) schon
+// als Tagesende nachgezogen hat. Dann schaltet der Client nachträglich auf das Run-Ende um: nur für das nachgezogene Ende, solange er
+// noch in dessen Welt ist, und nur einmal je Ende.
+constexpr bool ClientMayApplyLateRunWin(bool HostWon, uint64_t HostEndId, bool FollowedHere, uint64_t AppliedEndId)
+{
+    return HostWon && HostEndId != 0 && FollowedHere && AppliedEndId != HostEndId;
+}
+
+// client-sieg-ohne-kennung, Client nach einem Rundenende: Die offene Rundenübersicht suchen, solange keine gemerkt ist, höchstens
+// MaxScans-mal je Rundenende (je eine Suche durch die Objektliste).
+constexpr bool ShouldScanRoundStats(bool PanelKnown, int Scans, int MaxScans)
+{
+    return !PanelKnown && Scans < MaxScans;
+}
+
 // run-ende: Werte von ERoundChangeReason, Argument von DDMissionGameInstance.TriggerEndRound und LastRoundChangeReason.
 inline constexpr uint8_t RoundChangeWin = 2, RoundChangeLose = 3;
 
