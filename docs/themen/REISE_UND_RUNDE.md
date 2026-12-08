@@ -30,7 +30,9 @@ Gilt für Build `26786272`.
   eigene Run-Info in der GameInstance ([opt-routenkarte](../faelle/opt-routenkarte.md)). Die Gefahrenstufe unter der Stoppuhr setzt
   beim Client die Haupt-UI mit der Stufe aus `0xC00`, auch nach jeder Reise neu (`ThreatAdapter.cpp`).
 - Pausiert ein Spieler, zeigt der andere nach 1 s den Hinweis „A player paused the game“: der Client, wenn der Host die Welt anhält; der Host, solange er die Pause eines Clients mit offenem Pausemenü hält (das Pausemenü des Clients meldet sich beim Host). Wer selbst sein Pausemenü offen hat, sieht keinen Hinweis. Zu zweit im randlosen Vollbild war der Hinweis beim Client nicht und beim Host erst rund 90 s später zu sehen, obwohl die Logik ihn auf beiden Seiten nach 1 s einschaltet ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
-- Beim Run-Ende (Sieg oder Niederlage) kehren beide in die MetaBase zurück; der Client übernimmt keinen fremden Run-Stand in seinen Spielstand.
+- Beim Run-Ende (Sieg oder Niederlage) reist der Host per `servertravel` in die MetaBase; der Client übernimmt keinen fremden Run-Stand in seinen Spielstand.
+  Nach einem natürlichen Sieg am letzten Tag reist der Client aber allein in seine eigene MetaBase und verlässt die Sitzung ([#474](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/474)).
+  Der Host behält über `servertravel` sein Run-Inventar in der MetaBase und im nächsten Run, obwohl sein Run-Stand leer ist ([#476](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/476)).
 
 ## Karte, Bus und Run-Ende im Einzelnen
 
@@ -60,5 +62,7 @@ Gilt für Build `26786272`.
 ## Offene Fehler
 
 - [wiedereintritt-inventar](../faelle/wiedereintritt-inventar.md): Beim Wiederbeitritt beginnt der Client mit dem Startinventar.
+- [#474](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/474): Nach einem natürlichen Sieg reist der Client allein in die MetaBase.
+- [#476](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/476): Der Host nimmt sein Run-Inventar über das Run-Ende mit.
 - Was im Spiel noch zu prüfen ist: [Issues mit `spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen), etwa `labyrinth-event-client`.
 - [spawn-nach-kartenaufbau](../faelle/spawn-nach-kartenaufbau.md): Spawn vor dem Kartenaufbau des Clients.
