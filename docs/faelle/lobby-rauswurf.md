@@ -20,6 +20,11 @@ Nicht gezielt nachstellbar. Auf einem PC laufen beide Instanzen unter einem Kont
   nur normalen Verkehr.
 - [Belegt, ein PC, ein Konto, 25.11.] Verlässt das gemeinsame Konto die Lobby, meldet echtes Steam dem Host eine leere Liste („Mitgliederliste
   leer statt gültig“), `GetNumLobbyMembers` blieb dabei bei 1. Die Mitgliederzahl muss also nicht sinken, wenn die Liste unbrauchbar wird.
+- [Belegt, Host-Log 08.12., mit dem Fix, UTC] Weg (c) trennt weiter ([#477](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/477)):
+  17:40:57 `Lobby (Host): 1 statt 2 Mitglieder`, 17:41:07 `Mitspieler fehlt seit 10000 ms in 395 gültigen Lobby-Listen hintereinander
+  (zuletzt 1 Mitglieder, Liste vor 0 ms, letzter Empfang vor 0 ms), trenne mit Grund 1005`. Erst 17:41:14 `2 statt 1`, danach Wiederbeitritt
+  mit wiederhergestelltem Inventar. Daten kamen bis zur Trennung an. Ob der Client neu beitrat oder neu startete, zeigt nur das Client-Log, es liegt nicht vor.
+  Um 18:02:16 kam `Mitgliederliste leer statt gültig` (Weg (a)), ohne Trennung.
 
 ## Hypothesen
 
