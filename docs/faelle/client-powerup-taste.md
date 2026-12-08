@@ -66,7 +66,7 @@ Prüfliste aus `docs/ARCHITECTURE.md`:
   Slots, gemeldet wie bisher über `0xE01`.
 - Geteilt wird nichts Neues; keine neue Nachricht, keine neue Mod-Version.
 - Der Client ruft die native Bindung (`0x5A18210`, Inventar und PlayerController) selbst auf, wenn das Spiel es nicht getan hat
-  (`BindOwnPowerUpInput` in `src/Game/PowerUpPatches.cpp`, Regel `PowerUp::InputNeedsBinding` in `src/Game/PowerUpPolicy.h`). Er prüft
+  (`BindOwnPowerUps` in `src/Game/PowerUpPatches.cpp`, Regel `PowerUp::InputNeedsBinding` in `src/Game/PowerUpPolicy.h`). Er prüft
   alle 500 ms: eigenes Inventar da, der Besitzer seines PlayerStates ist der Controller und führt diesen PlayerState, InputComponent da,
   Inventar nicht an dieses InputComponent gebunden. Die Zeile `Power-up: Tasten beim Client nachgebunden (true)` steht einmal je Inventar im Log.
 - `DDCOOP_POWERUPS_NATIVE=1` schaltet das Nachbinden mit ab. Passt die Signatur nicht, bleibt nur das Nachbinden aus.

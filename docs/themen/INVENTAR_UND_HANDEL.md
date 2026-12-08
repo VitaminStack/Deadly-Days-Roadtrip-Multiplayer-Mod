@@ -56,8 +56,9 @@ Gilt für Build `26786272`.
 - Power-ups (`opt-powerups-client`): Die Slots aller Figuren füllt und löst der Host aus, Power-up-Fähigkeiten (Dosenessen, Level-Up) stellt
   er vorher auf `ServerOnly`. Der Client bucht beim Aufsammeln nichts, zeigt den Slot-Stand des Hosts (`0xE00`) und meldet das Auslösen
   eines eigenen Slots (`0xE01`); Taste, Klang und Anzeige bleiben lokal ([Kontrollprotokoll](../CONTROL_PROTOCOL.md#power-ups-mod-kompatibilität-22)).
-  Die Taste bindet das Spiel beim Netz-Client oft nicht; der Client bindet sie dann selbst nach (`client-powerup-taste`,
-  [Fallakte](../faelle/client-powerup-taste.md)).
+  Die Taste und die Slot-Leiste im HUD bindet das Spiel beim Netz-Client oft nicht an das Inventar; der Client bindet beide dann selbst
+  nach (`client-powerup-taste`, [Fallakte](../faelle/client-powerup-taste.md); `client-powerup-anzeige`,
+  [Fallakte](../faelle/client-powerup-anzeige.md)).
 - Ein Desync-Melder vergleicht offene Bearbeitungen mit dem Stand des Hosts.
 - Wiederbeitritt und Hot Join (`wiedereintritt-inventar`): Der Host merkt sich das Inventar des Clients je Steam-Identität und ersetzt nach
   einer Trennung das Startinventar des neuen PlayerState damit, mit denselben nativen Funktionen wie bei einem Edit. Keine Nachricht. Der
