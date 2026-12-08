@@ -358,34 +358,55 @@ bool ApplyLootBase(Code::Writer&)
 // repliziert ohne Bewegung. Der Client sah ihn still am Spawnort, bis ihn ein Attraktor zur Figur zog. Gleich nach dem Spawn ruft
 // das Spiel SetData (BlueprintNativeEvent, über ProcessEvent); dort schaltet der Host die native Bewegungsreplikation des Sacks ein.
 // Keine Nachricht, Vergabe und Aufsammeln unverändert. Nur Game Thread, der Vergleich im Beobachter ist ein Zeigervergleich.
-// benzin-ausstoss-client: Benzinkanister (DropRequiredFuel, Highway-Belohnung, Lootstellen) fliegen ebenso nur beim Host aus und
-// haben kein SetData. Ihr Spawn-Ereignis ist ReceiveBeginPlay (ohne Überschreibung die Funktion von Actor, also für jeden Actor);
-// der Beobachter vergleicht dann zusätzlich den Klassenzeiger mit BP_FuelLoot_C.
-std::atomic<uintptr_t> SetDataNative = 0, SetDataBlueprint = 0, ActorBeginPlay = 0, FuelLootClass = 0;
+// benzin-ausstoss-client: Benzinkanister (DropRequiredFuel, Highway-Belohnung, Lootstellen) fliegen ebenso nur beim Host aus. Sie
+// haben kein SetData, und an ihnen läuft beim Spawn kein ProcessEvent (gemessen: erst GetLootClaimer, SetLootClaimer, Loot). Der Host
+// prüft darum je Takt die neu an die Actor-Liste des Levels angehängten Einträge auf den Klassenzeiger von BP_FuelLoot_C.
+std::atomic<uintptr_t> SetDataNative = 0, SetDataBlueprint = 0;
+uintptr_t FuelLootClass = 0;
 unsigned ItemFlightsReplicated = 0, FuelFlightsReplicated = 0;
 
-void ObserveLootSpawn(uintptr_t Object, uintptr_t Function, void*)
+void ReplicateLootFlight(uintptr_t Actor, bool Item)
 {
-    if (!Function || !Object)
-        return;
-    const bool Item =
-        Function == SetDataBlueprint.load(std::memory_order_relaxed) || Function == SetDataNative.load(std::memory_order_relaxed);
-    const uintptr_t Fuel = FuelLootClass.load(std::memory_order_relaxed);
-    if (!Item && (!Fuel || Function != ActorBeginPlay.load(std::memory_order_relaxed) ||
-                  Memory::ReadPointer(Object + Offsets::UObject::Class).value_or(0) != Fuel))
-        return;
-    const uint8_t ActorRole = Memory::Read<uint8_t>(Object + 0x168).value_or(0);           // AActor.Role
-    const bool Replicating = (Memory::Read<uint8_t>(Object + 0x58).value_or(0x10) & 0x10) != 0; // AActor.bReplicateMovement
+    const uint8_t ActorRole = Memory::Read<uint8_t>(Actor + 0x168).value_or(0);           // AActor.Role
+    const bool Replicating = (Memory::Read<uint8_t>(Actor + 0x58).value_or(0x10) & 0x10) != 0; // AActor.bReplicateMovement
     if (!LootFlightReplicates(CurrentRole(), ActorRole, Replicating))
         return;
     static const uintptr_t SetReplicateMovement = Objects::FindObject("SetReplicateMovement", "Actor");
     static const uintptr_t ForceNetUpdate = Objects::FindObject("ForceNetUpdate", "Actor");
-    CallBool(Object, SetReplicateMovement, true);
+    CallBool(Actor, SetReplicateMovement, true);
     if (ForceNetUpdate)
-        Objects::ProcessEvent(Object, ForceNetUpdate, nullptr);
+        Objects::ProcessEvent(Actor, ForceNetUpdate, nullptr);
     if ((Item ? ItemFlightsReplicated : FuelFlightsReplicated)++ < 3)
         Core::Log::Info("{}: Flug repliziert, Bewegungsreplikation für {} eingeschaltet", Item ? "Itemsack" : "Benzin",
-                        Memory::NameOf(Object));
+                        Memory::NameOf(Actor));
+}
+
+void ObserveItemLootSpawn(uintptr_t Object, uintptr_t Function, void*)
+{
+    if (Function && Object &&
+        (Function == SetDataBlueprint.load(std::memory_order_relaxed) || Function == SetDataNative.load(std::memory_order_relaxed)))
+        ReplicateLootFlight(Object, true);
+}
+
+// Neue Actors hängt das Spiel hinten an ULevel.Actors an, ein zerstörter hinterlässt eine Lücke. Geprüft werden nur die Einträge
+// seit dem letzten Takt; schrumpft die Liste, beginnt die Prüfung von vorn (die Regel verhindert ein zweites Einschalten).
+void ScanFuelSpawns(uintptr_t World, bool WorldChanged)
+{
+    static int32_t Seen = 0;
+    if (WorldChanged)
+        Seen = 0;
+    const uintptr_t Level = World ? Memory::ReadPointer(World + Offsets::UWorld::PersistentLevel).value_or(0) : 0;
+    const uintptr_t Data = Level ? Memory::ReadPointer(Level + Offsets::ULevel::Actors).value_or(0) : 0;
+    const int32_t Total = Data ? Memory::Read<int32_t>(Level + Offsets::ULevel::Actors + 8).value_or(-1) : -1;
+    if (!FuelLootClass || Total < 0 || Total > Offsets::ULevel::MaxActors)
+        return;
+    if (Total < Seen)
+        Seen = 0;
+    for (int32_t Index = Seen; Index < Total; ++Index)
+        if (const uintptr_t Actor = Memory::ReadPointer(Data + Index * sizeof(uintptr_t)).value_or(0);
+            Actor && Memory::ReadPointer(Actor + Offsets::UObject::Class).value_or(0) == FuelLootClass)
+            ReplicateLootFlight(Actor, false);
+    Seen = Total;
 }
 
 void TickLootFlight(NetRole Role, bool WorldChanged, ULONGLONG Now)
@@ -393,30 +414,32 @@ void TickLootFlight(NetRole Role, bool WorldChanged, ULONGLONG Now)
     static bool Observing = false;
     static ULONGLONG NextResolve = 0;
     if (!Observing)
-        Observing = AddEventObserver(&ObserveLootSpawn);
+        Observing = AddEventObserver(&ObserveItemLootSpawn);
     if (WorldChanged || Role != NetRole::Host)
     {
         SetDataBlueprint.store(0, std::memory_order_relaxed);
-        FuelLootClass.store(0, std::memory_order_relaxed);
+        FuelLootClass = 0;
         NextResolve = 0;
     }
-    if (Role != NetRole::Host || Now < NextResolve ||
-        (SetDataBlueprint.load(std::memory_order_relaxed) && FuelLootClass.load(std::memory_order_relaxed)))
+    if (Role != NetRole::Host)
+        return;
+    const uintptr_t World = CurrentWorld();
+    ScanFuelSpawns(World, WorldChanged);
+    if (Now < NextResolve || (SetDataBlueprint.load(std::memory_order_relaxed) && FuelLootClass))
         return;
     NextResolve = Now + 2000;
-    // Säcke gibt es nur in Missionen, sonst nicht das Objekt-Array durchsuchen.
-    const uintptr_t World = CurrentWorld();
+    // Säcke und Kanister gibt es nur in Missionen, sonst nicht das Objekt-Array durchsuchen.
     const uintptr_t State = World ? Memory::ReadPointer(World + Offsets::UWorld::GameState).value_or(0) : 0;
     if (!State || !Objects::IsA(State, "DDMissionGameState"))
         return;
     if (!SetDataNative.load(std::memory_order_relaxed))
         SetDataNative.store(Objects::FindObject("SetData", "ItemLoot"), std::memory_order_relaxed);
-    // Die Blueprint-Klasse des Sacks lädt erst mit einer Mission; ihre Überschreibung ist die Funktion, die ProcessEvent bekommt.
+    // Die Blueprint-Klassen von Sack und Kanister laden erst mit einer Mission; die Überschreibung des Sacks ist die Funktion, die
+    // ProcessEvent bekommt.
     if (!SetDataBlueprint.load(std::memory_order_relaxed))
         SetDataBlueprint.store(Objects::FindObject("SetData", "BP_ItemLoot_C"), std::memory_order_relaxed);
-    if (!ActorBeginPlay.load(std::memory_order_relaxed))
-        ActorBeginPlay.store(Objects::FindObject("ReceiveBeginPlay", "Actor"), std::memory_order_relaxed);
-    FuelLootClass.store(Objects::FindObject("BP_FuelLoot_C", {}), std::memory_order_relaxed);
+    if (!FuelLootClass)
+        FuelLootClass = Objects::FindObject("BP_FuelLoot_C", {});
 }
 
 // opt-item-sound: Liste beim Weltwechsel leeren und die Zähler je Minute melden, wenn sie sich geändert haben.
