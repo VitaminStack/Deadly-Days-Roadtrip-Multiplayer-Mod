@@ -1282,6 +1282,9 @@ TEST_CASE("Busbalken beim Client folgt Tank und Figuren im Bereich")
     CHECK_FALSE(BusBarActive(false, 2, 2));
     CHECK_FALSE(BusBarActive(true, 1, 2));
     CHECK_FALSE(BusBarActive(true, 0, 0));
+    CHECK(BusBarActive(true, 3, 2));
+    CHECK_FALSE(BusBarActive(true, 41473, 2)); // busbalken-absturz-tank-voll: Zählung aus freigegebenem Bus-Speicher
+    CHECK_FALSE(BusBarActive(true, 35457, 2));
     CHECK(BusBarElapsed(true, 0.0, 3.0, 0.5) == 0.5);
     CHECK(BusBarElapsed(true, 2.9, 3.0, 0.5) == 3.0);
     CHECK(BusBarElapsed(true, 1.0, 3.0, -1.0) == 1.0);
