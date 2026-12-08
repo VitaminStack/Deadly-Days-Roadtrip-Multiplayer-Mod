@@ -471,7 +471,7 @@ void TickPowerUps(Net::Transport& Transport)
     }
     if (NewWorld)
         PowerUpOpen.Clear();
-    Game::BindOwnPowerUpInput();
+    Game::BindOwnPowerUps();
     const auto Activations = Game::TakePowerUpActivations();
     const auto Peers = Activations.empty() ? std::vector<uint64_t>{} : Transport.ControlPeers();
     for (const std::string& Name : Activations)

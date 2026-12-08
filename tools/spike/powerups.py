@@ -26,6 +26,8 @@ DEF_EFFECT, DEF_ABILITY, DEF_AUTO = 0x48, 0x50, 0x59          # UPowerupDefiniti
 ABILITY_POLICY = 0x198                                        # UGameplayAbility.NetExecutionPolicy
 LOOT_ROLE, LOOT_DEFINITION, LOOT_IMMEDIATE = 0x168, 0x2E0, 0x2E8  # AActor.Role, APowerUpLoot
 ACTOR_ROOT, COMPONENT_WORLD_LOCATION = 0x1B8, 0x210              # AActor.RootComponent, ComponentToWorld.Translation
+BAR_CONTAINER, BAR_INDEX, BAR_INVENTORY, BAR_CONTROLLER = 0x330, 0x338, 0x350, 0x358  # UActivePowerupBarWidget
+CONTROLLER_STATE, STATE_INVENTORY = 0x2B0, 0x388              # AController.PlayerState, ADDPlayerState.ActivePowerupInventory
 POLICIES = {0: 'LocalPredicted', 1: 'LocalOnly', 2: 'ServerInitiated', 3: 'ServerOnly'}
 ROLES = {0: 'None', 1: 'SimulatedProxy', 2: 'AutonomousProxy', 3: 'Authority'}
 
@@ -63,7 +65,7 @@ def snapshot(pid, defs):
     count = game.i32(state + STATE_PLAYER_ARRAY + 8)
     states = [game.ptr(data + i * 8) for i in range(count if data and 0 < count <= 16 else 0)]
     pawns = [game.ptr(state + PLAYER_PAWN) for state in states]
-    character_sets, inventories, attractors, levels, abilities, loot, definitions = {}, {}, {}, [], [], [], []
+    character_sets, inventories, attractors, levels, abilities, loot, definitions, bars = {}, {}, {}, [], [], [], [], []
     for obj in game.objects():
         cls = game.ptr(obj + OBJ_CLASS)
         name = game.name(cls) or ''
@@ -78,6 +80,8 @@ def snapshot(pid, defs):
             inventories[game.ptr(obj + INVENTORY_OWNER)] = obj
         elif name.lower().startswith('ga_powerup') and not flags & RF_CLASS_DEFAULT:
             abilities.append((obj, name))
+        elif not flags & RF_CLASS_DEFAULT and 'ActivePowerupBarWidget' in chain(game, obj)[:3]:
+            bars.append((obj, name, flags))
         elif name == 'PowerupDefinition' and defs:
             definitions.append(obj)
         elif 'ower' in name and not flags & RF_CLASS_DEFAULT and 'PowerUpLoot' in chain(game, obj)[1:]:
@@ -104,6 +108,15 @@ def snapshot(pid, defs):
         bound = game.ptr(inventory + INVENTORY_BOUND) if inventory else 0
         bindings = game.i32(inventory + INVENTORY_BINDINGS + 8) if inventory else 0
         print(f'    Power-up-Tasten gebunden: {"ja" if bound else "nein"}, Bindungen {bindings}')
+    for obj, name, flags in bars:
+        controller = game.ptr(obj + BAR_CONTROLLER)
+        state = game.ptr(controller + CONTROLLER_STATE) if controller else 0
+        own = game.ptr(state + STATE_INVENTORY) if state else 0
+        shown = game.ptr(obj + BAR_INVENTORY)
+        print(f'  Slot-Leiste {name} Flags {flags:#x} Container {"ja" if game.ptr(obj + BAR_CONTAINER) else "nein"}'
+              f' Index {game.i32(obj + BAR_INDEX)} Controller {game.name(controller)} PlayerState {"ja" if state else "nein"}'
+              f' Inventar {"passt" if shown and shown == own else ("fehlt" if not shown else "fremd")}'
+              f' (Controller-Inventar {"da" if own else "fehlt"})')
     for obj in levels:
         raw = game.read(obj + LEVEL_FIELDS, 8)
         values = struct.unpack('<2i', raw) if raw and len(raw) == 8 else None

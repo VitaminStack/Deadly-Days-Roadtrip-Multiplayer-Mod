@@ -35,6 +35,23 @@ TEST_CASE("client-powerup-taste: Client bindet die Power-up-Tasten nach, wenn da
     CHECK_FALSE(PowerUp::InputNeedsBinding(NetRole::Client, true, true, false, false));
 }
 
+TEST_CASE("client-powerup-anzeige: Client meldet der Slot-Leiste den Beitritt nach, wenn sie sein Inventar nicht zeigt")
+{
+    // Live-Test 08.12.2026: Leiste ohne Controller und Inventar, der Slot im HUD blieb leer, obwohl der Slot voll war.
+    CHECK(PowerUp::BarNeedsBinding(NetRole::Client, true, true, true, true, false));
+    // Zeigt schon das eigene Inventar: nichts tun, sonst baute jeder Versuch die Leiste neu.
+    CHECK_FALSE(PowerUp::BarNeedsBinding(NetRole::Client, true, true, true, true, true));
+    // Host und Einzelspieler binden nativ beim Aufbau und auf die Beitrittsmeldung.
+    CHECK_FALSE(PowerUp::BarNeedsBinding(NetRole::Host, true, true, true, true, false));
+    CHECK_FALSE(PowerUp::BarNeedsBinding(NetRole::Standalone, true, true, true, true, false));
+    // Noch kein Inventar oder PlayerState noch nicht beim Controller: das native Binden fände nichts, später wieder prüfen.
+    CHECK_FALSE(PowerUp::BarNeedsBinding(NetRole::Client, false, true, true, true, false));
+    CHECK_FALSE(PowerUp::BarNeedsBinding(NetRole::Client, true, false, true, true, false));
+    // Leiste eines weiteren lokalen Spielers oder eines anderen lebenden Controllers: nicht anfassen.
+    CHECK_FALSE(PowerUp::BarNeedsBinding(NetRole::Client, true, true, false, true, false));
+    CHECK_FALSE(PowerUp::BarNeedsBinding(NetRole::Client, true, true, true, false, false));
+}
+
 TEST_CASE("opt-powerups-client: Namen und Slot-Stände")
 {
     CHECK(PowerUp::ValidName("POD_Vacuum"));

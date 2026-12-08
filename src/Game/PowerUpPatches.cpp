@@ -26,6 +26,7 @@
 #include "Core/Log.h"
 #include "Game/Memory.h"
 #include "Game/Objects.h"
+#include "Game/ObjectSweepPolicy.h"
 #include "Game/Offsets.h"
 #include "Game/PatchRuntime.h"
 #include "Game/Reflection.h"
@@ -57,6 +58,12 @@ constexpr Reflection::FieldSpec ControllerState{"/Script/Engine", "Controller", 
 constexpr Reflection::FieldSpec InventoryBoundInput{Package, "ActivePowerupInventory", "BoundInputComponent", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec ActorOwner{"/Script/Engine", "Actor", "Owner", "ObjectProperty", 8};
 constexpr Reflection::FieldSpec ActorInput{"/Script/Engine", "Actor", "InputComponent", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec BarContainer{Package, "ActivePowerupBarWidget", "PowerupSlotsContainer", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec BarPlayerIndex{Package, "ActivePowerupBarWidget", "TargetPlayerIndex", "IntProperty", 4};
+constexpr Reflection::FieldSpec BarInventory{Package, "ActivePowerupBarWidget", "PowerUpInventory", "ObjectProperty", 8};
+constexpr Reflection::FieldSpec BarController{Package, "ActivePowerupBarWidget", "PlayerControllerReference", "ObjectProperty", 8};
+constexpr uint32_t ArchetypeObjectFlag = 0x20; // RF_ArchetypeObject: Vorlage im WidgetTree, keine angezeigte Leiste
+constexpr size_t MaxBars = 8;
 constexpr Reflection::FieldSpec AbilityPolicy{"/Script/GameplayAbilities", "GameplayAbility", "NetExecutionPolicy", "ByteProperty", 1};
 
 using SlotFn = void(__fastcall*)(uintptr_t, bool);
@@ -65,6 +72,22 @@ using BindInputFn = void(__fastcall*)(uintptr_t, uintptr_t);
 bool BindInputReady = false;
 
 // Nur Game Thread.
+// client-powerup-anzeige: gefundene Slot-Leisten, je Leiste der letzte erfolglose Versuch.
+struct Bar
+{
+    Objects::Ref Widget;
+    uint64_t RetryAt = 0;
+    bool Reported = false, ReportedDone = false;
+};
+struct BarSearch
+{
+    std::vector<Bar> Bars;
+    std::vector<Objects::Ref> Partial;
+    ObjectSweep Sweep;
+    bool Wanted = false;      // eine Suche läuft oder soll laufen
+    Objects::Ref ForInventory; // Inventar, für das zuletzt fertig gesucht wurde
+};
+BarSearch Bars;
 std::vector<std::string> ClientActivations;
 std::vector<uintptr_t> ChangedAbilities;
 std::unordered_map<std::string, Objects::Ref> Definitions;
@@ -254,19 +277,120 @@ Patch PowerUpInputPatch()
 }
 }
 
-void BindOwnPowerUpInput()
+namespace
+{
+bool SameObject(const Objects::Ref& A, const Objects::Ref& B)
+{
+    return A.Object == B.Object && A.Index == B.Index && A.Serial == B.Serial;
+}
+
+// client-powerup-anzeige: Teil der Suche nach Slot-Leisten, jeder Takt, solange eine gewünscht ist (PowerUp::BarSweepSlices Stücke).
+void SweepPowerUpBars(uint64_t Now)
+{
+    if (!Bars.Wanted)
+        return;
+    const auto Container = Reflection::Property(BarContainer);
+    if (!Container)
+        return;
+    const auto Step = StepSweep(Bars.Sweep, Objects::Count(), PowerUp::BarSweepSlices, Now, PowerUp::BarSweepMs);
+    if (Step.First)
+        Bars.Partial.clear();
+    for (int32_t i = Step.Begin; i < Step.End && Bars.Partial.size() < MaxBars; ++i)
+    {
+        const uintptr_t Object = Objects::At(i);
+        const auto Flags = Object ? Memory::Read<uint32_t>(Object + Offsets::UObject::Flags) : std::nullopt;
+        if (!Flags || (*Flags & (Offsets::UObject::ClassDefaultObjectFlag | ArchetypeObjectFlag)) ||
+            !Objects::IsA(Object, "ActivePowerupBarWidget") || !Memory::ReadPointer(Object + Container->Offset).value_or(0))
+            continue;
+        Bars.Partial.push_back(Objects::RefTo(Object));
+    }
+    if (!Step.Last)
+        return;
+    std::vector<Bar> Found;
+    for (const Objects::Ref& Widget : Bars.Partial)
+    {
+        const auto Known = std::find_if(Bars.Bars.begin(), Bars.Bars.end(), [&](const Bar& B) { return SameObject(B.Widget, Widget); });
+        Found.push_back(Known != Bars.Bars.end() ? *Known : Bar{Widget});
+    }
+    Bars.Bars = std::move(Found);
+    Bars.Partial.clear();
+    // Ohne Leiste weitersuchen, im Abstand von PowerUp::BarSweepMs.
+    Bars.Wanted = Bars.Bars.empty();
+}
+
+// client-powerup-anzeige: Leisten des eigenen Spielers, die das eigene Inventar nicht zeigen, den Coop-Beitritt nachmelden
+// (UActivePowerupBarWidget::OnCoopPlayerJoined). Die Leiste bindet sich dann selbst neu, wie beim Aufbau.
+void BindOwnPowerUpBars(uintptr_t Inventory, uintptr_t Controller, bool OwnsState, uint64_t Now)
+{
+    const Objects::Ref Own = Objects::RefTo(Inventory);
+    std::erase_if(Bars.Bars, [](const Bar& B) { return !Objects::IsLive(B.Widget); });
+    // Neues Inventar (Reise, Wiederbeitritt) oder keine Leiste bekannt: neu suchen, eine neue Welt baut ihre Leiste neu.
+    if (Inventory && (Bars.Bars.empty() || !SameObject(Bars.ForInventory, Own)))
+    {
+        if (!Bars.Wanted)
+            Bars.Sweep = {};
+        Bars.Wanted = true;
+        Bars.ForInventory = Own;
+        for (Bar& B : Bars.Bars)
+            B = Bar{B.Widget};
+    }
+    const auto IndexField = Reflection::Property(BarPlayerIndex);
+    const auto InventoryField = Reflection::Property(BarInventory);
+    const auto ControllerField = Reflection::Property(BarController);
+    const uintptr_t Joined = Reflection::Function(Package, "ActivePowerupBarWidget", "OnCoopPlayerJoined");
+    if (!IndexField || !InventoryField || !ControllerField || !Joined)
+        return;
+    for (Bar& B : Bars.Bars)
+    {
+        const uintptr_t Widget = B.Widget.Object;
+        const int32_t Index = Memory::Read<int32_t>(Widget + IndexField->Offset).value_or(1);
+        const uintptr_t Holder = Memory::ReadPointer(Widget + ControllerField->Offset).value_or(0);
+        const bool Free = !Holder || Holder == Controller || !Objects::RefTo(Holder).Object;
+        const bool Shows = Inventory && Memory::ReadPointer(Widget + InventoryField->Offset).value_or(0) == Inventory;
+        if (Now < B.RetryAt || !PowerUp::BarNeedsBinding(NetRole::Client, Inventory != 0, OwnsState, Index <= 0, Free, Shows))
+            continue;
+        struct
+        {
+            int32_t PlayerIndex = 0;
+            uint8_t Pad[4]{};
+            uintptr_t PlayerController = 0;
+        } Params{Index, {}, Controller};
+        static_assert(sizeof(Params) == 0x10);
+        Objects::ProcessEvent(Widget, Joined, &Params);
+        const bool Done = Memory::ReadPointer(Widget + InventoryField->Offset).value_or(0) == Inventory;
+        B.RetryAt = Done ? 0 : Now + PowerUp::BarRetryMs;
+        // Je Leiste eine Zeile, bei einem Fehlschlag die erste und danach der Erfolg.
+        if (B.Reported && B.ReportedDone == Done)
+            continue;
+        B.Reported = true;
+        B.ReportedDone = Done;
+        const char* Before = !Holder ? "ohne Controller gelassen"
+                             : Holder == Controller ? "an den eigenen Controller ohne dessen Inventar gebunden"
+                                                    : "an einen anderen, nicht mehr lebenden Controller gebunden";
+        Core::Log::Info("Power-up: Slot-Leiste beim Client an das eigene Inventar gebunden ({}), das Spiel hatte sie {}", Done, Before);
+    }
+}
+}
+
+void BindOwnPowerUps()
 {
     static uint64_t NextCheck = 0;
     static Objects::Ref Reported;
     static bool ReportedDone = false;
     const uint64_t Now = GetTickCount64();
-    if (NativeOnly() || !BindInputReady || Now < NextCheck || CurrentRole() != NetRole::Client)
+    if (NativeOnly() || CurrentRole() != NetRole::Client)
+        return;
+    SweepPowerUpBars(Now);
+    if (Now < NextCheck)
         return;
     NextCheck = Now + PowerUp::BindCheckMs;
     uintptr_t State = 0;
     const uintptr_t Inventory = OwnInventory(&State);
     const uintptr_t Controller = PointerField(State, ActorOwner);
     const bool OwnsState = Controller && Patches::IsA(Controller, "PlayerController") && PointerField(Controller, ControllerState) == State;
+    BindOwnPowerUpBars(Inventory, Controller, OwnsState, Now);
+    if (!BindInputReady)
+        return;
     const uintptr_t Input = OwnsState ? PointerField(Controller, ActorInput) : 0;
     const auto BoundField = Reflection::Property(InventoryBoundInput);
     // Gebunden heißt: an das InputComponent des jetzigen Controllers, nicht an ein altes.

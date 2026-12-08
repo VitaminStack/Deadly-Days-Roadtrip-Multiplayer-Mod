@@ -48,6 +48,24 @@ constexpr bool InputNeedsBinding(NetRole Role, bool HasInventory, bool Controlle
 // Prüfabstand des Nachbindens beim Client.
 inline constexpr uint64_t BindCheckMs = 500;
 
+// client-powerup-anzeige: Die Slot-Leiste im HUD (UActivePowerupBarWidget) holt sich beim Aufbau über das LocalCoopSubsystem den
+// PlayerController ihres Spielerindex, dessen PlayerState und Inventar und hört auf dessen Slot-Änderungen. Fehlt beim Netz-Client
+// in diesem Moment der Controller oder sein PlayerState, bleibt die Leiste leer. Neu gebunden wird nur auf eine Coop-Beitrittsmeldung
+// (OnCoopPlayerJoined) und auf InitPlayerState des Controllers; beides bekommt der Netz-Client nicht. Der Client meldet der Leiste
+// den Beitritt darum selbst nach, sobald Controller, PlayerState und Inventar da sind und die Leiste nicht dieses Inventar zeigt.
+// Nur Leisten des ersten Spielers (Index 0 oder -1 für den besitzenden Spieler) und nur, wenn die Leiste keinem anderen lebenden
+// Controller gehört.
+constexpr bool BarNeedsBinding(NetRole Role, bool HasInventory, bool ControllerOwnsState, bool ForFirstPlayer, bool ControllerFree,
+                               bool ShowsInventory)
+{
+    return Role == NetRole::Client && HasInventory && ControllerOwnsState && ForFirstPlayer && ControllerFree && !ShowsInventory;
+}
+// Hat das Nachmelden die Leiste nicht gebunden, frühestens nach dieser Zeit wieder: Jeder Versuch leert die Leiste und baut sie neu.
+inline constexpr uint64_t BarRetryMs = 5000;
+// Abstand der Suche nach Slot-Leisten, solange keine gefunden ist; verteilt auf BarSweepSlices Takte.
+inline constexpr uint64_t BarSweepMs = 3000;
+inline constexpr int32_t BarSweepSlices = 16;
+
 inline constexpr size_t MaxSlots = 8;
 inline constexpr size_t MaxNameBytes = 64;
 inline constexpr int32_t MaxLevel = 0xFFFF;

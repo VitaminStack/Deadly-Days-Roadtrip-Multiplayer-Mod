@@ -23,9 +23,10 @@ bool ActivatePowerUp(uintptr_t Controller, std::string_view Definition);
 std::vector<std::string> TakePowerUpActivations();
 // Client: eigene verbrauchbare Slots an den Stand des Hosts angleichen (PowerUp::Reconcile). false ohne eigenes Inventar.
 bool ApplyHostPowerUps(const std::vector<PowerUp::Slot>& Host, const std::vector<std::string>& Pending);
-// Client: die Power-up-Tasten der eigenen Figur binden, falls das Spiel es nicht getan hat (PowerUp::InputNeedsBinding). Jeder
-// Takt, prüft selbst nur alle PowerUp::BindCheckMs.
-void BindOwnPowerUpInput();
+// Client: die Power-up-Tasten der eigenen Figur und die Slot-Leiste im HUD an ihr Inventar binden, falls das Spiel es nicht getan
+// hat (PowerUp::InputNeedsBinding, PowerUp::BarNeedsBinding). Jeder Takt, prüft selbst nur alle PowerUp::BindCheckMs; die Suche
+// nach der Leiste läuft verteilt über mehrere Takte.
+void BindOwnPowerUps();
 // Aktuelle Welt, 0 ohne Welt. Ein Wechsel beginnt den Abgleich neu.
 uintptr_t PowerUpWorld();
 }
