@@ -28,7 +28,6 @@ LOOT_ROLE, LOOT_DEFINITION, LOOT_IMMEDIATE = 0x168, 0x2E0, 0x2E8  # AActor.Role,
 ACTOR_ROOT, COMPONENT_WORLD_LOCATION = 0x1B8, 0x210              # AActor.RootComponent, ComponentToWorld.Translation
 BAR_CONTAINER, BAR_INDEX, BAR_INVENTORY, BAR_CONTROLLER = 0x330, 0x338, 0x350, 0x358  # UActivePowerupBarWidget
 CONTROLLER_STATE, STATE_INVENTORY = 0x2B0, 0x388              # AController.PlayerState, ADDPlayerState.ActivePowerupInventory
-CONTROLLER_STATE_WAITERS = 0x7B0                              # ADDPlayerController: native Liste, Zahl der Einträge bei +8
 POLICIES = {0: 'LocalPredicted', 1: 'LocalOnly', 2: 'ServerInitiated', 3: 'ServerOnly'}
 ROLES = {0: 'None', 1: 'SimulatedProxy', 2: 'AutonomousProxy', 3: 'Authority'}
 
@@ -114,11 +113,10 @@ def snapshot(pid, defs):
         state = game.ptr(controller + CONTROLLER_STATE) if controller else 0
         own = game.ptr(state + STATE_INVENTORY) if state else 0
         shown = game.ptr(obj + BAR_INVENTORY)
-        waiters = game.i32(controller + CONTROLLER_STATE_WAITERS + 8) if controller else None
         print(f'  Slot-Leiste {name} Flags {flags:#x} Container {"ja" if game.ptr(obj + BAR_CONTAINER) else "nein"}'
               f' Index {game.i32(obj + BAR_INDEX)} Controller {game.name(controller)} PlayerState {"ja" if state else "nein"}'
               f' Inventar {"passt" if shown and shown == own else ("fehlt" if not shown else "fremd")}'
-              f' (Controller-Inventar {"da" if own else "fehlt"}), Warteliste am Controller {waiters}')
+              f' (Controller-Inventar {"da" if own else "fehlt"})')
     for obj in levels:
         raw = game.read(obj + LEVEL_FIELDS, 8)
         values = struct.unpack('<2i', raw) if raw and len(raw) == 8 else None

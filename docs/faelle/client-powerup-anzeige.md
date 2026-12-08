@@ -20,7 +20,8 @@ zeigt je Slot-Leiste Controller, PlayerState und ob ihr Inventar zum eigenen pas
 - [Belegt, Code] Die Leiste bindet sich beim Aufbau: Controller ihres Index über das `LocalCoopSubsystem` (bei Index -1 der besitzende
   Spieler), muss ein `DDPlayerController` sein; dann dessen PlayerState, dessen `ActivePowerupInventory`; sie hört auf
   `OnPowerupSlotsChanged` und baut die Slots auf. Fehlt der Controller, bleibt die Leiste leer, ohne Wiederholung. Fehlt nur der
-  PlayerState, wartet sie auf eine Meldung des Controllers, die nur `InitPlayerState` sendet.
+  PlayerState, wartet sie auf eine Meldung des Controllers. Im Spielcode sendet sie nur `InitPlayerState`; die Leiste meldet sich dort nur
+  an und ab.
 - [Belegt, Code] `ADDPlayerController::InitPlayerState` bindet die Power-up-Tasten und sendet danach diese Meldung. Beim Netz-Client läuft
   `InitPlayerState` nicht (dieselbe Ursache wie bei der Taste in #418).
 - [Belegt, Code] Neu gebunden wird die Leiste sonst nur über `OnCoopPlayerJoined(Index, Controller)` des `LocalCoopSubsystem`, bei
@@ -29,12 +30,12 @@ zeigt je Slot-Leiste Controller, PlayerState und ob ihr Inventar zum eigenen pas
   stand `Tasten beim Client nachgebunden (true)`, und der HUD-Slot blieb leer. Nach einem Wiederbeitritt in die laufende Mission (kurzer
   Internetausfall, neuer Weltwechsel im selben Prozess) fehlte diese Zeile, das Spiel hatte also selbst gebunden, und der HUD zeigte das
   nächste Power-up. Der leere Slot tritt genau dann auf, wenn das Spiel die Taste nicht selbst bindet.
-- [Belegt, Spiel, ein PC] Auch dort hing die Leiste des Clients nach dem Beitritt, nach einer Reise und nach einem Wiederbeitritt am
-  Controller der vorigen Welt (die Leiste gehört zur GameInstance und überlebt den Weltwechsel). Beim Beitritt in die Mission hatte das
-  Spiel die Taste selbst gebunden, die Leiste trotzdem nicht. Der leere Slot hängt also nicht nur am fehlenden Binden der Taste.
-- [Vermutung] Die Leiste entsteht beim Netz-Client, bevor sein PlayerController samt PlayerState bereit ist, und die Beitrittsmeldung
-  für Index 0 kam davor oder gar nicht. Beim Wiederbeitritt sind Controller und PlayerState wohl schon da, wenn HUD und Inventar
-  entstehen. Die Reihenfolge ist nicht gemessen, für den Fix ohne Belang: Er prüft den Zustand der Leiste, nicht die Reihenfolge.
+- [Belegt, Spiel, ein PC, Logzeile mit Grund] Beim Beitritt in der MetaBase, nach der Reise über die Routenkarte in Tag 1 und Tag 2 hatte
+  die Leiste den **eigenen Controller, aber nicht dessen Inventar**: Sie wurde gebaut, bevor der PlayerState da war, und wartete auf die
+  Meldung aus `InitPlayerState`. In Tag 2 hatte das Spiel die Taste selbst gebunden, die Leiste trotzdem nicht. Der leere Slot hängt also
+  nicht nur am fehlenden Binden der Taste.
+- [Offen] Warum die Leiste im Live-Test gar keinen Controller hatte (Lookup über das `LocalCoopSubsystem` schlug beim Aufbau fehl), ist
+  nicht gemessen. Der Fix deckt beide Fälle ab, er prüft den Zustand der Leiste, nicht die Reihenfolge.
 
 ## Umsetzung
 
@@ -49,20 +50,24 @@ Prüfliste aus `docs/ARCHITECTURE.md`:
   anderen lebenden Controller. Prüfung alle 500 ms; die Leisten sucht eine über 16 Takte verteilte Suche, neu bei jedem neuen Inventar
   (Reise, Wiederbeitritt) und alle 3 s, solange keine gefunden ist. Misslingt das Binden, frühestens nach 5 s wieder.
 - Log einmal je Leiste und neuem Inventar: `Power-up: Slot-Leiste beim Client an das eigene Inventar gebunden (true), das Spiel hatte sie
-  ohne Controller gelassen`.
+  ohne Controller gelassen` (oder `an den eigenen Controller ohne dessen Inventar gebunden`, `an einen anderen, nicht mehr lebenden
+  Controller gebunden`).
 - `DDCOOP_POWERUPS_NATIVE=1` schaltet auch das ab.
 - Getestet in `tests/GameTests/PowerUpPolicyTests.cpp`.
 
 ## Spieltest auf einem PC
 
-`Start-Session.ps1 -Mod -Tunnel Lobby -Godmode -Map /Game/Maps/DDDynamic_Map -Brief`, Power-up per `!shop powerup BP_PowerupVaccuum_C 1 150`
-(Host), Auslösen per `!shop powerup key 0` (Client), Bilder per `Game-Input.ps1 Client shot`.
+Zwei Sitzungen: `Start-Session.ps1 -Mod -Tunnel Lobby -Godmode -Map /Game/Maps/DDDynamic_Map -Brief` mit direkter Reise (`travel`) und
+`Test-Rejoin.ps1 -Rounds 2`; dann `Start-Session.ps1 -Mod -Tunnel Lobby -Godmode -Brief`, `Start-Run.ps1 -Seed 20795`, Reise über die
+Routenkarte in Tag 1 und Tag 2 (`Travel-Day.ps1 … -Stay`, dazwischen `Complete-RoundEnd`) und `Test-Rejoin.ps1 -Rounds 1`. Power-up per
+`!shop powerup BP_PowerupVaccuum_C 1 150` (Host), Auslösen per `!shop powerup key 0` (Client), Bilder per `Game-Input.ps1 Client shot`.
 
-- Beitritt in die Mission, nach einer Reise (`travel`) und nach zwei Wiederbeitritten (`Test-Rejoin.ps1 -Rounds 2`): Die Leiste zeigt
-  jeweils das eigene Inventar (`powerups.py`: „Inventar passt“). Beim Beitritt, nach der Reise und nach dem ersten Wiederbeitritt band der
-  Client nach (Logzeile mit „alten Controller“), beim zweiten Wiederbeitritt band das Spiel selbst.
-- Nach Beitritt, Reise und Wiederbeitritt zeigt der HUD-Slot des Clients den Staubsauger mit Taste 1. Nach dem Auslösen ist er leer, der
-  Host bucht.
+- Nach jedem Beitritt, jeder Reise und jedem Wiederbeitritt zeigt die Leiste das eigene Inventar (`powerups.py`: „Inventar passt“). Sechsmal
+  band der Client nach, bei zwei Wiederbeitritten band das Spiel selbst.
+- Der HUD-Slot des Clients zeigt den Staubsauger mit Taste 1: nach Beitritt, direkter Reise und Wiederbeitritt sowie in Tag 1 und, mit
+  vollem Slot über die Routenkarte mitgenommen, in Tag 2. Nach dem Auslösen ist er leer, der Host bucht.
+- Ein Wiederbeitritt leert den Slot auf beiden Seiten; Power-ups gibt der Host beim Wiederbeitritt bekanntlich nicht zurück
+  (`wiedereintritt-inventar`), nicht Teil dieses Falls.
 - Keine Fehler im Log. Die Takt-Warnungen „Sync hielt den Frame ~10 ms auf“ alle 5 s stehen ebenso in Logs vom 03.12.2026, also vor dieser
   Änderung.
 

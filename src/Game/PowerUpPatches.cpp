@@ -364,8 +364,10 @@ void BindOwnPowerUpBars(uintptr_t Inventory, uintptr_t Controller, bool OwnsStat
             continue;
         B.Reported = true;
         B.ReportedDone = Done;
-        Core::Log::Info("Power-up: Slot-Leiste beim Client an das eigene Inventar gebunden ({}), das Spiel hatte sie {}", Done,
-                        Holder ? "an einen alten Controller gebunden" : "ohne Controller gelassen");
+        const char* Before = !Holder ? "ohne Controller gelassen"
+                             : Holder == Controller ? "an den eigenen Controller ohne dessen Inventar gebunden"
+                                                    : "an einen anderen, nicht mehr lebenden Controller gebunden";
+        Core::Log::Info("Power-up: Slot-Leiste beim Client an das eigene Inventar gebunden ({}), das Spiel hatte sie {}", Done, Before);
     }
 }
 }
