@@ -31,7 +31,7 @@ Gilt für Build `26786272`.
   beim Client die Haupt-UI mit der Stufe aus `0xC00`, auch nach jeder Reise neu (`ThreatAdapter.cpp`).
 - Pausiert ein Spieler, zeigt der andere nach 1 s den Hinweis „A player paused the game“: der Client, wenn der Host die Welt anhält; der Host, solange er die Pause eines Clients mit offenem Pausemenü hält (das Pausemenü des Clients meldet sich beim Host). Wer selbst sein Pausemenü offen hat, sieht keinen Hinweis. Zu zweit im randlosen Vollbild war der Hinweis beim Client nicht und beim Host erst rund 90 s später zu sehen, obwohl die Logik ihn auf beiden Seiten nach 1 s einschaltet ([opt-boss-tafel-client](../faelle/opt-boss-tafel-client.md)).
 - Beim Run-Ende (Sieg oder Niederlage) reist der Host per `servertravel` in die MetaBase; der Client übernimmt keinen fremden Run-Stand in seinen Spielstand.
-  Nach einem natürlichen Sieg am letzten Tag reist der Client aber allein in seine eigene MetaBase und verlässt die Sitzung ([#474](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/474)).
+  Am Boss-Tag mit Folgerun setzt das Spiel den Sieg erst Sekunden nach dem Rundenende; der Client übernimmt ihn dann nachträglich und behält nur „Fortsetzen“; auf einem PC bestätigt, am echten Boss-Tag noch nicht ([client-sieg-ohne-kennung](../faelle/client-sieg-ohne-kennung.md)).
   Der Host behält über `servertravel` sein Run-Inventar in der MetaBase und im nächsten Run, obwohl sein Run-Stand leer ist ([#476](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/476)).
 
 ## Karte, Bus und Run-Ende im Einzelnen
@@ -41,7 +41,7 @@ Gilt für Build `26786272`.
 - Der Client wartet höchstens 60 s auf die Kartenwerte des Hosts und danach höchstens 5 s auf dessen PCG-Graphen. Kommen 60 s lang keine Werte, erzeugt er eine eigene Karte, statt endlos zu laden; sind sie unbrauchbar, erzeugt er wie ohne Patch (`MapPolicy.h`, `HostMapWaitMs`, `HostGraphWaitMs`).
 - Beim Client gilt die Antwort der Abfahrtsprüfung des Busses nie; die native Prüfung läuft trotzdem, damit Freigabe und Buspfeil erscheinen. `FinishMission` läuft beim Client nur beim Laden, das Rundenende kommt vom Host (`BusTakeOffMayDecide`, `MissionFinishAllowed`).
 - Der Tank ist im Spiel ein Gruppenwert: Der `UFuelMeter` am GameState repliziert nativ, jeder Kanister zählt einmal für alle; die Tanks an den PlayerStates sind ungenutzt (`FuelMeterKeepsReceivedFuel`).
-- Eine Niederlage löst beim Client nie selbst aus, sonst änderte sie seinen Meta-Stand (`RunLossAllowed`). Der Host schickt den Ausgang des Runs im Rundenende `0x401`; der Client schaltet seine native Übersicht um, bei Niederlage mit `RefreshAsGameOver` und negativem Text, bei Sieg mit positivem Text und „Fortsetzen“ für den Endlosmodus (`ShowRunEndPanel`). Beim Netz-Client laufen `OnRoundChanged` und `ResavePersistable` nicht, der Run-Stand gehört dem Host (`RunSaveChangeAllowed`).
+- Eine Niederlage löst beim Client nie selbst aus, sonst änderte sie seinen Meta-Stand (`RunLossAllowed`). Der Host schickt den Ausgang des Runs im Rundenende `0x401`; der Client schaltet seine native Übersicht um, bei Niederlage mit `RefreshAsGameOver` und negativem Text, bei Sieg mit positivem Text und „Fortsetzen“ für den Endlosmodus (`ShowRunEndPanel`). Den Sieg liest der Host nach jedem `TriggerEndRound` aus `LastRoundChangeReason`; kommt er erst nach dem Rundenende (Boss-Tag mit Folgerun, `SkipActiveSpecialRunAndTriggerWin`), schickt er das Rundenende mit Sieg erneut, und der Client schaltet nachträglich um (`ClientMayApplyLateRunWin`). Unabhängig davon behält die Übersicht des Clients nach jedem Rundenende nur „Fortsetzen“, wenn der Blueprint „Zurück zur Basis“ oder den Endlosmodus zeigt (`TickRoundEndGuard`): Damit reiste er sonst allein in seine MetaBase. Beim Netz-Client laufen `OnRoundChanged` und `ResavePersistable` nicht, der Run-Stand gehört dem Host (`RunSaveChangeAllowed`).
 - Der Client startet keine eigene Reise in eine Mission oder die Basis, nur ins Hauptmenü; Ziele wählt der Host (`ClientMayStartTravel`).
 - Beim Client überspringt `UReaperComponent::BeginPlay` die Bindung an den GameMode, den er nicht hat; ein replizierter Sensenmann bleibt so ohne Absturz (`EmitReaperGameModeGuard`).
 
@@ -62,7 +62,7 @@ Gilt für Build `26786272`.
 ## Offene Fehler
 
 - [wiedereintritt-inventar](../faelle/wiedereintritt-inventar.md): Beim Wiederbeitritt beginnt der Client mit dem Startinventar.
-- [#474](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/474): Nach einem natürlichen Sieg reist der Client allein in die MetaBase.
+- [client-sieg-ohne-kennung](../faelle/client-sieg-ohne-kennung.md): Nach einem natürlichen Sieg reiste der Client allein in die MetaBase; Fix auf einem PC geprüft, Boss-Tag mit Folgerun nur live.
 - [#476](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues/476): Der Host nimmt sein Run-Inventar über das Run-Ende mit.
 - Was im Spiel noch zu prüfen ist: [Issues mit `spieltest-offen`](https://github.com/VitaminStack/Deadly-Days-Roadtrip-Multiplayer-Mod/issues?q=is%3Aissue+label%3Aspieltest-offen), etwa `labyrinth-event-client`.
 - [spawn-nach-kartenaufbau](../faelle/spawn-nach-kartenaufbau.md): Spawn vor dem Kartenaufbau des Clients.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstdint>
 #include <string>
 
 // Nur für den Testkanal (test-ohne-eingabe): bedient den Spielablauf ohne Maus, Tastatur und Fensterfokus. Statt Koordinaten im
@@ -29,4 +30,7 @@ FlowResult FlowConfirm();
 FlowResult FlowButtons();
 // Drückt den sichtbaren, aktiven Spielknopf an diesem Punkt des Fensterinhalts (Pixel), ohne Cursor und Slate-Eingabe.
 FlowResult FlowPress(int X, int Y);
+// Auch außerhalb des Testkanals (client-sieg-ohne-kennung): Wahr, wenn das Widget und alle Eltern bis zum obersten UserWidget sichtbar
+// sind und in einem WidgetSwitcher das aktive Kind. Nur Game Thread.
+bool WidgetOnScreen(uintptr_t Widget);
 }

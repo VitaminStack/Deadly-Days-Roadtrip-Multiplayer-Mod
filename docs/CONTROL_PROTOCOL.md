@@ -307,7 +307,10 @@ Warnung. Ein unbekannter Stand oder Grund macht die Nachricht ungültig. Kodieru
 (`HostMap::Id`, 8), Id des Rundenendes (8), beide zufällig und ungleich 0, und der Ausgang des Runs (`RunOutcome`, 1: 0 Tagesende,
 1 Niederlage, 2 Sieg, seit `run-ende`). Alles 0 heißt kein Rundenende, andere Werte des Ausgangs und ein Ausgang ohne Ids werden
 abgelehnt. Der Host schickt die Nachricht bei jeder Änderung und sonst jede Sekunde, bis er die Welt verlässt. Der Client beendet seine
-Runde nur, wenn die Karten-Id zu der Karte passt, die er in dieser Welt vom Host übernommen hat, und jede Id nur einmal. Mod-Version 10,
+Runde nur, wenn die Karten-Id zu der Karte passt, die er in dieser Welt vom Host übernommen hat, und jede Id nur einmal.
+Der Ausgang kann für dieselbe Id von 0 auf 2 wechseln: Am Boss-Tag mit Folgerun setzt das Spiel den Sieg erst nach dem Rundenende
+(`client-sieg-ohne-kennung`). Der Client schaltet dann die schon geöffnete Übersicht nachträglich auf den Sieg um; ein Client ohne
+diese Regel ignoriert den Wechsel. Darum kein neues Format und keine neue Mod-Version. Mod-Version 10,
 weil eine Gegenseite mit der alten Länge von 16 Bytes die Nachricht verwerfen würde.
 
 ## Rundenwerte (Mod-Kompatibilität 19)

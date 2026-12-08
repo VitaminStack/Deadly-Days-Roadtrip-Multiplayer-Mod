@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <atomic>
+#include <format>
+#include <string>
 
 #include "Core/Hooks.h"
 #include "Core/Log.h"
@@ -13,6 +15,7 @@
 #include "Game/PatchRuntime.h"
 #include "Game/Reflection.h"
 #include "Game/RewardAdapter.h"
+#include "Game/TestFlow.h"
 
 namespace Game::Patches
 {
@@ -182,14 +185,20 @@ std::atomic<int> FinishMissionSkipped = 0;
 
 bool FollowingHost = false; // nur Game Thread
 
-// run-ende: FinishMission setzt beim letzten Tag den Grund der Runde auf Sieg, sonst steht dort das Tagesende.
-bool LastRoundWasWin()
+// run-ende: TriggerEndRound schreibt den Grund des Rundenwechsels nach LastRoundChangeReason. 0 ohne GameInstance oder Feld.
+uint8_t LastRoundChangeReason(uintptr_t GameInstance)
 {
     constexpr Reflection::FieldSpec Reason{"/Script/DDSurvivors", "DDMissionGameInstance", "LastRoundChangeReason", "EnumProperty", 1};
+    const auto Field = Reflection::Property(Reason);
+    return GameInstance && Field ? Memory::Read<uint8_t>(GameInstance + Field->Offset).value_or(0) : 0;
+}
+
+// run-ende: FinishMission ruft TriggerEndRound mit dem Tagesende; am letzten Tag wird daraus dort Sieg, sonst bleibt das Tagesende.
+bool LastRoundWasWin()
+{
     const uintptr_t World = CurrentWorld();
     const uintptr_t GameInstance = World ? Memory::ReadPointer(World + Offsets::UWorld::OwningGameInstance).value_or(0) : 0;
-    const auto Field = Reflection::Property(Reason);
-    return GameInstance && Field && Memory::Read<uint8_t>(GameInstance + Field->Offset).value_or(0) == RoundChangeWin;
+    return LastRoundChangeReason(GameInstance) == RoundChangeWin;
 }
 
 // DDMissionGameState.FinishMission(IsLoading). Zweite Sperre für jeden anderen lokalen Weg zum Rundenende beim Client. Der
@@ -215,6 +224,9 @@ std::atomic<int> RunLossSkipped = 0;
 
 // run-ende: DDMissionGameInstance.TriggerEndRound. Stirbt der letzte Spieler, ruft das Spiel es mit Niederlage auf. Der Host meldet
 // das dem Client. Beim Client läuft die Niederlage nie selbst: Im Test änderte sie seinen Meta-Stand und öffnete keinen Bildschirm.
+// client-sieg-ohne-kennung: Den Sieg liest der Host nach jedem Aufruf aus dem gespeicherten Grund, nicht aus dem Argument. Am letzten Tag
+// macht TriggerEndRound aus dem Tagesende von FinishMission selbst einen Sieg, oder es startet einen Boss-Folgerun und bleibt beim
+// Tagesende; dann kommt der Sieg erst später über SkipActiveSpecialRunAndTriggerWin, nachdem das Rundenende schon gesendet ist.
 void __fastcall TriggerEndRoundHook(uintptr_t GameInstance, uint8_t Reason)
 {
     const NetRole Role = CurrentRole();
@@ -226,6 +238,12 @@ void __fastcall TriggerEndRoundHook(uintptr_t GameInstance, uint8_t Reason)
     if (Role == NetRole::Host && Reason == RoundChangeLose)
         NoteHostRoundEnd(true);
     OriginalTriggerEndRound(GameInstance, Reason);
+    if (Role != NetRole::Host)
+        return;
+    const uint8_t Stored = LastRoundChangeReason(GameInstance);
+    Core::Log::Info("Run-Ende: Host Rundenwechsel mit Grund {}, gesetzt {}", Reason, Stored);
+    if (Stored == RoundChangeWin)
+        NoteHostRunWon();
 }
 
 // client-runstand-abbruch: Der Run-Stand gehört dem, der den Run hostet (RunSaveChangeAllowed). Zwei Stellen schreiben ihn:
@@ -739,13 +757,12 @@ constexpr Reflection::FieldSpec BackToBaseBox{"/Game/DDSurvivors/Widgets/WP_Roun
                                               "ObjectProperty", 8};
 constexpr Reflection::FieldSpec EndlessBox{"/Game/DDSurvivors/Widgets/WP_Round_Stats", "WP_Round_Stats_C", "SizeBox-Endlessmode",
                                            "ObjectProperty", 8};
-constexpr Reflection::FieldSpec WidgetVisibility{"/Script/UMG", "Widget", "Visibility", "EnumProperty", 1};
-constexpr uint8_t SlateHidden = 2;
 
 struct
 {
     int32_t Index = -1;
     uintptr_t Object = 0;
+    bool SawBackToBase = false; // WinPanel: „Zurück zur Basis“ war schon zu sehen, siehe KeepRunWinContinueOnly
 } LossPanel, WinPanel; // nur Game Thread
 
 void SetWidgetVisibility(uintptr_t Panel, const Reflection::FieldSpec& Spec, uint8_t Visibility)
@@ -783,17 +800,68 @@ void KeepRunLossButtonsHidden()
 
 namespace
 {
-// Sichtbar laut UWidget::Visibility; ohne Feld oder Widget gilt der Knopf als nicht sichtbar.
+// Wirklich zu sehen: die Box, alle Eltern und die Übersicht selbst (WidgetOnScreen), nicht nur die eigene Sichtbarkeit der Box.
+// Ohne Feld oder Widget gilt sie als nicht sichtbar.
 bool BoxShown(uintptr_t Panel, const Reflection::FieldSpec& Spec)
 {
     const auto Box = Reflection::Property(Spec);
-    const auto Visibility = Reflection::Property(WidgetVisibility);
     const uintptr_t Widget = Box ? Memory::ReadPointer(Panel + Box->Offset).value_or(0) : 0;
-    if (!Widget || !Visibility)
-        return false;
-    const uint8_t Shown = Memory::Read<uint8_t>(Widget + Visibility->Offset).value_or(SlateCollapsed);
-    return Shown != SlateCollapsed && Shown != SlateHidden;
+    return Widget && WidgetOnScreen(Widget);
 }
+}
+
+namespace
+{
+// Eine Rundenübersicht des laufenden Spiels: keine Vorlage, nicht im Abbau. Die offene hängt, teils über das WI_BusScreen, an der
+// GameInstance. Die Vorlage im Paket hat keinen Besitzer und stürzt ab.
+bool IsOpenRoundStats(uintptr_t Object)
+{
+    if (!Object || !IsA(Object, "WP_Round_Stats_C"))
+        return false;
+    if (Memory::Read<uint32_t>(Object + Offsets::UObject::Flags).value_or(Offsets::UObject::ClassDefaultObjectFlag) &
+        (Offsets::UObject::ClassDefaultObjectFlag | RfBeginDestroyed | RfFinishDestroyed))
+        return false;
+    return OwnedByGameInstance(Object);
+}
+}
+
+bool RoundStatsPanelKnown()
+{
+    return WinPanel.Object && Objects::At(WinPanel.Index) == WinPanel.Object;
+}
+
+bool FindRoundStatsPanel()
+{
+    WinPanel = {};
+    const int32_t Count = Objects::Count();
+    for (int32_t Index = 0; Index < Count; ++Index)
+    {
+        const uintptr_t Object = Objects::At(Index);
+        if (!IsOpenRoundStats(Object))
+            continue;
+        WinPanel.Index = Index;
+        WinPanel.Object = Object;
+        return true;
+    }
+    return false;
+}
+
+std::string RunWinButtonsText()
+{
+    if (!RoundStatsPanelKnown())
+        return "keine Übersicht";
+    constexpr Reflection::FieldSpec Visibility{"/Script/UMG", "Widget", "Visibility", "EnumProperty", 1};
+    const auto Field = Reflection::Property(Visibility);
+    const auto Describe = [&Field](const Reflection::FieldSpec& Spec) {
+        const auto Box = Reflection::Property(Spec);
+        const uintptr_t Widget = Box ? Memory::ReadPointer(WinPanel.Object + Box->Offset).value_or(0) : 0;
+        if (!Widget)
+            return std::string("fehlt");
+        const int Own = Field ? Memory::Read<uint8_t>(Widget + Field->Offset).value_or(255) : 255;
+        return std::format("eigene {}, zu sehen {}", Own, WidgetOnScreen(Widget) ? "ja" : "nein");
+    };
+    return std::format("Übersicht zu sehen {}, Zurück zur Basis {}, Endlosmodus {}", WidgetOnScreen(WinPanel.Object) ? "ja" : "nein",
+                       Describe(BackToBaseBox), Describe(EndlessBox));
 }
 
 bool KeepRunWinContinueOnly()
@@ -801,7 +869,11 @@ bool KeepRunWinContinueOnly()
     static const uintptr_t SetContinue = Objects::FindObject("SetContinueButton", "WP_Round_Stats_C");
     if (!SetContinue || !WinPanel.Object || Objects::At(WinPanel.Index) != WinPanel.Object)
         return false;
-    const bool BackToBase = BoxShown(WinPanel.Object, BackToBaseBox), Endless = BoxShown(WinPanel.Object, EndlessBox);
+    const bool BackToBase = BoxShown(WinPanel.Object, BackToBaseBox);
+    WinPanel.SawBackToBase = WinPanel.SawBackToBase || BackToBase;
+    // client-sieg-ohne-kennung: Die Box des Endlosmodus ist auch an jedem normalen Tagesende zu sehen, nur ihr Knopf darin nicht
+    // (Test 08.12.2026). Sie zählt darum erst, wenn an dieser Übersicht schon „Zurück zur Basis“ zu sehen war.
+    const bool Endless = WinPanel.SawBackToBase && BoxShown(WinPanel.Object, EndlessBox);
     if (BackToBase)
         Objects::ProcessEvent(WinPanel.Object, SetContinue, nullptr);
     // SetContinueButton lässt den Endlosmodus stehen; dessen Dialog würde ihn beim Client allein starten.
@@ -825,13 +897,7 @@ bool ShowRunEndPanel(bool Won)
     for (int32_t Index = 0; Index < Count; ++Index)
     {
         const uintptr_t Object = Objects::At(Index);
-        if (!Object || !IsA(Object, "WP_Round_Stats_C"))
-            continue;
-        if (Memory::Read<uint32_t>(Object + Offsets::UObject::Flags).value_or(Offsets::UObject::ClassDefaultObjectFlag) &
-            (Offsets::UObject::ClassDefaultObjectFlag | RfBeginDestroyed | RfFinishDestroyed))
-            continue;
-        // Die offene Übersicht hängt, teils über das WI_BusScreen, an der GameInstance. Die Vorlage im Paket hat keinen Besitzer und stürzt ab.
-        if (!OwnedByGameInstance(Object))
+        if (!IsOpenRoundStats(Object))
             continue;
         // Beim Sieg ohne RefreshAsGameOver: Der Knopf Fortsetzen muss für den Endlosmodus unverändert bleiben.
         if (!Won)

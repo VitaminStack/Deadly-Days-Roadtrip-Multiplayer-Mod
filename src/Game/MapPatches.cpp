@@ -103,6 +103,11 @@ struct
     bool LossPanelShown = false;
     bool RunWon = false;
     bool WinContinueLogged = false;
+    uint64_t RunEndApplied = 0; // client-sieg-ohne-kennung, Client: Rundenende, dessen Sieg oder Niederlage schon angewandt ist
+    // client-sieg-ohne-kennung, Client: Welt der Knopfsperre nach einem Rundenende, Suchen nach der Übersicht, einmal gemeldet
+    uintptr_t GuardWorld = 0;
+    int GuardScans = 0;
+    bool GuardLogged = false;
     // opt-ergebnis-werte, Client: letzte Werte des Hosts und seit wann auf die Werte zu HostEnd gewartet wird.
     std::optional<Map::RoundStatsImage> HostStats;
     uintptr_t RunEndedWorld = 0; // Welt, in der der Host den Run beendet hat, 0 ohne
@@ -845,8 +850,15 @@ void NoteHostRoundEnd(bool Lost)
 
 void NoteHostRunWon()
 {
-    if (S.Ended && S.EndedWorld == CurrentWorld())
-        S.Ended->Outcome = Map::RunOutcome::Won;
+    if (!S.Ended || S.EndedWorld != CurrentWorld())
+    {
+        Core::Log::Warn("Run-Ende: Sieg ohne Rundenende in dieser Welt, der Client wird nicht benachrichtigt");
+        return;
+    }
+    if (S.Ended->Outcome != Map::RunOutcome::None)
+        return;
+    S.Ended->Outcome = Map::RunOutcome::Won;
+    Core::Log::Info("Run-Ende: Host meldet dem Client den Sieg");
 }
 
 // run-ende, Client: Offene Rundenübersicht auf das Run-Ende umschalten. Einmal je Sekunde, höchstens fünfmal.
@@ -954,8 +966,59 @@ void FollowRoundEnd()
         S.LossPanelAttempts = 0;
         S.LossPanelShown = false;
         S.RunWon = Outcome == Map::RunOutcome::Won;
+        S.RunEndApplied = S.HostEnd->Id;
     }
     Core::Log::Info("Rundenende: Host hat die Runde beendet, Client öffnet Rundenübersicht und Lager selbst");
+}
+
+// client-sieg-ohne-kennung, Client: Kommt der Sieg zu einem schon als Tagesende nachgezogenen Rundenende, die Übersicht wie in
+// FollowRoundEnd auf das Run-Ende umschalten. Grenze: Route und Tagesend-Buchung bleiben die des Tagesendes, die Summen aller Tage
+// zeigt die Übersicht erst, wenn sie ihre Werte neu erzeugt.
+void FollowLateRunWin()
+{
+    if (!S.HostEnd)
+        return;
+    const bool FollowedHere = S.FollowedWorld && S.FollowedWorld == CurrentWorld() && S.Used.Followed(S.HostEnd->Id);
+    if (!ClientMayApplyLateRunWin(S.HostEnd->Outcome == Map::RunOutcome::Won, S.HostEnd->Id, FollowedHere, S.RunEndApplied))
+        return;
+    S.RunEndApplied = S.HostEnd->Id;
+    S.RunEndedWorld = CurrentWorld();
+    RoundStats::NoteRunEnded(S.RunEndedWorld);
+    S.LossPanelWorld = CurrentWorld();
+    S.LossPanelAttempts = 0;
+    S.LossPanelShown = false;
+    S.RunWon = true;
+    Core::Log::Info("Run-Ende: Sieg-Kennung des Hosts kam nach dem Rundenende, Client schaltet die Übersicht auf den Sieg um");
+}
+
+// client-sieg-ohne-kennung, Client: Solange er einem Rundenende folgt, hat die Übersicht nur „Fortsetzen“, auch ohne Sieg-Kennung des
+// Hosts. Zeigt der Blueprint am letzten Tag „Zurück zur Basis“ oder den Endlosmodus, reiste der Client damit allein in seine MetaBase.
+// Den Bildschirm des Run-Endes hält TickLossPanel; dann nichts tun. Einmal je Sekunde.
+void TickRoundEndGuard(bool Second)
+{
+    constexpr int MaxScans = 30;
+    const uintptr_t World = CurrentWorld();
+    const bool Following = S.FollowedWorld && S.FollowedWorld == World;
+    if (!Following || S.GuardWorld != World)
+    {
+        S.GuardWorld = Following ? World : 0;
+        S.GuardScans = 0;
+        S.GuardLogged = false;
+    }
+    if (!Following || !Second || S.LossPanelWorld == World)
+        return;
+    if (ShouldScanRoundStats(RoundStatsPanelKnown(), S.GuardScans, MaxScans))
+    {
+        ++S.GuardScans;
+        if (!FindRoundStatsPanel())
+            return;
+    }
+    const std::string Before = S.GuardLogged ? std::string() : RunWinButtonsText();
+    if (KeepRunWinContinueOnly() && !S.GuardLogged)
+    {
+        S.GuardLogged = true;
+        Core::Log::Warn("Run-Ende: Übersicht zeigt „Zurück zur Basis“ ohne Sieg-Kennung des Hosts, Client behält „Fortsetzen“ ({})", Before);
+    }
 }
 
 void TickMap(NetRole Role, bool Second)
@@ -971,7 +1034,9 @@ void TickMap(NetRole Role, bool Second)
     if (Role == NetRole::Client)
     {
         FollowRoundEnd();
+        FollowLateRunWin();
         TickLossPanel(Second);
+        TickRoundEndGuard(Second);
     }
     else if (S.Ended && S.EndedWorld != CurrentWorld())
         S.Ended.reset();

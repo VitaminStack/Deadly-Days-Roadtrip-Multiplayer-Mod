@@ -425,6 +425,11 @@ std::string DescribeButton(const Button& Item)
 }
 }
 
+bool WidgetOnScreen(uintptr_t Widget)
+{
+    return OnScreen(Widget);
+}
+
 FlowResult FlowState()
 {
     const auto Buttons = VisibleButtons();

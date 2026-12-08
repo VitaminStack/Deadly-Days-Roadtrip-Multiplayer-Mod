@@ -70,7 +70,7 @@ void TickHostRoundEnd(Net::Transport& Transport, uint64_t Peer, Sent& State)
     if (!Transport.SendControl(Peer, {M.Run, 1, ++M.Revision, MapWire::RoundEndType, std::move(Payload)}))
         return;
     if (End && (!State.End || *State.End != End))
-        Core::Log::Info("Rundenende: an den Client gesendet (Peer {:x})", Peer);
+        Core::Log::Info("Rundenende: an den Client gesendet (Peer {:x}, Ausgang {})", Peer, static_cast<int>(End->Outcome));
     State.End = End;
     State.NextEndResend = Now + 1000;
 }
