@@ -27,13 +27,17 @@ constexpr uintptr_t FuelMax = 0xF4;
 constexpr uintptr_t FuelCurrent = 0xF8;
 constexpr uint32_t GarbageOrUnreachableFlags = 0x30;
 
+// busbalken-absturz-tank-voll: Bus, Tank und Widget werden über Frames gehalten, deshalb als Objects::Ref. Flags am alten
+// Speicher reichen nicht: Ein freigegebener Bus lieferte noch Flags ohne Müll-Bit, PlayersInBusRange las 41473, und SetVisibility
+// auf seinem CountDownWidget sprang in fremden Code.
 struct
 {
-    uintptr_t Bus = 0, Meter = 0, State = 0, Widget = 0;
+    Objects::Ref Bus, Meter, Widget;
+    uintptr_t State = 0;
     double Elapsed = 0;
     bool Shown = false;
     ULONGLONG LastTick = 0;
-    uint64_t Reported = 0;
+    uint64_t Reported = 0, Dropped = 0;
 } B;
 
 uintptr_t Pointer(uintptr_t Address)
@@ -54,27 +58,32 @@ void Reset()
 // Der echte Bus ist der Kindaktor mit CountDownWidget; die gleichnamige Vorlage (_CAT) hat keines.
 uintptr_t FindBus()
 {
-    if (Alive(B.Bus))
-        return B.Bus;
-    B.Bus = 0;
+    if (Objects::IsLive(B.Bus))
+        return B.Bus.Object;
+    // Ein neuer Bus beginnt mit verborgenem Balken, wie ihn das Blueprint anlegt.
+    if (B.Bus.Object && ++B.Dropped <= 5)
+        Core::Log::Info("Busbalken: gemerkter Bus nicht mehr im Objekt-Array, suche neu");
+    B.Bus = {};
+    B.Shown = false;
+    B.Elapsed = 0;
     for (int32_t i = 0, Count = Objects::Count(); i < Count; ++i)
         if (const uintptr_t Object = Objects::At(i);
             Object && Objects::IsA(Object, "BP_SpawnAndLeaveBus_C") && Alive(Object) && Pointer(Object + BusCountDownWidget))
-            return B.Bus = Object;
+            return (B.Bus = Objects::RefTo(Object)).Object;
     return 0;
 }
 
 // Tank des Missions-GameStates (Gruppenwert, repliziert). Gesucht wird nur, wenn der Zeiger fehlt oder der GameState wechselt.
 uintptr_t FindMeter(uintptr_t State)
 {
-    if (B.State == State && Alive(B.Meter))
-        return B.Meter;
+    if (B.State == State && Objects::IsLive(B.Meter))
+        return B.Meter.Object;
     B.State = State;
-    B.Meter = 0;
+    B.Meter = {};
     for (int32_t i = 0, Count = Objects::Count(); i < Count; ++i)
         if (const uintptr_t Object = Objects::At(i);
             Object && Pointer(Object + Offsets::UObject::Outer) == State && Objects::IsA(Object, "FuelMeter"))
-            return B.Meter = Object;
+            return (B.Meter = Objects::RefTo(Object)).Object;
     return 0;
 }
 
@@ -83,7 +92,7 @@ void SetShown(uintptr_t Component, bool Shown)
     static uintptr_t Function = 0;
     if (!Function)
         Function = Reflection::Function("/Script/Engine", "SceneComponent", "SetVisibility");
-    if (!Function)
+    if (!Function || !Component)
         return;
     struct
     {
@@ -117,13 +126,13 @@ void TickBusBar(NetRole Role)
     const uintptr_t State = World ? Pointer(World + Offsets::UWorld::GameState) : 0;
     if (!State || !Objects::IsA(State, "DDMissionGameState"))
     {
-        if (B.Bus || B.Meter)
+        if (B.Bus.Object || B.Meter.Object || B.Widget.Object)
             Reset();
         return;
     }
     // Die Suche über alle Objekte läuft höchstens einmal je Sekunde, solange kein Bus da ist.
     static ULONGLONG NextSearch = 0;
-    if (!Alive(B.Bus) && GetTickCount64() < NextSearch)
+    if (!Objects::IsLive(B.Bus) && GetTickCount64() < NextSearch)
         return;
     const uintptr_t Bus = FindBus();
     if (!Bus)
@@ -134,10 +143,10 @@ void TickBusBar(NetRole Role)
     const uintptr_t Meter = FindMeter(State);
     const uintptr_t Component = Pointer(Bus + BusCountDownWidget);
     // Das Widget des Busses ist die einzige Laufzeit-Instanz der Klasse (der Aufzug nutzt eine Unterklasse).
-    if (!Alive(B.Widget) || !Objects::IsA(B.Widget, "WP_Bus_Countdown_Display_C"))
-        B.Widget = Objects::FindInstance("WP_Bus_Countdown_Display_C");
-    const uintptr_t Widget = B.Widget;
-    if (!Meter || !Widget)
+    if (!Objects::IsLive(B.Widget) || !Objects::IsA(B.Widget.Object, "WP_Bus_Countdown_Display_C"))
+        B.Widget = Objects::RefTo(Objects::FindInstance("WP_Bus_Countdown_Display_C"));
+    const uintptr_t Widget = B.Widget.Object;
+    if (!Meter || !Widget || !Component)
         return;
 
     const ULONGLONG Now = GetTickCount64();
@@ -172,22 +181,23 @@ namespace Game::Probe
 std::optional<Fuel> ReadFuel()
 {
     using namespace Game::Patches;
-    static uintptr_t State = 0, Meter = 0;
+    static uintptr_t State = 0;
+    static Objects::Ref Meter;
     const uintptr_t World = CurrentWorld();
     const uintptr_t Now = World ? Pointer(World + Offsets::UWorld::GameState) : 0;
     if (!Now || !Objects::IsA(Now, "DDMissionGameState"))
         return std::nullopt;
-    if (Now != State || !Alive(Meter))
+    if (Now != State || !Objects::IsLive(Meter))
     {
         State = Now;
-        Meter = 0;
-        for (int32_t i = 0, Count = Objects::Count(); i < Count && !Meter; ++i)
+        Meter = {};
+        for (int32_t i = 0, Count = Objects::Count(); i < Count && !Meter.Object; ++i)
             if (const uintptr_t Object = Objects::At(i);
                 Object && Pointer(Object + Offsets::UObject::Outer) == Now && Objects::IsA(Object, "FuelMeter"))
-                Meter = Object;
+                Meter = Objects::RefTo(Object);
     }
-    const auto Max = Meter ? Memory::Read<float>(Meter + FuelMax) : std::nullopt;
-    const auto Current = Meter ? Memory::Read<float>(Meter + FuelCurrent) : std::nullopt;
+    const auto Max = Meter.Object ? Memory::Read<float>(Meter.Object + FuelMax) : std::nullopt;
+    const auto Current = Meter.Object ? Memory::Read<float>(Meter.Object + FuelCurrent) : std::nullopt;
     if (!Max || !Current)
         return std::nullopt;
     return Fuel{*Current, *Max};

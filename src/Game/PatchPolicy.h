@@ -452,10 +452,12 @@ constexpr bool ClientLoadingEndDue(bool IsNetClient, bool HasGameState, uint64_t
 }
 
 // opt-busbalken: Der Client zeigt die Abfahrt, wenn der Tank voll ist und alle Figuren im Busbereich stehen, wie die Bedingungen
-// des Hosts. Ohne Figuren oder Tank gibt es keine Abfahrt.
+// des Hosts. Ohne Figuren oder Tank gibt es keine Abfahrt. busbalken-absturz-tank-voll: Eine Anzahl über BusBarMaxInRange ist
+// kein Bus mehr, sondern fremder Speicher (gemessen 35457 und 41473 bei zwei Spielern); dann gilt die Abfahrt nicht.
+inline constexpr int32_t BusBarMaxInRange = 64;
 constexpr bool BusBarActive(bool FuelFull, int32_t PlayersInRange, int32_t Players)
 {
-    return FuelFull && Players > 0 && PlayersInRange >= Players;
+    return FuelFull && Players > 0 && PlayersInRange >= Players && PlayersInRange <= BusBarMaxInRange;
 }
 
 // Neue verstrichene Zeit des Balkens: läuft bis zur Dauer, ohne Abfahrt zurück auf 0.
