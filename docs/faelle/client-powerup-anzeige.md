@@ -25,8 +25,13 @@ zeigt je Slot-Leiste Controller, PlayerState und ob ihr Inventar zum eigenen pas
   `InitPlayerState` nicht (dieselbe Ursache wie bei der Taste in #418).
 - [Belegt, Code] Neu gebunden wird die Leiste sonst nur über `OnCoopPlayerJoined(Index, Controller)` des `LocalCoopSubsystem`, bei
   gleichem Index. Jede Bindung löst vorher die alte (Inventar, Controller, Eingaben) und leert den Container; doppelt gebunden wird nie.
-- [Vermutung] Die Leiste entsteht beim Netz-Client, bevor sein PlayerController in der Welt ist, und die Beitrittsmeldung für Index 0
-  kam davor oder gar nicht. Nicht gemessen, für den Fix ohne Belang.
+- [Belegt, Log und Tester, derselbe Live-Test] Beim ersten Beitritt, nach der Reise in die Mission und nach den Reisen in Tag 2 und 3
+  stand `Tasten beim Client nachgebunden (true)`, und der HUD-Slot blieb leer. Nach einem Wiederbeitritt in die laufende Mission (kurzer
+  Internetausfall, neuer Weltwechsel im selben Prozess) fehlte diese Zeile, das Spiel hatte also selbst gebunden, und der HUD zeigte das
+  nächste Power-up. Der leere Slot tritt genau dann auf, wenn das Spiel die Taste nicht selbst bindet.
+- [Vermutung] Die Leiste entsteht beim Netz-Client, bevor sein PlayerController samt PlayerState bereit ist, und die Beitrittsmeldung
+  für Index 0 kam davor oder gar nicht. Beim Wiederbeitritt sind Controller und PlayerState wohl schon da, wenn HUD und Inventar
+  entstehen. Die Reihenfolge ist nicht gemessen, für den Fix ohne Belang: Er prüft den Zustand der Leiste, nicht die Reihenfolge.
 
 ## Umsetzung
 
