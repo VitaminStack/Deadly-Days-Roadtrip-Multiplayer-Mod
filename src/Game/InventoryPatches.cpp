@@ -416,7 +416,7 @@ void TickLootFlight(NetRole Role, bool WorldChanged, ULONGLONG Now)
         SetDataBlueprint.store(Objects::FindObject("SetData", "BP_ItemLoot_C"), std::memory_order_relaxed);
     if (!ActorBeginPlay.load(std::memory_order_relaxed))
         ActorBeginPlay.store(Objects::FindObject("ReceiveBeginPlay", "Actor"), std::memory_order_relaxed);
-    FuelLootClass.store(Objects::FindObject("BP_FuelLoot_C", nullptr), std::memory_order_relaxed);
+    FuelLootClass.store(Objects::FindObject("BP_FuelLoot_C", {}), std::memory_order_relaxed);
 }
 
 // opt-item-sound: Liste beim Weltwechsel leeren und die Zähler je Minute melden, wenn sie sich geändert haben.
