@@ -235,7 +235,8 @@ Funktionen von `ULocalCoopSubsystem` und ihre Aufrufer, Ablauf siehe [Coop-Ablau
 | Figur spawnen | `0x5906E80` | Gleiche VTable, Slot 234, Spike-Patch bei `0x5906F08` |
 | Moduswechsel: Coop aus und Coop wieder an | `0x591AC30`, `0x5941D00` | |
 | `APlayerController::GetLocalPlayer` | `0x2E708A0` | |
-| `DDMissionGameInstance.TriggerEndRound` (Implementierung) | `0x5909FE0` | `(this, ERoundChangeReason)`: `NewDay` 1, `Win` 2, `Lose` 3. Aufrufer `FinishMission` und Exec-Thunk. Hook `run-ende`: Host meldet die Niederlage, Client führt sie nie aus |
+| `DDMissionGameInstance.TriggerEndRound` (Implementierung) | `0x5909FE0` | `(this, ERoundChangeReason)`: `NewDay` 1, `Win` 2, `Lose` 3, Ergebnis in `LastRoundChangeReason`. Aufrufer `FinishMission` (immer `NewDay`), Exec-Thunk (Aufruf bei `0x56CB95B`) und `SpecialRunSubsystem.SkipActiveSpecialRunAndTriggerWin`. Am Ende der Route macht es aus `NewDay` selbst `Win`, oder es startet einen Boss-Folgerun (`0x5942D70`) und bleibt bei `NewDay`. Hook `run-ende`: Host meldet die Niederlage, Client führt sie nie aus; `client-sieg-ohne-kennung`: Host meldet den Sieg nach jedem Aufruf mit gesetztem `Win` |
+| `SpecialRunSubsystem.SkipActiveSpecialRunAndTriggerWin` | `0x5945530` | Exec-Thunk `0x57B7560`, parameterlos. Ruft `TriggerEndRound(Win)` an der `DDMissionGameInstance`: der späte Sieg nach einem Boss-Tag mit Folgerun (`client-sieg-ohne-kennung`) |
 | `DDMissionGameInstance.TriggerStartRun` | `0x590A260` | Exec-Thunk –; ruft zuerst `PrepareForNewRun`, am Ende `0x59212E0` am `RunPersistencyManager` (`opt-metabase-inventar`) |
 | `DDMissionGameInstance.PrepareForNewRun` | `0x58FD320` | Exec-Thunk `0x56C74B0`; leert `PendingGameStateComponentTravelStates` (`+0x248`, Helfer –), `+0x298` (Wort, samt `LastRoundChangeReason`), Seed aus `+0x398`. Leert den Run-Container nicht |
 | `DDMissionGameInstance.FinalizeRunStart` | `0x58EBC60` | Exec-Thunk `0x56BCAF0`, nur aus Blueprints |

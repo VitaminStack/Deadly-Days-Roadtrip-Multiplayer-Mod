@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 
 #include "Game/Patches.h"
@@ -176,7 +177,8 @@ void TickEnemyTelegraphs(NetRole Role);
 
 // rundenende-client, aus MapPatches.cpp: Host merkt sich sein Rundenende in der aktuellen Welt, run-ende: Lost bei einer Niederlage.
 void NoteHostRoundEnd(bool Lost = false);
-// run-ende, Host, aus MapPatches.cpp: Das gemerkte Rundenende der aktuellen Welt ist der Sieg am letzten Tag.
+// run-ende, Host, aus MapPatches.cpp: Das gemerkte Rundenende der aktuellen Welt ist der Sieg am letzten Tag. Auch nach dem Senden:
+// Der Host schickt das geänderte Rundenende sofort erneut (client-sieg-ohne-kennung).
 void NoteHostRunWon();
 // client-buspfeil, Client, aus ClientPatches.cpp: meldet den nach einem Wiederbeitritt behaltenen Tank des Hosts noch einmal, sobald
 // die Anzeigen der HUD daran gebunden sind.
@@ -193,6 +195,13 @@ void KeepRunLossButtonsHidden();
 // opt-ergebnis-werte, Client am Sieg: Zeigt der Blueprint „Zurück zur Basis“ und Endlosmodus, auf „Fortsetzen“ zurückstellen. Wahr,
 // wenn umgestellt wurde. Nur Game Thread.
 bool KeepRunWinContinueOnly();
+// client-sieg-ohne-kennung, Client: Merkt sich die offene Rundenübersicht für KeepRunWinContinueOnly, ohne sie zu ändern. Falsch ohne
+// offene Übersicht. Durchsucht die Objektliste, darum höchstens einmal je Sekunde. Nur Game Thread.
+bool FindRoundStatsPanel();
+// Wahr, solange die gemerkte Rundenübersicht noch lebt.
+bool RoundStatsPanelKnown();
+// Für das Log: Sichtbarkeit der gemerkten Übersicht und ihrer Knöpfe „Zurück zur Basis“ und Endlosmodus.
+std::string RunWinButtonsText();
 
 // Diagnose für inventar-transaktion: Mit der Umgebungsvariable DDCOOP_TRACE_INVENTORY=1 protokolliert jeder Aufruf einer
 // Inventar-, Item-, Rucksackfeld- oder Inventar-Panel-Funktion eine Logzeile. Sonst ohne Wirkung.
