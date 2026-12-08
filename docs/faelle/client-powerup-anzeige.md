@@ -1,6 +1,6 @@
 # client-powerup-anzeige: Power-up-Slot im HUD des Clients bleibt leer
 
-Im Code behoben, Spieltest offen. Gefunden im Live-Test zu zweit am 08.12.2026 (Build `26786272`, Mod-Version 34, `main` `4d4e132`).
+Im Code behoben, auf einem PC mit zwei Instanzen belegt (08.12.2026); die Bestätigung zu zweit ist offen. Gefunden im Live-Test zu zweit am 08.12.2026 (Build `26786272`, Mod-Version 34, `main` `4d4e132`).
 
 ## Reproduktion
 
@@ -29,6 +29,9 @@ zeigt je Slot-Leiste Controller, PlayerState und ob ihr Inventar zum eigenen pas
   stand `Tasten beim Client nachgebunden (true)`, und der HUD-Slot blieb leer. Nach einem Wiederbeitritt in die laufende Mission (kurzer
   Internetausfall, neuer Weltwechsel im selben Prozess) fehlte diese Zeile, das Spiel hatte also selbst gebunden, und der HUD zeigte das
   nächste Power-up. Der leere Slot tritt genau dann auf, wenn das Spiel die Taste nicht selbst bindet.
+- [Belegt, Spiel, ein PC] Auch dort hing die Leiste des Clients nach dem Beitritt, nach einer Reise und nach einem Wiederbeitritt am
+  Controller der vorigen Welt (die Leiste gehört zur GameInstance und überlebt den Weltwechsel). Beim Beitritt in die Mission hatte das
+  Spiel die Taste selbst gebunden, die Leiste trotzdem nicht. Der leere Slot hängt also nicht nur am fehlenden Binden der Taste.
 - [Vermutung] Die Leiste entsteht beim Netz-Client, bevor sein PlayerController samt PlayerState bereit ist, und die Beitrittsmeldung
   für Index 0 kam davor oder gar nicht. Beim Wiederbeitritt sind Controller und PlayerState wohl schon da, wenn HUD und Inventar
   entstehen. Die Reihenfolge ist nicht gemessen, für den Fix ohne Belang: Er prüft den Zustand der Leiste, nicht die Reihenfolge.
@@ -50,10 +53,23 @@ Prüfliste aus `docs/ARCHITECTURE.md`:
 - `DDCOOP_POWERUPS_NATIVE=1` schaltet auch das ab.
 - Getestet in `tests/GameTests/PowerUpPolicyTests.cpp`.
 
+## Spieltest auf einem PC
+
+`Start-Session.ps1 -Mod -Tunnel Lobby -Godmode -Map /Game/Maps/DDDynamic_Map -Brief`, Power-up per `!shop powerup BP_PowerupVaccuum_C 1 150`
+(Host), Auslösen per `!shop powerup key 0` (Client), Bilder per `Game-Input.ps1 Client shot`.
+
+- Beitritt in die Mission, nach einer Reise (`travel`) und nach zwei Wiederbeitritten (`Test-Rejoin.ps1 -Rounds 2`): Die Leiste zeigt
+  jeweils das eigene Inventar (`powerups.py`: „Inventar passt“). Beim Beitritt, nach der Reise und nach dem ersten Wiederbeitritt band der
+  Client nach (Logzeile mit „alten Controller“), beim zweiten Wiederbeitritt band das Spiel selbst.
+- Nach Beitritt, Reise und Wiederbeitritt zeigt der HUD-Slot des Clients den Staubsauger mit Taste 1. Nach dem Auslösen ist er leer, der
+  Host bucht.
+- Keine Fehler im Log. Die Takt-Warnungen „Sync hielt den Frame ~10 ms auf“ alle 5 s stehen ebenso in Logs vom 03.12.2026, also vor dieser
+  Änderung.
+
 ## Nächster Schritt
 
-Spieltest auf einem PC mit zwei Instanzen, dann zu zweit: Slot im HUD des Clients nach dem Aufnehmen sichtbar, nach dem Auslösen leer,
-auch nach Reise und Wiederbeitritt.
+Test zu zweit mit echter Taste: Slot im HUD des Clients nach dem Aufnehmen sichtbar, nach dem Auslösen leer, auch nach Reise und
+Wiederbeitritt. Im Client-Log steht dann `Slot-Leiste beim Client an das eigene Inventar gebunden (true)`.
 
 ## Abnahme
 
