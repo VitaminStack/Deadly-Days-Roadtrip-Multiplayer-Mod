@@ -1,7 +1,7 @@
 # opt-waffen-hover: Beim Client hebt das Inventar beim Überfahren einer Waffe die Items nicht hervor, die auf sie wirken
 
-Stand: im getesteten Fall nicht nachgestellt, Client hebt wie der Host hervor. Keine Codeänderung an der Mod.
-Offen sind die Fälle unter [Offen](#offen); `spieltest-offen` bleibt.
+Stand: nicht nachgestellt, weder im Lager noch in der Mission, auch nicht nach lokalem Verschieben.
+Der Client hebt wie der Host hervor. Keine Codeänderung an der Mod. Grenzen unter [Offen](#offen).
 
 ## Reproduktion
 
@@ -13,6 +13,10 @@ Nachgestellt am 08.12.2026, Build 26786272, ein PC: Run starten, ein Tag, Host g
 `!give`/`!equip` `ItemData_Magazines` (wirkt auf die Pistole) und `ItemData_Scope` (wirkt nicht auf die Pistole), `!finish`,
 `run continue` ins Lager. Hover einmal per Testhilfe `!shop influence ItemData_Pistol` in beiden Fenstern, einmal mit
 echter Maus im Client-Fenster (`Game-Input.ps1 Client move … -AllowRealInput`, ein Mausweg mit Zusage des Nutzers).
+
+Zweiter Lauf am selben Tag in der Mission (Tag 1, Items wieder per `!give`/`!equip`): Der Mensch öffnet im Client-Fenster
+mit Tab das Inventar (daneben die Belohnungswahl „Nimm 1 von 3 Items“), fährt über die Pistole, zieht die Magazine auf ein
+anderes Feld ohne Bestätigen und fährt erneut über die Pistole. Bilder beider Fenster alle 2 s per `Game-Input.ps1 <Rolle> shot`.
 
 ## Belege
 
@@ -35,6 +39,9 @@ echter Maus im Client-Fenster (`Game-Input.ps1 Client move … -AllowRealInput`,
   Der Client blendet das Zielfernrohr aus.
 - [Belegt, Bild] Echte Maus im Client-Fenster: Tooltip der Pistole, links „Reserve-Magazine“ hervorgehoben, Zielfernrohr
   ausgeblendet. Der native Weg ab der Hover-Auffrischung läuft also beim Client durch.
+- [Belegt, Bilder Mission] Client, Inventar in der Mission: Hover über die Pistole hebt „Reserve-Magazine“ hervor.
+  Nach dem lokalen Verschieben der Magazine (nicht bestätigt) zeigt der zweite Hover dasselbe, die Magazine am neuen Feld
+  hervorgehoben, das Zielfernrohr ausgeblendet.
 - [Einschränkung] Die Testhilfe ruft `ShowItemsThatInfluenceItem` mit `Additive` = 0, der native Hover mit 1.
   Sie überspringt die Hover-Auffrischung davor; die belegt erst der echte Mausweg.
 - [Einschränkung] Das Host-Fenster zeichnete im selben Lauf die Magazine nur als ein Feld und das Zielfernrohr gar nicht,
@@ -45,15 +52,16 @@ echter Maus im Client-Fenster (`Game-Input.ps1 Client move … -AllowRealInput`,
 
 - [Widerlegt] Beim Client sind die Manager-Einträge leer, weil nur der Host die Itemwirkungen ausführt.
   Die Einträge replizieren nativ, die Liste ist beim Client gleich.
-- [Vermutung] Die Meldung kam aus einem Fall, den dieser Lauf nicht abdeckt: Items, die der Client selbst gelegt oder
-  verschoben hat (lokale Lager-Bearbeitung vor der Bestätigung durch den Host, eigenes Aufheben), oder das Inventar in der Mission.
-  Dort können die replizierten Einträge auf einen älteren Stand zeigen, bis der Host bestätigt.
+- [Widerlegt] Die Meldung hängt am Inventar in der Mission oder an lokal verschobenen Items vor der Bestätigung.
+  Beides hebt der Client richtig hervor.
+- [Vermutung] Die Meldung vom 09.11.2026 stammt von einem älteren Stand der Mod; seither kamen u. a. die Inventar-Härtung (#244)
+  und die Hände-Wirkungen beim Client (#332) hinzu. Nicht belegt.
 
 ## Offen
 
-1. Hover in der Mission (HUD-Inventar `Inventory_C`), Waffe und Wirk-Item vom Client selbst aufgehoben.
-2. Hover im Lager, nachdem der Client das Wirk-Item lokal verschoben hat, vor dem Bestätigen.
-3. Vergleichsbild des Hosts mit richtig gezeichnetem Rucksack (nach #469).
+1. Items kamen in beiden Läufen per `!give`/`!equip`, nicht durch Aufheben.
+2. Kein sauberes Vergleichsbild des Hosts: Im Lager zeichnete das Host-Fenster den Rucksack falsch (#469); in der Mission
+   wurde nur am Client gehovert. Die Liste `GetItemsThatEffectItem` ist auf beiden Seiten gleich (Spike-Log).
 
 Werkzeuge: `!shop influence [<ItemData>]` (Spike, Testhilfe ohne Maus), `Game-Input.ps1 <Rolle> move` (echter Mausweg,
 nur mit Zusage), `tools/spike/hand_effects.py` (Manager-Einträge beider Seiten).
