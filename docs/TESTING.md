@@ -158,7 +158,7 @@ Der Nutzer arbeitet während der Tests am selben PC.
   Ein Knopf, der noch nicht sichtbar oder deaktiviert ist, wird abgelehnt (`ok=false`); die Skripte wiederholen dann, statt fest zu schlafen.
 - **Jeder andere Knopf:** `ui buttons` listet die sichtbaren Spielknöpfe mit ihrer Lage, `ui press <x> <y>` drückt den Knopf an einem Punkt des Fensterinhalts.
   In `Common.ps1`: `Invoke-RunFlow <pid> '<Befehl>'`, `Get-RunState`, `Wait-RunFlow`, `Select-RouteNode`.
-- **Echte Eingabe ist gesperrt.** `Game-Input.ps1` mit `click`, `key`, `drag` oder `hold` und `Focus-Window.ps1` brechen mit einer Meldung ab.
+- **Echte Eingabe ist gesperrt.** `Game-Input.ps1` mit `click`, `key`, `drag`, `hold` oder `move` und `Focus-Window.ps1` brechen mit einer Meldung ab.
   Nur mit `-AllowRealInput` laufen sie wie früher; ein Agent setzt den Schalter erst, wenn der Nutzer dem einzelnen Schritt ausdrücklich zugestimmt hat.
   `shot` und `pixel` bleiben frei, sie lesen nur das Fenster (`PrintWindow`) und aktivieren es nicht.
 - **Ohne Testkanal kein Rückfall.** In einer Sitzung ohne `-Mod` oder nach dem Start über Steam (`-SteamLaunch`) brechen diese Skripte ab (`Assert-RunFlow`), statt still Maus und Tastatur zu nehmen.
@@ -409,7 +409,7 @@ Das zeigt beide Prozesse, den Netzzustand, die letzten Logzeilen und Abstürze s
 
 Die Fenster sind 800 × 450 groß, der Host links, der Client rechts. Die Spike-Umleitung ist nach `Start-Session.ps1` scharf, sonst reist nur der Host.
 `Game-Input.ps1` liest Bilder nur aus diesen Fenstern, nie vom Desktop, und aktiviert sie dabei nicht.
-`click`, `key`, `drag` und `hold` sind gesperrt, siehe [Ohne Maus und Tastatur](#ohne-maus-und-tastatur); Knöpfe bedient der Testkanal:
+`click`, `key`, `drag`, `hold` und `move` (Maus ohne Taste hinführen, etwa für Hover) sind gesperrt, siehe [Ohne Maus und Tastatur](#ohne-maus-und-tastatur); Knöpfe bedient der Testkanal:
 
 ```bash
 powershell -ExecutionPolicy Bypass -File tools/spike/Game-Input.ps1 Host shot
