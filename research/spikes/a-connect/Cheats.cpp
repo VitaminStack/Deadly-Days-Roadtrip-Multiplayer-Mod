@@ -1159,6 +1159,74 @@ void ShopCommand(const std::wstring& Args)
         Log(std::string("Shop: Item kopieren ") +
             (Event("BndEvt__WI_CopyShopPanel_CopyItemButton_K2Node_ComponentBoundEvent_2_OnClickResponse__DelegateSignature") ? "gedrueckt" : "nicht gefunden"));
     }
+    else if (Action == "influence")
+    {
+        // Testhilfe (opt-waffen-hover): "!shop influence <ItemData>" macht ohne Maus, was das Ueberfahren eines Rucksack-Items im Panel
+        // tut. Erst InventoryEffectHelperLibrary.GetItemsThatEffectItem(Item, eigenes Inventar), die Liste, aus der das Panel hervorhebt,
+        // dann an jedem Inventar-Panel zum eigenen Inventar TryGetItemRepresentation und ShowItemsThatInfluenceItem(Rep, true, false),
+        // die native Hover-Funktion. Ohne Namen nimmt es alles zurueck (RemoveSelectedPreview(true, true)).
+        const std::string DataName = Space == std::string::npos ? std::string{} : Text.substr(Space + 1);
+        const uintptr_t Inventory = LocalInventory();
+        std::vector<uintptr_t> Panels;
+        for (const uintptr_t Panel : InstancesOf("InventoryPanel"))
+            if (Read<uintptr_t>(Panel + 0x370) == Inventory)
+                Panels.push_back(Panel);
+        if (DataName.empty())
+        {
+            if (const uintptr_t Remove = FindObject("RemoveSelectedPreview", "InventoryPanel"))
+                for (const uintptr_t Panel : Panels)
+                {
+                    uint8_t Both[2]{1, 1};
+                    Call(Panel, Remove, Both);
+                }
+            Log("Shop: Hervorhebung an " + std::to_string(Panels.size()) + " Panels zurueckgenommen");
+            return;
+        }
+        uintptr_t Item = 0;
+        for (const uintptr_t Candidate : ItemsOf(Inventory))
+            if (!Item && NameOf(Read<uintptr_t>(Candidate + 0xE0)) == DataName && Read<uint8_t>(Candidate + 0x180))
+                Item = Candidate;
+        const uintptr_t Effecting = FindObject("GetItemsThatEffectItem", "InventoryEffectHelperLibrary");
+        const uintptr_t Library = FindObject("Default__InventoryEffectHelperLibrary", nullptr);
+        const uintptr_t TryGet = FindObject("TryGetItemRepresentation", "InventoryPanel");
+        const uintptr_t Show = FindObject("ShowItemsThatInfluenceItem", "InventoryPanel");
+        if (!Item || !Effecting || !Library || !TryGet || !Show)
+        {
+            Log("Shop: " + DataName + " nicht im eigenen Rucksack oder Funktion fehlt");
+            return;
+        }
+        struct
+        {
+            uintptr_t Item, Inventory, Data;
+            int32_t Count, Max;
+        } List{Item, Inventory, 0, 0, 0};
+        Call(Library, Effecting, &List);
+        std::string Names;
+        for (int32_t i = 0; i < List.Count && i < 32; ++i)
+            Names += (Names.empty() ? "" : ", ") + ItemText(Read<uintptr_t>(List.Data + 8 * i));
+        Log("Shop: GetItemsThatEffectItem(" + DataName + ") " + std::to_string(List.Count) + ": " + Names);
+        for (size_t i = 0; i < Panels.size(); ++i)
+        {
+            struct
+            {
+                uintptr_t Item, Representation;
+                uint8_t ReturnValue, Pad[7];
+            } Found{Item, 0, 0, {}};
+            Call(Panels[i], TryGet, &Found);
+            if (!Found.ReturnValue || !Found.Representation)
+            {
+                Log("Shop: Panel " + std::to_string(i) + " ohne Darstellung fuer " + DataName);
+                continue;
+            }
+            struct
+            {
+                uintptr_t Representation;
+                uint8_t HideIrrelevant, Additive, ReturnValue, Pad[5];
+            } Hover{Found.Representation, 1, 0, 0, {}};
+            Call(Panels[i], Show, &Hover);
+            Log("Shop: Panel " + std::to_string(i) + " ShowItemsThatInfluenceItem(" + DataName + ") " + std::to_string(Hover.ReturnValue));
+        }
+    }
     else if (Action == "hands")
     {
         // Testhilfe (client-roboterarm): "!shop hands" liest fuer die eigene Figur, was das Panel fuer die Haende sieht:

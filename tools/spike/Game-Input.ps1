@@ -7,22 +7,23 @@
 #   Game-Input.ps1 Host key <taste> [sek]    Taste druecken oder halten, etwa A, Esc, Enter oder einen VK-Code
 #   Game-Input.ps1 Host drag <x> <y> <ziel-x> <ziel-y>  Inventargegenstand ablegen
 #   Game-Input.ps1 Host hold <x> <y> [left|right] [sek]  Maustaste halten, im Lager links reparieren, rechts verkaufen
+#   Game-Input.ps1 Host move <x> <y> <ziel-x> <ziel-y>  Maus ohne Taste hinfuehren und liegen lassen, etwa Hover ueber einem Item
 # Stattdessen den Testkanal der Mod nehmen (Sitzung mit -Mod): Invoke-RunFlow in Common.ps1, also 'run start', 'run node <n>',
 # 'run continue', 'run confirm' und fuer jeden anderen Spielknopf 'ui buttons' und 'ui press <x> <y>', siehe docs\TESTING.md.
-# Nur mit -AllowRealInput laufen click, key, drag und hold wie frueher: Fenster nach vorn, echte Maus und Tastatur. Das darf ein
+# Nur mit -AllowRealInput laufen click, key, drag, hold und move wie frueher: Fenster nach vorn, echte Maus und Tastatur. Das darf ein
 # Agent nur nach ausdruecklicher Zusage des Nutzers fuer genau diesen Schritt setzen, nie von sich aus und nie in einem anderen Skript.
 param(
     [Parameter(Mandatory)][ValidateSet('Host', 'Client', 'Client2', 'Client3')][string]$Role,
-    [Parameter(Mandatory)][ValidateSet('shot', 'click', 'key', 'pixel', 'drag', 'hold')][string]$Action,
+    [Parameter(Mandatory)][ValidateSet('shot', 'click', 'key', 'pixel', 'drag', 'hold', 'move')][string]$Action,
     [string]$Arg1,
     [string]$Arg2,
     [string]$Arg3,
     [string]$Arg4,
-    # Erlaubt click, key, drag und hold mit echter Maus, Tastatur und Fensterwechsel. Nur nach Rueckfrage beim Nutzer.
+    # Erlaubt click, key, drag, hold und move mit echter Maus, Tastatur und Fensterwechsel. Nur nach Rueckfrage beim Nutzer.
     [switch]$AllowRealInput
 )
 $ErrorActionPreference = 'Stop'
-if ($Action -in 'click', 'key', 'drag', 'hold' -and -not $AllowRealInput) {
+if ($Action -in 'click', 'key', 'drag', 'hold', 'move' -and -not $AllowRealInput) {
     throw ("Game-Input.ps1 ${Action}: echte Eingabe ist gesperrt, sie uebernimmt Maus, Tastatur und Vordergrundfenster des Nutzers. " +
         "Testkanal der Mod nehmen (Sitzung mit -Mod; 'run start', 'run node <n>', 'run continue', 'run confirm', 'ui press <x> <y>', " +
         "siehe docs\TESTING.md). Nur nach ausdruecklicher Zusage des Nutzers: -AllowRealInput.")
@@ -94,6 +95,16 @@ public static class SpikeInput {
         }
         finally { mouse_event(4, 0, 0, 0, UIntPtr.Zero); }
     }
+    // Maus ohne Taste in Schritten auf eine Stelle fuehren und dort lassen, etwa fuer den Hover ueber einem Item im Inventar.
+    public static void Move(IntPtr Window, int X, int Y, int ToX, int ToY) {
+        Focus(Window);
+        POINT Start; Start.X = X; Start.Y = Y; ClientToScreen(Window, ref Start);
+        POINT End; End.X = ToX; End.Y = ToY; ClientToScreen(Window, ref End);
+        for (int Step = 0; Step <= 16; ++Step) {
+            SetCursorPos(Start.X + (End.X - Start.X) * Step / 16, Start.Y + (End.Y - Start.Y) * Step / 16);
+            Thread.Sleep(25);
+        }
+    }
     public static string Pixel(IntPtr Window, int X, int Y) {
         if (IsIconic(Window)) { ShowWindow(Window, 4); Thread.Sleep(300); }
         Fit(Window);
@@ -153,6 +164,10 @@ switch ($Action) {
     'drag' {
         if (-not $Arg1 -or -not $Arg2 -or -not $Arg3 -or -not $Arg4) { throw 'drag braucht vier Koordinaten.' }
         [SpikeInput]::Drag($Window, [int]$Arg1, [int]$Arg2, [int]$Arg3, [int]$Arg4)
+    }
+    'move' {
+        if (-not $Arg1 -or -not $Arg2 -or -not $Arg3 -or -not $Arg4) { throw 'move braucht vier Koordinaten.' }
+        [SpikeInput]::Move($Window, [int]$Arg1, [int]$Arg2, [int]$Arg3, [int]$Arg4)
     }
     'hold' {
         if (-not $Arg1 -or -not $Arg2) { throw 'hold braucht zwei Koordinaten.' }
