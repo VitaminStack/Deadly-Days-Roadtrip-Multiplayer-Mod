@@ -11,7 +11,7 @@ of the game on Steam, and both players need the same mod version.
 - Windows 10 or 11, Deadly Days: Roadtrip installed through Steam.
 - **Game build `26786272` (patch 1.0.3).** The mod always supports only the latest game build; its offsets and patches apply to this
   build alone, so update the game through Steam first. Both players need the same build. On 24 Nov 2026 two PCs played a run over
-  the internet on this build through 14 maps up to the HQ map, see [known issues](#known-issues-in-101). On any other build the
+  the internet on this build through 14 maps up to the HQ map, see [known issues](#known-issues-in-11). On any other build the
   installer refuses and names the build it found. A mod that is present anyway disables itself at startup, and the game runs without it.
 - The game is closed.
 - No other mod that also places a `version.dll` next to the game exe.
@@ -32,8 +32,8 @@ A new mod version is installed the same way and replaces the old one. Settings i
 
 ## Playing together
 
-Both players install the same mod version. `F8` shows or hides the mod window while the game has focus; it shows `DDCoop v28`
-(28 is the network version of release 1.0.1, both players must show the same number). Play in windowed or
+Both players install the same mod version. `F8` shows or hides the mod window while the game has focus; it shows `DDCoop v34`
+(34 is the network version of release 1.1, both players must show the same number). Play in windowed or
 borderless mode, exclusive fullscreen hides the window.
 
 **Host**
@@ -52,17 +52,15 @@ borderless mode, exclusive fullscreen hides the window.
 **Leave** ends the session. Only Steam friends of the host can join, and only with the same mod version.
 Do not use the **Dev** tab in a real run: its buttons and the keys Numpad 1 to 8 (NumLock on) spawn XP, items and zombies and switch godmode and airdrop pickup. The **Stats** tab sets player values such as fire rate, damage, projectiles, XP gain and loot radius.
 
-## Known issues in 1.0.1
+## Known issues in 1.1
 
-The fixes since 1.0 were mostly checked on one PC with two game instances; a full run on two PCs is still pending.
+Many fixes since 1.0.1 were checked on one PC with two game instances; on 8 Dec 2026 two PCs played a run up to the boss victory on day 8.
 
-- Hits on enemies show no blood for the client, death effects come slightly late.
-- When the client dashes, the host sees the client's character jump back briefly; the host's camera can jerk.
-- Under heavy waves new enemies can appear up to about 8 seconds later for the client than for the host.
-- Item sacks from containers appear for the client only at the character, the throw out of the container is missing.
-- In the client's inventory, hovering a weapon does not highlight the items that affect it.
-- In the event “Clear the highway!” the fuel reward appears for the client only at the character; collecting it works.
-- The client hung once after a lost run; the cause is unknown. If it happens, restart the game and send the logs.
+- The host can drop the client mid-run with “Your teammate is no longer in the lobby” (reason 1005) although the connection is fine. Rejoin; the client gets its run inventory back.
+- After the end of a run the host keeps the run inventory in the base and in the next run.
+- On the boss day, if the game offers a follow-up boss run, each player chooses for themselves whether to play or skip it. Both players should make the same choice.
+- Knockback from enemies does not push the client's character.
+- The host's inventory window can draw backpack items in the wrong slots; the items themselves are correct.
 - The co-op mode “Shared inventory” can be chosen, but every player still has their own inventory.
 
 Logs for bug reports are in `DDSurvivors\Binaries\Win64\DDCoop\logs` in the game folder.
